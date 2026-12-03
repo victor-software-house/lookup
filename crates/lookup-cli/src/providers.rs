@@ -287,6 +287,18 @@ pub fn env_key_present(name: &str) -> bool {
     env::var_os(name).is_some_and(|val| !val.is_empty())
 }
 
+/// Encodes either an explicit `--provider` selection or the configured
+/// fallback order into a deterministic cache-key component.
+pub(crate) fn provider_cache_part<P: ProviderSpec>(order: &[P], only: Option<P>) -> String {
+    only.map_or_else(
+        || {
+            let names: Vec<&str> = order.iter().copied().map(ProviderSpec::name).collect();
+            format!("order:{}", names.join(","))
+        },
+        |provider| provider.name().to_owned(),
+    )
+}
+
 /// Walks `order` (or runs `only` alone with no fallback) asynchronously,
 /// skipping providers disallowed by `paid` or missing their required API key
 /// and recording every skip reason in `notes`.

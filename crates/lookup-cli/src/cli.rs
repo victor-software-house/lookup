@@ -3,12 +3,14 @@
 pub mod output;
 
 use std::ffi::OsString;
+use std::future::Future;
 use std::path::PathBuf;
 use std::time::Duration;
 
 use anyhow::{Error, Result};
 use ctl_core::prelude::*;
 use tokio::runtime::Builder;
+use unixd::cache::Cache;
 use unixd::os::shutdown::Shutdown;
 use unixd::protocol::Lifecycle;
 use unixd::tokio::AsyncRpcError;
@@ -242,8 +244,21 @@ fn dispatch(cli: Cli) -> Result<CommandOutput> {
     }
 }
 
+fn run_async<T>(future: impl Future<Output = Result<T>>) -> Result<T> {
+    Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(future)
+}
+
+fn open_active_cache(policy: CachePolicy) -> Option<Cache> {
+    (policy != CachePolicy::Bypass)
+        .then(resolve_cache_root)
+        .flatten()
+        .and_then(|root| open_cache(&root).ok())
+}
+
 fn run_fetch_cmd(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
-    let runtime = Builder::new_multi_thread().enable_all().build()?;
     let options = FetchOptions {
         timeout: Duration::from_secs(args.timeout),
         ..FetchOptions::default()
@@ -251,7 +266,7 @@ fn run_fetch_cmd(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
     let paid = args.exec.paid_mode();
     let policy = args.exec.cache_policy();
 
-    let result = runtime.block_on(async {
+    let result = run_async(async {
         if policy != CachePolicy::Bypass {
             let socket = default_socket_path();
             let req = DaemonRequest {
@@ -283,11 +298,8 @@ fn run_fetch_cmd(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
             endpoints: &endpoints,
         };
 
-        if policy != CachePolicy::Bypass
-            && let Some(root) = resolve_cache_root()
-            && let Ok(cache) = open_cache(&root)
-        {
-            return fetch_cached_with_paid(
+        let outcome = if let Some(cache) = open_active_cache(policy) {
+            fetch_cached_with_paid(
                 &free_client,
                 &cache,
                 &args.url,
@@ -296,18 +308,15 @@ fn run_fetch_cmd(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
                 &paid_opts,
             )
             .await
-            .map_err(|error| map_fetch_error(&error, paid));
-        }
-
-        fetch_with_paid(&free_client, &args.url, &options, &paid_opts)
-            .await
-            .map_err(|error| map_fetch_error(&error, paid))
+        } else {
+            fetch_with_paid(&free_client, &args.url, &options, &paid_opts).await
+        };
+        outcome.map_err(|error| map_fetch_error(&error, paid))
     })?;
     Ok(FetchOutput::from(result))
 }
 
 fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
-    let runtime = Builder::new_multi_thread().enable_all().build()?;
     let paid = args.exec.paid_mode();
     let policy = args.exec.cache_policy();
     let request = SearchQuery {
@@ -325,11 +334,8 @@ fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
     let keys = PaidKeys::from_env();
     let endpoints = SearchEndpoints::default();
 
-    let result = runtime.block_on(async {
-        let outcome = if policy != CachePolicy::Bypass
-            && let Some(root) = resolve_cache_root()
-            && let Ok(cache) = open_cache(&root)
-        {
+    let result = run_async(async {
+        let outcome = if let Some(cache) = open_active_cache(policy) {
             search_cached(
                 &cache,
                 &request,
@@ -361,7 +367,6 @@ fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
 }
 
 fn run_answer_cmd(args: &AnswerArgs, config: &Config) -> Result<AnswerOutput> {
-    let runtime = Builder::new_multi_thread().enable_all().build()?;
     let paid = args.exec.paid_mode();
     let policy = args.exec.cache_policy();
     let request = AnswerQuery {
@@ -372,11 +377,8 @@ fn run_answer_cmd(args: &AnswerArgs, config: &Config) -> Result<AnswerOutput> {
     let keys = PaidKeys::from_env();
     let endpoints = AnswerEndpoints::default();
 
-    let result = runtime.block_on(async {
-        let outcome = if policy != CachePolicy::Bypass
-            && let Some(root) = resolve_cache_root()
-            && let Ok(cache) = open_cache(&root)
-        {
+    let result = run_async(async {
+        let outcome = if let Some(cache) = open_active_cache(policy) {
             answer_cached(
                 &cache,
                 &request,
@@ -466,17 +468,18 @@ fn run_daemon(action: &DaemonAction, config: &Config) -> Result<CommandOutput> {
             } else {
                 DaemonBind::Managed(socket.clone().unwrap_or_else(default_socket_path))
             };
-            let runtime = Builder::new_multi_thread().enable_all().build()?;
             let shutdown = Shutdown::new();
-            runtime
-                .block_on(serve_daemon_with_order(
+            run_async(async {
+                serve_daemon_with_order(
                     bind,
                     &root,
                     config.fetch.paid.clone(),
                     Lifecycle::default(),
                     &shutdown,
-                ))
-                .map_err(|err| command_error("daemon_error".to_owned(), err.to_string()))?;
+                )
+                .await
+                .map_err(|err| command_error("daemon_error".to_owned(), err.to_string()))
+            })?;
             Ok(CommandOutput::Message(StatusOutput {
                 status: "stopped".to_owned(),
                 path: None,

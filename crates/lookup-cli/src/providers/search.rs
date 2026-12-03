@@ -13,14 +13,14 @@ use std::{error, fmt};
 use jiff::civil::Date as CivilDate;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
-use tokio::task;
-use unixd::cache::{Cache, Error as CacheError, Key, Lookup, Policy};
+use unixd::cache::{Cache, Error as CacheError, Key, Policy};
 
 use super::duckduckgo::search_duckduckgo;
 pub use super::duckduckgo::{DUCKDUCKGO_URL, parse_duckduckgo_html};
 use super::exa_search::{search_exa, validate_decisions};
 use super::perplexity_search::search_perplexity;
-use crate::cache::{CACHE_SCHEMA_VERSION, CachePolicy, PaidMode};
+use super::provider_cache_part;
+use crate::cache::{CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, PaidMode, cached_request};
 use crate::config::{ExaSearchMode, PerplexitySearchType, SearchProvider, walk_providers};
 use crate::http::build_fetch_client;
 use crate::paid_fetch::{PaidKeys, build_paid_client};
@@ -140,13 +140,7 @@ pub fn search_cache_key(
     paid: PaidMode,
     only: Option<SearchProvider>,
 ) -> Result<Key, CacheError> {
-    let provider_part = match only {
-        Some(provider) => provider.as_str().to_owned(),
-        None => {
-            let names: Vec<&str> = order.iter().copied().map(SearchProvider::as_str).collect();
-            format!("order:{}", names.join(","))
-        }
-    };
+    let provider_part = provider_cache_part(order, only);
     let paid_part = match paid {
         PaidMode::Allowed => "default",
         PaidMode::Disabled => "free",
@@ -187,65 +181,22 @@ pub async fn search_cached(
     keys: &PaidKeys,
     endpoints: &SearchEndpoints,
 ) -> Result<SearchResult, SearchError> {
-    if policy == CachePolicy::Bypass {
-        return run_search(request, order, only, paid, keys, endpoints).await;
-    }
-
-    let Ok(key) = search_cache_key(request, order, paid, only) else {
-        return run_search(request, order, only, paid, keys, endpoints).await;
-    };
-
-    if policy == CachePolicy::Normal {
-        let lookup_cache = cache.clone();
-        let lookup_key = key.clone();
-        if let Ok(Ok(Lookup::Fresh(cached))) =
-            task::spawn_blocking(move || lookup_cache.lookup::<SearchResult>(&lookup_key)).await
-        {
-            return Ok(cached.value);
-        }
-    }
-
-    let lock_cache = cache.clone();
-    let lock_key = key.clone();
-    let Ok(Ok(lock)) = task::spawn_blocking(move || lock_cache.lock(&lock_key)).await else {
-        return run_search(request, order, only, paid, keys, endpoints).await;
-    };
-
-    let Ok((lock, under_lock)) = task::spawn_blocking(move || {
-        let state = lock.lookup::<SearchResult>();
-        (lock, state)
-    })
+    cached_request(
+        CacheSpec {
+            cache,
+            policy,
+            ttl: Policy::new(SEARCH_FRESH, SEARCH_STALE),
+        },
+        search_cache_key(request, order, paid, only),
+        |error| matches!(error, SearchError::Failed(_)),
+        |stale| {
+            stale
+                .notes
+                .push("served stale cache entry after search failure".to_owned());
+        },
+        || run_search(request, order, only, paid, keys, endpoints),
+    )
     .await
-    else {
-        return run_search(request, order, only, paid, keys, endpoints).await;
-    };
-
-    let stale_candidate = match under_lock {
-        Ok(Lookup::Fresh(cached)) if policy == CachePolicy::Normal => return Ok(cached.value),
-        Ok(Lookup::Fresh(cached) | Lookup::Stale(cached)) => Some(cached.value),
-        Ok(Lookup::Miss) | Err(_) => None,
-    };
-
-    match run_search(request, order, only, paid, keys, endpoints).await {
-        Ok(result) => {
-            let to_store = result.clone();
-            let _ = task::spawn_blocking(move || {
-                let _ = lock.store(&to_store, Policy::new(SEARCH_FRESH, SEARCH_STALE));
-            })
-            .await;
-            Ok(result)
-        }
-        Err(error @ SearchError::UnsupportedFlag(_)) => Err(error),
-        Err(error @ SearchError::Failed(_)) => {
-            if let Some(mut stale) = stale_candidate {
-                stale
-                    .notes
-                    .push("served stale cache entry after search failure".to_owned());
-                return Ok(stale);
-            }
-            Err(error)
-        }
-    }
 }
 
 /// Runs `lookup search` directly without cache lookup.
@@ -288,7 +239,7 @@ pub async fn run_search(
         order,
         only,
         paid,
-        |var| has_key(keys, var),
+        |var| keys.has(var),
         |provider| {
             call_search_provider(
                 &paid_client,
@@ -316,14 +267,6 @@ pub async fn run_search(
             };
             Err(SearchError::Failed(detail))
         }
-    }
-}
-
-fn has_key(keys: &PaidKeys, var: &str) -> bool {
-    match var {
-        "EXA_API_KEY" => keys.exa.as_deref().is_some_and(|v| !v.is_empty()),
-        "PERPLEXITY_API_KEY" => keys.perplexity.as_deref().is_some_and(|v| !v.is_empty()),
-        _ => false,
     }
 }
 
@@ -391,31 +334,15 @@ async fn call_search_provider(
     validate_provider_flags(provider, request).map_err(|err| err.to_string())?;
     match provider {
         SearchProvider::Exa => {
-            let key = keys
-                .exa
-                .as_deref()
-                .filter(|v| !v.is_empty())
-                .ok_or_else(|| "`EXA_API_KEY` is not set".to_owned())?;
+            let key = keys.require("EXA_API_KEY")?;
             search_exa(paid_client, &endpoints.exa, key, request, since_date).await
         }
         SearchProvider::Perplexity => {
-            let key = keys
-                .perplexity
-                .as_deref()
-                .filter(|v| !v.is_empty())
-                .ok_or_else(|| "`PERPLEXITY_API_KEY` is not set".to_owned())?;
+            let key = keys.require("PERPLEXITY_API_KEY")?;
             search_perplexity(paid_client, &endpoints.perplexity, key, request, since_date).await
         }
         SearchProvider::DuckDuckGo => {
             search_duckduckgo(free_client, &endpoints.duckduckgo, request).await
         }
-    }
-}
-
-pub(crate) fn redact(text: &str, secret: &str) -> String {
-    if secret.is_empty() {
-        text.to_owned()
-    } else {
-        text.replace(secret, "<redacted>")
     }
 }

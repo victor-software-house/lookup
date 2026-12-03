@@ -85,7 +85,6 @@ The compiled defaults come from side-by-side provider benchmarks across document
 
 ## The fetch order
 
-This order is adapted from [oh-my-pi](https://github.com/can1357/oh-my-pi)'s [URL reader](https://github.com/can1357/oh-my-pi/blob/f25ab54c5918481f358779dd701acfdaef98f4a0/packages/coding-agent/src/tools/fetch.ts), read at commit `f25ab54`, and changed where noted.
 Each step either returns a result or falls through to the next.
 
 | # | Step | Falls through when |

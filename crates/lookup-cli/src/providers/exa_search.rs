@@ -10,8 +10,9 @@ use jiff::Timestamp;
 use jiff::civil::Date as CivilDate;
 use reqwest::Client;
 
-use super::search::{SearchHit, SearchQuery, SearchResult, redact};
+use super::search::{SearchHit, SearchQuery, SearchResult};
 use crate::config::ExaSearchMode;
+use crate::paid_fetch::redact_secret;
 
 pub(crate) async fn search_exa(
     http: &Client,
@@ -68,7 +69,7 @@ pub(crate) async fn search_exa(
         })
         .send()
         .await
-        .map_err(|err| redact(&err.to_string(), key))?
+        .map_err(|err| redact_secret(&err.to_string(), key))?
         .into_inner();
 
     let exa_types::SearchResponse::ResultsResponse(res) = response else {
