@@ -77,8 +77,8 @@
 //!   `AsyncSingleFlight` request coalescing and `launchd` / `systemd --user`
 //!   socket activation.
 //! - [`fetch`]: URL normalization and free-source fetch steps 0 to 7.
-//! - [`format`]: `ctl-core` output format registry (`text`, `json`, body-only
-//!   `markdown`).
+//! - [`mod@format`]: `ctl-core` output format registry (`text`, `json`,
+//!   body-only `markdown`).
 //! - [`http`]: anonymous HTTP client, 50 MiB bounded UTF-8 reads, media
 //!   classification, and HTTP 429 `Retry-After` retry.
 //! - [`quality`]: minimum-length, JavaScript-gate, and navigation-heavy body
