@@ -13,6 +13,9 @@
 
 use std::pin::Pin;
 
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+use tokio::task::spawn_blocking;
+
 use super::{CredentialError, KeystoreBackend, KeystoreRead};
 
 /// Platform-native OS keystore backend.
@@ -73,7 +76,7 @@ async fn platform_get(
 ) -> Result<Option<KeystoreRead>, CredentialError> {
     let service = service.to_owned();
     let account = account.to_owned();
-    tokio::task::spawn_blocking(move || macos_get(&service, &account))
+    spawn_blocking(move || macos_get(&service, &account))
         .await
         .map_err(|err| CredentialError::Backend(format!("keystore worker failed: {err}")))?
 }
@@ -87,7 +90,7 @@ async fn platform_set(
     let service = service.to_owned();
     let account = account.to_owned();
     let secret = secret.to_owned();
-    tokio::task::spawn_blocking(move || macos_set(&service, &account, &secret))
+    spawn_blocking(move || macos_set(&service, &account, &secret))
         .await
         .map_err(|err| CredentialError::Backend(format!("keystore worker failed: {err}")))?
 }
@@ -96,7 +99,7 @@ async fn platform_set(
 async fn platform_delete(service: &str, account: &str) -> Result<bool, CredentialError> {
     let service = service.to_owned();
     let account = account.to_owned();
-    tokio::task::spawn_blocking(move || macos_delete(&service, &account))
+    spawn_blocking(move || macos_delete(&service, &account))
         .await
         .map_err(|err| CredentialError::Backend(format!("keystore worker failed: {err}")))?
 }
@@ -217,7 +220,7 @@ async fn platform_get(
     }
     let service = service.to_owned();
     let account = account.to_owned();
-    tokio::task::spawn_blocking(move || linux_keyutils_get(&service, &account))
+    spawn_blocking(move || linux_keyutils_get(&service, &account))
         .await
         .map_err(|err| CredentialError::Backend(format!("keystore worker failed: {err}")))?
 }
@@ -237,7 +240,7 @@ async fn platform_set(
     let service = service.to_owned();
     let account = account.to_owned();
     let secret = secret.to_owned();
-    tokio::task::spawn_blocking(move || linux_keyutils_set(&service, &account, &secret))
+    spawn_blocking(move || linux_keyutils_set(&service, &account, &secret))
         .await
         .map_err(|err| CredentialError::Backend(format!("keystore worker failed: {err}")))?
 }
@@ -247,11 +250,10 @@ async fn platform_delete(service: &str, account: &str) -> Result<bool, Credentia
     let oo7_deleted = linux_oo7_delete(service, account).await.unwrap_or(false);
     let service = service.to_owned();
     let account = account.to_owned();
-    let keyutils_deleted =
-        tokio::task::spawn_blocking(move || linux_keyutils_delete(&service, &account))
-            .await
-            .map_err(|err| CredentialError::Backend(format!("keystore worker failed: {err}")))?
-            .unwrap_or(false);
+    let keyutils_deleted = spawn_blocking(move || linux_keyutils_delete(&service, &account))
+        .await
+        .map_err(|err| CredentialError::Backend(format!("keystore worker failed: {err}")))?
+        .unwrap_or(false);
     Ok(oo7_deleted || keyutils_deleted)
 }
 

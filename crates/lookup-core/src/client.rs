@@ -347,10 +347,10 @@ impl LookupClient {
         if let Some(timeout) = options.timeout {
             fetch_opts.timeout = timeout;
         }
-        let key_source = match &self.inner.explicit_keys {
-            Some(explicit) => LazyPaidKeys::Explicit(explicit),
-            None => LazyPaidKeys::Broker(&self.inner.secrets),
-        };
+        let key_source = self.inner.explicit_keys.as_ref().map_or_else(
+            || LazyPaidKeys::Broker(&self.inner.secrets),
+            LazyPaidKeys::Explicit,
+        );
         let paid_opts = LazyPaidFetchOptions {
             order: &self.inner.config.fetch.paid,
             only: options.provider,

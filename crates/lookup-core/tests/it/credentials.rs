@@ -110,7 +110,8 @@ async fn keystore_round_trip_status_redaction_and_unixd_secrets_caching() {
         sweep_every: Duration::ZERO,
         ..SecretsConfig::default()
     };
-    let backend: Arc<dyn KeystoreBackend> = Arc::clone(&keystore);
+    let backend_clone = Arc::clone(&keystore);
+    let backend: Arc<dyn KeystoreBackend> = backend_clone;
     let broker = SecretBroker::with_backend(&cfg, backend).without_process_env();
 
     let secret_value = "sk-super-secret-exa-token-999";

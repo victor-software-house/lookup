@@ -546,7 +546,7 @@ async fn run_secret_command(
     };
 
     let read_and_wait = async move {
-        let mut buf = Vec::new();
+        let mut buf = Vec::with_capacity(MAX_SECRET_BYTES + 1);
         let mut limited = stdout.take(MAX_SECRET_BYTES_U64 + 1);
         if let Err(err) = limited.read_to_end(&mut buf).await {
             buf.zeroize();
