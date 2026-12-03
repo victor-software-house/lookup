@@ -314,8 +314,7 @@ impl LookupClient {
         options: FetchCallOptions,
     ) -> Result<FetchResult, FetchError> {
         let url = normalize_url(raw_url)?;
-        let host_policy =
-            HostPolicy::from_allow_private(self.inner.config.http.allow_private_hosts);
+        let host_policy = HostPolicy::from_http(&self.inner.config.http);
         check_public_url(&url, host_policy)
             .await
             .map_err(|err| FetchError::InvalidUrl(err.to_string()))?;

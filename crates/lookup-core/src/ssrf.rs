@@ -5,12 +5,14 @@
 //! unspecified, multicast, or broadcast addresses unless explicitly allowed by
 //! [`HostPolicy::AllowPrivate`].
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::{error, fmt};
 
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use tokio::net::lookup_host;
 use url::{Host, Url};
+
+use crate::config::HttpConfig;
 
 /// Policy controlling whether private or loopback targets are permitted.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -24,10 +26,10 @@ pub enum HostPolicy {
 }
 
 impl HostPolicy {
-    /// Converts `allow_private_hosts` configuration into a [`HostPolicy`].
+    /// Resolves the [`HostPolicy`] from [`HttpConfig::allow_private_hosts`].
     #[must_use]
-    pub const fn from_allow_private(allow: bool) -> Self {
-        if allow {
+    pub const fn from_http(http: &HttpConfig) -> Self {
+        if http.allow_private_hosts {
             Self::AllowPrivate
         } else {
             Self::PublicOnly
@@ -209,6 +211,14 @@ pub async fn check_public_url(url: &Url, policy: HostPolicy) -> Result<(), SsrfE
 #[derive(Clone, Copy, Debug, Default)]
 pub struct PublicOnlyDnsResolver;
 
+fn box_err(err: SsrfError) -> Box<dyn error::Error + Send + Sync> {
+    Box::new(err)
+}
+
+fn box_addrs(addrs: Vec<SocketAddr>) -> Addrs {
+    Box::new(addrs.into_iter())
+}
+
 impl Resolve for PublicOnlyDnsResolver {
     fn resolve(&self, name: Name) -> Resolving {
         let host = name.as_str().to_owned();
@@ -216,27 +226,26 @@ impl Resolve for PublicOnlyDnsResolver {
             let addrs: Vec<_> = lookup_host((host.as_str(), 0))
                 .await
                 .map_err(|err| {
-                    Box::new(SsrfError::DnsFailed {
+                    box_err(SsrfError::DnsFailed {
                         host: host.clone(),
                         reason: err.to_string(),
-                    }) as Box<dyn error::Error + Send + Sync>
+                    })
                 })?
                 .collect();
             let mut public = Vec::with_capacity(addrs.len());
             for addr in addrs {
                 if is_non_public_ip(addr.ip()) {
-                    return Err(Box::new(SsrfError::BlockedHost { host })
-                        as Box<dyn error::Error + Send + Sync>);
+                    return Err(box_err(SsrfError::BlockedHost { host }));
                 }
                 public.push(addr);
             }
             if public.is_empty() {
-                return Err(Box::new(SsrfError::DnsFailed {
+                return Err(box_err(SsrfError::DnsFailed {
                     host,
                     reason: "host resolved to no addresses".to_owned(),
-                }) as Box<dyn error::Error + Send + Sync>);
+                }));
             }
-            Ok(Box::new(public.into_iter()) as Addrs)
+            Ok(box_addrs(public))
         })
     }
 }

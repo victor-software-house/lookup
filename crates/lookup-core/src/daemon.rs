@@ -89,7 +89,7 @@ impl DaemonFetchError {
     /// Maps a [`FetchError`] and [`PaidMode`] into the canonical CLI/daemon
     /// error code, message, and retryability.
     #[must_use]
-    pub(crate) fn from_fetch(error: &FetchError, paid: PaidMode) -> Self {
+    pub fn from_fetch(error: &FetchError, paid: PaidMode) -> Self {
         match error {
             FetchError::InvalidUrl(url) => Self {
                 code: "invalid_url".to_owned(),
@@ -144,7 +144,9 @@ impl DaemonFetchError {
         }
     }
 
-    pub(crate) fn into_parts(self) -> (String, String) {
+    /// Consumes the error and returns `(code, message)`.
+    #[must_use]
+    pub fn into_parts(self) -> (String, String) {
         (self.code, self.message)
     }
 }
@@ -245,7 +247,7 @@ impl AsyncRpcHandler for LookupRpcHandler {
         };
         let normalized =
             normalize_url(&request.url).map_err(|err| DaemonFetchError::from_fetch(&err, paid))?;
-        let host_policy = HostPolicy::from_allow_private(self.http.allow_private_hosts);
+        let host_policy = HostPolicy::from_http(&self.http);
         check_public_url(&normalized, host_policy)
             .await
             .map_err(|err| DaemonFetchError {
