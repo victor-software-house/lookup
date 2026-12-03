@@ -4,4 +4,3 @@
 # `mise run check:structure -- --write-baseline`.
 
 [files]
-"crates/exa-api/src/generated.rs" = 13286

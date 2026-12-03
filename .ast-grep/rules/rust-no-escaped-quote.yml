@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: no-escaped-quote
+language: rust
+severity: error
+message: Double-quoted string literal escapes quotes instead of using a raw string
+note: >-
+  Write strings that contain double quotes as raw string literals such as
+  r#"{"key": "value"}"#. Strings that also need backslash escapes such as \n,
+  \t, or \u{...} stay double-quoted.
+ignores:
+  - "crates/exa-api/src/generated.rs"
+rule:
+  all:
+    - kind: string_literal
+    - regex: '(?s)(?:^|[^\\])(?:\\\\)*\\"'
+    - not:
+        regex: '(?s)\\[^"]'
