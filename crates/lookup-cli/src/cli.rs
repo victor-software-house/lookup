@@ -3,7 +3,6 @@
 pub mod output;
 
 use std::ffi::OsString;
-use std::future::Future;
 use std::path::PathBuf;
 use std::time::Duration;
 

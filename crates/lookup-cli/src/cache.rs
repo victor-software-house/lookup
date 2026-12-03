@@ -1,7 +1,6 @@
 //! Bounded on-disk response cache built on `unixd-cache`.
 
 use std::env;
-use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -177,11 +176,25 @@ pub async fn fetch_cached(
     fetch_cached_with_client(&client, cache, raw_url, options, policy, paid).await
 }
 
-/// Cache store, policy, and TTL for one cached command call.
+/// Cached command output that can record a stale-fallback diagnostic note.
+pub(crate) trait CacheableResult:
+    Clone + Serialize + DeserializeOwned + Send + 'static
+{
+    fn push_note(&mut self, note: String);
+}
+
+impl CacheableResult for FetchResult {
+    fn push_note(&mut self, note: String) {
+        self.notes.push(note);
+    }
+}
+
+/// Cache store, policy, TTL, and stale-fallback note for one cached call.
 pub(crate) struct CacheSpec<'a> {
     pub cache: &'a Cache,
     pub policy: CachePolicy,
     pub ttl: Policy,
+    pub stale_note: &'static str,
 }
 
 /// Executes `produce` behind `spec.cache` with cross-process per-key locking,
@@ -190,11 +203,10 @@ pub(crate) async fn cached_request<T, E, F, Fut>(
     spec: CacheSpec<'_>,
     key: Result<Key, CacheError>,
     serves_stale: impl Fn(&E) -> bool,
-    on_stale: impl FnOnce(&mut T),
     produce: F,
 ) -> Result<T, E>
 where
-    T: Clone + Serialize + DeserializeOwned + Send + 'static,
+    T: CacheableResult,
     F: FnOnce() -> Fut,
     Fut: Future<Output = Result<T, E>>,
 {
@@ -250,7 +262,7 @@ where
             if serves_stale(&error)
                 && let Some(mut stale) = stale_candidate
             {
-                on_stale(&mut stale);
+                stale.push_note(spec.stale_note.to_owned());
                 return Ok(stale);
             }
             Err(error)
@@ -278,14 +290,10 @@ pub async fn fetch_cached_with_client(
             cache,
             policy,
             ttl: Policy::new(FETCH_FRESH, FETCH_STALE),
+            stale_note: "served stale cache entry after transient upstream failure",
         },
         fetch_cache_key(&url, paid),
         |error| classify_failure(error).is_some_and(CacheFailure::serves_stale),
-        |stale| {
-            stale
-                .notes
-                .push("served stale cache entry after transient upstream failure".to_owned());
-        },
         || fetch_free_with_client(client, url.as_str(), options),
     )
     .await
@@ -311,14 +319,10 @@ pub async fn fetch_cached_with_paid(
             cache,
             policy,
             ttl: Policy::new(FETCH_FRESH, FETCH_STALE),
+            stale_note: "served stale cache entry after transient upstream failure",
         },
         fetch_cache_key_for_order(&url, paid_opts.paid, paid_opts.only, paid_opts.order),
         |error| classify_failure(error).is_some_and(CacheFailure::serves_stale),
-        |stale| {
-            stale
-                .notes
-                .push("served stale cache entry after transient upstream failure".to_owned());
-        },
         || fetch_with_paid(client, url.as_str(), options, paid_opts),
     )
     .await

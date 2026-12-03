@@ -15,7 +15,9 @@ use serde::{Deserialize, Serialize};
 use unixd::cache::{Cache, Error as CacheError, Key, Policy};
 
 use super::provider_cache_part;
-use crate::cache::{CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, PaidMode, cached_request};
+use crate::cache::{
+    CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheableResult, PaidMode, cached_request,
+};
 use crate::config::{AnswerProvider, PerplexityTarget, walk_providers};
 use crate::paid_fetch::{PaidKeys, build_paid_client, redact_secret};
 
@@ -76,6 +78,12 @@ pub struct AnswerResult {
     pub sources: Vec<AnswerSource>,
     /// Diagnostic notes (skipped providers).
     pub notes: Vec<String>,
+}
+
+impl CacheableResult for AnswerResult {
+    fn push_note(&mut self, note: String) {
+        self.notes.push(note);
+    }
 }
 
 /// Why `lookup answer` failed.
@@ -146,14 +154,10 @@ pub async fn answer_cached(
             cache,
             policy,
             ttl: Policy::new(ANSWER_FRESH, ANSWER_STALE),
+            stale_note: "served stale cache entry after answer failure",
         },
         answer_cache_key(request, order, paid, only),
         |_| true,
-        |stale| {
-            stale
-                .notes
-                .push("served stale cache entry after answer failure".to_owned());
-        },
         || run_answer(request, order, only, paid, keys, endpoints),
     )
     .await
