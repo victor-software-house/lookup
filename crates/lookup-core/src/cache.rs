@@ -29,9 +29,8 @@ use crate::paid_fetch::{
 };
 use crate::ssrf::{HostPolicy, check_url_syntax};
 
-/// Schema version for serialized [`FetchResult`] cache entries (v2 includes
-/// optional `ETag` and `Last-Modified` validators for 304 revalidation).
-pub const CACHE_SCHEMA_VERSION: u32 = 2;
+/// Schema version for serialized [`FetchResult`] cache entries.
+pub const CACHE_SCHEMA_VERSION: u32 = 1;
 
 /// Freshness horizon for `lookup fetch` responses (1 day).
 pub const FETCH_FRESH: Duration = Duration::from_hours(24);

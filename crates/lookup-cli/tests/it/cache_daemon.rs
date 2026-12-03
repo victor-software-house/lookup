@@ -215,7 +215,7 @@ async fn daemon_coalesces_eight_concurrent_fetches_into_one_upstream_request() {
 
     let tmp = short_tempdir();
     let cache_dir = tmp.path().join("cache");
-    let socket_path = tmp.path().join("lookup-v1.sock");
+    let socket_path = tmp.path().join("lookup.sock");
 
     let cache = Cache::open(&cache_dir, CACHE_SCHEMA_VERSION, CacheLimits::default()).unwrap();
     let handler = local_daemon_handler(cache);
@@ -298,7 +298,7 @@ async fn daemon_does_not_coalesce_refresh_into_in_flight_normal_fetch() {
 
     let tmp = short_tempdir();
     let cache_dir = tmp.path().join("cache");
-    let socket_path = tmp.path().join("lookup-v1.sock");
+    let socket_path = tmp.path().join("lookup.sock");
 
     let cache = Cache::open(&cache_dir, CACHE_SCHEMA_VERSION, CacheLimits::default()).unwrap();
     let handler = local_daemon_handler(cache);

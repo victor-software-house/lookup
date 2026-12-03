@@ -167,7 +167,7 @@ async fn github_handler_covers_blob_repo_tree_and_issue_fixtures() {
         .and(path("/repos/acme/widget/issues/77/comments"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!([{
             "user": { "login": "bob" },
-            "body": "Implemented cleanly with schema v2 cache entries."
+            "body": "Implemented conditional cache revalidation."
         }])))
         .mount(&server)
         .await;

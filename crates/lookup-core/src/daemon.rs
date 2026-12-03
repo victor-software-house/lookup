@@ -38,7 +38,7 @@ use crate::paid_fetch::{LazyPaidFetchOptions, LazyPaidKeys, PaidEndpoints};
 use crate::ssrf::{HostPolicy, check_url_syntax};
 
 /// Wire protocol version spoken between `lookup` CLI and `lookup daemon`.
-pub const LOOKUP_PROTOCOL: Protocol = Protocol::new(2);
+pub const LOOKUP_PROTOCOL: Protocol = Protocol::new(1);
 
 /// Resolves the default Unix socket path for `lookup daemon`.
 ///
