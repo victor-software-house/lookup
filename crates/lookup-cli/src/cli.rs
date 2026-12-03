@@ -93,13 +93,11 @@ impl Present for FetchOutput {
 }
 
 /// Runs `lookup` against process arguments.
-#[must_use]
 pub fn run() -> ExitCode {
     build_app().run(dispatch)
 }
 
 /// Runs `lookup` against explicit arguments (for integration tests).
-#[must_use]
 pub fn run_from<I, T>(args: I) -> ExitCode
 where
     I: IntoIterator<Item = T>,

@@ -82,10 +82,8 @@ fn md_and_llms_probe_urls_follow_design_contract() {
     );
 
     let root = Url::parse("https://example.com/").unwrap();
-    let root_paths: Vec<&str> = derive_llms_probe_urls(&root)
-        .iter()
-        .map(Url::path)
-        .collect();
+    let root_probes = derive_llms_probe_urls(&root);
+    let root_paths: Vec<&str> = root_probes.iter().map(Url::path).collect();
     assert_eq!(
         root_paths,
         vec!["/.well-known/llms.txt", "/llms.txt", "/llms.md"]
