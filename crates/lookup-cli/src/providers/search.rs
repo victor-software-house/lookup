@@ -20,7 +20,9 @@ pub use super::duckduckgo::{DUCKDUCKGO_URL, parse_duckduckgo_html};
 use super::exa_search::{search_exa, validate_decisions};
 use super::perplexity_search::search_perplexity;
 use super::provider_cache_part;
-use crate::cache::{CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, PaidMode, cached_request};
+use crate::cache::{
+    CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheableResult, PaidMode, cached_request,
+};
 use crate::config::{ExaSearchMode, PerplexitySearchType, SearchProvider, walk_providers};
 use crate::http::build_fetch_client;
 use crate::paid_fetch::{PaidKeys, build_paid_client};
@@ -108,6 +110,12 @@ pub struct SearchResult {
     pub notes: Vec<String>,
 }
 
+impl CacheableResult for SearchResult {
+    fn push_note(&mut self, note: String) {
+        self.notes.push(note);
+    }
+}
+
 /// Why `lookup search` failed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SearchError {
@@ -186,14 +194,10 @@ pub async fn search_cached(
             cache,
             policy,
             ttl: Policy::new(SEARCH_FRESH, SEARCH_STALE),
+            stale_note: "served stale cache entry after search failure",
         },
         search_cache_key(request, order, paid, only),
         |error| matches!(error, SearchError::Failed(_)),
-        |stale| {
-            stale
-                .notes
-                .push("served stale cache entry after search failure".to_owned());
-        },
         || run_search(request, order, only, paid, keys, endpoints),
     )
     .await
