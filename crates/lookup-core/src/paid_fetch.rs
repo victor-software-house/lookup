@@ -20,6 +20,7 @@ use url::Url;
 
 use crate::cache::{PaidMode, classify_failure};
 use crate::config::{PaidFetchProvider, walk_providers};
+use crate::credentials::SecretBroker;
 use crate::fetch::{
     FetchError, FetchOptions, FetchResult, FreeFetchOutcome, fetch_free_conditional, normalize_url,
 };
@@ -175,11 +176,44 @@ pub async fn fetch_with_paid(
     }
 }
 
+/// Key material resolved eagerly (caller-supplied) or lazily (via
+/// [`SecretBroker`] only if a paid provider step actually executes).
+#[derive(Clone, Copy)]
+pub(crate) enum LazyPaidKeys<'a> {
+    Explicit(&'a PaidKeys),
+    Broker(&'a SecretBroker),
+}
+
+pub(crate) struct LazyPaidFetchOptions<'a> {
+    pub order: &'a [PaidFetchProvider],
+    pub only: Option<PaidFetchProvider>,
+    pub paid: PaidMode,
+    pub keys: LazyPaidKeys<'a>,
+    pub endpoints: &'a PaidEndpoints,
+}
+
 pub(crate) async fn fetch_with_paid_conditional(
     free_client: &Client,
     raw_url: &str,
     options: &FetchOptions,
     paid_opts: &PaidFetchOptions<'_>,
+    conditional: Option<&ConditionalHeaders>,
+) -> Result<FreeFetchOutcome, FetchError> {
+    let lazy = LazyPaidFetchOptions {
+        order: paid_opts.order,
+        only: paid_opts.only,
+        paid: paid_opts.paid,
+        keys: LazyPaidKeys::Explicit(paid_opts.keys),
+        endpoints: paid_opts.endpoints,
+    };
+    fetch_with_paid_lazy(free_client, raw_url, options, &lazy, conditional).await
+}
+
+pub(crate) async fn fetch_with_paid_lazy(
+    free_client: &Client,
+    raw_url: &str,
+    options: &FetchOptions,
+    paid_opts: &LazyPaidFetchOptions<'_>,
     conditional: Option<&ConditionalHeaders>,
 ) -> Result<FreeFetchOutcome, FetchError> {
     let url = normalize_url(raw_url)?;
@@ -241,25 +275,25 @@ fn is_quality_fallback(result: &FetchResult) -> bool {
 async fn run_paid_walk(
     url: &Url,
     timeout: Duration,
-    paid_opts: &PaidFetchOptions<'_>,
+    paid_opts: &LazyPaidFetchOptions<'_>,
     only: Option<PaidFetchProvider>,
     free_fallback: Option<FetchResult>,
 ) -> Result<FetchResult, FetchError> {
+    let resolved_storage;
+    let keys = match paid_opts.keys {
+        LazyPaidKeys::Explicit(explicit) => explicit,
+        LazyPaidKeys::Broker(broker) => {
+            resolved_storage = broker.resolve_paid_keys().await;
+            &resolved_storage
+        }
+    };
     let paid_client = build_paid_client(timeout).map_err(FetchError::ClientInit)?;
     let walk = walk_providers(
         paid_opts.order,
         only,
         paid_opts.paid,
-        |var| paid_opts.keys.has_env_var(var),
-        |provider| {
-            call_paid_provider(
-                &paid_client,
-                provider,
-                url,
-                paid_opts.keys,
-                paid_opts.endpoints,
-            )
-        },
+        |var| keys.has_env_var(var),
+        |provider| call_paid_provider(&paid_client, provider, url, keys, paid_opts.endpoints),
     )
     .await;
 

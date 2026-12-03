@@ -6,9 +6,10 @@
 //! 1. Process environment variable (`EXA_API_KEY`, `PERPLEXITY_API_KEY`,
 //!    `FIRECRAWL_API_KEY`).
 //! 2. In-memory zeroized [`SecretStore`] (`unixd-secrets`, bounded by
-//!    `[secrets].idle`, `max_age`, and `sweep_every`).
+//!    `[secrets].idle`, `max_age`, and `sweep_every`) and short-TTL negative
+//!    cache for unconfigured providers.
 //! 3. Single-flighted `[secrets].command` invocation (bounded by
-//!    `command_timeout`).
+//!    `command_timeout` and 8 KiB streaming stdout cap).
 //! 4. `$CREDENTIALS_DIRECTORY/<ENV_VAR>` regular file (for `systemd`
 //!    `LoadCredential`).
 //! 5. Native OS keystore via [`KeystoreBackend`] (macOS Data Protection / Login
@@ -16,17 +17,18 @@
 
 pub mod native;
 
-use std::future::Future;
+use std::collections::HashMap;
 use std::io::BufRead;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::process::Stdio;
 use std::str::FromStr;
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use std::{env, error, fmt, fs, io};
 
 use serde::{Deserialize, Serialize};
+use tokio::io::AsyncReadExt as _;
 use tokio::process::Command;
 use tokio::time;
 use unixd::secrets::{Epoch, SecretBox, SecretLimits, SecretStore, Zeroize as _};
@@ -43,6 +45,11 @@ pub const SERVICE_NAME: &str = "lookup";
 /// Maximum secret byte length accepted from `secrets.command` or
 /// `$CREDENTIALS_DIRECTORY` files (8 KiB).
 const MAX_SECRET_BYTES: usize = 8 * 1024;
+const MAX_SECRET_BYTES_U64: u64 = 8 * 1024;
+
+/// Default short negative-cache TTL so unconfigured providers do not re-spawn
+/// `secrets.command` or re-query D-Bus/Keychain on every request.
+const DEFAULT_NEGATIVE_TTL: Duration = Duration::from_mins(1);
 
 /// Paid provider whose API key is managed by `lookup auth` and resolved by
 /// [`SecretBroker`].
@@ -205,11 +212,14 @@ pub trait KeystoreBackend: fmt::Debug + Send + Sync {
 }
 
 /// Layered secret resolver combining process env, zeroized `unixd-secrets`
-/// memory caching, single-flighted `secrets.command`, `$CREDENTIALS_DIRECTORY`,
-/// and a pluggable [`KeystoreBackend`].
+/// memory caching, short-TTL negative caching, single-flighted
+/// `secrets.command`, `$CREDENTIALS_DIRECTORY`, and a pluggable
+/// [`KeystoreBackend`].
 pub struct SecretBroker {
     config: SecretsConfig,
     store: Option<Arc<SecretStore<String>>>,
+    negative_cache: Mutex<HashMap<String, Instant>>,
+    negative_ttl: Duration,
     command_flights: Arc<AsyncSingleFlight<String, Option<String>, String>>,
     backend: Arc<dyn KeystoreBackend>,
     credentials_dir_override: Option<PathBuf>,
@@ -239,9 +249,16 @@ impl SecretBroker {
     #[must_use]
     pub fn with_backend(config: &SecretsConfig, backend: Arc<dyn KeystoreBackend>) -> Self {
         let store = open_secret_store(config.limits()).map(Arc::new);
+        let negative_ttl = if config.idle.is_zero() {
+            DEFAULT_NEGATIVE_TTL
+        } else {
+            config.idle.min(DEFAULT_NEGATIVE_TTL)
+        };
         Self {
             config: config.clone(),
             store,
+            negative_cache: Mutex::new(HashMap::new()),
+            negative_ttl,
             command_flights: Arc::new(AsyncSingleFlight::new()),
             backend,
             credentials_dir_override: None,
@@ -284,6 +301,11 @@ impl SecretBroker {
             return Some(cached);
         }
 
+        // 2b. Short-TTL negative cache skips repeated command/keystore misses.
+        if self.is_negatively_cached(account) {
+            return None;
+        }
+
         let epoch = self.store.as_ref().map(|store| store.epoch());
 
         // 3. Single-flighted `[secrets].command`.
@@ -299,14 +321,16 @@ impl SecretBroker {
         }
 
         // 5. Native OS keystore.
-        if let Ok(Some(read)) = self.backend.get(SERVICE_NAME, account).await {
+        if let Ok(Some(mut read)) = self.backend.get(SERVICE_NAME, account).await {
             let trimmed = read.secret.trim().to_owned();
+            read.secret.zeroize();
             if !trimmed.is_empty() {
                 self.cache_secret(account, &trimmed, epoch);
                 return Some(trimmed);
             }
         }
 
+        self.record_negative(account);
         None
     }
 
@@ -342,6 +366,7 @@ impl SecretBroker {
         }
         let account = provider.env_var();
         let backend_label = self.backend.set(SERVICE_NAME, account, trimmed).await?;
+        self.clear_negative(account);
         let epoch = self.store.as_ref().map(|store| store.epoch());
         self.cache_secret(account, trimmed, epoch);
         Ok(backend_label)
@@ -374,6 +399,7 @@ impl SecretBroker {
     /// Returns [`CredentialError`] if the OS keystore delete operation fails.
     pub async fn delete_secret(&self, provider: ProviderKey) -> Result<bool, CredentialError> {
         let account = provider.env_var();
+        self.clear_negative(account);
         if let Some(store) = &self.store {
             let _ = store.remove(account);
         }
@@ -381,7 +407,8 @@ impl SecretBroker {
     }
 
     /// Reports non-sensitive credential availability and active source for
-    /// every paid provider without exposing any secret bytes or invoking
+    /// every paid provider in the same precedence order used by
+    /// [`Self::resolve_key`], without exposing secret bytes or invoking
     /// interactive `secrets.command` prompts.
     pub async fn status(&self) -> Vec<ProviderStatus> {
         let mut rows = Vec::with_capacity(ProviderKey::ALL.len());
@@ -399,6 +426,7 @@ impl SecretBroker {
     }
 
     fn cache_secret(&self, account: &str, value: &str, epoch: Option<Epoch>) {
+        self.clear_negative(account);
         if let Some(store) = &self.store
             && let Some(epoch) = epoch
         {
@@ -407,17 +435,35 @@ impl SecretBroker {
         }
     }
 
+    fn is_negatively_cached(&self, account: &str) -> bool {
+        let Ok(mut guard) = self.negative_cache.lock() else {
+            return false;
+        };
+        match guard.get(account).copied() {
+            Some(until) if Instant::now() < until => true,
+            Some(_) => {
+                guard.remove(account);
+                false
+            }
+            None => false,
+        }
+    }
+
+    fn record_negative(&self, account: &str) {
+        if let Ok(mut guard) = self.negative_cache.lock() {
+            guard.insert(account.to_owned(), Instant::now() + self.negative_ttl);
+        }
+    }
+
+    fn clear_negative(&self, account: &str) {
+        if let Ok(mut guard) = self.negative_cache.lock() {
+            guard.remove(account);
+        }
+    }
+
     async fn inspect_source(&self, account: &str) -> (bool, String) {
         if self.read_process_env && non_empty_env(account).is_some() {
             return (true, "env".to_owned());
-        }
-        if self.read_credentials_dir(account).is_some() {
-            return (true, "credentials-dir".to_owned());
-        }
-        if let Ok(Some(read)) = self.backend.get(SERVICE_NAME, account).await
-            && !read.secret.trim().is_empty()
-        {
-            return (true, read.backend.to_owned());
         }
         if self
             .config
@@ -426,6 +472,16 @@ impl SecretBroker {
             .is_some_and(|argv| !argv.is_empty())
         {
             return (true, "command".to_owned());
+        }
+        if self.read_credentials_dir(account).is_some() {
+            return (true, "credentials-dir".to_owned());
+        }
+        if let Ok(Some(mut read)) = self.backend.get(SERVICE_NAME, account).await {
+            let non_empty = !read.secret.trim().is_empty();
+            read.secret.zeroize();
+            if non_empty {
+                return (true, read.backend.to_owned());
+            }
         }
         (false, "missing".to_owned())
     }
@@ -472,43 +528,66 @@ async fn run_secret_command(
     account: &str,
     timeout: Duration,
 ) -> Result<Option<String>, String> {
-    let Some((program, args)) = argv.split_first() else {
+    let Some((program, rest)) = argv.split_first() else {
         return Ok(None);
     };
     let mut cmd = Command::new(program);
-    cmd.args(args)
+    cmd.args(rest)
         .arg(account)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
+        .stderr(Stdio::null())
         .kill_on_drop(true);
-    let child = cmd
+    let mut child = cmd
         .spawn()
         .map_err(|err| format!("failed to spawn secrets.command: {err}"))?;
-    let output = if timeout.is_zero() {
-        child
-            .wait_with_output()
-            .await
-            .map_err(|err| format!("secrets.command I/O error: {err}"))?
+    let Some(stdout) = child.stdout.take() else {
+        return Err("secrets.command stdout pipe unavailable".to_owned());
+    };
+
+    let read_and_wait = async move {
+        let mut buf = Vec::new();
+        let mut limited = stdout.take(MAX_SECRET_BYTES_U64 + 1);
+        if let Err(err) = limited.read_to_end(&mut buf).await {
+            buf.zeroize();
+            return Err(format!("secrets.command I/O error: {err}"));
+        }
+        if buf.len() > MAX_SECRET_BYTES {
+            buf.zeroize();
+            let _ = child.kill().await;
+            return Err("secrets.command output exceeded 8 KiB limit".to_owned());
+        }
+        let status = match child.wait().await {
+            Ok(status) => status,
+            Err(err) => {
+                buf.zeroize();
+                return Err(format!("secrets.command wait error: {err}"));
+            }
+        };
+        if !status.success() {
+            buf.zeroize();
+            return Err(format!("secrets.command exited with status {status}"));
+        }
+        let mut text = match String::from_utf8(buf) {
+            Ok(text) => text,
+            Err(err) => {
+                let mut bytes = err.into_bytes();
+                bytes.zeroize();
+                return Err("secrets.command produced non-UTF-8 output".to_owned());
+            }
+        };
+        let trimmed = text.trim().to_owned();
+        text.zeroize();
+        Ok((!trimmed.is_empty()).then_some(trimmed))
+    };
+
+    if timeout.is_zero() {
+        read_and_wait.await
     } else {
-        time::timeout(timeout, child.wait_with_output())
+        time::timeout(timeout, read_and_wait)
             .await
             .map_err(|_elapsed| "secrets.command timed out".to_owned())?
-            .map_err(|err| format!("secrets.command I/O error: {err}"))?
-    };
-    if !output.status.success() {
-        return Err(format!(
-            "secrets.command exited with status {}",
-            output.status
-        ));
     }
-    if output.stdout.len() > MAX_SECRET_BYTES {
-        return Err("secrets.command output exceeded 8 KiB limit".to_owned());
-    }
-    let text = String::from_utf8(output.stdout)
-        .map_err(|err| format!("secrets.command produced non-UTF-8 output: {err}"))?;
-    let trimmed = text.trim();
-    Ok((!trimmed.is_empty()).then(|| trimmed.to_owned()))
 }
 
 /// Reads a single trimmed, non-empty secret line from `reader` (for example
@@ -543,12 +622,13 @@ pub fn read_secret_line(mut reader: impl BufRead) -> Result<String, CredentialEr
 
 fn read_secret_file(path: &Path) -> Option<String> {
     let meta = fs::metadata(path).ok()?;
-    if !meta.is_file() || meta.len() > u64::try_from(MAX_SECRET_BYTES).unwrap_or(8 * 1024) {
+    if !meta.is_file() || meta.len() > MAX_SECRET_BYTES_U64 {
         return None;
     }
-    let raw = fs::read_to_string(path).ok()?;
-    let trimmed = raw.trim();
-    (!trimmed.is_empty()).then(|| trimmed.to_owned())
+    let mut raw = fs::read_to_string(path).ok()?;
+    let trimmed = raw.trim().to_owned();
+    raw.zeroize();
+    (!trimmed.is_empty()).then_some(trimmed)
 }
 
 fn non_empty_env(name: &str) -> Option<String> {

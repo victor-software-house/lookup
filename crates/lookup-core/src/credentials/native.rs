@@ -11,7 +11,6 @@
 //!   (`linux-keyutils-keyring-store`) on headless hosts.
 //! - **Other platforms**: clean unavailable fallback.
 
-use std::future::Future;
 use std::pin::Pin;
 
 use super::{CredentialError, KeystoreBackend, KeystoreRead};
@@ -105,7 +104,7 @@ async fn platform_delete(service: &str, account: &str) -> Result<bool, Credentia
 #[cfg(target_os = "macos")]
 fn macos_get(service: &str, account: &str) -> Result<Option<KeystoreRead>, CredentialError> {
     use apple_native_keyring_store::{keychain, protected};
-    use keyring_core::CredentialStoreApi as _;
+    use keyring_core::api::CredentialStoreApi as _;
 
     if let Ok(store) = protected::Store::new()
         && let Ok(entry) = store.build(service, account, None)
@@ -142,13 +141,17 @@ fn macos_get(service: &str, account: &str) -> Result<Option<KeystoreRead>, Crede
 #[cfg(target_os = "macos")]
 fn macos_set(service: &str, account: &str, secret: &str) -> Result<&'static str, CredentialError> {
     use apple_native_keyring_store::{keychain, protected};
-    use keyring_core::CredentialStoreApi as _;
+    use keyring_core::api::CredentialStoreApi as _;
 
     if let Ok(store) = protected::Store::new()
         && let Ok(entry) = store.build(service, account, None)
-        && entry.set_password(secret).is_ok()
     {
-        return Ok("macos-data-protection");
+        if entry.set_password(secret).is_ok() {
+            return Ok("macos-data-protection");
+        }
+        // Clear any stale Data Protection item so it cannot shadow the Login
+        // Keychain fallback write.
+        let _ = entry.delete_credential();
     }
 
     let store = keychain::Store::new().map_err(|err| {
@@ -166,7 +169,7 @@ fn macos_set(service: &str, account: &str, secret: &str) -> Result<&'static str,
 #[cfg(target_os = "macos")]
 fn macos_delete(service: &str, account: &str) -> Result<bool, CredentialError> {
     use apple_native_keyring_store::{keychain, protected};
-    use keyring_core::CredentialStoreApi as _;
+    use keyring_core::api::CredentialStoreApi as _;
 
     let mut deleted = false;
     if let Ok(store) = protected::Store::new()
@@ -176,15 +179,28 @@ fn macos_delete(service: &str, account: &str) -> Result<bool, CredentialError> {
         deleted = true;
     }
 
-    let store = keychain::Store::new().map_err(|err| {
-        CredentialError::Unavailable(format!("macOS Keychain unavailable: {err}"))
-    })?;
-    let entry = store
-        .build(service, account, None)
-        .map_err(|err| CredentialError::Backend(format!("macOS Keychain entry error: {err}")))?;
+    let store = match keychain::Store::new() {
+        Ok(store) => store,
+        Err(_) if deleted => return Ok(true),
+        Err(err) => {
+            return Err(CredentialError::Unavailable(format!(
+                "macOS Keychain unavailable: {err}"
+            )));
+        }
+    };
+    let entry = match store.build(service, account, None) {
+        Ok(entry) => entry,
+        Err(_) if deleted => return Ok(true),
+        Err(err) => {
+            return Err(CredentialError::Backend(format!(
+                "macOS Keychain entry error: {err}"
+            )));
+        }
+    };
     match entry.delete_credential() {
         Ok(()) => Ok(true),
         Err(keyring_core::Error::NoEntry) => Ok(deleted),
+        Err(_) if deleted => Ok(true),
         Err(err) => Err(CredentialError::Backend(format!(
             "macOS Keychain delete error: {err}"
         ))),
@@ -215,6 +231,9 @@ async fn platform_set(
     if linux_oo7_set(service, account, secret).await.is_ok() {
         return Ok("linux-secret-service");
     }
+    // Clear any stale Secret Service item so it cannot shadow the keyutils
+    // fallback write.
+    let _ = linux_oo7_delete(service, account).await;
     let service = service.to_owned();
     let account = account.to_owned();
     let secret = secret.to_owned();
@@ -302,7 +321,7 @@ fn linux_keyutils_get(
     service: &str,
     account: &str,
 ) -> Result<Option<KeystoreRead>, CredentialError> {
-    use keyring_core::CredentialStoreApi as _;
+    use keyring_core::api::CredentialStoreApi as _;
     use linux_keyutils_keyring_store::Store;
 
     let store = Store::new()
@@ -328,7 +347,7 @@ fn linux_keyutils_set(
     account: &str,
     secret: &str,
 ) -> Result<&'static str, CredentialError> {
-    use keyring_core::CredentialStoreApi as _;
+    use keyring_core::api::CredentialStoreApi as _;
     use linux_keyutils_keyring_store::Store;
 
     let store = Store::new()
@@ -344,7 +363,7 @@ fn linux_keyutils_set(
 
 #[cfg(target_os = "linux")]
 fn linux_keyutils_delete(service: &str, account: &str) -> Result<bool, CredentialError> {
-    use keyring_core::CredentialStoreApi as _;
+    use keyring_core::api::CredentialStoreApi as _;
     use linux_keyutils_keyring_store::Store;
 
     let store = Store::new()

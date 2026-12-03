@@ -27,14 +27,14 @@ use unixd::tokio::{
 };
 
 use crate::cache::{
-    CachePolicy, MemoryHotCache, PaidMode, fetch_cache_key_for_order, fetch_cached_with_ttl_meta,
+    CachePolicy, MemoryHotCache, PaidMode, fetch_cache_key_for_order, fetch_cached_with_ttl_lazy,
     open_cache, open_cache_with_limits,
 };
 use crate::config::{Config, HttpConfig, PaidFetchProvider, TtlWindow};
 use crate::credentials::SecretBroker;
 use crate::fetch::{FetchError, FetchOptions, FetchResult, HostCapabilityCache, normalize_url};
 use crate::http::{HttpError, build_fetch_client, build_fetch_client_with};
-use crate::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys};
+use crate::paid_fetch::{LazyPaidFetchOptions, LazyPaidKeys, PaidEndpoints};
 use crate::ssrf::{HostPolicy, check_url_syntax};
 
 /// Wire protocol version spoken between `lookup` CLI and `lookup daemon`.
@@ -362,19 +362,14 @@ impl AsyncRpcHandler for LookupRpcHandler {
         let Ok(outcome) = time::timeout(
             caller_timeout,
             self.flights.run(flight_key, move || async move {
-                let keys = if paid == PaidMode::Disabled {
-                    PaidKeys::default()
-                } else {
-                    secrets.resolve_paid_keys().await
-                };
-                let paid_opts = PaidFetchOptions {
+                let paid_opts = LazyPaidFetchOptions {
                     order: &order,
                     only,
                     paid,
-                    keys: &keys,
+                    keys: LazyPaidKeys::Broker(&secrets),
                     endpoints: &endpoints,
                 };
-                let cached = fetch_cached_with_ttl_meta(
+                let cached = fetch_cached_with_ttl_lazy(
                     &client, &cache, &url, &options, policy, ttl, &paid_opts,
                 )
                 .await

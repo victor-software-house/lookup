@@ -6,7 +6,6 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::future::Future;
 use std::os::unix::fs::PermissionsExt as _;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -224,6 +223,27 @@ async fn secrets_command_single_flights_concurrent_calls_and_precedes_credential
         broker.resolve_key(ProviderKey::Perplexity).await.as_deref(),
         Some("file-pplx-secret")
     );
+
+    // Negative caching skips re-invoking secrets.command for unconfigured
+    // Firecrawl on repeated lookups.
+    let runs_before = fs::read_to_string(&count_file).unwrap().lines().count();
+    assert_eq!(broker.resolve_key(ProviderKey::Firecrawl).await, None);
+    let runs_after_first = fs::read_to_string(&count_file).unwrap().lines().count();
+    assert_eq!(runs_after_first, runs_before + 1);
+    assert_eq!(broker.resolve_key(ProviderKey::Firecrawl).await, None);
+    let runs_after_second = fs::read_to_string(&count_file).unwrap().lines().count();
+    assert_eq!(
+        runs_after_second, runs_after_first,
+        "negative cache must skip repeated command invocations for missing providers"
+    );
+
+    // Status matches resolve_key precedence (command precedes credentials-dir).
+    let status = broker.status().await;
+    let exa_status = status
+        .iter()
+        .find(|row| row.provider == ProviderKey::Exa)
+        .unwrap();
+    assert_eq!(exa_status.source, "command");
 }
 
 #[tokio::test]
