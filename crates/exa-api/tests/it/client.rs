@@ -4,7 +4,7 @@
 //! The server answers only requests that carry the key in `x-api-key`, so
 //! every passing test also proves the hook sends it.
 
-use exa_api::{ApiKey, Client, Error, InvalidApiKey, types};
+use lookup_exa_api::{ApiKey, Client, Error, InvalidApiKey, types};
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 

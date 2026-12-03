@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 use std::num::NonZeroU64;
 
 use jiff::civil::Date as CivilDate;
-use perplexity_api::{ApiKey as PerplexityKey, Client as PerplexityClient, types as pplx_types};
+use lookup_perplexity_api::{
+    ApiKey as PerplexityKey, Client as PerplexityClient, types as pplx_types,
+};
 use reqwest::Client;
 
 use super::search::{SearchHit, SearchQuery, SearchResult};

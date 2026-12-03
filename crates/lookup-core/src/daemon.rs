@@ -270,11 +270,7 @@ impl LookupRpcHandler {
         &self,
         request: DaemonRequest,
     ) -> Result<ResolvedDaemonRequest, DaemonFetchError> {
-        let paid = if request.no_paid {
-            PaidMode::Disabled
-        } else {
-            PaidMode::Allowed
-        };
+        let paid = if request.no_paid { PaidMode::Disabled } else { PaidMode::Allowed };
         let only = match request.provider.as_deref() {
             Some(raw) => {
                 Some(
@@ -336,11 +332,7 @@ impl AsyncRpcHandler for LookupRpcHandler {
             return Ok(hot_hit);
         }
         let flight_key = format!("{}:refresh={}", resolved.digest, resolved.refresh);
-        let policy = if resolved.refresh {
-            CachePolicy::Refresh
-        } else {
-            CachePolicy::Normal
-        };
+        let policy = if resolved.refresh { CachePolicy::Refresh } else { CachePolicy::Normal };
         let ttl = Policy::new(self.fetch_ttl.fresh, self.fetch_ttl.stale);
         let client = self.client.clone();
         let cache = self.cache.clone();

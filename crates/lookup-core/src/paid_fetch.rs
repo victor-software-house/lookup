@@ -11,9 +11,11 @@
 use std::time::Duration;
 use std::{env, fmt};
 
-use exa_api::{ApiKey as ExaKey, Client as ExaClient, types as exa_types};
-use firecrawl_api::{ApiKey as FirecrawlKey, Client as FirecrawlClient, types as fc_types};
-use perplexity_api::{ApiKey as PerplexityKey, Client as PerplexityClient, types as pplx_types};
+use lookup_exa_api::{ApiKey as ExaKey, Client as ExaClient, types as exa_types};
+use lookup_firecrawl_api::{ApiKey as FirecrawlKey, Client as FirecrawlClient, types as fc_types};
+use lookup_perplexity_api::{
+    ApiKey as PerplexityKey, Client as PerplexityClient, types as pplx_types,
+};
 use reqwest::redirect::Policy as RedirectPolicy;
 use reqwest::{Client, StatusCode};
 use url::Url;
@@ -41,9 +43,9 @@ pub struct PaidEndpoints {
 impl Default for PaidEndpoints {
     fn default() -> Self {
         Self {
-            exa: exa_api::BASE_URL.to_owned(),
-            perplexity: perplexity_api::BASE_URL.to_owned(),
-            firecrawl: firecrawl_api::BASE_URL.to_owned(),
+            exa: lookup_exa_api::BASE_URL.to_owned(),
+            perplexity: lookup_perplexity_api::BASE_URL.to_owned(),
+            firecrawl: lookup_firecrawl_api::BASE_URL.to_owned(),
         }
     }
 }

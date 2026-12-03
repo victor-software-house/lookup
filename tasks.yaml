@@ -1,22 +1,8 @@
 # yaml-language-server: $schema=https://github.com/victor-software-house/qctl/releases/download/v0.7.0/tasks.schema.json
 schema_version: 6
 prefix: LKP
-active: LKP-014
+active: LKP-007
 queue:
-  - id: LKP-014
-    title: Bounded lookup map and lookup crawl
-    scope: crates/lookup-core, crates/lookup-mcp, crates/lookup-cli
-    outcome: >-
-      Add free-first lookup map (llms.txt, sitemap.xml, optional 1-hop links,
-      Firecrawl /v2/map fallback) and strictly bounded lookup crawl / fetch --subpages with
-      depth, page, prefix, concurrency, and query-param dedup budgets
-    blocked_by: []
-    acceptance:
-      - lookup map discovers and filters URLs from recorded llms.txt, sitemap index, HTML links, and Firecrawl /v2/map fixtures
-      - lookup crawl enforces max-pages, depth, child-prefix, concurrency, and query-param dedup limits while reusing the free-first fetch pipeline and cache
-      - lookup map and lookup crawl re-check SSRF host bounds on every redirect hop and crawled link unless http.allow_private_hosts is true
-    plan: docs/design/lookup.md
-
   - id: LKP-007
     title: Release binaries
     scope: repository
@@ -25,7 +11,77 @@ queue:
     acceptance:
       - The published archive runs lookup --version on both platforms
     plan: docs/design/lookup.md
+
+  - id: LKP-015
+    title: Forum comments (StackOverflow and Hacker News) and MCP daemon fetch
+    scope: crates/lookup-core, crates/lookup-mcp
+    outcome: >-
+      StackOverflow site handler fetches question and answer comments via Stack
+      Exchange API, Hacker News Firebase handler fetches stories and nested comments, and
+      lookup-mcp fetch routes through the unixd daemon when available
+    blocked_by: []
+    acceptance:
+      - StackOverflow fixture renders question comments and answer comments sorted by score
+      - Hacker News story and comment URLs render story metadata and nested comment tree from Firebase JSON fixtures
+      - lookup-mcp fetch reuses daemon cache and single-flight coalescing with direct fallback when no daemon runs
+    plan: docs/design/lookup.md
+
+  - id: LKP-016
+    title: MCP parity, Exa synthesis, and Perplexity highlights
+    scope: crates/lookup-core, crates/lookup-mcp, crates/lookup-cli
+    outcome: >-
+      lookup-mcp supports batch urls, resource_link page resources, until pagination,
+      and clean Markdown rendering of search/decisions/notes; Perplexity Context
+      surfaces highlights; Exa deep synthesis parses SynthesisResponse and powers lookup
+      synthesize
+    blocked_by: []
+    acceptance:
+      - lookup-mcp fetch accepts batch urls with bounded concurrency, offset/until pagination, and lookup-page:// resource_link entries
+      - Exa deep search decodes structured synthesis output and lookup synthesize is exposed on CLI and MCP
+      - Perplexity Context returns highlight excerpts alongside full text when requested
+    plan: docs/design/lookup.md
+
+  - id: LKP-017
+    title: Typed Decisions and custom System 1 decider layer (Jev and Perplexity)
+    scope: crates/lookup-core, crates/lookup-mcp, crates/lookup-cli
+    outcome: >-
+      Expose typed Exa Decisions (noul, choice, score, criteria, dilution guard,
+      calibrated unsettled band) plus standalone lookup decide and --decide on search/fetch
+      backed by TypeSafe System 1 (Jev) and Perplexity decider models
+    blocked_by: []
+    acceptance:
+      - Exa search accepts typed decisions criteria and returns calibrated choice, score, and unsettled flag
+      - lookup decide and search/fetch --decide evaluate criteria over search snippets or fetched pages via TypeSafe System 1 or Perplexity decider with fixture tests
+      - Default decider routes short snippet inputs to fast low-cost System 1 and long fetched documents to long-context decider
+    plan: docs/design/lookup.md
+
+  - id: LKP-018
+    title: Parallel API generated client for fast search and forum extraction
+    scope: crates/parallel-api, crates/codegen, crates/lookup-core, crates/lookup-cli
+    outcome: >-
+      Add generated lookup-parallel-api client covering Parallel Search (fast and
+      one-shot) and Parallel Extract as optional paid search and forum-heavy fetch
+      providers
+    blocked_by: []
+    acceptance:
+      - lookup-parallel-api generates cleanly via mise run generate:check with recorded fixtures
+      - Parallel Search integrates into lookup search provider selection and freshness routing
+      - Parallel Extract integrates as a paid fetch fallback preserving threaded forum comments
+    plan: docs/design/lookup.md
 archive:
+  - id: LKP-014
+    title: Bounded lookup map and lookup crawl
+    scope: crates/lookup-core, crates/lookup-mcp, crates/lookup-cli
+    outcome: >-
+      Add free-first lookup map (llms.txt, sitemap.xml, optional 1-hop links,
+      Firecrawl /v2/map fallback) and strictly bounded lookup crawl / fetch --subpages with
+      depth, page, prefix, concurrency, and query-param dedup budgets
+    plan: docs/design/lookup.md
+    completed: 2026-12-03T23:54:41
+    evidence:
+      - 'Merged via PR #18 (commit 815f9ec); lookup map, lookup crawl, fetch --subpages, SSRF redirect guards, and fixture tests pass.'
+    disposition: completed
+
   - id: LKP-003
     title: First nine site handlers
     scope: crates/lookup-cli

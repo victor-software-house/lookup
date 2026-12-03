@@ -168,11 +168,7 @@ pub(super) async fn race_markdown_probes(
     }
 
     let left = ctx.deadline.checked_duration_since(Instant::now())?;
-    let probe_budget = if ctx.probe_timeout.is_zero() {
-        left
-    } else {
-        left.min(ctx.probe_timeout)
-    };
+    let probe_budget = if ctx.probe_timeout.is_zero() { left } else { left.min(ctx.probe_timeout) };
     if probe_budget.is_zero() {
         return None;
     }
@@ -238,24 +234,23 @@ async fn execute_single_probe(spec: SingleProbe) -> (Option<FetchResult>, bool) 
         conditional: None,
     };
     match get_text_with(&spec.client, &spec.candidate_url, &req_opts).await {
-        Ok(HttpOutcome::Payload(payload)) => {
+        Ok(HttpOutcome::Payload(payload))
             if matches!(
                 payload.media_kind,
                 MediaKind::Markdown | MediaKind::PlainText
-            ) {
-                (
-                    Some(result_from_probe_payload(
-                        &spec.requested,
-                        payload,
-                        spec.method_name,
-                        vec![],
-                    )),
-                    true,
-                )
-            } else {
-                (None, true)
-            }
+            ) =>
+        {
+            (
+                Some(result_from_probe_payload(
+                    &spec.requested,
+                    payload,
+                    spec.method_name,
+                    vec![],
+                )),
+                true,
+            )
         }
+        Ok(HttpOutcome::Payload(_)) => (None, true),
         Err(HttpError::Status { status, url: _ }) => {
             let is_definitive = matches!(status.as_u16(), 400 | 404 | 405 | 406 | 410);
             (None, is_definitive)

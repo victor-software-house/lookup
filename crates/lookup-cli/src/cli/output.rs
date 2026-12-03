@@ -415,11 +415,7 @@ impl Present for AuthStatusOutput {
     fn present(&self) -> Document {
         let mut fields = Fields::new();
         for entry in &self.providers {
-            let state = if entry.configured {
-                "configured"
-            } else {
-                "missing"
-            };
+            let state = if entry.configured { "configured" } else { "missing" };
             fields = fields.row(
                 entry.provider.as_str(),
                 format!("{state} ({}, {})", entry.source, entry.env_var),

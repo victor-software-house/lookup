@@ -1,0 +1,5 @@
+# Loaded when MISE_ENV contains `release`: the published verctl tarball. The
+# `ver` task the release workflow runs is in mise.toml.
+
+[tools]
+"packslip:victor-software-house/verctl" = "0.9.5"

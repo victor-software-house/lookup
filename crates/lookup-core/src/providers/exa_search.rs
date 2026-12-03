@@ -4,10 +4,10 @@
 use std::collections::{BTreeMap, HashMap};
 use std::num::NonZeroU64;
 
-use exa_api::types::error::ConversionError as ExaConversionError;
-use exa_api::{ApiKey as ExaKey, Client as ExaClient, types as exa_types};
 use jiff::Timestamp;
 use jiff::civil::Date as CivilDate;
+use lookup_exa_api::types::error::ConversionError as ExaConversionError;
+use lookup_exa_api::{ApiKey as ExaKey, Client as ExaClient, types as exa_types};
 use reqwest::Client;
 
 use super::search::{SearchHit, SearchQuery, SearchResult};

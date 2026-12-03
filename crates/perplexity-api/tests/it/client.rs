@@ -1,7 +1,7 @@
 //! Replay tests for Perplexity `/search`, `/v1/context`, `/v1/agent`, and
 //! API-key redaction on error responses.
 
-use perplexity_api::{ApiKey, Client, Error, InvalidApiKey, types};
+use lookup_perplexity_api::{ApiKey, Client, Error, InvalidApiKey, types};
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
