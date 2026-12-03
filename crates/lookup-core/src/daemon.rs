@@ -131,9 +131,12 @@ impl DaemonFetchError {
                 message: err.to_string(),
                 retryable: false,
             },
-            FetchError::Barrier { vendor, kind, url } => Self {
+            FetchError::Barrier(barrier) => Self {
                 code: "barrier_blocked".to_owned(),
-                message: format!("blocked by {vendor} {kind} barrier at {url}"),
+                message: format!(
+                    "blocked by {} {} barrier at {}",
+                    barrier.vendor, barrier.kind, barrier.url
+                ),
                 retryable: false,
             },
             FetchError::NoUsableContent => Self {

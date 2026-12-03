@@ -8,7 +8,7 @@ use std::env;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use reqwest::Client;
+use reqwest::{Client, StatusCode};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tokio::task;
@@ -177,11 +177,7 @@ pub fn classify_failure(error: &FetchError) -> Option<CacheFailure> {
         FetchError::InvalidUrl(_)
         | FetchError::ClientInit(_)
         | FetchError::Http(HttpError::UnsupportedContentType { content_type: _ })
-        | FetchError::Barrier {
-            vendor: _,
-            kind: _,
-            url: _,
-        }
+        | FetchError::Barrier(_)
         | FetchError::NoUsableContent
         | FetchError::PaidFailed(_) => None,
     }
@@ -502,7 +498,7 @@ fn resolve_conditional_outcome(
         } => candidate.map_or_else(
             || {
                 Err(FetchError::Http(HttpError::Status {
-                    status: reqwest::StatusCode::NOT_MODIFIED,
+                    status: StatusCode::NOT_MODIFIED,
                     url: final_url.clone(),
                 }))
             },

@@ -118,8 +118,7 @@ pub fn parse_duckduckgo_html(html: &str, limit: usize) -> Vec<SearchHit> {
                 node.as_element()
                     .is_some_and(|el| has_class(el.attr("class"), "result__snippet"))
             })
-            .map(|node| node.text().trim().to_owned())
-            .unwrap_or_default();
+            .map_or_else(String::new, |node| node.text().trim().to_owned());
         hits.push(SearchHit {
             title,
             url,

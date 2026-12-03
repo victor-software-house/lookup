@@ -12,7 +12,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use reqwest::Client;
+use reqwest::{Client, StatusCode};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
@@ -136,6 +136,19 @@ pub(crate) enum FreeFetchOutcome {
     Fetched(FetchResult),
 }
 
+/// Details of an anti-bot, captcha, login-wall, or WAF barrier that prevented
+/// free HTML extraction.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BarrierError {
+    /// Classified barrier vendor (`cloudflare`, `datadome`, `generic`, ...).
+    pub vendor: String,
+    /// Barrier kind (`challenge`, `captcha`, `login_wall`, `interstitial`,
+    /// `block`).
+    pub kind: String,
+    /// Final URL that returned the barrier page.
+    pub url: Url,
+}
+
 /// Why a free fetch failed.
 #[derive(Debug)]
 pub enum FetchError {
@@ -147,16 +160,7 @@ pub enum FetchError {
     Http(HttpError),
     /// Anti-bot, captcha, login-wall, or WAF barrier prevented free
     /// extraction; callers with paid steps enabled fail over immediately.
-    Barrier {
-        /// Classified barrier vendor (`cloudflare`, `datadome`, `generic`,
-        /// ...).
-        vendor: String,
-        /// Barrier kind (`challenge`, `captcha`, `login_wall`, `interstitial`,
-        /// `block`).
-        kind: String,
-        /// Final URL that returned the barrier page.
-        url: Url,
-    },
+    Barrier(Box<BarrierError>),
     /// Every free step failed and no partial output exceeded 100 characters.
     NoUsableContent,
     /// Paid fallback steps were skipped or failed.
@@ -169,8 +173,12 @@ impl fmt::Display for FetchError {
             Self::InvalidUrl(input) => write!(f, "invalid URL: {input}"),
             Self::ClientInit(error) => write!(f, "failed to initialize HTTP client: {error}"),
             Self::Http(error) => write!(f, "{error}"),
-            Self::Barrier { vendor, kind, url } => {
-                write!(f, "blocked by {vendor} {kind} barrier at {url}")
+            Self::Barrier(barrier) => {
+                write!(
+                    f,
+                    "blocked by {} {} barrier at {}",
+                    barrier.vendor, barrier.kind, barrier.url
+                )
             }
             Self::NoUsableContent => {
                 f.write_str("no free fetch step produced usable content over 100 characters")
@@ -186,11 +194,7 @@ impl Error for FetchError {
             Self::ClientInit(error) => Some(error),
             Self::Http(error) => Some(error),
             Self::InvalidUrl(_)
-            | Self::Barrier {
-                vendor: _,
-                kind: _,
-                url: _,
-            }
+            | Self::Barrier(_)
             | Self::NoUsableContent
             | Self::PaidFailed(_) => None,
         }
@@ -267,7 +271,7 @@ pub async fn fetch_free_with_client(
             final_url,
             validators: _,
         } => Err(FetchError::Http(HttpError::Status {
-            status: reqwest::StatusCode::NOT_MODIFIED,
+            status: StatusCode::NOT_MODIFIED,
             url: final_url,
         })),
     }
@@ -355,11 +359,11 @@ async fn fetch_html_steps(
     if let Some(barrier) = inspection.barrier
         && !readability_passes
     {
-        return Err(FetchError::Barrier {
+        return Err(FetchError::Barrier(Box::new(BarrierError {
             vendor: barrier.vendor,
             kind: barrier.kind,
             url: primary.final_url,
-        });
+        })));
     }
 
     let ctx = ProbeContext {

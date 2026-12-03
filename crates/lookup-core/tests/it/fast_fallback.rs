@@ -68,7 +68,7 @@ async fn barrier_detection_skips_probes_and_fails_over_to_paid() {
     // probes.
     let err = fetch_free(&target, &local_options()).await.unwrap_err();
     assert!(
-        matches!(err, FetchError::Barrier { .. }),
+        matches!(err, FetchError::Barrier(_)),
         "expected Barrier error, got {err:?}"
     );
     let requests = origin.received_requests().await.unwrap();

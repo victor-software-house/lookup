@@ -14,8 +14,8 @@ use std::{env, fmt};
 use exa_api::{ApiKey as ExaKey, Client as ExaClient, types as exa_types};
 use firecrawl_api::{ApiKey as FirecrawlKey, Client as FirecrawlClient, types as fc_types};
 use perplexity_api::{ApiKey as PerplexityKey, Client as PerplexityClient, types as pplx_types};
-use reqwest::Client;
 use reqwest::redirect::Policy as RedirectPolicy;
+use reqwest::{Client, StatusCode};
 use url::Url;
 
 use crate::cache::{PaidMode, classify_failure};
@@ -23,7 +23,7 @@ use crate::config::{PaidFetchProvider, walk_providers};
 use crate::fetch::{
     FetchError, FetchOptions, FetchResult, FreeFetchOutcome, fetch_free_conditional, normalize_url,
 };
-use crate::http::ConditionalHeaders;
+use crate::http::{ConditionalHeaders, HttpError};
 
 /// Base URLs for paid fetch providers (production defaults or local test
 /// servers).
@@ -168,8 +168,8 @@ pub async fn fetch_with_paid(
         FreeFetchOutcome::NotModified {
             final_url,
             validators: _,
-        } => Err(FetchError::Http(crate::http::HttpError::Status {
-            status: reqwest::StatusCode::NOT_MODIFIED,
+        } => Err(FetchError::Http(HttpError::Status {
+            status: StatusCode::NOT_MODIFIED,
             url: final_url,
         })),
     }

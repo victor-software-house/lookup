@@ -12,8 +12,8 @@ use jiff::Timestamp;
 use jiff::fmt::rfc2822::DateTimeParser;
 pub use reqwest::Client as HttpClient;
 use reqwest::header::{
-    ACCEPT, ACCEPT_ENCODING, CONTENT_TYPE, ETAG, HeaderMap, HeaderValue, IF_MODIFIED_SINCE,
-    IF_NONE_MATCH, LAST_MODIFIED, RETRY_AFTER,
+    ACCEPT, ACCEPT_ENCODING, CONTENT_TYPE, ETAG, HeaderMap, HeaderName, HeaderValue,
+    IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED, RETRY_AFTER,
 };
 use reqwest::redirect::Policy as RedirectPolicy;
 use reqwest::{Client, Response, StatusCode};
@@ -382,7 +382,7 @@ fn extract_validators(headers: &HeaderMap) -> ConditionalHeaders {
     }
 }
 
-fn bounded_header(headers: &HeaderMap, name: &reqwest::header::HeaderName) -> Option<String> {
+fn bounded_header(headers: &HeaderMap, name: &HeaderName) -> Option<String> {
     let raw = headers.get(name)?.to_str().ok()?.trim();
     (!raw.is_empty() && raw.len() <= MAX_VALIDATOR_BYTES).then(|| raw.to_owned())
 }
