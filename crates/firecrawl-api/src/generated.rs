@@ -1538,17 +1538,6 @@ pub mod types {
             MapUrlsBodySitemap::Include
         }
     }
-    ///`MapUrlsResponse`
-    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, Default)]
-    pub struct MapUrlsResponse {
-        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
-        pub error: ::std::option::Option<::std::string::String>,
-    }
-    impl MapUrlsResponse {
-        pub fn builder() -> builder::MapUrlsResponse {
-            Default::default()
-        }
-    }
     ///Shorthand for a parser object with default options. `"pdf"` is the same
     /// as `{ "type": "pdf" }`.
     #[derive(
@@ -6983,49 +6972,6 @@ pub mod types {
                 Self {
                     country: Ok(value.country),
                     languages: Ok(value.languages),
-                }
-            }
-        }
-        #[derive(Clone, Debug)]
-        pub struct MapUrlsResponse {
-            error: ::std::result::Result<
-                ::std::option::Option<::std::string::String>,
-                ::std::string::String,
-            >,
-        }
-        impl ::std::default::Default for MapUrlsResponse {
-            fn default() -> Self {
-                Self {
-                    error: Ok(Default::default()),
-                }
-            }
-        }
-        impl MapUrlsResponse {
-            pub fn error<T>(mut self, value: T) -> Self
-            where
-                T: ::std::convert::TryInto<::std::option::Option<::std::string::String>>,
-                T::Error: ::std::fmt::Display,
-            {
-                self.error = value
-                    .try_into()
-                    .map_err(|e| format!("error converting supplied value for error: {e}"));
-                self
-            }
-        }
-        impl ::std::convert::TryFrom<MapUrlsResponse> for super::MapUrlsResponse {
-            type Error = super::error::ConversionError;
-            fn try_from(
-                value: MapUrlsResponse,
-            ) -> ::std::result::Result<Self, super::error::ConversionError> {
-                Ok(Self {
-                    error: value.error?,
-                })
-            }
-        }
-        impl ::std::convert::From<super::MapUrlsResponse> for MapUrlsResponse {
-            fn from(value: super::MapUrlsResponse) -> Self {
-                Self {
-                    error: Ok(value.error),
                 }
             }
         }
@@ -13532,7 +13478,7 @@ pub mod builder {
         ///Sends a `POST` request to `/map`
         pub async fn send(
             self,
-        ) -> Result<ResponseValue<types::MapResponse>, Error<types::MapUrlsResponse>> {
+        ) -> Result<ResponseValue<types::MapResponse>, Error<types::ScrapeErrorResponse>> {
             let Self { client, body } = self;
             let body = body
                 .and_then(|v| types::MapUrlsBody::try_from(v).map_err(|e| e.to_string()))
