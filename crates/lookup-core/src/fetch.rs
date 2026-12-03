@@ -6,6 +6,7 @@
 pub mod extract;
 pub mod host_cache;
 mod probes;
+pub mod sites;
 
 use std::error::Error;
 use std::fmt;
@@ -287,6 +288,16 @@ pub(crate) async fn fetch_free_conditional(
     check_public_url(&url, options.host_policy)
         .await
         .map_err(|err| FetchError::InvalidUrl(err.to_string()))?;
+
+    // Step 1: site-specific public API handler when matched and no conditional
+    // primary-page validator is being revalidated.
+    if conditional.is_none()
+        && let Some(site_hit) =
+            sites::fetch_site(client, &url, options, &sites::SiteEndpoints::default()).await
+    {
+        return Ok(FreeFetchOutcome::Fetched(site_hit));
+    }
+
     let deadline = Instant::now() + options.timeout;
 
     let req_opts = HttpRequestOptions {

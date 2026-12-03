@@ -387,7 +387,7 @@ fn bounded_header(headers: &HeaderMap, name: &HeaderName) -> Option<String> {
     (!raw.is_empty() && raw.len() <= MAX_VALIDATOR_BYTES).then(|| raw.to_owned())
 }
 
-async fn read_bounded_utf8(
+pub(crate) async fn read_bounded_utf8(
     mut response: Response,
     deadline: Instant,
     cap: usize,

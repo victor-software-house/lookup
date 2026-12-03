@@ -11,7 +11,7 @@ pub mod format;
 
 pub use lookup_core::{
     answer, cache, client, config, credentials, daemon, fetch, http, paid_fetch, providers,
-    quality, search, ssrf,
+    quality, search, sites, ssrf,
 };
 
 pub use crate::cli::output;
