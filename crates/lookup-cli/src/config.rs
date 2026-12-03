@@ -1,31 +1,28 @@
-//! Typed YAML configuration for `lookup` (`LKP-009`).
+//! Typed TOML configuration for `lookup` (`LKP-010`).
 //!
-//! With no configuration file, `lookup` uses the compiled defaults:
+//! Configuration lives at `$XDG_CONFIG_HOME/lookup/config.toml` (or
+//! `~/.config/lookup/config.toml` when unset), overridable via `LOOKUP_CONFIG`
+//! or `--config PATH`. With no file, compiled defaults apply across providers,
+//! disk and memory caches, TTLs, HTTP timeouts, daemon lifecycle, secrets,
+//! bounded crawling, and embedded MCP settings.
 //!
-//! - `fetch.paid`: `[exa, perplexity]` (`firecrawl` is also supported)
-//! - `search.order`: `[exa, perplexity, duckduckgo]`
-//! - `answer.order`: `[perplexity, exa]`
-//! - `exa.search`: `lite` (`lite`, `auto`, or `deep`)
-//! - `perplexity.effort`: `fast` (`fast`, `low`, `medium`, `high`, or `profile:
-//!   ID`)
-//! - `perplexity.search`: `fast` (`fast` or `web`)
-//!
-//! Configuration files are parsed with `serde-saphyr` using strict
-//! `deny_unknown_fields` deserialization so typos, unknown providers, and
-//! providers listed under an unsupported command fail at load time.
+//! Every table uses `#[serde(deny_unknown_fields)]` so typos, unknown
+//! providers, invalid durations, and conflicting options fail at load time.
 //!
 //! ## Example
 //!
 //! ```
 //! use lookup_cli::config::{PaidFetchProvider, parse_config};
 //!
-//! let config = parse_config("{fetch: {paid: [perplexity, exa]}}")?;
+//! let config = parse_config("fetch.paid = ['perplexity', 'exa']\n")?;
 //! assert_eq!(
 //!     config.fetch.paid,
 //!     vec![PaidFetchProvider::Perplexity, PaidFetchProvider::Exa]
 //! );
 //! # Ok::<(), lookup_cli::config::ConfigError>(())
 //! ```
+
+mod limits;
 
 use std::collections::HashSet;
 use std::hash::Hash;
@@ -35,6 +32,10 @@ use std::{env, error, fmt, fs, io};
 
 use serde::Deserialize;
 
+pub use self::limits::{
+    CacheConfig, CacheTtls, CrawlConfig, DaemonConfig, HttpConfig, McpConfig, MemoryCacheConfig,
+    SecretsConfig, TtlWindow,
+};
 pub use crate::providers::{
     AnswerProvider, PaidFetchProvider, ParseProviderError, ProviderSpec, SearchProvider, WalkError,
     WalkSuccess, env_key_present, walk_providers,
@@ -72,25 +73,27 @@ impl fmt::Display for ExaSearchMode {
 }
 
 impl FromStr for ExaSearchMode {
-    type Err = String;
+    type Err = ParseProviderError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.trim().to_ascii_lowercase().as_str() {
             "lite" => Ok(Self::Lite),
             "auto" => Ok(Self::Auto),
             "deep" => Ok(Self::Deep),
-            other => Err(format!(
-                "unknown Exa search mode `{other}` (expected one of: lite, auto, deep)"
-            )),
+            other => Err(ParseProviderError {
+                command: "exa.search",
+                value: other.to_owned(),
+                allowed: "lite, auto, deep",
+            }),
         }
     }
 }
 
-/// Perplexity `/search` type.
+/// Perplexity Search API `search_type`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PerplexitySearchType {
-    /// Fast Search (`$1 / 1k`).
+    /// Low-latency, low-cost search (`$1 / 1k`).
     #[default]
     Fast,
     /// Standard web search (`$5 / 1k`).
@@ -98,7 +101,7 @@ pub enum PerplexitySearchType {
 }
 
 impl PerplexitySearchType {
-    /// Wire value sent as `search_type` to Perplexity `/search`.
+    /// Wire value sent to Perplexity `/search`.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -114,23 +117,23 @@ impl fmt::Display for PerplexitySearchType {
     }
 }
 
-/// Perplexity Agent API effort level.
+/// Perplexity Agent API effort level (also accepted under the `preset` alias).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PerplexityEffort {
-    /// Single-fact lookup with minimal latency.
+    /// Lowest latency and cost.
     #[default]
     Fast,
-    /// Everyday research with light tool use.
+    /// Light synthesis.
     Low,
-    /// Multi-hop aggregation across sources.
+    /// Balanced synthesis.
     Medium,
-    /// Exhaustive source coverage without code execution.
+    /// Deep synthesis.
     High,
 }
 
 impl PerplexityEffort {
-    /// Wire value sent as `effort` to Perplexity `/v1/agent`.
+    /// Wire value sent to Perplexity `POST /v1/agent`.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -164,7 +167,7 @@ impl Default for PerplexityTarget {
     }
 }
 
-/// Default paid fetch provider order tried after free steps 0 to 7.
+/// Default paid fetch provider order tried after free steps.
 #[must_use]
 pub fn default_fetch_paid_order() -> Vec<PaidFetchProvider> {
     vec![PaidFetchProvider::Exa, PaidFetchProvider::Perplexity]
@@ -186,10 +189,10 @@ pub fn default_answer_order() -> Vec<AnswerProvider> {
     vec![AnswerProvider::Perplexity, AnswerProvider::Exa]
 }
 
-/// Paid fetch provider configuration.
+/// Paid fetch provider configuration (`[fetch]`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FetchConfig {
-    /// Ordered list of paid fetch providers tried after free steps 0 to 7.
+    /// Ordered list of paid fetch providers tried after free steps.
     pub paid: Vec<PaidFetchProvider>,
 }
 
@@ -201,7 +204,7 @@ impl Default for FetchConfig {
     }
 }
 
-/// Search provider configuration.
+/// Search provider configuration (`[search]`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SearchConfig {
     /// Ordered list of search providers.
@@ -216,7 +219,7 @@ impl Default for SearchConfig {
     }
 }
 
-/// Answer provider configuration.
+/// Answer provider configuration (`[answer]`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AnswerConfig {
     /// Ordered list of answer providers.
@@ -231,14 +234,15 @@ impl Default for AnswerConfig {
     }
 }
 
-/// Exa-specific configuration.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+/// Exa-specific configuration (`[exa]`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct ExaConfig {
     /// Default Exa `/search` mode (`lite`, `auto`, or `deep`).
     pub search: ExaSearchMode,
 }
 
-/// Perplexity-specific configuration.
+/// Perplexity-specific configuration (`[perplexity]`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PerplexityConfig {
     /// Agent API effort level or saved profile ID.
@@ -260,45 +264,52 @@ pub struct Config {
     pub exa: ExaConfig,
     /// Perplexity provider settings.
     pub perplexity: PerplexityConfig,
+    /// HTTP transport and fallback timing limits.
+    pub http: HttpConfig,
+    /// Disk, memory, and TTL cache settings.
+    pub cache: CacheConfig,
+    /// Bounded crawl defaults.
+    pub crawl: CrawlConfig,
+    /// Background daemon lifecycle and framing limits.
+    pub daemon: DaemonConfig,
+    /// Secret broker and `unixd-secrets` lifetime limits.
+    pub secrets: SecretsConfig,
+    /// Embedded MCP server settings.
+    pub mcp: McpConfig,
 }
 
 #[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(default, deny_unknown_fields)]
 struct RawConfig {
-    #[serde(default)]
     fetch: RawFetchConfig,
-    #[serde(default)]
     search: RawSearchConfig,
-    #[serde(default)]
     answer: RawAnswerConfig,
-    #[serde(default)]
-    exa: RawExaConfig,
-    #[serde(default)]
+    exa: ExaConfig,
     perplexity: RawPerplexityConfig,
+    http: HttpConfig,
+    cache: CacheConfig,
+    crawl: CrawlConfig,
+    daemon: DaemonConfig,
+    secrets: SecretsConfig,
+    mcp: McpConfig,
 }
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawFetchConfig {
-    paid: Option<Vec<PaidFetchProvider>>,
+    paid: Option<Vec<String>>,
 }
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawSearchConfig {
-    order: Option<Vec<SearchProvider>>,
+    order: Option<Vec<String>>,
 }
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawAnswerConfig {
-    order: Option<Vec<AnswerProvider>>,
-}
-
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RawExaConfig {
-    search: Option<ExaSearchMode>,
+    order: Option<Vec<String>>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -310,56 +321,35 @@ struct RawPerplexityConfig {
     search: Option<PerplexitySearchType>,
 }
 
-/// Error returned while reading or validating `lookup`'s configuration file.
+/// Why loading or validating a configuration file failed.
 #[derive(Debug)]
 pub enum ConfigError {
-    /// Failed to read the configuration file from disk.
+    /// Reading the configuration file from disk failed.
     Io {
         /// Path that failed to read.
         path: PathBuf,
         /// Underlying OS error.
         source: io::Error,
     },
-    /// Invalid YAML syntax, unknown key, or unsupported provider for a command.
+    /// Parsing TOML or validating typed fields failed.
     Parse(String),
-    /// A configured provider list was empty.
-    EmptyOrder {
-        /// Dotted key name (`fetch.paid`, `search.order`, `answer.order`).
+    /// A configuration field carried an invalid or conflicting value.
+    Invalid {
+        /// Dotted configuration key name (for example `fetch.paid`).
         key: &'static str,
+        /// Human-readable reason.
+        message: String,
     },
-    /// A configured provider list named the same provider twice.
-    DuplicateProvider {
-        /// Dotted key name.
-        key: &'static str,
-        /// Duplicated provider name.
-        provider: &'static str,
-    },
-    /// Both `perplexity.effort`/`preset` and `perplexity.profile` were set.
-    ConflictingPerplexityTarget,
-    /// `perplexity.profile` was blank.
-    EmptyProfile,
 }
 
 impl fmt::Display for ConfigError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io { path, source } => {
-                write!(f, "failed to read config `{}`: {source}", path.display())
+                write!(f, "failed to read config {}: {source}", path.display())
             }
             Self::Parse(message) => write!(f, "invalid config: {message}"),
-            Self::EmptyOrder { key } => write!(f, "invalid config: `{key}` must not be empty"),
-            Self::DuplicateProvider { key, provider } => {
-                write!(
-                    f,
-                    "invalid config: `{key}` lists provider `{provider}` more than once"
-                )
-            }
-            Self::ConflictingPerplexityTarget => f.write_str(
-                "invalid config: `perplexity.effort`/`perplexity.preset` and `perplexity.profile` cannot be set at the same time",
-            ),
-            Self::EmptyProfile => {
-                f.write_str("invalid config: `perplexity.profile` must not be empty")
-            }
+            Self::Invalid { key, message } => write!(f, "invalid config key `{key}`: {message}"),
         }
     }
 }
@@ -368,121 +358,103 @@ impl error::Error for ConfigError {
     fn source(&self) -> Option<&(dyn error::Error + 'static)> {
         match self {
             Self::Io { path: _, source } => Some(source),
-            Self::Parse(_)
-            | Self::EmptyOrder { key: _ }
-            | Self::DuplicateProvider {
-                key: _,
-                provider: _,
-            }
-            | Self::ConflictingPerplexityTarget
-            | Self::EmptyProfile => None,
+            Self::Parse(_) | Self::Invalid { key: _, message: _ } => None,
         }
     }
 }
 
-/// Resolves the default configuration file path:
-///
-/// 1. `LOOKUP_CONFIG` when set and non-empty (`explicit = true`);
-/// 2. `$XDG_CONFIG_HOME/lookup/config.yaml` when set and non-empty;
-/// 3. `$HOME/.config/lookup/config.yaml`.
-///
-/// Returns `(path, explicit)` where `explicit` indicates the caller named the
-/// file via `LOOKUP_CONFIG` (so a missing file is an error rather than
-/// compiled defaults).
+/// Resolves the default configuration file path: `LOOKUP_CONFIG` if set and
+/// non-empty, otherwise `$XDG_CONFIG_HOME/lookup/config.toml` or
+/// `~/.config/lookup/config.toml`.
 #[must_use]
-pub fn resolve_config_path() -> Option<(PathBuf, bool)> {
+pub fn default_config_path() -> Option<PathBuf> {
     if let Some(override_path) = env::var_os("LOOKUP_CONFIG")
         && !override_path.is_empty()
     {
-        return Some((PathBuf::from(override_path), true));
+        return Some(PathBuf::from(override_path));
     }
     if let Some(xdg) = env::var_os("XDG_CONFIG_HOME")
         && !xdg.is_empty()
     {
-        return Some((PathBuf::from(xdg).join("lookup").join("config.yaml"), false));
+        return Some(PathBuf::from(xdg).join("lookup").join("config.toml"));
     }
     env::var_os("HOME")
         .filter(|home| !home.is_empty())
-        .map(|home| {
-            (
-                PathBuf::from(home)
-                    .join(".config")
-                    .join("lookup")
-                    .join("config.yaml"),
-                false,
-            )
-        })
+        .map(|home| PathBuf::from(home).join(".config/lookup/config.toml"))
 }
 
-/// Loads `lookup` configuration from `override_path` (or
-/// [`resolve_config_path`]).
-///
-/// Returns [`Config::default`] when no explicit path is given and the default
-/// configuration file does not exist.
+/// Loads `lookup` configuration from `explicit_path` (if given), or from
+/// [`default_config_path`]. Missing default files yield [`Config::default`]; a
+/// missing explicit `--config` or `LOOKUP_CONFIG` file is an error.
 ///
 /// # Errors
 ///
-/// Returns [`ConfigError`] if an explicit file is missing, unreadable, or
-/// fails validation.
-pub fn load_config(override_path: Option<&Path>) -> Result<Config, ConfigError> {
-    let (path, explicit) = if let Some(path) = override_path {
-        (path.to_path_buf(), true)
-    } else {
-        let Some(found) = resolve_config_path() else {
-            return Ok(Config::default());
-        };
-        found
+/// Returns [`ConfigError`] if reading, parsing, or validating fails.
+pub fn load_config(explicit_path: Option<&Path>) -> Result<Config, ConfigError> {
+    if let Some(path) = explicit_path {
+        return load_config_file(path);
+    }
+    if let Some(env_path) = env::var_os("LOOKUP_CONFIG").filter(|val| !val.is_empty()) {
+        return load_config_file(Path::new(&env_path));
+    }
+    let Some(path) = default_config_path() else {
+        return Ok(Config::default());
     };
     match fs::read_to_string(&path) {
         Ok(text) => parse_config(&text),
-        Err(error) if error.kind() == io::ErrorKind::NotFound && !explicit => Ok(Config::default()),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Config::default()),
         Err(source) => Err(ConfigError::Io { path, source }),
     }
 }
 
-/// Parses and validates a YAML configuration string with `serde-saphyr`.
+/// Reads and parses a TOML configuration file at `path`.
 ///
 /// # Errors
 ///
-/// Returns [`ConfigError`] on unknown keys, unsupported providers, duplicate
-/// or empty provider orders, or conflicting Perplexity `effort`/`profile`
-/// settings.
-pub fn parse_config(yaml: &str) -> Result<Config, ConfigError> {
-    if yaml.trim().is_empty() {
+/// Returns [`ConfigError`] on I/O, TOML syntax, or validation failure.
+pub fn load_config_file(path: &Path) -> Result<Config, ConfigError> {
+    let text = fs::read_to_string(path).map_err(|source| ConfigError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    parse_config(&text)
+}
+
+/// Parses and validates TOML configuration text.
+///
+/// # Errors
+///
+/// Returns [`ConfigError`] on unknown keys, malformed TOML, unknown or
+/// wrong-command providers, duplicate provider entries, or conflicting options.
+pub fn parse_config(toml_text: &str) -> Result<Config, ConfigError> {
+    if toml_text.trim().is_empty() {
         return Ok(Config::default());
     }
-    let options = serde_saphyr::options! { strict_booleans: true };
-    let raw: RawConfig = serde_saphyr::from_str_with_options(yaml, options)
-        .map_err(|err| ConfigError::Parse(err.to_string()))?;
+    let raw: RawConfig =
+        toml::from_str(toml_text).map_err(|err| ConfigError::Parse(err.to_string()))?;
 
-    let defaults = Config::default();
+    validate_limits(&raw)?;
     let fetch_paid = match raw.fetch.paid {
         Some(list) => {
-            validate_unique("fetch.paid", &list, PaidFetchProvider::as_str)?;
-            list
+            parse_provider_list::<PaidFetchProvider>("fetch.paid", &list, EmptyPolicy::Allow)?
         }
-        None => defaults.fetch.paid,
+        None => default_fetch_paid_order(),
     };
     let search_order = match raw.search.order {
         Some(list) => {
-            validate_unique("search.order", &list, SearchProvider::as_str)?;
-            list
+            parse_provider_list::<SearchProvider>("search.order", &list, EmptyPolicy::Reject)?
         }
-        None => defaults.search.order,
+        None => default_search_order(),
     };
     let answer_order = match raw.answer.order {
         Some(list) => {
-            validate_unique("answer.order", &list, AnswerProvider::as_str)?;
-            list
+            parse_provider_list::<AnswerProvider>("answer.order", &list, EmptyPolicy::Reject)?
         }
-        None => defaults.answer.order,
+        None => default_answer_order(),
     };
 
-    let perplexity_target = resolve_perplexity_target(
-        raw.perplexity.effort,
-        raw.perplexity.preset,
-        raw.perplexity.profile,
-    )?;
+    let perplexity_search = raw.perplexity.search.unwrap_or_default();
+    let target = resolve_perplexity_target(raw.perplexity)?;
 
     Ok(Config {
         fetch: FetchConfig { paid: fetch_paid },
@@ -492,60 +464,147 @@ pub fn parse_config(yaml: &str) -> Result<Config, ConfigError> {
         answer: AnswerConfig {
             order: answer_order,
         },
-        exa: ExaConfig {
-            search: raw.exa.search.unwrap_or(defaults.exa.search),
-        },
+        exa: raw.exa,
         perplexity: PerplexityConfig {
-            target: perplexity_target,
-            search: raw.perplexity.search.unwrap_or(defaults.perplexity.search),
+            target,
+            search: perplexity_search,
         },
+        http: raw.http,
+        cache: raw.cache,
+        crawl: raw.crawl,
+        daemon: raw.daemon,
+        secrets: raw.secrets,
+        mcp: raw.mcp,
     })
 }
 
-fn validate_unique<T>(
-    key: &'static str,
-    list: &[T],
-    name_of: fn(T) -> &'static str,
-) -> Result<(), ConfigError>
-where
-    T: Copy + Eq + Hash,
-{
-    if list.is_empty() {
-        return Err(ConfigError::EmptyOrder { key });
+fn resolve_perplexity_target(raw: RawPerplexityConfig) -> Result<PerplexityTarget, ConfigError> {
+    if raw.effort.is_some() && raw.preset.is_some() {
+        return Err(ConfigError::Invalid {
+            key: "perplexity.effort",
+            message: "set either `perplexity.effort` or `perplexity.preset`, not both".to_owned(),
+        });
     }
-    let mut seen = HashSet::with_capacity(list.len());
-    for &item in list {
-        if !seen.insert(item) {
-            return Err(ConfigError::DuplicateProvider {
-                key,
-                provider: name_of(item),
-            });
-        }
-    }
-    Ok(())
-}
-
-fn resolve_perplexity_target(
-    effort: Option<PerplexityEffort>,
-    preset: Option<PerplexityEffort>,
-    profile: Option<String>,
-) -> Result<PerplexityTarget, ConfigError> {
-    if effort.is_some() && preset.is_some() {
-        return Err(ConfigError::Parse(
-            "`perplexity.effort` and `perplexity.preset` cannot both be set".to_owned(),
-        ));
-    }
-    let chosen_effort = effort.or(preset);
-    match (chosen_effort, profile) {
-        (Some(_), Some(_)) => Err(ConfigError::ConflictingPerplexityTarget),
-        (None, Some(id)) => {
-            let trimmed = id.trim();
+    let effort = raw.effort.or(raw.preset);
+    match (effort, raw.profile) {
+        (Some(_), Some(_)) => Err(ConfigError::Invalid {
+            key: "perplexity.profile",
+            message:
+                "cannot set both `perplexity.profile` and `perplexity.effort`/`perplexity.preset`"
+                    .to_owned(),
+        }),
+        (None, Some(profile)) => {
+            let trimmed = profile.trim();
             if trimmed.is_empty() {
-                return Err(ConfigError::EmptyProfile);
+                return Err(ConfigError::Invalid {
+                    key: "perplexity.profile",
+                    message: "profile ID must not be empty".to_owned(),
+                });
             }
             Ok(PerplexityTarget::Profile(trimmed.to_owned()))
         }
         (Some(level), None) => Ok(PerplexityTarget::Effort(level)),
         (None, None) => Ok(PerplexityTarget::default()),
     }
+}
+
+fn validate_limits(raw: &RawConfig) -> Result<(), ConfigError> {
+    if raw.http.timeout.is_zero() {
+        return Err(ConfigError::Invalid {
+            key: "http.timeout",
+            message: "timeout must be greater than zero".to_owned(),
+        });
+    }
+    if raw.http.max_body_bytes == 0 {
+        return Err(ConfigError::Invalid {
+            key: "http.max_body_bytes",
+            message: "max_body_bytes must be greater than zero".to_owned(),
+        });
+    }
+    if raw.crawl.max_pages == 0 || raw.crawl.concurrency == 0 {
+        return Err(ConfigError::Invalid {
+            key: "crawl",
+            message: "`crawl.max_pages` and `crawl.concurrency` must be at least 1".to_owned(),
+        });
+    }
+    if raw.daemon.max_concurrent_rpc == 0 || raw.daemon.max_frame_bytes == 0 {
+        return Err(ConfigError::Invalid {
+            key: "daemon",
+            message: "`daemon.max_concurrent_rpc` and `daemon.max_frame_bytes` must be at least 1"
+                .to_owned(),
+        });
+    }
+    if let Some(cmd) = &raw.secrets.command
+        && cmd.first().is_none_or(|arg| arg.trim().is_empty())
+    {
+        return Err(ConfigError::Invalid {
+            key: "secrets.command",
+            message: "secret command must contain a non-empty program name".to_owned(),
+        });
+    }
+    if raw.mcp.default_read_chars == 0 || raw.mcp.default_read_chars > raw.mcp.max_read_chars {
+        return Err(ConfigError::Invalid {
+            key: "mcp.default_read_chars",
+            message: "must be between 1 and `mcp.max_read_chars`".to_owned(),
+        });
+    }
+    if raw.mcp.max_session_pages == 0 || raw.mcp.max_session_bytes == 0 {
+        return Err(ConfigError::Invalid {
+            key: "mcp",
+            message: "`mcp.max_session_pages` and `mcp.max_session_bytes` must be at least 1"
+                .to_owned(),
+        });
+    }
+    for tool in &raw.mcp.tools {
+        if !matches!(
+            tool.as_str(),
+            "fetch" | "search" | "answer" | "map" | "crawl"
+        ) {
+            return Err(ConfigError::Invalid {
+                key: "mcp.tools",
+                message: format!(
+                    "unknown MCP tool `{tool}`; expected fetch, search, answer, map, or crawl"
+                ),
+            });
+        }
+    }
+    Ok(())
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EmptyPolicy {
+    Allow,
+    Reject,
+}
+
+fn parse_provider_list<P>(
+    key: &'static str,
+    raw: &[String],
+    empty: EmptyPolicy,
+) -> Result<Vec<P>, ConfigError>
+where
+    P: FromStr<Err = ParseProviderError> + Copy + Eq + Hash,
+{
+    if empty == EmptyPolicy::Reject && raw.is_empty() {
+        return Err(ConfigError::Invalid {
+            key,
+            message: "provider list must not be empty".to_owned(),
+        });
+    }
+    let mut seen = HashSet::with_capacity(raw.len());
+    let mut parsed = Vec::with_capacity(raw.len());
+    for entry in raw {
+        let provider = entry.parse::<P>().map_err(|err| ConfigError::Invalid {
+            key,
+            message: err.to_string(),
+        })?;
+        if !seen.insert(provider) {
+            return Err(ConfigError::Invalid {
+                key,
+                message: format!("duplicate provider `{entry}`"),
+            });
+        }
+        parsed.push(provider);
+    }
+    Ok(parsed)
 }

@@ -64,14 +64,24 @@ pub fn resolve_cache_root() -> Option<PathBuf> {
     default_root("lookup")
 }
 
-/// Opens the `lookup` disk cache at `root` with the design's bounds (256 MiB,
-/// 10,000 entries, 8 MiB per entry).
+/// Opens the `lookup` disk cache at `root` with the compiled default bounds
+/// (256 MiB, 10,000 entries, 8 MiB per entry).
 ///
 /// # Errors
 ///
 /// Returns [`CacheError`] if `root` is not a private user-owned directory.
 pub fn open_cache(root: &Path) -> Result<Cache, CacheError> {
-    Cache::open(root, CACHE_SCHEMA_VERSION, CacheLimits::default())
+    open_cache_with_limits(root, CacheLimits::default())
+}
+
+/// Opens the `lookup` disk cache at `root` with explicit [`CacheLimits`] from
+/// configuration.
+///
+/// # Errors
+///
+/// Returns [`CacheError`] if `root` is not a private user-owned directory.
+pub fn open_cache_with_limits(root: &Path, limits: CacheLimits) -> Result<Cache, CacheError> {
+    Cache::open(root, CACHE_SCHEMA_VERSION, limits)
 }
 
 /// Builds the deterministic cache key for a `fetch` request.
@@ -313,12 +323,40 @@ pub async fn fetch_cached_with_paid(
     policy: CachePolicy,
     paid_opts: &PaidFetchOptions<'_>,
 ) -> Result<FetchResult, FetchError> {
+    fetch_cached_with_ttl(
+        client,
+        cache,
+        raw_url,
+        options,
+        policy,
+        Policy::new(FETCH_FRESH, FETCH_STALE),
+        paid_opts,
+    )
+    .await
+}
+
+/// Fetches `raw_url` through `cache` with paid fallback support and explicit
+/// cache freshness/stale `ttl`.
+///
+/// # Errors
+///
+/// Returns [`FetchError`] when URL normalization, free fetch, or paid steps
+/// fail with no usable stale entry.
+pub async fn fetch_cached_with_ttl(
+    client: &Client,
+    cache: &Cache,
+    raw_url: &str,
+    options: &FetchOptions,
+    policy: CachePolicy,
+    ttl: Policy,
+    paid_opts: &PaidFetchOptions<'_>,
+) -> Result<FetchResult, FetchError> {
     let url = normalize_url(raw_url)?;
     cached_request(
         CacheSpec {
             cache,
             policy,
-            ttl: Policy::new(FETCH_FRESH, FETCH_STALE),
+            ttl,
             stale_note: "served stale cache entry after transient upstream failure",
         },
         fetch_cache_key_for_order(&url, paid_opts.paid, paid_opts.only, paid_opts.order),

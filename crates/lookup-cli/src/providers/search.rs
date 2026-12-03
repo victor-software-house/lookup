@@ -189,11 +189,46 @@ pub async fn search_cached(
     keys: &PaidKeys,
     endpoints: &SearchEndpoints,
 ) -> Result<SearchResult, SearchError> {
+    search_cached_with_ttl(
+        cache,
+        request,
+        order,
+        only,
+        paid,
+        policy,
+        Policy::new(SEARCH_FRESH, SEARCH_STALE),
+        keys,
+        endpoints,
+    )
+    .await
+}
+
+/// Runs `lookup search` with `unixd-cache` support using an explicit `ttl`.
+///
+/// # Errors
+///
+/// Returns [`SearchError`] if flags are invalid for the selected provider or
+/// every provider fails.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "explicit inputs keep keys, endpoints, cache, TTL, and provider order injectable for tests"
+)]
+pub async fn search_cached_with_ttl(
+    cache: &Cache,
+    request: &SearchQuery,
+    order: &[SearchProvider],
+    only: Option<SearchProvider>,
+    paid: PaidMode,
+    policy: CachePolicy,
+    ttl: Policy,
+    keys: &PaidKeys,
+    endpoints: &SearchEndpoints,
+) -> Result<SearchResult, SearchError> {
     cached_request(
         CacheSpec {
             cache,
             policy,
-            ttl: Policy::new(SEARCH_FRESH, SEARCH_STALE),
+            ttl,
             stale_note: "served stale cache entry after search failure",
         },
         search_cache_key(request, order, paid, only),

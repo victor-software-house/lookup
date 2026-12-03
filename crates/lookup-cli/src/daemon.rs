@@ -11,7 +11,7 @@ use std::{env, error, fmt, fs, io};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use tokio::time;
-use unixd::cache::{Cache, Error as CacheError};
+use unixd::cache::{Cache, Error as CacheError, Policy};
 use unixd::os::lock::{InstanceLock, LockError};
 use unixd::os::private::{PathError, ensure_private_dir};
 use unixd::os::runtime::RuntimeDir;
@@ -27,11 +27,12 @@ use unixd::tokio::{
 };
 
 use crate::cache::{
-    CachePolicy, PaidMode, fetch_cache_key_for_order, fetch_cached_with_paid, open_cache,
+    CachePolicy, PaidMode, fetch_cache_key_for_order, fetch_cached_with_ttl, open_cache,
+    open_cache_with_limits,
 };
-use crate::config::{Config, PaidFetchProvider};
+use crate::config::{Config, HttpConfig, PaidFetchProvider, TtlWindow};
 use crate::fetch::{FetchError, FetchOptions, FetchResult, normalize_url};
-use crate::http::{HttpError, build_fetch_client};
+use crate::http::{HttpError, build_fetch_client, build_fetch_client_with};
 use crate::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys};
 
 /// Wire protocol version spoken between `lookup` CLI and `lookup daemon`.
@@ -171,15 +172,17 @@ pub struct LookupRpcHandler {
     cache: Cache,
     client: Client,
     default_paid_order: Vec<PaidFetchProvider>,
+    http: HttpConfig,
+    fetch_ttl: TtlWindow,
     flights: Arc<AsyncSingleFlight<String, FetchResult, DaemonFetchError>>,
 }
 
 impl LookupRpcHandler {
-    /// Creates a new handler sharing `cache` and `client` with the default paid
-    /// fetch provider order.
+    /// Creates a new handler sharing `cache` and `client` with compiled
+    /// defaults.
     #[must_use]
     pub fn new(cache: Cache, client: Client) -> Self {
-        Self::with_paid_order(cache, client, Config::default().fetch.paid)
+        Self::with_config(cache, client, &Config::default())
     }
 
     /// Creates a new handler sharing `cache`, `client`, and a startup-loaded
@@ -190,10 +193,21 @@ impl LookupRpcHandler {
         client: Client,
         default_paid_order: Vec<PaidFetchProvider>,
     ) -> Self {
+        let mut config = Config::default();
+        config.fetch.paid = default_paid_order;
+        Self::with_config(cache, client, &config)
+    }
+
+    /// Creates a new handler applying `config`'s paid order, HTTP bounds, and
+    /// fetch cache TTL.
+    #[must_use]
+    pub fn with_config(cache: Cache, client: Client, config: &Config) -> Self {
         Self {
             cache,
             client,
-            default_paid_order,
+            default_paid_order: config.fetch.paid.clone(),
+            http: config.http.clone(),
+            fetch_ttl: config.cache.ttl.fetch,
             flights: Arc::new(AsyncSingleFlight::new()),
         }
     }
@@ -241,11 +255,12 @@ impl AsyncRpcHandler for LookupRpcHandler {
             CachePolicy::Normal
         };
         let caller_timeout = Duration::from_secs(request.timeout_secs.clamp(1, 45));
-        let upstream_timeout = caller_timeout.max(FetchOptions::default().timeout);
+        let upstream_timeout = caller_timeout.max(self.http.timeout);
         let options = FetchOptions {
             timeout: upstream_timeout,
-            ..FetchOptions::default()
+            max_body_bytes: self.http.max_body_bytes,
         };
+        let ttl = Policy::new(self.fetch_ttl.fresh, self.fetch_ttl.stale);
 
         let client = self.client.clone();
         let cache = self.cache.clone();
@@ -262,7 +277,7 @@ impl AsyncRpcHandler for LookupRpcHandler {
                     keys: &keys,
                     endpoints: &endpoints,
                 };
-                fetch_cached_with_paid(&client, &cache, &url_str, &options, policy, &paid_opts)
+                fetch_cached_with_ttl(&client, &cache, &url_str, &options, policy, ttl, &paid_opts)
                     .await
                     .map_err(|err| DaemonFetchError::from_fetch(&err, paid))
             }),
@@ -381,7 +396,34 @@ pub async fn serve_daemon_with_order(
     let cache = open_cache(cache_root).map_err(DaemonError::Cache)?;
     let client = build_fetch_client().map_err(DaemonError::Http)?;
     let handler = LookupRpcHandler::with_paid_order(cache, client, default_paid_order);
-    serve_with_handler(bind, handler, lifecycle, shutdown).await
+    serve_with_handler_limits(bind, handler, lifecycle, Limits::default(), shutdown).await
+}
+
+/// Runs the async `unixd` RPC daemon applying every cache, paid-order,
+/// lifecycle, and RPC limit from `config`.
+///
+/// # Errors
+///
+/// Returns [`DaemonError`] if socket acquisition, cache opening, or serving
+/// fails.
+pub async fn serve_daemon_with_config(
+    bind: DaemonBind,
+    cache_root: &Path,
+    config: &Config,
+    shutdown: &Shutdown,
+) -> Result<(), DaemonError> {
+    let cache =
+        open_cache_with_limits(cache_root, config.cache.disk).map_err(DaemonError::Cache)?;
+    let client = build_fetch_client_with(&config.http).map_err(DaemonError::Http)?;
+    let handler = LookupRpcHandler::with_config(cache, client, config);
+    serve_with_handler_limits(
+        bind,
+        handler,
+        config.daemon.lifecycle(),
+        config.daemon.limits(),
+        shutdown,
+    )
+    .await
 }
 
 /// Serves an already-constructed [`LookupRpcHandler`] (used by tests with
@@ -396,8 +438,18 @@ pub async fn serve_with_handler(
     lifecycle: Lifecycle,
     shutdown: &Shutdown,
 ) -> Result<(), DaemonError> {
+    serve_with_handler_limits(bind, handler, lifecycle, Limits::default(), shutdown).await
+}
+
+async fn serve_with_handler_limits(
+    bind: DaemonBind,
+    handler: LookupRpcHandler,
+    lifecycle: Lifecycle,
+    limits: Limits,
+    shutdown: &Shutdown,
+) -> Result<(), DaemonError> {
     let (listener, _guard) = acquire_listener(bind)?;
-    let server = AsyncRpcServer::new(handler, LOOKUP_PROTOCOL, Limits::default());
+    let server = AsyncRpcServer::new(handler, LOOKUP_PROTOCOL, limits);
     server
         .serve_std(listener, lifecycle, shutdown)
         .await

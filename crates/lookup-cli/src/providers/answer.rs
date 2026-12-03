@@ -149,11 +149,46 @@ pub async fn answer_cached(
     keys: &PaidKeys,
     endpoints: &AnswerEndpoints,
 ) -> Result<AnswerResult, AnswerError> {
+    answer_cached_with_ttl(
+        cache,
+        request,
+        order,
+        only,
+        paid,
+        policy,
+        Policy::new(ANSWER_FRESH, ANSWER_STALE),
+        keys,
+        endpoints,
+    )
+    .await
+}
+
+/// Runs `lookup answer` with `unixd-cache` support using an explicit `ttl`.
+///
+/// # Errors
+///
+/// Returns [`AnswerError`] when the question is blank or every provider is
+/// skipped or fails.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "explicit inputs keep keys, endpoints, cache, TTL, and provider order injectable for tests"
+)]
+pub async fn answer_cached_with_ttl(
+    cache: &Cache,
+    request: &AnswerQuery,
+    order: &[AnswerProvider],
+    only: Option<AnswerProvider>,
+    paid: PaidMode,
+    policy: CachePolicy,
+    ttl: Policy,
+    keys: &PaidKeys,
+    endpoints: &AnswerEndpoints,
+) -> Result<AnswerResult, AnswerError> {
     cached_request(
         CacheSpec {
             cache,
             policy,
-            ttl: Policy::new(ANSWER_FRESH, ANSWER_STALE),
+            ttl,
             stale_note: "served stale cache entry after answer failure",
         },
         answer_cache_key(request, order, paid, only),

@@ -1,0 +1,80 @@
+[fetch]
+paid = ["perplexity", "firecrawl"]
+
+[search]
+order = ["perplexity", "duckduckgo"]
+
+[answer]
+order = ["exa"]
+
+[exa]
+search = "auto"
+
+[perplexity]
+effort = "low"
+search = "web"
+
+[http]
+connect_timeout = "2s"
+ttfb_timeout = "4s"
+probe_timeout = "1s"
+timeout = "15s"
+max_body_bytes = 10485760
+max_redirects = 5
+retry_429_max_wait = "1s"
+host_cache_ttl = "5m"
+allow_private_hosts = true
+user_agent = "custom-lookup/1.0"
+
+[cache.disk]
+max_entry_bytes = 4194304
+hard_entries = 2000
+hard_bytes = 67108864
+target_entries = 1500
+target_bytes = 50331648
+unused_after = "7d"
+sweep_every = "12h"
+touch_after = "30m"
+
+[cache.memory]
+max_bytes = 16777216
+max_entries = 250
+
+[cache.ttl.fetch]
+fresh = "6h"
+stale = "48h"
+
+[cache.ttl.search]
+fresh = "15m"
+stale = "6h"
+
+[cache.ttl.answer]
+fresh = "12h"
+stale = "72h"
+
+[crawl]
+max_pages = 25
+max_depth = 3
+concurrency = 4
+child_prefix_only = false
+ignore_query_params = false
+
+[daemon]
+idle_timeout = "30m"
+drain_timeout = "10s"
+reclaim_on_idle = false
+max_concurrent_rpc = 32
+
+[secrets]
+idle = "5m"
+max_age = "1h"
+sweep_every = "30s"
+command = ["fnox", "get"]
+command_timeout = "3s"
+
+[mcp]
+tools = ["fetch", "search"]
+default_read_chars = 10000
+max_read_chars = 30000
+max_session_pages = 32
+max_session_bytes = 16777216

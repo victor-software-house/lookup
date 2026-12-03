@@ -75,8 +75,9 @@
 //!   stale-if-error policy, and deterministic cache keys.
 //! - [`cli`]: `clap` command tree (`fetch`, `search`, `answer`, `cache`,
 //!   `daemon`) and `ctl-core` application entry point.
-//! - [`config`]: typed YAML configuration (`serde-saphyr`) and ordered
-//!   provider-walk logic with `--provider` and `--no-paid` enforcement.
+//! - [`config`]: typed TOML configuration (`config.toml`) with full cache,
+//!   HTTP, daemon, secret, crawl, and MCP customization plus provider-walk
+//!   logic.
 //! - [`daemon`]: optional per-user `unixd` async RPC server with
 //!   `AsyncSingleFlight` request coalescing and `launchd` / `systemd --user`
 //!   socket activation.

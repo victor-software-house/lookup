@@ -8,9 +8,12 @@ use std::{fmt, str};
 use jiff::Timestamp;
 use jiff::fmt::rfc2822::DateTimeParser;
 use reqwest::header::{ACCEPT, ACCEPT_ENCODING, CONTENT_TYPE, HeaderValue, RETRY_AFTER};
+use reqwest::redirect::Policy as RedirectPolicy;
 use reqwest::{Client, Response, StatusCode};
 use tokio::time;
 use url::Url;
+
+use crate::config::HttpConfig;
 
 /// Default total timeout for a `lookup fetch` run (20 seconds).
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(20);
@@ -106,15 +109,31 @@ impl Error for HttpError {
 }
 
 /// Builds the anonymous, redirect-following HTTP client used by free fetch
-/// steps. Sends no provider credentials and forces `Accept-Encoding: identity`.
+/// steps with default [`HttpConfig`] settings.
 ///
 /// # Errors
 ///
 /// Returns an error if the TLS backend or HTTP client fails to initialize.
 pub fn build_fetch_client() -> Result<Client, reqwest::Error> {
-    Client::builder()
-        .user_agent(format!("lookup/{}", env!("CARGO_PKG_VERSION")))
-        .build()
+    build_fetch_client_with(&HttpConfig::default())
+}
+
+/// Builds the anonymous, redirect-following HTTP client honoring
+/// `connect_timeout`, `max_redirects`, and `user_agent` from `http`.
+///
+/// # Errors
+///
+/// Returns an error if the TLS backend or HTTP client fails to initialize.
+pub fn build_fetch_client_with(http: &HttpConfig) -> Result<Client, reqwest::Error> {
+    let default_ua = format!("lookup/{}", env!("CARGO_PKG_VERSION"));
+    let user_agent = http.user_agent.as_deref().unwrap_or(&default_ua);
+    let mut builder = Client::builder()
+        .redirect(RedirectPolicy::limited(http.max_redirects))
+        .user_agent(user_agent);
+    if !http.connect_timeout.is_zero() {
+        builder = builder.connect_timeout(http.connect_timeout);
+    }
+    builder.build()
 }
 
 /// Performs a GET request to `url` with `accept` header, retrying once on HTTP

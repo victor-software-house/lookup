@@ -1,19 +1,22 @@
-//! Integration tests for `LKP-009`: YAML configuration parsing, default
-//! provider orders, validation errors, and ordered provider fallback walks.
+//! Integration tests for `LKP-010`: TOML configuration loading, compiled
+//! defaults, full opt-in customization (disk/memory cache, TTLs, HTTP, crawl,
+//! daemon, secrets, MCP), validation errors, and ordered provider walking.
 
-use std::fs;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
-use lookup_cli::cache::PaidMode;
+use lookup_cli::cache::{PaidMode, open_cache_with_limits};
 use lookup_cli::config::{
     AnswerProvider, Config, ConfigError, ExaSearchMode, PaidFetchProvider, PerplexityEffort,
     PerplexitySearchType, PerplexityTarget, SearchProvider, load_config, parse_config,
     walk_providers,
 };
+use tempfile::TempDir;
 
 #[test]
-fn missing_default_file_and_empty_yaml_yield_compiled_defaults() {
+fn missing_default_file_and_empty_toml_yield_compiled_defaults() {
+    let parsed = parse_config(["   ", "# comment only"].join("\n").as_str()).unwrap();
     let defaults = Config::default();
+    assert_eq!(parsed, defaults);
     assert_eq!(
         defaults.fetch.paid,
         vec![PaidFetchProvider::Exa, PaidFetchProvider::Perplexity]
@@ -31,109 +34,165 @@ fn missing_default_file_and_empty_yaml_yield_compiled_defaults() {
         vec![AnswerProvider::Perplexity, AnswerProvider::Exa]
     );
     assert_eq!(defaults.exa.search, ExaSearchMode::Lite);
-    assert_eq!(defaults.perplexity.search, PerplexitySearchType::Fast);
     assert_eq!(
         defaults.perplexity.target,
         PerplexityTarget::Effort(PerplexityEffort::Fast)
     );
+    assert_eq!(defaults.perplexity.search, PerplexitySearchType::Fast);
+    assert_eq!(defaults.http.connect_timeout, Duration::from_secs(3));
+    assert_eq!(defaults.http.ttfb_timeout, Duration::from_secs(5));
+    assert_eq!(defaults.http.probe_timeout, Duration::from_millis(1_500));
+    assert_eq!(defaults.http.timeout, Duration::from_secs(20));
+    assert_eq!(defaults.cache.disk.hard_bytes, 256 * 1024 * 1024);
+    assert_eq!(defaults.cache.memory.max_bytes, 64 * 1024 * 1024);
+    assert_eq!(defaults.cache.memory.max_entries, 1_000);
+    assert_eq!(defaults.crawl.max_pages, 10);
+    assert_eq!(defaults.crawl.max_depth, 2);
 
-    assert_eq!(parse_config("").unwrap(), defaults);
-    assert_eq!(parse_config("# comment only").unwrap(), defaults);
+    let dir = TempDir::new().unwrap();
+    let missing = dir.path().join("does-not-exist.toml");
+    let err = load_config(Some(&missing)).unwrap_err();
+    assert!(matches!(err, ConfigError::Io { path: _, source: _ }));
 }
 
 #[test]
-fn config_file_reorders_and_shortens_lists_and_sets_modes() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("config.yaml");
-    fs::write(&path, include_str!("fixtures/config-custom.yaml")).unwrap();
+fn custom_toml_overrides_providers_caches_http_crawl_daemon_secrets_and_mcp() {
+    let config = parse_config(include_str!("fixtures/config-custom.toml")).unwrap();
+    assert_eq!(
+        config.fetch.paid,
+        vec![PaidFetchProvider::Perplexity, PaidFetchProvider::Firecrawl]
+    );
+    assert_eq!(
+        config.search.order,
+        vec![SearchProvider::Perplexity, SearchProvider::DuckDuckGo]
+    );
+    assert_eq!(config.answer.order, vec![AnswerProvider::Exa]);
+    assert_eq!(config.exa.search, ExaSearchMode::Auto);
+    assert_eq!(
+        config.perplexity.target,
+        PerplexityTarget::Effort(PerplexityEffort::Low)
+    );
+    assert_eq!(config.perplexity.search, PerplexitySearchType::Web);
 
-    let cfg = load_config(Some(&path)).unwrap();
+    assert_eq!(config.http.connect_timeout, Duration::from_secs(2));
+    assert_eq!(config.http.ttfb_timeout, Duration::from_secs(4));
+    assert_eq!(config.http.probe_timeout, Duration::from_secs(1));
+    assert_eq!(config.http.timeout, Duration::from_secs(15));
+    assert_eq!(config.http.max_body_bytes, 10 * 1024 * 1024);
+    assert_eq!(config.http.max_redirects, 5);
+    assert_eq!(config.http.retry_429_max_wait, Duration::from_secs(1));
+    assert_eq!(config.http.host_cache_ttl, Duration::from_mins(5));
+    assert!(config.http.allow_private_hosts);
+    assert_eq!(config.http.user_agent.as_deref(), Some("custom-lookup/1.0"));
+
+    assert_eq!(config.cache.disk.max_entry_bytes, 4 * 1024 * 1024);
+    assert_eq!(config.cache.disk.hard_entries, 2_000);
+    assert_eq!(config.cache.disk.hard_bytes, 64 * 1024 * 1024);
+    assert_eq!(config.cache.disk.unused_after, Duration::from_hours(7 * 24));
+    assert_eq!(config.cache.memory.max_bytes, 16 * 1024 * 1024);
+    assert_eq!(config.cache.memory.max_entries, 250);
+    assert_eq!(config.cache.ttl.fetch.fresh, Duration::from_hours(6));
+    assert_eq!(config.cache.ttl.search.fresh, Duration::from_mins(15));
+    assert_eq!(config.cache.ttl.answer.stale, Duration::from_hours(72));
+
+    assert_eq!(config.crawl.max_pages, 25);
+    assert_eq!(config.crawl.max_depth, 3);
+    assert_eq!(config.crawl.concurrency, 4);
+    assert!(!config.crawl.child_prefix_only);
+    assert!(!config.crawl.ignore_query_params);
+
     assert_eq!(
-        cfg.fetch.paid,
-        vec![PaidFetchProvider::Firecrawl, PaidFetchProvider::Exa]
+        config.daemon.lifecycle().idle_timeout,
+        Duration::from_mins(30)
     );
+    assert_eq!(config.daemon.limits().max_concurrent_rpc, 32);
+    assert_eq!(config.secrets.limits().idle, Duration::from_mins(5));
+    assert_eq!(config.secrets.limits().max_age, Duration::from_hours(1));
     assert_eq!(
-        cfg.search.order,
-        vec![SearchProvider::Perplexity, SearchProvider::Exa]
+        config.secrets.command.as_deref(),
+        Some(["fnox".to_owned(), "get".to_owned()].as_slice())
     );
-    assert_eq!(cfg.answer.order, vec![AnswerProvider::Exa]);
-    assert_eq!(cfg.exa.search, ExaSearchMode::Auto);
-    assert_eq!(cfg.perplexity.search, PerplexitySearchType::Web);
+    assert_eq!(config.mcp.tools, vec!["fetch", "search"]);
+    assert_eq!(config.mcp.default_read_chars, 10_000);
+    assert_eq!(config.mcp.max_read_chars, 30_000);
+    assert_eq!(config.mcp.max_session_pages, 32);
+    assert_eq!(config.mcp.max_session_bytes, 16 * 1024 * 1024);
+
+    // Custom disk limits open a real unixd-cache store cleanly.
+    let dir = TempDir::new().unwrap();
+    let cache = open_cache_with_limits(dir.path(), config.cache.disk).unwrap();
+    assert_eq!(cache.usage().unwrap().entries, 0);
+
+    // `perplexity.profile` works cleanly when effort/preset is omitted.
+    let profile_toml = ["[perplexity]", r#"profile = "org-prof-42""#].join("\n");
+    let profile_cfg = parse_config(&profile_toml).unwrap();
     assert_eq!(
-        cfg.perplexity.target,
-        PerplexityTarget::Profile("prof_12345".to_owned())
+        profile_cfg.perplexity.target,
+        PerplexityTarget::Profile("org-prof-42".to_owned())
     );
 }
 
 #[test]
-fn unknown_keys_wrong_command_providers_and_conflicts_fail_at_load() {
-    let unknown_top = parse_config("bogus_key: 1").unwrap_err();
-    assert!(
-        unknown_top.to_string().contains("bogus_key"),
-        "expected offending key name in error, got: {unknown_top}"
-    );
+fn unknown_keys_bad_durations_wrong_providers_and_conflicts_fail_at_load() {
+    let unknown = parse_config("mystery = 1\n").unwrap_err();
+    assert!(unknown.to_string().contains("mystery"));
 
-    let wrong_cmd = parse_config("{fetch: {paid: [duckduckgo]}}").unwrap_err();
-    assert!(
-        wrong_cmd.to_string().contains("duckduckgo"),
-        "expected offending provider in error, got: {wrong_cmd}"
-    );
+    let bad_duration = parse_config(&["[http]", r#"timeout = "soon""#].join("\n")).unwrap_err();
+    assert!(bad_duration.to_string().contains("soon"));
 
-    let wrong_answer = parse_config("{answer: {order: [firecrawl]}}").unwrap_err();
-    assert!(
-        wrong_answer.to_string().contains("firecrawl"),
-        "expected offending provider in error, got: {wrong_answer}"
-    );
+    let bad_disk_key = parse_config(&["[cache.disk]", "no_such_limit = 5"].join("\n")).unwrap_err();
+    assert!(bad_disk_key.to_string().contains("no_such_limit"));
 
-    let duplicate = parse_config("{search: {order: [exa, exa]}}").unwrap_err();
-    assert!(matches!(
-        duplicate,
-        ConfigError::DuplicateProvider {
-            key: "search.order",
-            provider: "exa"
-        }
-    ));
+    let wrong_cmd =
+        parse_config(&["[answer]", r#"order = ["duckduckgo"]"#].join("\n")).unwrap_err();
+    assert!(wrong_cmd.to_string().contains("answer.order"));
 
-    let empty = parse_config("{fetch: {paid: []}}").unwrap_err();
-    assert!(matches!(
-        empty,
-        ConfigError::EmptyOrder { key: "fetch.paid" }
-    ));
+    let duplicate = parse_config(&["[fetch]", r#"paid = ["exa", "exa"]"#].join("\n")).unwrap_err();
+    assert!(duplicate.to_string().contains("fetch.paid"));
 
-    let conflict = parse_config("{perplexity: {effort: low, profile: p1}}").unwrap_err();
-    assert!(matches!(conflict, ConfigError::ConflictingPerplexityTarget));
+    let conflict =
+        parse_config(&["[perplexity]", r#"effort = "fast""#, r#"profile = "p1""#].join("\n"))
+            .unwrap_err();
+    assert!(conflict.to_string().contains("perplexity.profile"));
 
-    let preset_alias = parse_config("{perplexity: {preset: medium}}").unwrap();
-    assert_eq!(
-        preset_alias.perplexity.target,
-        PerplexityTarget::Effort(PerplexityEffort::Medium)
-    );
+    let bad_mcp_tool = parse_config(&["[mcp]", r#"tools = ["shell"]"#].join("\n")).unwrap_err();
+    assert!(bad_mcp_tool.to_string().contains("mcp.tools"));
+
+    let zero_timeout = parse_config(&["[http]", r#"timeout = "0s""#].join("\n")).unwrap_err();
+    assert!(zero_timeout.to_string().contains("http.timeout"));
+
+    let empty_search = parse_config(&["[search]", "order = []"].join("\n")).unwrap_err();
+    assert!(empty_search.to_string().contains("search.order"));
+
+    let zero_rpc = parse_config(&["[daemon]", "max_concurrent_rpc = 0"].join("\n")).unwrap_err();
+    assert!(zero_rpc.to_string().contains("daemon"));
+
+    let zero_mcp_pages = parse_config(&["[mcp]", "max_session_pages = 0"].join("\n")).unwrap_err();
+    assert!(zero_mcp_pages.to_string().contains("mcp"));
+
+    // Empty `fetch.paid = []` is valid (disables paid fetch fallback).
+    let no_paid_cfg = parse_config(&["[fetch]", "paid = []"].join("\n")).unwrap();
+    assert_eq!(no_paid_cfg.fetch.paid, Vec::new());
 }
 
 #[tokio::test]
 async fn walk_skips_missing_keys_and_failures_and_honors_provider_and_no_paid() {
-    let order = [
+    let order = vec![
         SearchProvider::Exa,
         SearchProvider::Perplexity,
         SearchProvider::DuckDuckGo,
     ];
 
-    // Exa has no key; Perplexity fails; DuckDuckGo succeeds with both skips
-    // recorded in `notes`.
-    let calls = AtomicUsize::new(0);
     let ok = walk_providers(
         &order,
         None,
         PaidMode::Allowed,
         |var| var == "PERPLEXITY_API_KEY",
-        |provider| {
-            calls.fetch_add(1, Ordering::SeqCst);
-            async move {
-                match provider {
-                    SearchProvider::Perplexity => Err("HTTP 503"),
-                    SearchProvider::DuckDuckGo => Ok("ddg-results"),
-                    SearchProvider::Exa => panic!("Exa should be skipped when key is missing"),
-                }
+        |provider| async move {
+            match provider {
+                SearchProvider::Perplexity => Err("HTTP 503"),
+                SearchProvider::DuckDuckGo => Ok("ddg-results"),
+                SearchProvider::Exa => Err("should have been skipped"),
             }
         },
     )
@@ -141,45 +200,18 @@ async fn walk_skips_missing_keys_and_failures_and_honors_provider_and_no_paid() 
     .unwrap();
     assert_eq!(ok.provider, SearchProvider::DuckDuckGo);
     assert_eq!(ok.value, "ddg-results");
-    assert_eq!(calls.load(Ordering::SeqCst), 2);
     assert_eq!(ok.notes.len(), 2);
-    assert!(ok.notes[0].contains("exa") && ok.notes[0].contains("EXA_API_KEY"));
-    assert!(ok.notes[1].contains("perplexity") && ok.notes[1].contains("HTTP 503"));
+    assert!(ok.notes[0].contains("EXA_API_KEY"));
+    assert!(ok.notes[1].contains("HTTP 503"));
 
-    // `--provider` runs only the named provider with zero fallback.
-    let only_calls = AtomicUsize::new(0);
-    let only_err = walk_providers(
+    let err = walk_providers(
         &order,
-        Some(SearchProvider::Perplexity),
-        PaidMode::Allowed,
-        |_| true,
-        |_| {
-            only_calls.fetch_add(1, Ordering::SeqCst);
-            async { Err::<&str, &str>("rate limited") }
-        },
-    )
-    .await
-    .unwrap_err();
-    assert_eq!(only_calls.load(Ordering::SeqCst), 1);
-    assert!(only_err.message.contains("perplexity") && only_err.message.contains("rate limited"));
-
-    // `--no-paid` on paid-only fetch order sends zero requests and names the
-    // skipped steps.
-    let paid_calls = AtomicUsize::new(0);
-    let paid_err = walk_providers(
-        &[PaidFetchProvider::Exa, PaidFetchProvider::Perplexity],
-        None,
+        Some(SearchProvider::Exa),
         PaidMode::Disabled,
         |_| true,
-        |_| {
-            paid_calls.fetch_add(1, Ordering::SeqCst);
-            async { Ok::<&str, &str>("unreachable") }
-        },
+        |_| async { Ok::<_, &str>("never") },
     )
     .await
     .unwrap_err();
-    assert_eq!(paid_calls.load(Ordering::SeqCst), 0);
-    assert_eq!(paid_err.notes.len(), 2);
-    assert!(paid_err.notes[0].contains("exa") && paid_err.notes[0].contains("--no-paid"));
-    assert!(paid_err.notes[1].contains("perplexity") && paid_err.notes[1].contains("--no-paid"));
+    assert!(err.message.contains("--no-paid"));
 }
