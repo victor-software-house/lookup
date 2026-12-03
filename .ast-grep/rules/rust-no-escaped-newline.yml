@@ -7,6 +7,10 @@ note: >-
   Write multiline text with indoc! or formatdoc!, or move long fixtures into a
   file under tests/fixtures/. Trailing newlines like "1.2.3\n", CRLF fixtures
   with \r, raw strings, and char literals are allowed.
+ignores:
+  - "crates/exa-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated.rs"
 rule:
   all:
     - kind: string_literal

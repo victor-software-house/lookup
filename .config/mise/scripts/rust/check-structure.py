@@ -126,9 +126,27 @@ def compile_globs(patterns: list[str], *, literal_separator: bool) -> list[re.Pa
 GENERATED_REGEXES = compile_globs(GENERATED_PATHS, literal_separator=False)
 
 
+def has_generated_header(path: Path) -> bool:
+    try:
+        with path.open("r", encoding="utf-8", errors="ignore") as handle:
+            for _ in range(12):
+                line = handle.readline()
+                if not line:
+                    break
+                if line.startswith("// @generated"):
+                    return True
+                if not line.startswith("//"):
+                    return False
+    except OSError:
+        return False
+    return False
+
+
 def is_generated(path: Path) -> bool:
     posix = path.as_posix()
-    return any(rx.match(posix) is not None for rx in GENERATED_REGEXES)
+    return any(rx.match(posix) is not None for rx in GENERATED_REGEXES) or has_generated_header(
+        path
+    )
 
 
 def git_ls_files(*patterns: str) -> list[Path]:
