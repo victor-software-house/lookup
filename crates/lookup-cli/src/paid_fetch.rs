@@ -18,7 +18,7 @@ use reqwest::Client;
 use reqwest::redirect::Policy as RedirectPolicy;
 use url::Url;
 
-use crate::cache::PaidMode;
+use crate::cache::{PaidMode, classify_failure};
 use crate::config::{PaidFetchProvider, walk_providers};
 use crate::fetch::{FetchError, FetchOptions, FetchResult, fetch_free_with_client, normalize_url};
 
@@ -172,6 +172,9 @@ pub async fn fetch_with_paid(
                         .notes
                         .insert(0, format!("free fetch failed: {free_error}"));
                     Ok(paid_result)
+                }
+                Err(FetchError::PaidFailed(_)) if classify_failure(&free_error).is_some() => {
+                    Err(free_error)
                 }
                 Err(FetchError::PaidFailed(reason)) => {
                     Err(FetchError::PaidFailed(format!("{free_error}; {reason}")))

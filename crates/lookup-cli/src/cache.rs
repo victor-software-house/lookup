@@ -85,6 +85,42 @@ pub fn fetch_cache_key(normalized_url: &Url, paid: PaidMode) -> Result<Key, Cach
 }
 
 /// Builds the deterministic cache key for a `fetch` request including an
+/// optional explicit `--provider` override and configured paid order.
+///
+/// Keys never include API keys or output formats.
+///
+/// # Errors
+///
+/// Returns [`CacheError`] only if a duplicate part name were ever added.
+pub fn fetch_cache_key_for_order(
+    normalized_url: &Url,
+    paid: PaidMode,
+    provider: Option<PaidFetchProvider>,
+    order: &[PaidFetchProvider],
+) -> Result<Key, CacheError> {
+    let default_order = crate::config::default_fetch_paid_order();
+    let mode = match (paid, provider) {
+        (PaidMode::Disabled, _) => "free".to_owned(),
+        (PaidMode::Allowed, Some(p)) => p.as_str().to_owned(),
+        (PaidMode::Allowed, None) if order.is_empty() || order == default_order.as_slice() => {
+            "default".to_owned()
+        }
+        (PaidMode::Allowed, None) => {
+            let names: Vec<&str> = order
+                .iter()
+                .copied()
+                .map(PaidFetchProvider::as_str)
+                .collect();
+            format!("order:{}", names.join(","))
+        }
+    };
+    Ok(Key::builder("fetch")
+        .part("url", normalized_url.as_str())?
+        .part("mode", mode)?
+        .build())
+}
+
+/// Builds the deterministic cache key for a `fetch` request including an
 /// optional explicit `--provider` override.
 ///
 /// Keys never include API keys or output formats.
@@ -97,15 +133,7 @@ pub fn fetch_cache_key_for(
     paid: PaidMode,
     provider: Option<PaidFetchProvider>,
 ) -> Result<Key, CacheError> {
-    let mode = match (paid, provider) {
-        (PaidMode::Disabled, _) => "free",
-        (PaidMode::Allowed, None) => "default",
-        (PaidMode::Allowed, Some(p)) => p.as_str(),
-    };
-    Ok(Key::builder("fetch")
-        .part("url", normalized_url.as_str())?
-        .part("mode", mode)?
-        .build())
+    fetch_cache_key_for_order(normalized_url, paid, provider, &[])
 }
 
 /// Maps a [`FetchError`] to a [`CacheFailure`] when the upstream failure is
@@ -246,7 +274,8 @@ pub async fn fetch_cached_with_paid(
         return fetch_with_paid(client, url.as_str(), options, paid_opts).await;
     }
 
-    let Ok(key) = fetch_cache_key_for(&url, paid_opts.paid, paid_opts.only) else {
+    let Ok(key) = fetch_cache_key_for_order(&url, paid_opts.paid, paid_opts.only, paid_opts.order)
+    else {
         return fetch_with_paid(client, url.as_str(), options, paid_opts).await;
     };
 
