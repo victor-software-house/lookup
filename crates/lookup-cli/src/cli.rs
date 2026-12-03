@@ -6,22 +6,29 @@ use std::time::Duration;
 
 use anyhow::{Error, Result};
 use ctl_core::prelude::*;
-use serde::Serialize;
 use tokio::runtime::Builder;
 use unixd::os::shutdown::Shutdown;
 use unixd::protocol::Lifecycle;
 use unixd::tokio::AsyncRpcError;
 
+use crate::answer::{AnswerEndpoints, AnswerQuery, answer_cached, run_answer};
 use crate::cache::{CachePolicy, PaidMode, fetch_cached_with_paid, open_cache, resolve_cache_root};
-use crate::config::{Config, PaidFetchProvider, load_config};
+use crate::config::{
+    AnswerProvider, Config, ExaSearchMode, PaidFetchProvider, SearchProvider, load_config,
+};
 use crate::daemon::{
     DaemonBind, DaemonFetchError, DaemonRequest, default_socket_path, install_service,
     serve_daemon_with_order, try_daemon_fetch, uninstall_service,
 };
-use crate::fetch::{FetchError, FetchOptions, FetchResult};
+use crate::fetch::{FetchError, FetchOptions};
 use crate::format::formats;
 use crate::http::build_fetch_client;
+use crate::output::{
+    AnswerOutput, CachePathOutput, CachePruneOutput, CommandOutput, FetchOutput, SearchOutput,
+    StatusOutput,
+};
 use crate::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys, fetch_with_paid};
+use crate::search::{SearchEndpoints, SearchError, SearchQuery, run_search, search_cached};
 
 /// Command-line interface for `lookup`.
 #[derive(Debug, Parser)]
@@ -47,8 +54,15 @@ pub struct Cli {
 /// Top-level `lookup` subcommands.
 #[derive(Debug, Subcommand)]
 pub enum Command {
-    /// Fetch a URL through the free source order (steps 0 to 7).
+    /// Fetch a URL through the free source order (steps 0 to 7), then optional
+    /// paid fallbacks.
     Fetch(FetchArgs),
+    /// Search the web (default order: Exa `lite`, Perplexity `fast`,
+    /// `DuckDuckGo` HTML).
+    Search(SearchArgs),
+    /// Synthesize a cited web answer (default order: Perplexity Agent, Exa
+    /// `/answer`).
+    Answer(AnswerArgs),
     /// Inspect or clean the on-disk `unixd-cache` store.
     Cache {
         /// Cache action.
@@ -78,6 +92,70 @@ pub struct FetchArgs {
     /// with no fallback.
     #[arg(long)]
     pub provider: Option<PaidFetchProvider>,
+    /// Skip reading and writing the local cache.
+    #[arg(long)]
+    pub no_cache: bool,
+    /// Bypass fresh cached entries and write the refreshed result.
+    #[arg(long)]
+    pub refresh: bool,
+}
+
+/// Arguments for `lookup search`.
+#[derive(Debug, Args)]
+pub struct SearchArgs {
+    /// Search query text.
+    pub query: String,
+    /// Maximum number of hits to return (1 to 20).
+    #[arg(long, default_value_t = 10, value_parser = clap::value_parser!(u64).range(1..=20))]
+    pub limit: u64,
+    /// Restrict results to one or more domains.
+    #[arg(long = "include-domain")]
+    pub include_domains: Vec<String>,
+    /// Exclude results from one or more domains.
+    #[arg(long = "exclude-domain")]
+    pub exclude_domains: Vec<String>,
+    /// Inclusive lower bound on publication date (`YYYY-MM-DD`).
+    #[arg(long)]
+    pub since: Option<String>,
+    /// Exa search type (`lite`, `auto`, `deep`), overriding `search.exa.mode`.
+    #[arg(long = "type")]
+    pub search_type: Option<ExaSearchMode>,
+    /// Attach an Exa Decisions yes/no question (`QUESTION` or `NAME=QUESTION`,
+    /// repeatable; Exa only).
+    #[arg(long = "decision")]
+    pub decisions: Vec<String>,
+    /// Run one explicit search provider (`exa`, `perplexity`, `duckduckgo`)
+    /// with no fallback.
+    #[arg(long)]
+    pub provider: Option<SearchProvider>,
+    /// Request timeout in seconds (1 to 45).
+    #[arg(long, default_value_t = 20, value_parser = clap::value_parser!(u64).range(1..=45))]
+    pub timeout: u64,
+    /// Disable paid search providers (leaves `duckduckgo` only).
+    #[arg(long)]
+    pub no_paid: bool,
+    /// Skip reading and writing the local cache.
+    #[arg(long)]
+    pub no_cache: bool,
+    /// Bypass fresh cached entries and write the refreshed result.
+    #[arg(long)]
+    pub refresh: bool,
+}
+
+/// Arguments for `lookup answer`.
+#[derive(Debug, Args)]
+pub struct AnswerArgs {
+    /// Natural-language question to answer with web citations.
+    pub question: String,
+    /// Run one explicit answer provider (`perplexity`, `exa`) with no fallback.
+    #[arg(long)]
+    pub provider: Option<AnswerProvider>,
+    /// Request timeout in seconds (1 to 60).
+    #[arg(long, default_value_t = 30, value_parser = clap::value_parser!(u64).range(1..=60))]
+    pub timeout: u64,
+    /// Disable paid providers.
+    #[arg(long)]
+    pub no_paid: bool,
     /// Skip reading and writing the local cache.
     #[arg(long)]
     pub no_cache: bool,
@@ -116,129 +194,6 @@ pub enum DaemonAction {
     Uninstall,
 }
 
-#[derive(Debug, Serialize)]
-#[serde(untagged)]
-enum CommandOutput {
-    Fetch(FetchOutput),
-    CachePath(CachePathOutput),
-    CachePrune(CachePruneOutput),
-    Message(StatusOutput),
-}
-
-impl Present for CommandOutput {
-    fn present(&self) -> Document {
-        match self {
-            Self::Fetch(out) => out.present(),
-            Self::CachePath(out) => out.present(),
-            Self::CachePrune(out) => out.present(),
-            Self::Message(out) => out.present(),
-        }
-    }
-}
-
-#[derive(Debug, Serialize)]
-struct FetchOutput {
-    url: String,
-    final_url: String,
-    content_type: String,
-    method: String,
-    truncated: bool,
-    notes: Vec<String>,
-    body: String,
-}
-
-impl From<FetchResult> for FetchOutput {
-    fn from(result: FetchResult) -> Self {
-        Self {
-            url: result.url,
-            final_url: result.final_url,
-            content_type: result.content_type,
-            method: result.method,
-            truncated: result.truncated,
-            notes: result.notes,
-            body: result.body,
-        }
-    }
-}
-
-impl Present for FetchOutput {
-    fn present(&self) -> Document {
-        let mut fields = Fields::new()
-            .row("url", self.url.as_str())
-            .row("final_url", self.final_url.as_str())
-            .row("content_type", self.content_type.as_str())
-            .row("method", self.method.as_str());
-        if self.truncated {
-            fields = fields.row("truncated", "true");
-        }
-        if !self.notes.is_empty() {
-            fields = fields.row("notes", self.notes.join("; "));
-        }
-        Document::new().fields(fields).verbatim(&self.body)
-    }
-}
-
-#[derive(Debug, Serialize)]
-struct CachePathOutput {
-    path: String,
-    entries: u64,
-    bytes: u64,
-}
-
-impl Present for CachePathOutput {
-    fn present(&self) -> Document {
-        Document::new().fields(
-            Fields::new()
-                .row("path", self.path.as_str())
-                .row("entries", self.entries.to_string())
-                .row("bytes", self.bytes.to_string()),
-        )
-    }
-}
-
-#[derive(Debug, Serialize)]
-struct CachePruneOutput {
-    path: String,
-    before_entries: u64,
-    after_entries: u64,
-    before_bytes: u64,
-    after_bytes: u64,
-    expired_removed: u64,
-    unused_removed: u64,
-    capacity_removed: u64,
-}
-
-impl Present for CachePruneOutput {
-    fn present(&self) -> Document {
-        Document::new().fields(
-            Fields::new()
-                .row("path", self.path.as_str())
-                .row("before_entries", self.before_entries.to_string())
-                .row("after_entries", self.after_entries.to_string())
-                .row("expired_removed", self.expired_removed.to_string())
-                .row("unused_removed", self.unused_removed.to_string())
-                .row("capacity_removed", self.capacity_removed.to_string()),
-        )
-    }
-}
-
-#[derive(Debug, Serialize)]
-struct StatusOutput {
-    status: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    path: Option<String>,
-}
-
-impl Present for StatusOutput {
-    fn present(&self) -> Document {
-        let mut fields = Fields::new().row("status", self.status.as_str());
-        if let Some(path) = &self.path {
-            fields = fields.row("path", path.as_str());
-        }
-        Document::new().fields(fields)
-    }
-}
-
 /// Runs `lookup` against process arguments.
 pub fn run() -> ExitCode {
     build_app().run(dispatch)
@@ -263,30 +218,40 @@ fn dispatch(cli: Cli) -> Result<CommandOutput> {
     let config = load_config(cli.config.as_deref())
         .map_err(|err| command_error("invalid_config".to_owned(), err.to_string()))?;
     match cli.command {
-        Command::Fetch(args) => run_fetch(&args, &config).map(CommandOutput::Fetch),
+        Command::Fetch(args) => run_fetch_cmd(&args, &config).map(CommandOutput::Fetch),
+        Command::Search(args) => run_search_cmd(&args, &config).map(CommandOutput::Search),
+        Command::Answer(args) => run_answer_cmd(&args, &config).map(CommandOutput::Answer),
         Command::Cache { action } => run_cache(&action),
         Command::Daemon { action } => run_daemon(&action, &config),
     }
 }
 
-fn run_fetch(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
+fn resolve_policy(no_cache: bool, refresh: bool) -> CachePolicy {
+    if no_cache {
+        CachePolicy::Bypass
+    } else if refresh {
+        CachePolicy::Refresh
+    } else {
+        CachePolicy::Normal
+    }
+}
+
+fn resolve_paid(no_paid: bool) -> PaidMode {
+    if no_paid {
+        PaidMode::Disabled
+    } else {
+        PaidMode::Allowed
+    }
+}
+
+fn run_fetch_cmd(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
     let runtime = Builder::new_multi_thread().enable_all().build()?;
     let options = FetchOptions {
         timeout: Duration::from_secs(args.timeout),
         ..FetchOptions::default()
     };
-    let paid = if args.no_paid {
-        PaidMode::Disabled
-    } else {
-        PaidMode::Allowed
-    };
-    let policy = if args.no_cache {
-        CachePolicy::Bypass
-    } else if args.refresh {
-        CachePolicy::Refresh
-    } else {
-        CachePolicy::Normal
-    };
+    let paid = resolve_paid(args.no_paid);
+    let policy = resolve_policy(args.no_cache, args.refresh);
 
     let result = runtime.block_on(async {
         if policy != CachePolicy::Bypass {
@@ -343,20 +308,118 @@ fn run_fetch(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
     Ok(FetchOutput::from(result))
 }
 
+fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
+    let runtime = Builder::new_multi_thread().enable_all().build()?;
+    let paid = resolve_paid(args.no_paid);
+    let policy = resolve_policy(args.no_cache, args.refresh);
+    let request = SearchQuery {
+        query: args.query.clone(),
+        limit: args.limit,
+        include_domains: args.include_domains.clone(),
+        exclude_domains: args.exclude_domains.clone(),
+        since: args.since.clone(),
+        exa_mode: args.search_type.unwrap_or(config.exa.search),
+        perplexity_type: config.perplexity.search,
+        decisions: args.decisions.clone(),
+        timeout: Duration::from_secs(args.timeout),
+    };
+    let keys = PaidKeys::from_env();
+    let endpoints = SearchEndpoints::default();
+
+    let result = runtime.block_on(async {
+        let outcome = if policy != CachePolicy::Bypass
+            && let Some(root) = resolve_cache_root()
+            && let Ok(cache) = open_cache(&root)
+        {
+            search_cached(
+                &cache,
+                &request,
+                &config.search.order,
+                args.provider,
+                paid,
+                policy,
+                &keys,
+                &endpoints,
+            )
+            .await
+        } else {
+            run_search(
+                &request,
+                &config.search.order,
+                args.provider,
+                paid,
+                &keys,
+                &endpoints,
+            )
+            .await
+        };
+        outcome.map_err(|err| match err {
+            SearchError::UnsupportedFlag(msg) => command_error("unsupported_flag".to_owned(), msg),
+            SearchError::Failed(msg) => command_error("search_failed".to_owned(), msg),
+        })
+    })?;
+    Ok(SearchOutput::from(result))
+}
+
+fn run_answer_cmd(args: &AnswerArgs, config: &Config) -> Result<AnswerOutput> {
+    let runtime = Builder::new_multi_thread().enable_all().build()?;
+    let paid = resolve_paid(args.no_paid);
+    let policy = resolve_policy(args.no_cache, args.refresh);
+    let request = AnswerQuery {
+        question: args.question.clone(),
+        perplexity_target: config.perplexity.target.clone(),
+        timeout: Duration::from_secs(args.timeout),
+    };
+    let keys = PaidKeys::from_env();
+    let endpoints = AnswerEndpoints::default();
+
+    let result = runtime.block_on(async {
+        let outcome = if policy != CachePolicy::Bypass
+            && let Some(root) = resolve_cache_root()
+            && let Ok(cache) = open_cache(&root)
+        {
+            answer_cached(
+                &cache,
+                &request,
+                &config.answer.order,
+                args.provider,
+                paid,
+                policy,
+                &keys,
+                &endpoints,
+            )
+            .await
+        } else {
+            run_answer(
+                &request,
+                &config.answer.order,
+                args.provider,
+                paid,
+                &keys,
+                &endpoints,
+            )
+            .await
+        };
+        outcome.map_err(|err| command_error("answer_failed".to_owned(), err.to_string()))
+    })?;
+    Ok(AnswerOutput::from(result))
+}
+
 fn run_cache(action: &CacheAction) -> Result<CommandOutput> {
     let root = resolve_cache_root().ok_or_else(|| {
-        Error::new(
-            CommandError::new("cannot determine per-user cache directory").kind("cache_error"),
+        command_error(
+            "cache_error".to_owned(),
+            "cannot determine per-user cache directory".to_owned(),
         )
     })?;
     let cache = open_cache(&root)
-        .map_err(|err| Error::new(CommandError::new(err.to_string()).kind("cache_error")))?;
+        .map_err(|err| command_error("cache_error".to_owned(), err.to_string()))?;
     let path_str = root.display().to_string();
     match action {
         CacheAction::Path => {
-            let usage = cache.usage().map_err(|err| {
-                Error::new(CommandError::new(err.to_string()).kind("cache_error"))
-            })?;
+            let usage = cache
+                .usage()
+                .map_err(|err| command_error("cache_error".to_owned(), err.to_string()))?;
             Ok(CommandOutput::CachePath(CachePathOutput {
                 path: path_str,
                 entries: usage.entries,
@@ -364,9 +427,9 @@ fn run_cache(action: &CacheAction) -> Result<CommandOutput> {
             }))
         }
         CacheAction::Prune => {
-            let report = cache.prune().map_err(|err| {
-                Error::new(CommandError::new(err.to_string()).kind("cache_error"))
-            })?;
+            let report = cache
+                .prune()
+                .map_err(|err| command_error("cache_error".to_owned(), err.to_string()))?;
             Ok(CommandOutput::CachePrune(CachePruneOutput {
                 path: path_str,
                 before_entries: report.before_entries,
@@ -379,9 +442,9 @@ fn run_cache(action: &CacheAction) -> Result<CommandOutput> {
             }))
         }
         CacheAction::Clear => {
-            cache.clear().map_err(|err| {
-                Error::new(CommandError::new(err.to_string()).kind("cache_error"))
-            })?;
+            cache
+                .clear()
+                .map_err(|err| command_error("cache_error".to_owned(), err.to_string()))?;
             Ok(CommandOutput::Message(StatusOutput {
                 status: "cleared".to_owned(),
                 path: Some(path_str),
@@ -394,9 +457,9 @@ fn run_daemon(action: &DaemonAction, config: &Config) -> Result<CommandOutput> {
     match action {
         DaemonAction::Serve { activated, socket } => {
             let root = resolve_cache_root().ok_or_else(|| {
-                Error::new(
-                    CommandError::new("cannot determine per-user cache directory")
-                        .kind("cache_error"),
+                command_error(
+                    "cache_error".to_owned(),
+                    "cannot determine per-user cache directory".to_owned(),
                 )
             })?;
             let bind = if *activated {
@@ -414,27 +477,23 @@ fn run_daemon(action: &DaemonAction, config: &Config) -> Result<CommandOutput> {
                     Lifecycle::default(),
                     &shutdown,
                 ))
-                .map_err(|err| {
-                    Error::new(CommandError::new(err.to_string()).kind("daemon_error"))
-                })?;
+                .map_err(|err| command_error("daemon_error".to_owned(), err.to_string()))?;
             Ok(CommandOutput::Message(StatusOutput {
                 status: "stopped".to_owned(),
                 path: None,
             }))
         }
         DaemonAction::Install => {
-            let socket = install_service().map_err(|err| {
-                Error::new(CommandError::new(err.to_string()).kind("daemon_error"))
-            })?;
+            let socket = install_service()
+                .map_err(|err| command_error("daemon_error".to_owned(), err.to_string()))?;
             Ok(CommandOutput::Message(StatusOutput {
                 status: "installed".to_owned(),
                 path: Some(socket.display().to_string()),
             }))
         }
         DaemonAction::Uninstall => {
-            uninstall_service().map_err(|err| {
-                Error::new(CommandError::new(err.to_string()).kind("daemon_error"))
-            })?;
+            uninstall_service()
+                .map_err(|err| command_error("daemon_error".to_owned(), err.to_string()))?;
             Ok(CommandOutput::Message(StatusOutput {
                 status: "uninstalled".to_owned(),
                 path: None,
