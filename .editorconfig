@@ -25,7 +25,7 @@ max_line_length = 100
 [*.toml]
 indent_style = space
 indent_size = 2
-max_line_length = 80
+max_line_length = 100
 
 # rumdl, which does not lint line length
 [*.{md,markdown,mdx}]

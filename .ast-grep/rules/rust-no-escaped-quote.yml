@@ -10,8 +10,31 @@ note: >-
 ignores:
   - "crates/exa-api/src/generated.rs"
 rule:
+  pattern: $STR
   all:
     - kind: string_literal
     - regex: '(?s)(?:^|[^\\])(?:\\\\)*\\"'
     - not:
         regex: '(?s)\\[^"]'
+transform:
+  PREFIX:
+    replace:
+      source: $STR
+      replace: '(?s)^([bc]?)"[\s\S]*$'
+      by: '$1'
+  BODY:
+    replace:
+      source: $STR
+      replace: '(?s)^[bc]?"([\s\S]*)"$'
+      by: '$1'
+  UNESCAPED:
+    replace:
+      source: $BODY
+      replace: '\\"'
+      by: '"'
+  HASH_RUNS:
+    replace:
+      source: $UNESCAPED
+      replace: '(?s)"(#+)|.'
+      by: '$1'
+fix: '$PREFIXr#$HASH_RUNS"$UNESCAPED"#$HASH_RUNS'

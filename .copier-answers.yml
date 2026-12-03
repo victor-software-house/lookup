@@ -1,5 +1,5 @@
 # Changes here will be overwritten by Copier; edit with `copier update --data`.
-_commit: v0.0.171
+_commit: v0.0.176
 _src_path: https://github.com/victor-software-house/templates.git
 build_os: linux
 cargo_min_publish_age: 3 days
@@ -54,14 +54,14 @@ platforms:
 project: rust-crate
 prose_fail_level: suggestion
 published: false
-repository_id: 0
+repository_id: 1481379593
 repository_visibility: public
 rust_asset_modules:
 - '**/src/assets.rs'
 rust_embedded_text_max_lines: 20
 rust_inline_snapshot_max_lines: 10
 rust_inline_test_max_lines: 40
-rust_nightly: nightly-2026-11-18
+rust_nightly: nightly-2026-11-01
 rust_no_escaped_quote: true
 rust_placeholder_names: false
 rust_single_integration_binary: true

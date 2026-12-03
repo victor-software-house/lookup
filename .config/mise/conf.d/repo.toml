@@ -1,3 +1,8 @@
+[task_templates."ci:sharded"]
+usage = '''
+flag "--shard <shard>" env="SHARD" help="Shard slice as i/N (1-based)"
+'''
+
 [tasks."check:repo"]
 description = "Run every repository check"
 depends = [{ tag = "check", optional = true }]

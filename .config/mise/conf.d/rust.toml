@@ -1,3 +1,11 @@
+[task_templates."rust:nextest"]
+usage = '''
+flag "--shard <shard>" env="SHARD" help="Shard slice as i/N (1-based)"
+flag "--filterset <expr>" env="TEST_FILTERSET" help="Nextest filterset to intersect"
+'''
+env = { NEXTEST_NO_TESTS = "pass" }
+file = ".config/mise/scripts/rust/nextest.sh"
+
 [tasks."check:toolchain"]
 description = "mise.toml, rust-toolchain.toml, and rust-version pin the same stable"
 shell = "bash -o pipefail -c"
@@ -54,17 +62,17 @@ file = ".config/mise/scripts/rust/update-own.sh"
 
 [tasks."check:versions"]
 description = "Manifest versions match the default branch outside a Version PR"
-tools = { "github:victor-software-house/verctl" = "0.9.0" }
+tools = { "github:victor-software-house/verctl" = "0.9.1" }
 file = ".config/mise/scripts/rust/check-versions.sh"
 
 [tasks."check:registry"]
 description = "Registry state and the release gate (network)"
-tools = { "github:victor-software-house/verctl" = "0.9.0" }
+tools = { "github:victor-software-house/verctl" = "0.9.1" }
 file = ".config/mise/scripts/rust/check-registry.sh"
 
 [tasks.semver]
 description = "Public API changes against the last release (network)"
-tools = { "github:victor-software-house/verctl" = "0.9.0" }
+tools = { "github:victor-software-house/verctl" = "0.9.1" }
 file = ".config/mise/scripts/rust/semver.sh"
 
 [tasks.doc]
