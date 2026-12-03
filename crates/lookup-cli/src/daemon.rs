@@ -10,6 +10,7 @@ use std::{env, error, fmt, fs, io};
 
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
+use tokio::time;
 use unixd::cache::{Cache, Error as CacheError};
 use unixd::os::lock::{InstanceLock, LockError};
 use unixd::os::private::{PathError, ensure_private_dir};
@@ -71,7 +72,10 @@ pub struct DaemonFetchError {
 }
 
 impl DaemonFetchError {
-    fn from_fetch(error: &FetchError, paid: PaidMode) -> Self {
+    /// Maps a [`FetchError`] and [`PaidMode`] into the canonical CLI/daemon
+    /// error code, message, and retryability.
+    #[must_use]
+    pub(crate) fn from_fetch(error: &FetchError, paid: PaidMode) -> Self {
         match error {
             FetchError::InvalidUrl(url) => Self {
                 code: "invalid_url".to_owned(),
@@ -119,6 +123,10 @@ impl DaemonFetchError {
                 retryable: false,
             },
         }
+    }
+
+    pub(crate) fn into_parts(self) -> (String, String) {
+        (self.code, self.message)
     }
 }
 
@@ -183,22 +191,32 @@ impl AsyncRpcHandler for LookupRpcHandler {
         } else {
             CachePolicy::Normal
         };
+        let caller_timeout = Duration::from_secs(request.timeout_secs.clamp(1, 45));
+        let upstream_timeout = caller_timeout.max(FetchOptions::default().timeout);
         let options = FetchOptions {
-            timeout: Duration::from_secs(request.timeout_secs.clamp(1, 45)),
+            timeout: upstream_timeout,
             ..FetchOptions::default()
         };
 
         let client = self.client.clone();
         let cache = self.cache.clone();
         let url_str = normalized.to_string();
-        let outcome = self
-            .flights
-            .run(flight_key, move || async move {
+        let Ok(outcome) = time::timeout(
+            caller_timeout,
+            self.flights.run(flight_key, move || async move {
                 fetch_cached_with_client(&client, &cache, &url_str, &options, policy, paid)
                     .await
                     .map_err(|err| DaemonFetchError::from_fetch(&err, paid))
-            })
-            .await;
+            }),
+        )
+        .await
+        else {
+            return Err(DaemonFetchError {
+                code: "timeout".to_owned(),
+                message: "request timed out".to_owned(),
+                retryable: true,
+            });
+        };
 
         match outcome {
             Ok(result) => Ok(result),
