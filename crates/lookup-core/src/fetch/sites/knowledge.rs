@@ -254,10 +254,10 @@ pub(super) async fn fetch_arxiv(ctx: &SiteContext<'_>, id: &str) -> Option<Fetch
         .fetch_text(&api_url, "application/atom+xml, application/xml, text/xml")
         .await?;
     let entry = extract_first_tag_body(&payload.body, "entry")?;
-    let title = collapse_ws(&decode_xml_entities(&extract_first_tag_body(
+    let title = collapse_ws(&decode_xml_entities(extract_first_tag_body(
         entry, "title",
     )?));
-    let summary = collapse_ws(&decode_xml_entities(&extract_first_tag_body(
+    let summary = collapse_ws(&decode_xml_entities(extract_first_tag_body(
         entry, "summary",
     )?));
     let published = extract_first_tag_body(entry, "published").map(str::trim);

@@ -267,10 +267,8 @@ pub(super) async fn fetch_npm(
     requested_version: Option<&str>,
 ) -> Option<FetchResult> {
     let encoded = package.replace('/', "%2F");
-    let suffix = match requested_version {
-        Some(ver) => format!("/{encoded}/{ver}"),
-        None => format!("/{encoded}"),
-    };
+    let suffix =
+        requested_version.map_or_else(|| format!("/{encoded}"), |ver| format!("/{encoded}/{ver}"));
     let api_url = join_base(&ctx.endpoints.npm, &suffix)?;
     let payload = ctx.fetch_text(&api_url, "application/json").await?;
     let pkg: NpmPackage = serde_json::from_str(&payload.body).ok()?;
@@ -354,10 +352,10 @@ pub(super) async fn fetch_pypi(
     package: &str,
     requested_version: Option<&str>,
 ) -> Option<FetchResult> {
-    let suffix = match requested_version {
-        Some(ver) => format!("/pypi/{package}/{ver}/json"),
-        None => format!("/pypi/{package}/json"),
-    };
+    let suffix = requested_version.map_or_else(
+        || format!("/pypi/{package}/json"),
+        |ver| format!("/pypi/{package}/{ver}/json"),
+    );
     let api_url = join_base(&ctx.endpoints.pypi, &suffix)?;
     let payload = ctx.fetch_text(&api_url, "application/json").await?;
     let env: PyPiEnvelope = serde_json::from_str(&payload.body).ok()?;

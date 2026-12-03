@@ -35,7 +35,7 @@ pub struct SiteEndpoints {
     pub crates_io: String,
     /// npm registry base (`https://registry.npmjs.org`).
     pub npm: String,
-    /// PyPI JSON API base (`https://pypi.org`).
+    /// `PyPI` JSON API base (`https://pypi.org`).
     pub pypi: String,
     /// Stack Exchange API base (`https://api.stackexchange.com`).
     pub stackexchange: String,
