@@ -82,6 +82,7 @@ fn custom_toml_overrides_providers_caches_http_crawl_daemon_secrets_and_mcp() {
     assert_eq!(config.http.max_redirects, 5);
     assert_eq!(config.http.retry_429_max_wait, Duration::from_secs(1));
     assert_eq!(config.http.host_cache_ttl, Duration::from_mins(5));
+    assert!(config.http.allow_private_hosts);
     assert_eq!(config.http.user_agent.as_deref(), Some("custom-lookup/1.0"));
 
     assert_eq!(config.cache.disk.max_entry_bytes, 4 * 1024 * 1024);
@@ -114,6 +115,8 @@ fn custom_toml_overrides_providers_caches_http_crawl_daemon_secrets_and_mcp() {
     assert_eq!(config.mcp.tools, vec!["fetch", "search"]);
     assert_eq!(config.mcp.default_read_chars, 10_000);
     assert_eq!(config.mcp.max_read_chars, 30_000);
+    assert_eq!(config.mcp.max_session_pages, 32);
+    assert_eq!(config.mcp.max_session_bytes, 16 * 1024 * 1024);
 
     // Custom disk limits open a real unixd-cache store cleanly.
     let dir = TempDir::new().unwrap();
@@ -157,6 +160,19 @@ fn unknown_keys_bad_durations_wrong_providers_and_conflicts_fail_at_load() {
 
     let zero_timeout = parse_config(&["[http]", r#"timeout = "0s""#].join("\n")).unwrap_err();
     assert!(zero_timeout.to_string().contains("http.timeout"));
+
+    let empty_search = parse_config(&["[search]", "order = []"].join("\n")).unwrap_err();
+    assert!(empty_search.to_string().contains("search.order"));
+
+    let zero_rpc = parse_config(&["[daemon]", "max_concurrent_rpc = 0"].join("\n")).unwrap_err();
+    assert!(zero_rpc.to_string().contains("daemon"));
+
+    let zero_mcp_pages = parse_config(&["[mcp]", "max_session_pages = 0"].join("\n")).unwrap_err();
+    assert!(zero_mcp_pages.to_string().contains("mcp"));
+
+    // Empty `fetch.paid = []` is valid (disables paid fetch fallback).
+    let no_paid_cfg = parse_config(&["[fetch]", "paid = []"].join("\n")).unwrap();
+    assert!(no_paid_cfg.fetch.paid.is_empty());
 }
 
 #[tokio::test]

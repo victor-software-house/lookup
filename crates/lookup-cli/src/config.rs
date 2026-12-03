@@ -434,20 +434,27 @@ pub fn parse_config(toml_text: &str) -> Result<Config, ConfigError> {
         toml::from_str(toml_text).map_err(|err| ConfigError::Parse(err.to_string()))?;
 
     let fetch_paid = match raw.fetch.paid {
-        Some(list) => parse_provider_list::<PaidFetchProvider>("fetch.paid", &list)?,
+        Some(list) => {
+            parse_provider_list::<PaidFetchProvider>("fetch.paid", &list, EmptyPolicy::Allow)?
+        }
         None => default_fetch_paid_order(),
     };
     let search_order = match raw.search.order {
-        Some(list) => parse_provider_list::<SearchProvider>("search.order", &list)?,
+        Some(list) => {
+            parse_provider_list::<SearchProvider>("search.order", &list, EmptyPolicy::Reject)?
+        }
         None => default_search_order(),
     };
     let answer_order = match raw.answer.order {
-        Some(list) => parse_provider_list::<AnswerProvider>("answer.order", &list)?,
+        Some(list) => {
+            parse_provider_list::<AnswerProvider>("answer.order", &list, EmptyPolicy::Reject)?
+        }
         None => default_answer_order(),
     };
 
-    let target = resolve_perplexity_target(raw.perplexity)?;
     validate_limits(&raw)?;
+    let perplexity_search = raw.perplexity.search.unwrap_or_default();
+    let target = resolve_perplexity_target(raw.perplexity)?;
 
     Ok(Config {
         fetch: FetchConfig { paid: fetch_paid },
@@ -460,7 +467,7 @@ pub fn parse_config(toml_text: &str) -> Result<Config, ConfigError> {
         exa: raw.exa,
         perplexity: PerplexityConfig {
             target,
-            search: raw.perplexity.search.unwrap_or_default(),
+            search: perplexity_search,
         },
         http: raw.http,
         cache: raw.cache,
@@ -520,6 +527,13 @@ fn validate_limits(raw: &RawConfig) -> Result<(), ConfigError> {
             message: "`crawl.max_pages` and `crawl.concurrency` must be at least 1".to_owned(),
         });
     }
+    if raw.daemon.max_concurrent_rpc == 0 || raw.daemon.max_frame_bytes == 0 {
+        return Err(ConfigError::Invalid {
+            key: "daemon",
+            message: "`daemon.max_concurrent_rpc` and `daemon.max_frame_bytes` must be at least 1"
+                .to_owned(),
+        });
+    }
     if let Some(cmd) = &raw.secrets.command
         && cmd.first().is_none_or(|arg| arg.trim().is_empty())
     {
@@ -532,6 +546,13 @@ fn validate_limits(raw: &RawConfig) -> Result<(), ConfigError> {
         return Err(ConfigError::Invalid {
             key: "mcp.default_read_chars",
             message: "must be between 1 and `mcp.max_read_chars`".to_owned(),
+        });
+    }
+    if raw.mcp.max_session_pages == 0 || raw.mcp.max_session_bytes == 0 {
+        return Err(ConfigError::Invalid {
+            key: "mcp",
+            message: "`mcp.max_session_pages` and `mcp.max_session_bytes` must be at least 1"
+                .to_owned(),
         });
     }
     for tool in &raw.mcp.tools {
@@ -550,10 +571,26 @@ fn validate_limits(raw: &RawConfig) -> Result<(), ConfigError> {
     Ok(())
 }
 
-fn parse_provider_list<P>(key: &'static str, raw: &[String]) -> Result<Vec<P>, ConfigError>
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EmptyPolicy {
+    Allow,
+    Reject,
+}
+
+fn parse_provider_list<P>(
+    key: &'static str,
+    raw: &[String],
+    empty: EmptyPolicy,
+) -> Result<Vec<P>, ConfigError>
 where
     P: FromStr<Err = ParseProviderError> + Copy + Eq + Hash,
 {
+    if empty == EmptyPolicy::Reject && raw.is_empty() {
+        return Err(ConfigError::Invalid {
+            key,
+            message: "provider list must not be empty".to_owned(),
+        });
+    }
     let mut seen = HashSet::with_capacity(raw.len());
     let mut parsed = Vec::with_capacity(raw.len());
     for entry in raw {

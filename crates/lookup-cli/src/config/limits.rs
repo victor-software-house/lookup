@@ -37,6 +37,9 @@ pub struct HttpConfig {
     /// default `15m`).
     #[serde(deserialize_with = "deserialize_duration")]
     pub host_cache_ttl: Duration,
+    /// Allow requests to loopback, private, link-local, or metadata hosts
+    /// (default `false`).
+    pub allow_private_hosts: bool,
     /// Optional custom HTTP `User-Agent` string.
     pub user_agent: Option<String>,
 }
@@ -52,6 +55,7 @@ impl Default for HttpConfig {
             max_redirects: 10,
             retry_429_max_wait: Duration::from_secs(2),
             host_cache_ttl: Duration::from_mins(15),
+            allow_private_hosts: false,
             user_agent: None,
         }
     }
@@ -289,6 +293,11 @@ pub struct McpConfig {
     /// Maximum character budget accepted by one MCP `fetch` call (default
     /// 40,000).
     pub max_read_chars: usize,
+    /// Maximum pages retained in one MCP session LRU store (default 64).
+    pub max_session_pages: usize,
+    /// Maximum total bytes retained in one MCP session LRU store (default 32
+    /// MiB).
+    pub max_session_bytes: usize,
 }
 
 impl Default for McpConfig {
@@ -303,6 +312,8 @@ impl Default for McpConfig {
             ],
             default_read_chars: 20_000,
             max_read_chars: 40_000,
+            max_session_pages: 64,
+            max_session_bytes: 32 * 1024 * 1024,
         }
     }
 }

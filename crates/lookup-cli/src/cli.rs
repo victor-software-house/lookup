@@ -9,13 +9,13 @@ use std::time::Duration;
 use anyhow::{Error, Result};
 use ctl_core::prelude::*;
 use tokio::runtime::Builder;
-use unixd::cache::{Cache, Limits as DiskCacheLimits};
+use unixd::cache::{Cache, Limits as DiskCacheLimits, Policy};
 use unixd::os::shutdown::Shutdown;
 use unixd::tokio::AsyncRpcError;
 
-use crate::answer::{AnswerEndpoints, AnswerQuery, answer_cached, run_answer};
+use crate::answer::{AnswerEndpoints, AnswerQuery, answer_cached_with_ttl, run_answer};
 use crate::cache::{
-    CachePolicy, PaidMode, fetch_cached_with_paid, open_cache_with_limits, resolve_cache_root,
+    CachePolicy, PaidMode, fetch_cached_with_ttl, open_cache_with_limits, resolve_cache_root,
 };
 use crate::config::{
     AnswerProvider, Config, ExaSearchMode, PaidFetchProvider, SearchProvider, load_config,
@@ -26,13 +26,15 @@ use crate::daemon::{
 };
 use crate::fetch::{FetchError, FetchOptions};
 use crate::format::formats;
-use crate::http::build_fetch_client;
+use crate::http::build_fetch_client_with;
 use crate::output::{
     AnswerOutput, CachePathOutput, CachePruneOutput, CommandOutput, FetchOutput, SearchOutput,
     StatusOutput,
 };
 use crate::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys, fetch_with_paid};
-use crate::search::{SearchEndpoints, SearchError, SearchQuery, run_search, search_cached};
+use crate::search::{
+    SearchEndpoints, SearchError, SearchQuery, run_search, search_cached_with_ttl,
+};
 
 /// Command-line interface for `lookup`.
 #[derive(Debug, Parser)]
@@ -286,7 +288,7 @@ fn run_fetch_cmd(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
             }
         }
 
-        let free_client = build_fetch_client()
+        let free_client = build_fetch_client_with(&config.http)
             .map_err(|err| map_fetch_error(&FetchError::ClientInit(err), paid))?;
         let keys = PaidKeys::from_env();
         let endpoints = PaidEndpoints::default();
@@ -297,14 +299,16 @@ fn run_fetch_cmd(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
             keys: &keys,
             endpoints: &endpoints,
         };
+        let ttl = Policy::new(config.cache.ttl.fetch.fresh, config.cache.ttl.fetch.stale);
 
         let outcome = if let Some(cache) = open_active_cache(policy, config.cache.disk) {
-            fetch_cached_with_paid(
+            fetch_cached_with_ttl(
                 &free_client,
                 &cache,
                 &args.url,
                 &options,
                 policy,
+                ttl,
                 &paid_opts,
             )
             .await
@@ -335,14 +339,16 @@ fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
     let endpoints = SearchEndpoints::default();
 
     let result = run_async(async {
+        let ttl = Policy::new(config.cache.ttl.search.fresh, config.cache.ttl.search.stale);
         let outcome = if let Some(cache) = open_active_cache(policy, config.cache.disk) {
-            search_cached(
+            search_cached_with_ttl(
                 &cache,
                 &request,
                 &config.search.order,
                 args.provider,
                 paid,
                 policy,
+                ttl,
                 &keys,
                 &endpoints,
             )
@@ -378,14 +384,16 @@ fn run_answer_cmd(args: &AnswerArgs, config: &Config) -> Result<AnswerOutput> {
     let endpoints = AnswerEndpoints::default();
 
     let result = run_async(async {
+        let ttl = Policy::new(config.cache.ttl.answer.fresh, config.cache.ttl.answer.stale);
         let outcome = if let Some(cache) = open_active_cache(policy, config.cache.disk) {
-            answer_cached(
+            answer_cached_with_ttl(
                 &cache,
                 &request,
                 &config.answer.order,
                 args.provider,
                 paid,
                 policy,
+                ttl,
                 &keys,
                 &endpoints,
             )
