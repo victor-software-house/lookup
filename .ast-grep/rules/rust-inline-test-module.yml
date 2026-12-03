@@ -8,6 +8,8 @@ note: >-
   replace the inline block with #[cfg(test)] mod tests;.
 ignores:
   - "crates/exa-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated.rs"
 rule:
   all:
     - kind: mod_item

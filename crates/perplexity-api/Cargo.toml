@@ -1,0 +1,33 @@
+[package]
+name = "perplexity-api"
+version = "0.0.0"
+description = "Typed client for the Perplexity Search, Context, and Agent APIs, generated from its OpenAPI description"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+autotests = false
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+jiff = { workspace = true, features = ["serde"] }
+progenitor-client.workspace = true
+regress.workspace = true
+reqwest = { workspace = true, features = ["json", "query", "stream"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt"] }
+wiremock.workspace = true

@@ -9,6 +9,8 @@ note: >-
   env!("OUT_DIR"), or env!("CARGO_MANIFEST_DIR") in test code.
 ignores:
   - "crates/exa-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated.rs"
 rule:
   any:
     - all:
