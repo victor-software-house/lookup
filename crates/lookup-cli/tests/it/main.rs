@@ -1,4 +1,4 @@
-//! Single integration test binary for `lookup-cli`.
+//! Integration test binary for `lookup-cli`.
 
 #![expect(
     clippy::unwrap_used,
@@ -7,4 +7,5 @@
 
 mod cache_daemon;
 mod cli;
+mod config;
 mod fetch;

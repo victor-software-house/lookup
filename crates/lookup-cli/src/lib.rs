@@ -73,6 +73,8 @@
 //!   stale-if-error policy, and deterministic cache keys.
 //! - [`cli`]: `clap` command tree (`fetch`, `cache`, `daemon`) and `ctl-core`
 //!   application entry point.
+//! - [`config`]: typed YAML configuration (`serde-saphyr`) and ordered
+//!   provider-walk logic with `--provider` and `--no-paid` enforcement.
 //! - [`daemon`]: optional per-user `unixd` async RPC server with
 //!   `AsyncSingleFlight` request coalescing and `launchd` / `systemd --user`
 //!   socket activation.
@@ -81,6 +83,8 @@
 //!   body-only `markdown`).
 //! - [`http`]: anonymous HTTP client, 50 MiB bounded UTF-8 reads, media
 //!   classification, and HTTP 429 `Retry-After` retry.
+//! - [`providers`]: per-command provider identifiers and ordered fallback
+//!   walking.
 //! - [`quality`]: minimum-length, JavaScript-gate, and navigation-heavy body
 //!   checks.
 
@@ -88,8 +92,10 @@
 
 pub mod cache;
 pub mod cli;
+pub mod config;
 pub mod daemon;
 pub mod fetch;
 pub mod format;
 pub mod http;
+pub mod providers;
 pub mod quality;
