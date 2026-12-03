@@ -28,7 +28,7 @@ queue:
   - id: LKP-004
     title: Paid fetch steps
     scope: crates/lookup-cli
-    outcome: firecrawl-api generated client, and Exa contents and Firecrawl scrape as fetch steps 8 and 9 with --no-paid
+    outcome: perplexity-api and optional firecrawl-api generated clients, and Exa contents then Perplexity Context (with optional Firecrawl) as paid fetch steps 8 and 9 with --no-paid
     blocked_by:
       - LKP-009
     acceptance:
@@ -40,7 +40,7 @@ queue:
   - id: LKP-005
     title: lookup search
     scope: crates/lookup-cli
-    outcome: lookup search QUERY walks Exa (auto, lite, decisions, warnings), then DuckDuckGo, in the configured order
+    outcome: lookup search QUERY walks Exa (lite default, auto/deep flag, decisions, warnings), Perplexity fast/web, then DuckDuckGo, in the configured order
     blocked_by:
       - LKP-009
     acceptance:

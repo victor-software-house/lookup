@@ -1,0 +1,11 @@
+fetch:
+  paid: [firecrawl, exa]
+search:
+  order: [perplexity, exa]
+answer:
+  order: [exa]
+exa:
+  search: auto
+perplexity:
+  profile: prof_12345
+  search: web
