@@ -316,6 +316,7 @@ pub fn find_alternate_markdown_links(html: &str, base_url: &Url) -> Vec<Url> {
         let href_matches = resolved.path().to_ascii_lowercase().ends_with(".md");
         if (type_matches || href_matches)
             && matches!(resolved.scheme(), "http" | "https")
+            && resolved.origin() == base_url.origin()
             && seen.insert(resolved.clone())
         {
             links.push(resolved);
@@ -512,12 +513,15 @@ async fn probe_llms_txt(
         }
     }
 
+    let mut winner = None;
     for slot in slots {
-        if let ProbeSlot::Failed(Some(candidate)) = slot {
-            record_fallback(fallback, candidate);
+        match slot {
+            ProbeSlot::Passed(result) if winner.is_none() => winner = Some(result),
+            ProbeSlot::Failed(Some(candidate)) => record_fallback(fallback, candidate),
+            ProbeSlot::Pending | ProbeSlot::Failed(None) | ProbeSlot::Passed(_) => {}
         }
     }
-    None
+    winner
 }
 
 fn first_ready_winner(slots: &[ProbeSlot]) -> Option<usize> {

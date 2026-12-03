@@ -2,8 +2,8 @@
 //! 50 MiB bounded streaming reads, and single HTTP 429 `Retry-After` handling.
 
 use std::error::Error;
-use std::fmt;
 use std::time::{Duration, Instant};
+use std::{fmt, str};
 
 use jiff::Timestamp;
 use jiff::fmt::rfc2822::DateTimeParser;
@@ -230,6 +230,12 @@ async fn read_bounded_utf8(
             break;
         }
         bytes.extend_from_slice(&chunk);
+    }
+    if truncated
+        && let Err(err) = str::from_utf8(&bytes)
+        && err.error_len().is_none()
+    {
+        bytes.truncate(err.valid_up_to());
     }
     let text = String::from_utf8_lossy(&bytes).into_owned();
     Ok((text, truncated))
