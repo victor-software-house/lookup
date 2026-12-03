@@ -26,9 +26,13 @@ use unixd::tokio::{
     AsyncSingleFlight,
 };
 
-use crate::cache::{CachePolicy, PaidMode, fetch_cache_key, fetch_cached_with_client, open_cache};
+use crate::cache::{
+    CachePolicy, PaidMode, fetch_cache_key_for_order, fetch_cached_with_paid, open_cache,
+};
+use crate::config::{Config, PaidFetchProvider};
 use crate::fetch::{FetchError, FetchOptions, FetchResult, normalize_url};
 use crate::http::{HttpError, build_fetch_client};
+use crate::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys};
 
 /// Wire protocol version spoken between `lookup` CLI and `lookup daemon`.
 pub const LOOKUP_PROTOCOL: Protocol = Protocol::new(1);
@@ -61,6 +65,14 @@ pub struct DaemonRequest {
     pub no_paid: bool,
     /// Whether to bypass fresh cache reads and refresh from upstream.
     pub refresh: bool,
+    /// Optional explicit paid provider override (`exa`, `perplexity`,
+    /// `firecrawl`).
+    #[serde(default)]
+    pub provider: Option<String>,
+    /// Ordered paid provider fallback list resolved by the caller's config.
+    /// Empty means use the daemon's startup config order.
+    #[serde(default)]
+    pub paid_order: Vec<PaidFetchProvider>,
 }
 
 /// Wire error returned by [`LookupRpcHandler`] across `unixd`.
@@ -122,6 +134,11 @@ impl DaemonFetchError {
                 message: FetchError::NoUsableContent.to_string(),
                 retryable: false,
             },
+            FetchError::PaidFailed(reason) => Self {
+                code: "paid_step_failed".to_owned(),
+                message: reason.clone(),
+                retryable: false,
+            },
         }
     }
 
@@ -153,16 +170,30 @@ impl Failure for DaemonFetchError {
 pub struct LookupRpcHandler {
     cache: Cache,
     client: Client,
+    default_paid_order: Vec<PaidFetchProvider>,
     flights: Arc<AsyncSingleFlight<String, FetchResult, DaemonFetchError>>,
 }
 
 impl LookupRpcHandler {
-    /// Creates a new handler sharing `cache` and `client`.
+    /// Creates a new handler sharing `cache` and `client` with the default paid
+    /// fetch provider order.
     #[must_use]
     pub fn new(cache: Cache, client: Client) -> Self {
+        Self::with_paid_order(cache, client, Config::default().fetch.paid)
+    }
+
+    /// Creates a new handler sharing `cache`, `client`, and a startup-loaded
+    /// paid fetch provider order.
+    #[must_use]
+    pub fn with_paid_order(
+        cache: Cache,
+        client: Client,
+        default_paid_order: Vec<PaidFetchProvider>,
+    ) -> Self {
         Self {
             cache,
             client,
+            default_paid_order,
             flights: Arc::new(AsyncSingleFlight::new()),
         }
     }
@@ -179,9 +210,27 @@ impl AsyncRpcHandler for LookupRpcHandler {
         } else {
             PaidMode::Allowed
         };
+        let only = match request.provider.as_deref() {
+            Some(raw) => {
+                Some(
+                    raw.parse::<PaidFetchProvider>()
+                        .map_err(|err| DaemonFetchError {
+                            code: "invalid_provider".to_owned(),
+                            message: err.to_string(),
+                            retryable: false,
+                        })?,
+                )
+            }
+            None => None,
+        };
+        let order = if request.paid_order.is_empty() {
+            self.default_paid_order.clone()
+        } else {
+            request.paid_order
+        };
         let normalized =
             normalize_url(&request.url).map_err(|err| DaemonFetchError::from_fetch(&err, paid))?;
-        let digest = fetch_cache_key(&normalized, paid).map_or_else(
+        let digest = fetch_cache_key_for_order(&normalized, paid, only, &order).map_or_else(
             |_| normalized.as_str().to_owned(),
             |k| k.digest().to_owned(),
         );
@@ -204,7 +253,16 @@ impl AsyncRpcHandler for LookupRpcHandler {
         let Ok(outcome) = time::timeout(
             caller_timeout,
             self.flights.run(flight_key, move || async move {
-                fetch_cached_with_client(&client, &cache, &url_str, &options, policy, paid)
+                let keys = PaidKeys::from_env();
+                let endpoints = PaidEndpoints::default();
+                let paid_opts = PaidFetchOptions {
+                    order: &order,
+                    only,
+                    paid,
+                    keys: &keys,
+                    endpoints: &endpoints,
+                };
+                fetch_cached_with_paid(&client, &cache, &url_str, &options, policy, &paid_opts)
                     .await
                     .map_err(|err| DaemonFetchError::from_fetch(&err, paid))
             }),
@@ -297,9 +355,32 @@ pub async fn serve_daemon(
     lifecycle: Lifecycle,
     shutdown: &Shutdown,
 ) -> Result<(), DaemonError> {
+    serve_daemon_with_order(
+        bind,
+        cache_root,
+        Config::default().fetch.paid,
+        lifecycle,
+        shutdown,
+    )
+    .await
+}
+
+/// Runs the async `unixd` RPC daemon using a startup-loaded paid fetch order.
+///
+/// # Errors
+///
+/// Returns [`DaemonError`] if socket acquisition, cache opening, or serving
+/// fails.
+pub async fn serve_daemon_with_order(
+    bind: DaemonBind,
+    cache_root: &Path,
+    default_paid_order: Vec<PaidFetchProvider>,
+    lifecycle: Lifecycle,
+    shutdown: &Shutdown,
+) -> Result<(), DaemonError> {
     let cache = open_cache(cache_root).map_err(DaemonError::Cache)?;
     let client = build_fetch_client().map_err(DaemonError::Http)?;
-    let handler = LookupRpcHandler::new(cache, client);
+    let handler = LookupRpcHandler::with_paid_order(cache, client, default_paid_order);
     serve_with_handler(bind, handler, lifecycle, shutdown).await
 }
 

@@ -1,0 +1,387 @@
+//! Paid fetch fallback steps (`LKP-004`): Exa `/contents`, Perplexity
+//! Context (`POST /v1/context`), and optional Firecrawl `/v2/scrape`.
+//!
+//! Paid steps run only after free steps 0 to 7 fail (or fall back to a
+//! low-quality body), or when explicitly selected with `--provider NAME`.
+//! Every paid call runs over a dedicated `reqwest::Client` built with
+//! [`reqwest::redirect::Policy::none`] so API keys are never forwarded across
+//! redirects, and no API key ever appears in logs, notes, errors, or cache
+//! keys.
+
+use std::time::Duration;
+use std::{env, fmt};
+
+use exa_api::{ApiKey as ExaKey, Client as ExaClient, types as exa_types};
+use firecrawl_api::{ApiKey as FirecrawlKey, Client as FirecrawlClient, types as fc_types};
+use perplexity_api::{ApiKey as PerplexityKey, Client as PerplexityClient, types as pplx_types};
+use reqwest::Client;
+use reqwest::redirect::Policy as RedirectPolicy;
+use url::Url;
+
+use crate::cache::{PaidMode, classify_failure};
+use crate::config::{PaidFetchProvider, walk_providers};
+use crate::fetch::{FetchError, FetchOptions, FetchResult, fetch_free_with_client, normalize_url};
+
+/// Base URLs for paid fetch providers (production defaults or local test
+/// servers).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PaidEndpoints {
+    /// Base URL for Exa `/contents`.
+    pub exa: String,
+    /// Base URL for Perplexity `/v1/context`.
+    pub perplexity: String,
+    /// Base URL for Firecrawl `/scrape`.
+    pub firecrawl: String,
+}
+
+impl Default for PaidEndpoints {
+    fn default() -> Self {
+        Self {
+            exa: exa_api::BASE_URL.to_owned(),
+            perplexity: perplexity_api::BASE_URL.to_owned(),
+            firecrawl: firecrawl_api::BASE_URL.to_owned(),
+        }
+    }
+}
+
+/// Optional provider API keys supplied from the operator's environment.
+///
+/// `Debug` redacts every present key so secrets never leak into diagnostics.
+#[derive(Clone, Default)]
+pub struct PaidKeys {
+    /// `EXA_API_KEY`.
+    pub exa: Option<String>,
+    /// `PERPLEXITY_API_KEY`.
+    pub perplexity: Option<String>,
+    /// `FIRECRAWL_API_KEY`.
+    pub firecrawl: Option<String>,
+}
+
+impl PaidKeys {
+    /// Reads non-empty provider API keys from the process environment.
+    #[must_use]
+    pub fn from_env() -> Self {
+        Self {
+            exa: non_empty_env("EXA_API_KEY"),
+            perplexity: non_empty_env("PERPLEXITY_API_KEY"),
+            firecrawl: non_empty_env("FIRECRAWL_API_KEY"),
+        }
+    }
+
+    fn has_env_var(&self, name: &str) -> bool {
+        match name {
+            "EXA_API_KEY" => self.exa.as_deref().is_some_and(|v| !v.is_empty()),
+            "PERPLEXITY_API_KEY" => self.perplexity.as_deref().is_some_and(|v| !v.is_empty()),
+            "FIRECRAWL_API_KEY" => self.firecrawl.as_deref().is_some_and(|v| !v.is_empty()),
+            _ => false,
+        }
+    }
+
+    fn key_for(&self, provider: PaidFetchProvider) -> Option<&str> {
+        let raw = match provider {
+            PaidFetchProvider::Exa => self.exa.as_deref(),
+            PaidFetchProvider::Perplexity => self.perplexity.as_deref(),
+            PaidFetchProvider::Firecrawl => self.firecrawl.as_deref(),
+        };
+        raw.filter(|v| !v.is_empty())
+    }
+}
+
+impl fmt::Debug for PaidKeys {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PaidKeys")
+            .field("exa", &self.exa.as_ref().map(|_| "<redacted>"))
+            .field(
+                "perplexity",
+                &self.perplexity.as_ref().map(|_| "<redacted>"),
+            )
+            .field("firecrawl", &self.firecrawl.as_ref().map(|_| "<redacted>"))
+            .finish()
+    }
+}
+
+fn non_empty_env(name: &str) -> Option<String> {
+    env::var(name).ok().filter(|val| !val.trim().is_empty())
+}
+
+/// Builds the non-redirecting HTTP client shared by paid API clients so no
+/// `x-api-key` or `Authorization` header can follow a redirect to another
+/// host.
+///
+/// # Errors
+///
+/// Returns an error if the TLS backend fails to initialize.
+pub fn build_paid_client(timeout: Duration) -> Result<Client, reqwest::Error> {
+    Client::builder()
+        .redirect(RedirectPolicy::none())
+        .timeout(timeout)
+        .user_agent(format!("lookup/{}", env!("CARGO_PKG_VERSION")))
+        .build()
+}
+
+/// Options controlling paid fetch fallback behavior.
+#[derive(Clone, Debug)]
+pub struct PaidFetchOptions<'a> {
+    /// Ordered list of paid providers tried when free steps fail.
+    pub order: &'a [PaidFetchProvider],
+    /// Optional explicit `--provider` override (skips free steps and fallback).
+    pub only: Option<PaidFetchProvider>,
+    /// Whether paid steps are permitted.
+    pub paid: PaidMode,
+    /// Provider API keys.
+    pub keys: &'a PaidKeys,
+    /// Provider base URLs.
+    pub endpoints: &'a PaidEndpoints,
+}
+
+/// Executes `lookup fetch` trying free steps 0 to 7 first, then walking
+/// configured paid providers only on failure or low-quality fallback (or
+/// directly when `paid_opts.only` is set).
+///
+/// # Errors
+///
+/// Returns [`FetchError`] when URL normalization fails, `--no-paid` blocks the
+/// only available path, or every attempted step fails.
+pub async fn fetch_with_paid(
+    free_client: &Client,
+    raw_url: &str,
+    options: &FetchOptions,
+    paid_opts: &PaidFetchOptions<'_>,
+) -> Result<FetchResult, FetchError> {
+    let url = normalize_url(raw_url)?;
+
+    if let Some(provider) = paid_opts.only {
+        return run_paid_walk(&url, options.timeout, paid_opts, Some(provider), None).await;
+    }
+
+    match fetch_free_with_client(free_client, url.as_str(), options).await {
+        Ok(result) if !is_quality_fallback(&result) => Ok(result),
+        Ok(low_quality) => {
+            if paid_opts.paid == PaidMode::Disabled {
+                return Ok(low_quality);
+            }
+            run_paid_walk(&url, options.timeout, paid_opts, None, Some(low_quality)).await
+        }
+        Err(free_error) => {
+            if paid_opts.paid == PaidMode::Disabled {
+                return Err(free_error);
+            }
+            match run_paid_walk(&url, options.timeout, paid_opts, None, None).await {
+                Ok(mut paid_result) => {
+                    paid_result
+                        .notes
+                        .insert(0, format!("free fetch failed: {free_error}"));
+                    Ok(paid_result)
+                }
+                Err(FetchError::PaidFailed(_)) if classify_failure(&free_error).is_some() => {
+                    Err(free_error)
+                }
+                Err(FetchError::PaidFailed(reason)) => {
+                    Err(FetchError::PaidFailed(format!("{free_error}; {reason}")))
+                }
+                Err(other) => Err(other),
+            }
+        }
+    }
+}
+
+fn is_quality_fallback(result: &FetchResult) -> bool {
+    result
+        .notes
+        .iter()
+        .any(|note| note.contains("quality gate"))
+}
+
+async fn run_paid_walk(
+    url: &Url,
+    timeout: Duration,
+    paid_opts: &PaidFetchOptions<'_>,
+    only: Option<PaidFetchProvider>,
+    free_fallback: Option<FetchResult>,
+) -> Result<FetchResult, FetchError> {
+    let paid_client = build_paid_client(timeout).map_err(FetchError::ClientInit)?;
+    let walk = walk_providers(
+        paid_opts.order,
+        only,
+        paid_opts.paid,
+        |var| paid_opts.keys.has_env_var(var),
+        |provider| {
+            call_paid_provider(
+                &paid_client,
+                provider,
+                url,
+                paid_opts.keys,
+                paid_opts.endpoints,
+            )
+        },
+    )
+    .await;
+
+    match walk {
+        Ok(mut success) => {
+            success.value.notes.splice(0..0, success.notes);
+            Ok(success.value)
+        }
+        Err(walk_err) => {
+            if let Some(mut fallback) = free_fallback {
+                fallback.notes.extend(walk_err.notes);
+                return Ok(fallback);
+            }
+            let detail = if walk_err.notes.is_empty() {
+                walk_err.message
+            } else {
+                walk_err.notes.join("; ")
+            };
+            Err(FetchError::PaidFailed(detail))
+        }
+    }
+}
+
+async fn call_paid_provider(
+    client: &Client,
+    provider: PaidFetchProvider,
+    url: &Url,
+    keys: &PaidKeys,
+    endpoints: &PaidEndpoints,
+) -> Result<FetchResult, String> {
+    let key = keys
+        .key_for(provider)
+        .ok_or_else(|| format!("`{}` is not set", provider.env_var()))?;
+    match provider {
+        PaidFetchProvider::Exa => fetch_via_exa(client, &endpoints.exa, key, url).await,
+        PaidFetchProvider::Perplexity => {
+            fetch_via_perplexity(client, &endpoints.perplexity, key, url).await
+        }
+        PaidFetchProvider::Firecrawl => {
+            fetch_via_firecrawl(client, &endpoints.firecrawl, key, url).await
+        }
+    }
+}
+
+async fn fetch_via_exa(
+    http: &Client,
+    base_url: &str,
+    key: &str,
+    url: &Url,
+) -> Result<FetchResult, String> {
+    let api_key = ExaKey::new(key).map_err(|err| err.to_string())?;
+    let client = ExaClient::new_with_client(base_url, http.clone(), api_key);
+    let url_item: exa_types::ContentsRequestUrlsItem = url
+        .as_str()
+        .parse()
+        .map_err(|err| format!("URL rejected by Exa contents schema: {err}"))?;
+    let response = client
+        .get_contents()
+        .body_map(|body| {
+            body.urls(vec![url_item]).text(Some(
+                exa_types::ContentsRequestText::SimpleTextRetrieval(true),
+            ))
+        })
+        .send()
+        .await
+        .map_err(|err| sanitize_error(&err.to_string(), key))?
+        .into_inner();
+    let first = response
+        .results
+        .into_iter()
+        .next()
+        .ok_or_else(|| "Exa returned no content results".to_owned())?;
+    let body = first
+        .text
+        .filter(|text| !text.trim().is_empty())
+        .ok_or_else(|| "Exa returned an empty body".to_owned())?;
+    Ok(FetchResult {
+        url: url.to_string(),
+        final_url: first.url,
+        content_type: "text/markdown".to_owned(),
+        method: "exa-contents".to_owned(),
+        truncated: false,
+        notes: Vec::new(),
+        body,
+    })
+}
+
+async fn fetch_via_perplexity(
+    http: &Client,
+    base_url: &str,
+    key: &str,
+    url: &Url,
+) -> Result<FetchResult, String> {
+    let api_key = PerplexityKey::new(key).map_err(|err| err.to_string())?;
+    let client = PerplexityClient::new_with_client(base_url, http.clone(), api_key);
+    let response = client
+        .context()
+        .body_map(|body| body.urls(vec![url.to_string()]))
+        .send()
+        .await
+        .map_err(|err| sanitize_error(&err.to_string(), key))?
+        .into_inner();
+    let first = response
+        .results
+        .into_iter()
+        .next()
+        .ok_or_else(|| "Perplexity Context returned no results".to_owned())?;
+    if first.status.type_ != pplx_types::ContextStatusType::Ok {
+        let msg = first
+            .status
+            .message
+            .unwrap_or_else(|| format!("{:?}", first.status.type_));
+        return Err(format!("Perplexity Context status: {msg}"));
+    }
+    let body = first
+        .markdown
+        .filter(|text| !text.trim().is_empty())
+        .ok_or_else(|| "Perplexity Context returned an empty body".to_owned())?;
+    Ok(FetchResult {
+        url: url.to_string(),
+        final_url: first.url,
+        content_type: "text/markdown".to_owned(),
+        method: "perplexity-context".to_owned(),
+        truncated: false,
+        notes: Vec::new(),
+        body,
+    })
+}
+
+async fn fetch_via_firecrawl(
+    http: &Client,
+    base_url: &str,
+    key: &str,
+    url: &Url,
+) -> Result<FetchResult, String> {
+    let api_key = FirecrawlKey::new(key).map_err(|err| err.to_string())?;
+    let client = FirecrawlClient::new_with_client(base_url, http.clone(), api_key);
+    let response = client
+        .scrape_and_extract_from_url()
+        .body_map(|body| body.url(url.as_str()))
+        .send()
+        .await
+        .map_err(|err| sanitize_error(&err.to_string(), key))?
+        .into_inner();
+    let fc_types::ScrapeAndExtractFromUrlResponse::ScrapeResponse(scrape) = response else {
+        return Err("Firecrawl returned a non-scrape response".to_owned());
+    };
+    let body = scrape
+        .data
+        .and_then(|data| data.markdown)
+        .filter(|text| !text.trim().is_empty())
+        .ok_or_else(|| "Firecrawl returned an empty markdown body".to_owned())?;
+    Ok(FetchResult {
+        url: url.to_string(),
+        final_url: url.to_string(),
+        content_type: "text/markdown".to_owned(),
+        method: "firecrawl-scrape".to_owned(),
+        truncated: false,
+        notes: Vec::new(),
+        body,
+    })
+}
+
+/// Strips any accidental echo of an API key from a third-party error string.
+fn sanitize_error(message: &str, key: &str) -> String {
+    if key.is_empty() {
+        message.to_owned()
+    } else {
+        message.replace(key, "<redacted>")
+    }
+}

@@ -12,13 +12,16 @@ use unixd::os::shutdown::Shutdown;
 use unixd::protocol::Lifecycle;
 use unixd::tokio::AsyncRpcError;
 
-use crate::cache::{CachePolicy, PaidMode, fetch_cached, open_cache, resolve_cache_root};
+use crate::cache::{CachePolicy, PaidMode, fetch_cached_with_paid, open_cache, resolve_cache_root};
+use crate::config::{Config, PaidFetchProvider, load_config};
 use crate::daemon::{
     DaemonBind, DaemonFetchError, DaemonRequest, default_socket_path, install_service,
-    serve_daemon, try_daemon_fetch, uninstall_service,
+    serve_daemon_with_order, try_daemon_fetch, uninstall_service,
 };
-use crate::fetch::{FetchError, FetchOptions, FetchResult, fetch_free};
+use crate::fetch::{FetchError, FetchOptions, FetchResult};
 use crate::format::formats;
+use crate::http::build_fetch_client;
+use crate::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys, fetch_with_paid};
 
 /// Command-line interface for `lookup`.
 #[derive(Debug, Parser)]
@@ -33,6 +36,9 @@ pub struct Cli {
     /// `--quiet`).
     #[command(flatten)]
     pub output: OutputArgs,
+    /// Optional YAML configuration file path (overrides `LOOKUP_CONFIG`).
+    #[arg(long, global = true)]
+    pub config: Option<PathBuf>,
     /// Subcommand to execute.
     #[command(subcommand)]
     pub command: Command,
@@ -68,6 +74,10 @@ pub struct FetchArgs {
     /// Disable paid fallback steps.
     #[arg(long)]
     pub no_paid: bool,
+    /// Run one explicit paid fetch provider (`exa`, `perplexity`, `firecrawl`)
+    /// with no fallback.
+    #[arg(long)]
+    pub provider: Option<PaidFetchProvider>,
     /// Skip reading and writing the local cache.
     #[arg(long)]
     pub no_cache: bool,
@@ -250,14 +260,16 @@ fn build_app() -> App<Cli> {
 }
 
 fn dispatch(cli: Cli) -> Result<CommandOutput> {
+    let config = load_config(cli.config.as_deref())
+        .map_err(|err| command_error("invalid_config".to_owned(), err.to_string()))?;
     match cli.command {
-        Command::Fetch(args) => run_fetch(&args).map(CommandOutput::Fetch),
+        Command::Fetch(args) => run_fetch(&args, &config).map(CommandOutput::Fetch),
         Command::Cache { action } => run_cache(&action),
-        Command::Daemon { action } => run_daemon(&action),
+        Command::Daemon { action } => run_daemon(&action, &config),
     }
 }
 
-fn run_fetch(args: &FetchArgs) -> Result<FetchOutput> {
+fn run_fetch(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
     let runtime = Builder::new_multi_thread().enable_all().build()?;
     let options = FetchOptions {
         timeout: Duration::from_secs(args.timeout),
@@ -284,6 +296,8 @@ fn run_fetch(args: &FetchArgs) -> Result<FetchOutput> {
                 timeout_secs: args.timeout,
                 no_paid: args.no_paid,
                 refresh: args.refresh,
+                provider: args.provider.map(|p| p.as_str().to_owned()),
+                paid_order: config.fetch.paid.clone(),
             };
             let outcome = try_daemon_fetch(&socket, &req).await;
             if let Ok(Some(hit)) = outcome {
@@ -294,16 +308,35 @@ fn run_fetch(args: &FetchArgs) -> Result<FetchOutput> {
             }
         }
 
+        let free_client = build_fetch_client()
+            .map_err(|err| map_fetch_error(&FetchError::ClientInit(err), paid))?;
+        let keys = PaidKeys::from_env();
+        let endpoints = PaidEndpoints::default();
+        let paid_opts = PaidFetchOptions {
+            order: &config.fetch.paid,
+            only: args.provider,
+            paid,
+            keys: &keys,
+            endpoints: &endpoints,
+        };
+
         if policy != CachePolicy::Bypass
             && let Some(root) = resolve_cache_root()
             && let Ok(cache) = open_cache(&root)
         {
-            return fetch_cached(&cache, &args.url, &options, policy, paid)
-                .await
-                .map_err(|error| map_fetch_error(&error, paid));
+            return fetch_cached_with_paid(
+                &free_client,
+                &cache,
+                &args.url,
+                &options,
+                policy,
+                &paid_opts,
+            )
+            .await
+            .map_err(|error| map_fetch_error(&error, paid));
         }
 
-        fetch_free(&args.url, &options)
+        fetch_with_paid(&free_client, &args.url, &options, &paid_opts)
             .await
             .map_err(|error| map_fetch_error(&error, paid))
     })?;
@@ -357,7 +390,7 @@ fn run_cache(action: &CacheAction) -> Result<CommandOutput> {
     }
 }
 
-fn run_daemon(action: &DaemonAction) -> Result<CommandOutput> {
+fn run_daemon(action: &DaemonAction, config: &Config) -> Result<CommandOutput> {
     match action {
         DaemonAction::Serve { activated, socket } => {
             let root = resolve_cache_root().ok_or_else(|| {
@@ -374,7 +407,13 @@ fn run_daemon(action: &DaemonAction) -> Result<CommandOutput> {
             let runtime = Builder::new_multi_thread().enable_all().build()?;
             let shutdown = Shutdown::new();
             runtime
-                .block_on(serve_daemon(bind, &root, Lifecycle::default(), &shutdown))
+                .block_on(serve_daemon_with_order(
+                    bind,
+                    &root,
+                    config.fetch.paid.clone(),
+                    Lifecycle::default(),
+                    &shutdown,
+                ))
                 .map_err(|err| {
                     Error::new(CommandError::new(err.to_string()).kind("daemon_error"))
                 })?;

@@ -6,6 +6,10 @@ message: Inline snapshot exceeds 10 lines
 note: >-
   Remove the @ argument and accept a file snapshot under snapshots/ with
   INSTA_UPDATE=always so the expected output is reviewed as its own file.
+ignores:
+  - "crates/exa-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated.rs"
 rule:
   all:
     - any:
