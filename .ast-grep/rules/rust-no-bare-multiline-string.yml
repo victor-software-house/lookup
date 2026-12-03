@@ -9,6 +9,10 @@ note: >-
   indoc!, formatdoc!, writedoc!, printdoc!, eprintdoc!, concatdoc!, or dedent!.
   Flush-left column-0 lines inside those macros are also rejected. Insta
   @r#"..."# inline snapshots and `\` line continuations are allowed.
+ignores:
+  - "crates/exa-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated.rs"
 rule:
   all:
     - any:

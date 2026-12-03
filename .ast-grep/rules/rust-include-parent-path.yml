@@ -7,6 +7,10 @@ note: >-
   Keep embedded files under src/assets/ (or tests/fixtures/ in tests) and pass
   either a relative string literal or concat!(env!("OUT_DIR"|"CARGO_MANIFEST_DIR"),
   "...") made only of relative forward-slash literals with no .. segments.
+ignores:
+  - "crates/exa-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated.rs"
 rule:
   all:
     - kind: macro_invocation

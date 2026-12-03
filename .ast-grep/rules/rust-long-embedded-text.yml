@@ -6,6 +6,10 @@ message: Embedded string literal exceeds 20 lines
 note: >-
   Move embedded scripts, templates, and documents into files under src/assets/
   included from an asset module, or into fixture files under tests/fixtures/.
+ignores:
+  - "crates/exa-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated.rs"
 rule:
   all:
     - any:
