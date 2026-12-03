@@ -1,0 +1,18 @@
+[package]
+name = "lookup-cli"
+version = "0.0.0"
+description = "Search, fetch, scrape, and synthesize web content, free sources first"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "lookup"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]

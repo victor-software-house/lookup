@@ -1,0 +1,26 @@
+{
+  "requestId": "61f09964481910457e54ccaf27f74a23",
+  "results": [
+    {
+      "id": "https://crates.io/crates/serde",
+      "title": "serde",
+      "url": "https://crates.io/crates/serde",
+      "author": null,
+      "text": "# serde\n\nA generic serialization/deserialization framework\n\n- Version: 1.0.229\n- Repository: https://github.com/serde-rs/serde\n- Homepage: https://serde.rs\n- Docs: https://docs.rs/serde\n- Total downloads: 1465795520\n- Recent downloads: 333946282\n- Dependents: 126605\n- Created: 2014-12-05T20:20:39.487502Z\n- Updated: 2026-07-18T23:05:13.266456Z\n\nLicense: MIT OR Apache-2.0\n\nMSRV: 1.56\n\n## Keywords\n\n- no_std\n- serde\n- serialization\n\n## Categories\n\n- No standard library\n- Encoding\n- No dynamic allocation\n\n## Owners\n\n- dtolnay (David Tolnay)\n- github:serde-rs:publish (publish)\n\n## Dependencies\n\n| Crate | Req | Optional |\n| --- | --- | --- |\n| serde_core | =1.0.229 | no |\n| serde_derive | ^1 | yes |\n\n## Features\n\n- rc -> serde_core/rc\n- default -> std\n- std -> serde_core/std\n- derive -> serde_derive\n- unstable -> serde_core/unstable\n- alloc -> serde_core/alloc\n\n## Version History\n\n| Version | Published | Downloads | Yanked |\n| --- | --- | --- | --- |\n| 1.0.229 | 2026-07-18T23:05:13.266456Z | 113656879 | no |\n| 1.0.228 | 2025-09-27T16:51:35.265429Z | 491293616 | no |\n| 1.0.227 | 2025-09-25T23:43:08.742811Z | 1795924 | no |\n| 1.0.226 | 2025-09-20T23:37:58.558002Z | 6974610 | no |\n| 1.0.225 | 2025-09-16T03:43:57.050243Z | 6520903 | no |\n| 1.0.224 | 2025-09-15T15:47:07.829179Z | 2128750 | no |\n| 1.0.223 | 2025-09-14T20:21:05.232207Z | 908379 | no |\n| 1.0.222 | 2025-09-14T18:10:41.922135Z | 111642 | no |\n| 1.0.221 | 2025-09-14T00:25:52.077642Z | 539391 | no |\n| 1.0.220 | 2025-09-13T21:46:59.862688Z | 279608 | no |\n| 1.0.219 | 2025-03-09T19:13:49.968038Z | 164832799 | no |\n| 1.0.218 | 2025-02-20T05:20:38.173116Z | 19653471 | no |\n| 1.0.217 | 2024-12-27T20:42:01.491864Z | 47659327 | no |\n| 1.0.216 | 2024-12-11T02:06:46.418341Z | 11196937 | no |\n| 1.0.215 | 2024-11-11T21:04:04.377510Z | 20569788 | no |\n| 1.0.214 | 2024-10-28T16:42:07.783233Z | 13612534 | no |\n| 1.0.213 | 2024-10-22T18:15:26.157064Z | 3626825 | no |\n| 1.0.212 | 2024-10-22T16:42:24.960646Z | 65018 | no |\n| 1.0.211 | 2024-10-22T06:28:29.263449Z | 275466 | no |\n| 1.0.210 | 2024-09-06T18:17:42.682771Z | 38200391 | no |\n\n---\n\n## README\n\n Serde is a framework for ser ializing and de serializing Rust data structures efficiently and generically. \n \n You may be looking for: \n \n An overview of Serde \n Data formats supported by Serde \n Setting up #[derive(Serialize, Deserialize)] \n Examples \n API documentation \n Release notes \n \n Serde in action \n use serde::{Deserialize, Serialize};\n\n#[derive(Serialize, Deserialize, Debug)]\nstruct Point {\n x: i32,\n y: i32,\n}\n\nfn main() {\n let point = Point { x: 1, y: 2 };\n\n // Convert the Point to a JSON string.\n let serialized = serde_json::to_string(&point).unwrap();\n\n // Prints serialized = {\"x\":1,\"y\":2}\n println!(\"serialized = {}\", serialized);\n\n // Convert the JSON string back to a Point.\n let deserialized: Point = serde_json::from_str(&serialized).unwrap();\n\n // Prints deserialized = Point { x: 1, y: 2 }\n println!(\"deserialized = {:?}\", deserialized);\n}\n \n Getting help \n Serde is one of the most widely used Rust libraries so any place that Rustaceans\ncongregate will be able to help you out. For chat, consider trying the\n #rust-questions or #rust-beginners channels of the unofficial community\nDiscord (invite: https://discord.gg/rust-lang-community), the #rust-usage \nor #beginners channels of the official Rust Project Discord (invite:\n https://discord.gg/rust-lang), or the #general stream in Zulip. For\nasynchronous, consider the [rust] tag on StackOverflow, the\n /r/rust subreddit which has a pinned weekly easy questions post, or the Rust\n Discourse forum. It's acceptable to file a support issue in this\nrepo but they tend not to get as many eyes as any of the above and may get\nclosed without a response after some time. \n"
+    }
+  ],
+  "statuses": [
+    {
+      "id": "https://crates.io/crates/serde",
+      "status": "success",
+      "source": "cached"
+    }
+  ],
+  "costDollars": {
+    "total": 0.001,
+    "contents": {
+      "text": 0.001
+    }
+  },
+  "searchTime": 9.447621999774128
+}

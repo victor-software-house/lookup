@@ -1,0 +1,38 @@
+[package]
+name = "exa-api"
+version = "0.0.0"
+description = "Typed client for the Exa API, generated from its OpenAPI description"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+autotests = false
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
+
+[lints]
+workspace = true
+
+# The generated module needs these. The caller supplies the
+# `reqwest::Client`, so TLS features belong to the caller.
+[dependencies]
+jiff = { version = "1.0.3", default-features = false, features = [
+  "std",
+  "serde",
+] }
+progenitor-client = "0.17.0"
+regress = "0.12.0"
+reqwest = { version = "0.13.5", default-features = false, features = [
+  "json",
+  "query",
+  "stream",
+] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json.workspace = true
+
+[dev-dependencies]
+tokio = { version = "1.54.1", features = ["macros", "rt"] }
+wiremock = "0.6.5"

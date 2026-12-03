@@ -1,0 +1,15 @@
+# Spelling, checked by `mise run lint:typos`.
+[default]
+# A changelog links each entry to its commit as [`abc1234`](…).
+# A hash is not a word, yet a short one can spell a typo, such as 71c9abd.
+extend-ignore-re = ["\\[`[0-9a-f]{7,40}`\\]"]
+
+[files]
+# Vendored OpenAPI specs, generated clients, and recorded API fixtures carry
+# upstream text outside this repository's prose.
+extend-exclude = [
+  "*.lock",
+  "crates/exa-api/openapi/**",
+  "crates/exa-api/src/generated.rs",
+  "crates/exa-api/tests/it/fixtures/**",
+]
