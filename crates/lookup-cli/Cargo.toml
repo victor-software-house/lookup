@@ -9,6 +9,10 @@ publish.workspace = true
 repository.workspace = true
 autotests = false
 
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
 [lib]
 name = "lookup_cli"
 path = "src/lib.rs"

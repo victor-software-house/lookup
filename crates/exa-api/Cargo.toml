@@ -9,6 +9,10 @@ publish.workspace = true
 repository.workspace = true
 autotests = false
 
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
 [[test]]
 name = "it"
 path = "tests/it/main.rs"
