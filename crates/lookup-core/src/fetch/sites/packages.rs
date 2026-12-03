@@ -7,7 +7,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use url::Url;
 
-use super::{SiteContext, SiteMatch, is_safe_segment, join_base, push_paragraph};
+use super::{SiteContext, SiteMatch, SiteOutput, is_safe_segment, join_base, push_paragraph};
 use crate::fetch::FetchResult;
 use crate::fetch::extract::inspect_html;
 
@@ -124,7 +124,13 @@ pub(super) async fn fetch_docs_rs(ctx: &SiteContext<'_>, crate_name: &str) -> Op
         push_paragraph(&mut out, &format!("# {title} (docs.rs/{crate_name})"));
     }
     push_paragraph(&mut out, &markdown);
-    Some(ctx.build_result(payload.final_url, "text/markdown", "site:docs-rs", out))
+    Some(ctx.build_result(SiteOutput {
+        final_url: payload.final_url,
+        content_type: "text/markdown",
+        method: "site:docs-rs",
+        body: out,
+        truncated: payload.truncated,
+    }))
 }
 
 #[derive(Deserialize)]
@@ -232,7 +238,13 @@ pub(super) async fn fetch_crates_io(
         meta.push(format!("- Categories: {}", env.krate.categories.join(", ")));
     }
     push_paragraph(&mut out, &meta.join("\n"));
-    Some(ctx.build_result(api_url, "text/markdown", "site:crates-io", out))
+    Some(ctx.build_result(SiteOutput {
+        final_url: api_url,
+        content_type: "text/markdown",
+        method: "site:crates-io",
+        body: out,
+        truncated: payload.truncated,
+    }))
 }
 
 #[derive(Deserialize)]
@@ -289,7 +301,13 @@ pub(super) async fn fetch_npm(
     if let Some(readme) = pkg.readme.as_deref().filter(|r| !r.trim().is_empty()) {
         push_paragraph(&mut out, readme);
     }
-    Some(ctx.build_result(api_url, "text/markdown", "site:npm", out))
+    Some(ctx.build_result(SiteOutput {
+        final_url: api_url,
+        content_type: "text/markdown",
+        method: "site:npm",
+        body: out,
+        truncated: payload.truncated,
+    }))
 }
 
 fn extract_npm_license(value: Option<&Value>) -> Option<String> {
@@ -377,5 +395,11 @@ pub(super) async fn fetch_pypi(
     if let Some(desc) = info.description.as_deref().filter(|d| !d.trim().is_empty()) {
         push_paragraph(&mut out, desc);
     }
-    Some(ctx.build_result(api_url, "text/markdown", "site:pypi", out))
+    Some(ctx.build_result(SiteOutput {
+        final_url: api_url,
+        content_type: "text/markdown",
+        method: "site:pypi",
+        body: out,
+        truncated: payload.truncated,
+    }))
 }

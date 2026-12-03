@@ -7,7 +7,7 @@ use serde::Deserialize;
 use url::Url;
 use yolowhtml::{Options as YoloOptions, process as yolo_process};
 
-use super::{SiteContext, SiteMatch, is_safe_segment, join_base, push_paragraph};
+use super::{SiteContext, SiteMatch, SiteOutput, is_safe_segment, join_base, push_paragraph};
 use crate::fetch::FetchResult;
 
 pub(super) fn match_knowledge_site(host: &str, segments: &[&str]) -> Option<SiteMatch> {
@@ -104,8 +104,9 @@ fn parse_rfc_segment(seg: &str) -> Option<u32> {
 }
 
 #[derive(Deserialize)]
+#[serde(bound(deserialize = "T: Deserialize<'de>"))]
 struct StackResponse<T> {
-    #[serde(default)]
+    #[serde(default = "Vec::new")]
     items: Vec<T>,
 }
 
@@ -136,6 +137,7 @@ pub(super) async fn fetch_stackoverflow(
         &format!("/2.3/questions/{question_id}?site={site_param}&filter=withbody"),
     )?;
     let q_payload = ctx.fetch_text(&q_url, "application/json").await?;
+    let mut truncated = q_payload.truncated;
     let q_env: StackResponse<StackQuestion> = serde_json::from_str(&q_payload.body).ok()?;
     let question = q_env.items.into_iter().next()?;
 
@@ -160,6 +162,7 @@ pub(super) async fn fetch_stackoverflow(
     ) && let Some(a_payload) = ctx.fetch_text(&a_url, "application/json").await
         && let Ok(a_env) = serde_json::from_str::<StackResponse<StackAnswer>>(&a_payload.body)
     {
+        truncated |= a_payload.truncated;
         for (idx, answer) in a_env.items.into_iter().enumerate() {
             let Some(body_html) = answer.body.as_deref() else {
                 continue;
@@ -180,7 +183,13 @@ pub(super) async fn fetch_stackoverflow(
         }
     }
 
-    Some(ctx.build_result(q_url, "text/markdown", "site:stackoverflow", out))
+    Some(ctx.build_result(SiteOutput {
+        final_url: q_url,
+        content_type: "text/markdown",
+        method: "site:stackoverflow",
+        body: out,
+        truncated,
+    }))
 }
 
 #[derive(Deserialize)]
@@ -202,6 +211,7 @@ pub(super) async fn fetch_wikipedia(
         .unwrap_or_else(|| format!("https://{lang}.wikipedia.org"));
     let summary_url = join_base(&base, &format!("/api/rest_v1/page/summary/{title}"))?;
     let summary_payload = ctx.fetch_text(&summary_url, "application/json").await?;
+    let mut truncated = summary_payload.truncated;
     let summary: WikipediaSummary = serde_json::from_str(&summary_payload.body).ok()?;
 
     let mut out = format!("# {}", summary.title);
@@ -215,6 +225,7 @@ pub(super) async fn fetch_wikipedia(
     if let Some(html_url) = join_base(&base, &format!("/api/rest_v1/page/html/{title}"))
         && let Some(html_payload) = ctx.fetch_text(&html_url, "text/html").await
     {
+        truncated |= html_payload.truncated;
         let doc = yolo_process(
             &html_payload.body,
             &YoloOptions {
@@ -228,7 +239,13 @@ pub(super) async fn fetch_wikipedia(
         }
     }
 
-    Some(ctx.build_result(summary_url, "text/markdown", "site:wikipedia", out))
+    Some(ctx.build_result(SiteOutput {
+        final_url: summary_url,
+        content_type: "text/markdown",
+        method: "site:wikipedia",
+        body: out,
+        truncated,
+    }))
 }
 
 pub(super) async fn fetch_arxiv(ctx: &SiteContext<'_>, id: &str) -> Option<FetchResult> {
@@ -265,13 +282,25 @@ pub(super) async fn fetch_arxiv(ctx: &SiteContext<'_>, id: &str) -> Option<Fetch
     push_paragraph(&mut out, &meta.join("\n"));
     push_paragraph(&mut out, "## Abstract");
     push_paragraph(&mut out, &summary);
-    Some(ctx.build_result(api_url, "text/markdown", "site:arxiv", out))
+    Some(ctx.build_result(SiteOutput {
+        final_url: api_url,
+        content_type: "text/markdown",
+        method: "site:arxiv",
+        body: out,
+        truncated: payload.truncated,
+    }))
 }
 
 pub(super) async fn fetch_rfc(ctx: &SiteContext<'_>, number: u32) -> Option<FetchResult> {
     let txt_url = join_base(&ctx.endpoints.rfc_editor, &format!("/rfc/rfc{number}.txt"))?;
     let payload = ctx.fetch_text(&txt_url, "text/plain").await?;
-    Some(ctx.build_result(payload.final_url, "text/plain", "site:rfc", payload.body))
+    Some(ctx.build_result(SiteOutput {
+        final_url: payload.final_url,
+        content_type: "text/plain",
+        method: "site:rfc",
+        body: payload.body,
+        truncated: payload.truncated,
+    }))
 }
 
 fn html_fragment_to_markdown(fragment: &str, base_url: &Url) -> String {

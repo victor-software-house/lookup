@@ -8,13 +8,16 @@
 
 use std::env;
 use std::fmt::Write as _;
+use std::sync::OnceLock;
+use std::time::{Duration, Instant};
 
 use reqwest::Client;
 use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderValue};
 use serde::Deserialize;
+use tokio::time;
 use url::Url;
 
-use super::{GitHubTarget, SiteContext, is_safe_segment, join_base, push_paragraph};
+use super::{GitHubTarget, SiteContext, SiteOutput, is_safe_segment, join_base, push_paragraph};
 use crate::fetch::FetchResult;
 use crate::http::read_bounded_utf8;
 use crate::paid_fetch::build_paid_client;
@@ -79,12 +82,12 @@ pub(super) fn match_github(host: &str, segments: &[&str]) -> Option<GitHubTarget
                 path: segments[4..].join("/"),
             })
         }
-        Some("tree") if segments.len() >= 4 && segments[3..].iter().all(|s| is_safe_segment(s)) => {
+        Some("tree") if segments.len() == 4 && is_safe_segment(segments[3]) => {
             Some(GitHubTarget::Tree {
                 owner: owner.to_owned(),
                 repo: repo.to_owned(),
                 git_ref: segments[3].to_owned(),
-                path: segments[4..].join("/"),
+                path: String::new(),
             })
         }
         Some("issues") if segments.len() == 4 => {
@@ -150,12 +153,13 @@ async fn fetch_blob(
         &format!("/{owner}/{repo}/{git_ref}/{path}"),
     )?;
     let payload = ctx.fetch_text(&raw_url, "text/plain, */*;q=0.8").await?;
-    Some(ctx.build_result(
-        payload.final_url,
-        &payload.content_type,
-        "site:github",
-        payload.body,
-    ))
+    Some(ctx.build_result(SiteOutput {
+        final_url: payload.final_url,
+        content_type: &payload.content_type,
+        method: "site:github",
+        body: payload.body,
+        truncated: payload.truncated,
+    }))
 }
 
 #[derive(Deserialize)]
@@ -179,7 +183,8 @@ struct LicenseApi {
 
 async fn fetch_repo(ctx: &SiteContext<'_>, owner: &str, repo: &str) -> Option<FetchResult> {
     let api_url = join_base(&ctx.endpoints.github_api, &format!("/repos/{owner}/{repo}"))?;
-    let raw_json = github_api_get(ctx, &api_url, "application/vnd.github+json").await?;
+    let (raw_json, mut truncated) =
+        github_api_get(ctx, &api_url, "application/vnd.github+json").await?;
     let info: RepoApi = serde_json::from_str(&raw_json).ok()?;
 
     let mut out = format!("# {}", info.full_name);
@@ -219,13 +224,20 @@ async fn fetch_repo(ctx: &SiteContext<'_>, owner: &str, repo: &str) -> Option<Fe
     if let Some(readme_url) = join_base(
         &ctx.endpoints.github_api,
         &format!("/repos/{owner}/{repo}/readme"),
-    ) && let Some(readme) =
+    ) && let Some((readme, readme_trunc)) =
         github_api_get(ctx, &readme_url, "application/vnd.github.raw+json").await
     {
+        truncated |= readme_trunc;
         push_paragraph(&mut out, &readme);
     }
 
-    Some(ctx.build_result(api_url, "text/markdown", "site:github", out))
+    Some(ctx.build_result(SiteOutput {
+        final_url: api_url,
+        content_type: "text/markdown",
+        method: "site:github",
+        body: out,
+        truncated,
+    }))
 }
 
 #[derive(Deserialize)]
@@ -249,7 +261,8 @@ async fn fetch_tree(
         format!("/repos/{owner}/{repo}/contents/{path}?ref={git_ref}")
     };
     let api_url = join_base(&ctx.endpoints.github_api, &suffix)?;
-    let raw_json = github_api_get(ctx, &api_url, "application/vnd.github+json").await?;
+    let (raw_json, truncated) =
+        github_api_get(ctx, &api_url, "application/vnd.github+json").await?;
     let entries: Vec<TreeEntryApi> = serde_json::from_str(&raw_json).ok()?;
     let heading = if path.is_empty() {
         format!("# {owner}/{repo} ({git_ref})")
@@ -266,7 +279,13 @@ async fn fetch_tree(
         lines.push(format!("- [{}] {}{size}", entry.kind, entry.name));
     }
     push_paragraph(&mut out, &lines.join("\n"));
-    Some(ctx.build_result(api_url, "text/markdown", "site:github", out))
+    Some(ctx.build_result(SiteOutput {
+        final_url: api_url,
+        content_type: "text/markdown",
+        method: "site:github",
+        body: out,
+        truncated,
+    }))
 }
 
 #[derive(Deserialize)]
@@ -306,7 +325,8 @@ async fn fetch_issue_or_pull(
         &ctx.endpoints.github_api,
         &format!("/repos/{owner}/{repo}/issues/{number}"),
     )?;
-    let raw_json = github_api_get(ctx, &api_url, "application/vnd.github+json").await?;
+    let (raw_json, mut truncated) =
+        github_api_get(ctx, &api_url, "application/vnd.github+json").await?;
     let issue: IssueApi = serde_json::from_str(&raw_json).ok()?;
 
     let mut out = format!("# {kind_label} #{}: {}", issue.number, issue.title);
@@ -329,10 +349,11 @@ async fn fetch_issue_or_pull(
     if let Some(comments_url) = join_base(
         &ctx.endpoints.github_api,
         &format!("/repos/{owner}/{repo}/issues/{number}/comments?per_page=20"),
-    ) && let Some(comments_json) =
+    ) && let Some((comments_json, comments_trunc)) =
         github_api_get(ctx, &comments_url, "application/vnd.github+json").await
         && let Ok(comments) = serde_json::from_str::<Vec<CommentApi>>(&comments_json)
     {
+        truncated |= comments_trunc;
         for comment in comments {
             let Some(body) = comment.body.as_deref().filter(|b| !b.trim().is_empty()) else {
                 continue;
@@ -349,38 +370,59 @@ async fn fetch_issue_or_pull(
         }
     }
 
-    Some(ctx.build_result(api_url, "text/markdown", "site:github", out))
+    Some(ctx.build_result(SiteOutput {
+        final_url: api_url,
+        content_type: "text/markdown",
+        method: "site:github",
+        body: out,
+        truncated,
+    }))
 }
 
-async fn github_api_get(ctx: &SiteContext<'_>, url: &Url, accept: &str) -> Option<String> {
+fn shared_github_auth_client() -> Option<&'static Client> {
+    static AUTH_CLIENT: OnceLock<Option<Client>> = OnceLock::new();
+    AUTH_CLIENT
+        .get_or_init(|| build_paid_client(Duration::from_secs(60)).ok())
+        .as_ref()
+}
+
+async fn github_api_get(ctx: &SiteContext<'_>, url: &Url, accept: &str) -> Option<(String, bool)> {
     let token = env::var("GITHUB_TOKEN")
         .ok()
         .filter(|val| !val.trim().is_empty());
     let send_token = url.scheme() == "https" && url.host_str() == Some("api.github.com");
     let Some(token) = token.filter(|_| send_token) else {
-        return ctx
-            .fetch_text(url, accept)
-            .await
-            .map(|payload| payload.body);
+        let payload = ctx.fetch_text(url, accept).await?;
+        return Some((payload.body, payload.truncated));
     };
 
-    // Never send GITHUB_TOKEN over a redirect-following client or non-GitHub
-    // origin; bound body bytes and deadline identically to free fetches.
-    let auth_client: Client = build_paid_client(ctx.options.timeout).ok()?;
+    // Reuse one non-redirecting client so GITHUB_TOKEN never leaks across
+    // redirects and chained GitHub API calls share the TLS pool and deadline.
+    let auth_client = shared_github_auth_client()?;
+    let left = ctx.deadline.checked_duration_since(Instant::now())?;
+    let header_budget = if ctx.options.ttfb_timeout.is_zero() {
+        left
+    } else {
+        left.min(ctx.options.ttfb_timeout)
+    };
     let auth_header = HeaderValue::from_str(&format!("Bearer {}", token.trim())).ok()?;
-    let response = auth_client
-        .get(url.clone())
-        .header(ACCEPT, accept)
-        .header(AUTHORIZATION, auth_header)
-        .header("x-github-api-version", "2022-11-28")
-        .send()
-        .await
-        .ok()?;
+    let response = time::timeout(
+        header_budget,
+        auth_client
+            .get(url.clone())
+            .timeout(left)
+            .header(ACCEPT, accept)
+            .header(AUTHORIZATION, auth_header)
+            .header("x-github-api-version", "2022-11-28")
+            .send(),
+    )
+    .await
+    .ok()?
+    .ok()?;
     if !response.status().is_success() {
         return None;
     }
-    let (body, _truncated) = read_bounded_utf8(response, ctx.deadline, ctx.options.max_body_bytes)
+    read_bounded_utf8(response, ctx.deadline, ctx.options.max_body_bytes)
         .await
-        .ok()?;
-    Some(body)
+        .ok()
 }

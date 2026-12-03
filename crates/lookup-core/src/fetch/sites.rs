@@ -228,8 +228,18 @@ pub async fn fetch_site(
     options: &FetchOptions,
     endpoints: &SiteEndpoints,
 ) -> Option<FetchResult> {
-    let matched = match_site(url)?;
     let deadline = Instant::now() + options.timeout;
+    fetch_site_with_deadline(client, url, options, endpoints, deadline).await
+}
+
+pub(crate) async fn fetch_site_with_deadline(
+    client: &Client,
+    url: &Url,
+    options: &FetchOptions,
+    endpoints: &SiteEndpoints,
+    deadline: Instant,
+) -> Option<FetchResult> {
+    let matched = match_site(url)?;
     let ctx = SiteContext {
         client,
         requested: url,
@@ -261,6 +271,14 @@ pub async fn fetch_site(
     has_minimum_length(&result.body).then_some(result)
 }
 
+pub(super) struct SiteOutput<'a> {
+    pub final_url: Url,
+    pub content_type: &'a str,
+    pub method: &'a str,
+    pub body: String,
+    pub truncated: bool,
+}
+
 pub(super) struct SiteContext<'a> {
     pub client: &'a Client,
     pub requested: &'a Url,
@@ -288,20 +306,14 @@ impl SiteContext<'_> {
         }
     }
 
-    pub(super) fn build_result(
-        &self,
-        final_url: Url,
-        content_type: &str,
-        method: &str,
-        body: String,
-    ) -> FetchResult {
+    pub(super) fn build_result(&self, output: SiteOutput<'_>) -> FetchResult {
         FetchResult {
             url: self.requested.to_string(),
-            final_url: final_url.to_string(),
-            content_type: content_type.to_owned(),
-            method: method.to_owned(),
-            body,
-            truncated: false,
+            final_url: output.final_url.to_string(),
+            content_type: output.content_type.to_owned(),
+            method: output.method.to_owned(),
+            body: output.body,
+            truncated: output.truncated,
             notes: Vec::new(),
             etag: None,
             last_modified: None,

@@ -288,17 +288,22 @@ pub(crate) async fn fetch_free_conditional(
     check_public_url(&url, options.host_policy)
         .await
         .map_err(|err| FetchError::InvalidUrl(err.to_string()))?;
+    let deadline = Instant::now() + options.timeout;
 
     // Step 1: site-specific public API handler when matched and no conditional
-    // primary-page validator is being revalidated.
+    // primary-page validator is being revalidated, sharing the single deadline.
     if conditional.is_none()
-        && let Some(site_hit) =
-            sites::fetch_site(client, &url, options, &sites::SiteEndpoints::default()).await
+        && let Some(site_hit) = sites::fetch_site_with_deadline(
+            client,
+            &url,
+            options,
+            &sites::SiteEndpoints::default(),
+            deadline,
+        )
+        .await
     {
         return Ok(FreeFetchOutcome::Fetched(site_hit));
     }
-
-    let deadline = Instant::now() + options.timeout;
 
     let req_opts = HttpRequestOptions {
         accept: FETCH_ACCEPT_HEADER,
