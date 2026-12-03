@@ -27,7 +27,7 @@ use unixd::tokio::{
 };
 
 use crate::cache::{
-    CachePolicy, MemoryHotCache, PaidMode, fetch_cache_key_for_order, fetch_cached_with_ttl,
+    CachePolicy, MemoryHotCache, PaidMode, fetch_cache_key_for_order, fetch_cached_with_ttl_meta,
     open_cache, open_cache_with_limits,
 };
 use crate::config::{Config, HttpConfig, PaidFetchProvider, TtlWindow};
@@ -314,7 +314,6 @@ impl AsyncRpcHandler for LookupRpcHandler {
             CachePolicy::Normal
         };
         let ttl = Policy::new(self.fetch_ttl.fresh, self.fetch_ttl.stale);
-        let fresh_ttl = self.fetch_ttl.fresh;
         let client = self.client.clone();
         let cache = self.cache.clone();
         let memory = Arc::clone(&self.memory);
@@ -342,14 +341,15 @@ impl AsyncRpcHandler for LookupRpcHandler {
                     keys: &keys,
                     endpoints: &endpoints,
                 };
-                let result =
-                    fetch_cached_with_ttl(&client, &cache, &url, &options, policy, ttl, &paid_opts)
-                        .await
-                        .map_err(|err| DaemonFetchError::from_fetch(&err, paid))?;
-                if !is_stale_result(&result) {
-                    memory.insert(digest, result.clone(), fresh_ttl);
+                let cached = fetch_cached_with_ttl_meta(
+                    &client, &cache, &url, &options, policy, ttl, &paid_opts,
+                )
+                .await
+                .map_err(|err| DaemonFetchError::from_fetch(&err, paid))?;
+                if let Some(remaining_fresh) = cached.remaining_fresh {
+                    memory.insert(digest, cached.value.clone(), remaining_fresh);
                 }
-                Ok(result)
+                Ok(cached.value)
             }),
         )
         .await
@@ -371,13 +371,6 @@ impl AsyncRpcHandler for LookupRpcHandler {
             }),
         }
     }
-}
-
-fn is_stale_result(result: &FetchResult) -> bool {
-    result
-        .notes
-        .iter()
-        .any(|note| note.contains("served stale cache"))
 }
 
 /// How `lookup daemon serve` acquires its listening socket.

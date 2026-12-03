@@ -230,6 +230,13 @@ pub(crate) struct CacheSpec<'a> {
     pub stale_note: &'static str,
 }
 
+/// Value returned by the cache layer together with its remaining freshness
+/// window (`None` when served from a stale fallback or bypassed cache).
+pub(crate) struct CachedOutcome<T> {
+    pub value: T,
+    pub remaining_fresh: Option<Duration>,
+}
+
 /// Executes `produce` behind `spec.cache` with cross-process per-key locking,
 /// double-checked fresh reads, and optional stale-if-error fallback.
 pub(crate) async fn cached_request<T, E, F, Fut>(
@@ -243,28 +250,37 @@ where
     F: FnOnce() -> Fut,
     Fut: Future<Output = Result<T, E>>,
 {
-    cached_request_with_candidate(spec, key, serves_stale, |_candidate| produce()).await
+    cached_request_with_candidate(spec, key, serves_stale, |_candidate| produce())
+        .await
+        .map(|outcome| outcome.value)
 }
 
 /// Like [`cached_request`], passing any existing stale or refreshable entry
-/// into `produce` so callers can perform conditional HTTP 304 revalidation.
+/// into `produce` so callers can perform conditional HTTP 304 revalidation and
+/// returning the exact remaining freshness duration.
 pub(crate) async fn cached_request_with_candidate<T, E, F, Fut>(
     spec: CacheSpec<'_>,
     key: Result<Key, CacheError>,
     serves_stale: impl Fn(&E) -> bool,
     produce: F,
-) -> Result<T, E>
+) -> Result<CachedOutcome<T>, E>
 where
     T: CacheableResult,
     F: FnOnce(Option<T>) -> Fut,
     Fut: Future<Output = Result<T, E>>,
 {
     if spec.policy == CachePolicy::Bypass {
-        return produce(None).await;
+        return produce(None).await.map(|value| CachedOutcome {
+            value,
+            remaining_fresh: None,
+        });
     }
 
     let Ok(key) = key else {
-        return produce(None).await;
+        return produce(None).await.map(|value| CachedOutcome {
+            value,
+            remaining_fresh: None,
+        });
     };
 
     if spec.policy == CachePolicy::Normal {
@@ -273,14 +289,24 @@ where
         if let Ok(Ok(Lookup::Fresh(cached))) =
             task::spawn_blocking(move || lookup_cache.lookup::<T>(&lookup_key)).await
         {
-            return Ok(cached.value);
+            let remaining_fresh = spec
+                .ttl
+                .fresh
+                .saturating_sub(Duration::from_millis(cached.age_ms));
+            return Ok(CachedOutcome {
+                value: cached.value,
+                remaining_fresh: (!remaining_fresh.is_zero()).then_some(remaining_fresh),
+            });
         }
     }
 
     let lock_cache = spec.cache.clone();
     let lock_key = key.clone();
     let Ok(Ok(lock)) = task::spawn_blocking(move || lock_cache.lock(&lock_key)).await else {
-        return produce(None).await;
+        return produce(None).await.map(|value| CachedOutcome {
+            value,
+            remaining_fresh: None,
+        });
     };
 
     let Ok((lock, under_lock)) = task::spawn_blocking(move || {
@@ -289,11 +315,23 @@ where
     })
     .await
     else {
-        return produce(None).await;
+        return produce(None).await.map(|value| CachedOutcome {
+            value,
+            remaining_fresh: None,
+        });
     };
 
     let stale_candidate = match under_lock {
-        Ok(Lookup::Fresh(cached)) if spec.policy == CachePolicy::Normal => return Ok(cached.value),
+        Ok(Lookup::Fresh(cached)) if spec.policy == CachePolicy::Normal => {
+            let remaining_fresh = spec
+                .ttl
+                .fresh
+                .saturating_sub(Duration::from_millis(cached.age_ms));
+            return Ok(CachedOutcome {
+                value: cached.value,
+                remaining_fresh: (!remaining_fresh.is_zero()).then_some(remaining_fresh),
+            });
+        }
         Ok(Lookup::Fresh(cached) | Lookup::Stale(cached)) => Some(cached.value),
         Ok(Lookup::Miss) | Err(_) => None,
     };
@@ -305,14 +343,20 @@ where
                 let _ = lock.store(&to_store, spec.ttl);
             })
             .await;
-            Ok(result)
+            Ok(CachedOutcome {
+                value: result,
+                remaining_fresh: (!spec.ttl.fresh.is_zero()).then_some(spec.ttl.fresh),
+            })
         }
         Err(error) => {
             if serves_stale(&error)
                 && let Some(mut stale) = stale_candidate
             {
                 stale.push_note(spec.stale_note.to_owned());
-                return Ok(stale);
+                return Ok(CachedOutcome {
+                    value: stale,
+                    remaining_fresh: None,
+                });
             }
             Err(error)
         }
@@ -355,6 +399,7 @@ pub async fn fetch_cached_with_client(
         },
     )
     .await
+    .map(|outcome| outcome.value)
 }
 
 /// Fetches `raw_url` through `cache` with paid fallback support (`LKP-004`).
@@ -399,6 +444,20 @@ pub async fn fetch_cached_with_ttl(
     ttl: Policy,
     paid_opts: &PaidFetchOptions<'_>,
 ) -> Result<FetchResult, FetchError> {
+    fetch_cached_with_ttl_meta(client, cache, raw_url, options, policy, ttl, paid_opts)
+        .await
+        .map(|outcome| outcome.value)
+}
+
+pub(crate) async fn fetch_cached_with_ttl_meta(
+    client: &Client,
+    cache: &Cache,
+    raw_url: &str,
+    options: &FetchOptions,
+    policy: CachePolicy,
+    ttl: Policy,
+    paid_opts: &PaidFetchOptions<'_>,
+) -> Result<CachedOutcome<FetchResult>, FetchError> {
     let url = normalize_url(raw_url)?;
     check_url_syntax(&url, options.host_policy)
         .map_err(|err| FetchError::InvalidUrl(err.to_string()))?;
