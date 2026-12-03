@@ -1,0 +1,117 @@
+//! Subprocess CLI tests for `lookup`: `--format text|json|markdown`,
+//! `CLICOLOR_FORCE=1` plain-JSON guarantee, and flag validation.
+
+use std::process::Command;
+
+use serde_json::Value;
+use wiremock::matchers::{method, path};
+use wiremock::{Mock, MockServer, ResponseTemplate};
+
+/// Starts the compiled `lookup` binary with terminal color variables stripped
+/// so tests behave identically in interactive and agent shells.
+fn lookup_cmd() -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_lookup"));
+    for var in [
+        "CLICOLOR",
+        "CLICOLOR_FORCE",
+        "FORCE_COLOR",
+        "NO_COLOR",
+        "COLORTERM",
+    ] {
+        cmd.env_remove(var);
+    }
+    cmd
+}
+
+#[tokio::test]
+async fn fetch_cli_renders_text_json_and_body_only_markdown_without_ansi_in_json() {
+    let server = MockServer::start().await;
+    let body = [
+        "# Hello",
+        "",
+        "This markdown body is long enough to be clear and self-contained for text, JSON, and body-only markdown output verification.",
+    ]
+    .join("\n");
+    Mock::given(method("GET"))
+        .and(path("/page"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("content-type", "text/markdown")
+                .set_body_string(body.clone()),
+        )
+        .mount(&server)
+        .await;
+
+    let target = format!("{}/page", server.uri());
+
+    // 1. Default / `--format text` includes header fields and body.
+    let text_out = lookup_cmd()
+        .args(["fetch", &target, "--format", "text"])
+        .output()
+        .unwrap();
+    assert!(
+        text_out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&text_out.stderr)
+    );
+    let text_stdout = String::from_utf8(text_out.stdout).unwrap();
+    assert!(text_stdout.contains("direct-markdown"));
+    assert!(text_stdout.contains("# Hello"));
+
+    // 2. `--format json` under `CLICOLOR_FORCE=1` emits valid JSON with zero
+    //    ESC bytes.
+    let json_out = lookup_cmd()
+        .env("CLICOLOR_FORCE", "1")
+        .env("FORCE_COLOR", "3")
+        .args(["fetch", &target, "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(
+        json_out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&json_out.stderr)
+    );
+    assert!(
+        !json_out.stdout.contains(&0x1b),
+        "JSON stdout must never contain ANSI escapes"
+    );
+    let parsed: Value = serde_json::from_slice(&json_out.stdout).unwrap();
+    assert_eq!(parsed["method"], "direct-markdown");
+    assert_eq!(parsed["body"], body);
+
+    // 3. `--format markdown` writes the body alone with no header fields.
+    let md_out = lookup_cmd()
+        .args(["fetch", &target, "--format", "markdown"])
+        .output()
+        .unwrap();
+    assert!(
+        md_out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&md_out.stderr)
+    );
+    let md_stdout = String::from_utf8(md_out.stdout).unwrap();
+    assert_eq!(md_stdout.trim(), body);
+    assert!(!md_stdout.contains("direct-markdown"));
+}
+
+#[test]
+fn parse_error_with_clicolor_force_and_json_has_no_ansi_and_rejects_bad_timeout() {
+    let out = lookup_cmd()
+        .env("CLICOLOR_FORCE", "1")
+        .env("FORCE_COLOR", "3")
+        .args([
+            "fetch",
+            "https://example.com",
+            "--timeout",
+            "99",
+            "--format",
+            "json",
+        ])
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(
+        !out.stdout.contains(&0x1b) && !out.stderr.contains(&0x1b),
+        "JSON parse error must never contain ANSI escapes"
+    );
+}

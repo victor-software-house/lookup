@@ -16,6 +16,12 @@ deny_licenses:
     reason: borrow-or-share via fluent-uri and jsonschema (progenitor-impl)
 -   license: Zlib
     reason: foldhash via hashbrown (reqwest, indexmap, and progenitor-impl)
+-   license: ISC
+    reason: rustls-webpki, aws-lc-rs, untrusted (reqwest rustls), and ego-tree (htmd)
+-   license: BSD-3-Clause
+    reason: encoding_rs, subtle, and aws-lc-sys (reqwest rustls)
+-   license: CDLA-Permissive-2.0
+    reason: webpki-root-certs (reqwest rustls Mozilla root bundle)
 feature_sets: []
 generated_paths:
 - crates/exa-api/src/generated.rs

@@ -1,5 +1,7 @@
-//! `lookup`: search, fetch, scrape, and synthesize web content, trying free
-//! sources before paid ones. Scaffold only; `docs/design/lookup.md` is the
-//! contract.
+//! Binary entry point for `lookup`.
 
-fn main() {}
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    lookup_cli::cli::run()
+}

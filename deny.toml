@@ -17,14 +17,25 @@ allow = [
     "MIT-0",
     # foldhash via hashbrown (reqwest, indexmap, and progenitor-impl)
     "Zlib",
+    # rustls-webpki, aws-lc-rs, untrusted (reqwest rustls), and ego-tree (htmd)
+    "ISC",
+    # encoding_rs, subtle, and aws-lc-sys (reqwest rustls)
+    "BSD-3-Clause",
+    # webpki-root-certs (reqwest rustls Mozilla root bundle)
+    "CDLA-Permissive-2.0",
 ]
 confidence-threshold = 0.93
 
-# progenitor and codespace's version-ranges are MPL-2.0 and are used unmodified.
+# progenitor, codespace's version-ranges, and Servo's CSS selector crates are
+# MPL-2.0 and are used unmodified.
 exceptions = [
     { allow = ["MPL-2.0"], crate = "progenitor-client" },
     { allow = ["MPL-2.0"], crate = "progenitor-impl" },
     { allow = ["MPL-2.0"], crate = "version-ranges" },
+    { allow = ["MPL-2.0"], crate = "cssparser" },
+    { allow = ["MPL-2.0"], crate = "cssparser-macros" },
+    { allow = ["MPL-2.0"], crate = "dtoa-short" },
+    { allow = ["MPL-2.0"], crate = "selectors" },
 ]
 
 [bans]
@@ -46,6 +57,8 @@ skip = [
     { crate = "syn@2", reason = "progenitor-impl 0.17.0, the latest, reaches syn 2 through schemars 0.8 and jsonschema 0.61" },
     { crate = "getrandom@0.3", reason = "jsonschema 0.61.2 (via progenitor-impl 0.17.0) requires getrandom 0.3 while ahash 0.8.15 requires getrandom 0.4" },
     { crate = "r-efi@5", reason = "getrandom 0.3.4 (via jsonschema 0.61.2) requires r-efi 5 while getrandom 0.4.3 requires r-efi 6" },
+    { crate = "bit-set@0.8", reason = "fancy-regex 0.20 (via progenitor-impl 0.17.0 in codegen) requires bit-set 0.8 while dom_query 0.30 (dom_smoothie 0.20) requires bit-set 0.11" },
+    { crate = "bit-vec@0.8", reason = "fancy-regex 0.20 (via progenitor-impl 0.17.0 in codegen) requires bit-vec 0.8 while dom_query 0.30 (dom_smoothie 0.20) requires bit-vec 0.10" },
 ]
 
 # Declarations repeated outside [workspace.dependencies], and unused entries.
