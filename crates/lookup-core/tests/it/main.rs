@@ -1,6 +1,7 @@
 //! Integration tests for `lookup-core`: pure Rust SDK `LookupClient` builder,
 //! SSRF default-deny host validation, and opt-in `allow_private_hosts`.
 
+mod credentials;
 mod fast_fallback;
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};

@@ -3,6 +3,7 @@
 pub mod output;
 
 use std::ffi::OsString;
+use std::io;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -13,6 +14,7 @@ use lookup_core::client::{AnswerCallOptions, FetchCallOptions, LookupClient, Sea
 use lookup_core::config::{
     AnswerProvider, Config, ExaSearchMode, PaidFetchProvider, SearchProvider, load_config,
 };
+use lookup_core::credentials::{ProviderKey, SecretBroker};
 use lookup_core::daemon::{
     DaemonBind, DaemonFetchError, DaemonRequest, default_socket_path, install_service,
     serve_daemon_with_config, try_daemon_fetch, uninstall_service,
@@ -25,8 +27,8 @@ use unixd::tokio::AsyncRpcError;
 
 use crate::format::formats;
 use crate::output::{
-    AnswerOutput, CachePathOutput, CachePruneOutput, CommandOutput, FetchOutput, SearchOutput,
-    StatusOutput,
+    AnswerOutput, AuthStatusOutput, CachePathOutput, CachePruneOutput, CommandOutput, FetchOutput,
+    SearchOutput, StatusOutput,
 };
 
 /// Command-line interface for `lookup`.
@@ -63,6 +65,12 @@ pub enum Command {
     Answer(AnswerArgs),
     /// Serve the Model Context Protocol (MCP) server over stdin/stdout.
     Mcp,
+    /// Manage provider API keys in the native OS keystore.
+    Auth {
+        /// Credential action.
+        #[command(subcommand)]
+        action: AuthAction,
+    },
     /// Inspect or clean the on-disk `unixd-cache` store.
     Cache {
         /// Cache action.
@@ -189,6 +197,25 @@ pub enum CacheAction {
     Clear,
 }
 
+/// Subcommands under `lookup auth`.
+#[derive(Debug, Subcommand)]
+pub enum AuthAction {
+    /// Store a provider API key in the native OS keystore (reads the key from
+    /// stdin so secrets never appear on the command line).
+    Set {
+        /// Provider name (`exa`, `perplexity`, or `firecrawl`).
+        provider: ProviderKey,
+    },
+    /// Show configured status and credential source for every paid provider
+    /// without revealing any secret values.
+    Status,
+    /// Remove a stored provider API key from the native OS keystore.
+    Delete {
+        /// Provider name (`exa`, `perplexity`, or `firecrawl`).
+        provider: ProviderKey,
+    },
+}
+
 /// Subcommands under `lookup daemon`.
 #[derive(Debug, Subcommand)]
 pub enum DaemonAction {
@@ -236,6 +263,7 @@ fn dispatch(cli: Cli) -> Result<CommandOutput> {
         Command::Search(args) => run_search_cmd(&args, &config).map(CommandOutput::Search),
         Command::Answer(args) => run_answer_cmd(&args, &config).map(CommandOutput::Answer),
         Command::Mcp => run_mcp_cmd(&config),
+        Command::Auth { action } => run_auth(&action, &config),
         Command::Cache { action } => run_cache(&action, &config),
         Command::Daemon { action } => run_daemon(&action, &config),
     }
@@ -348,6 +376,42 @@ fn run_mcp_cmd(config: &Config) -> Result<CommandOutput> {
             .map_err(|err| command_error("mcp_error".to_owned(), err.to_string()))
     })?;
     Ok(CommandOutput::Empty)
+}
+
+fn run_auth(action: &AuthAction, config: &Config) -> Result<CommandOutput> {
+    let broker = SecretBroker::new(&config.secrets);
+    match action {
+        AuthAction::Set { provider } => {
+            let backend = run_async(async {
+                broker
+                    .set_secret_from_reader(*provider, io::stdin().lock())
+                    .await
+                    .map_err(|err| command_error("auth_error".to_owned(), err.to_string()))
+            })?;
+            Ok(CommandOutput::Message(StatusOutput {
+                status: format!("stored {} key in {backend}", provider.as_str()),
+                path: None,
+            }))
+        }
+        AuthAction::Status => {
+            let providers = run_async(async { Ok(broker.status().await) })?;
+            Ok(CommandOutput::AuthStatus(AuthStatusOutput { providers }))
+        }
+        AuthAction::Delete { provider } => {
+            let deleted = run_async(async {
+                broker
+                    .delete_secret(*provider)
+                    .await
+                    .map_err(|err| command_error("auth_error".to_owned(), err.to_string()))
+            })?;
+            let status = if deleted {
+                format!("deleted {} key", provider.as_str())
+            } else {
+                format!("no stored {} key found", provider.as_str())
+            };
+            Ok(CommandOutput::Message(StatusOutput { status, path: None }))
+        }
+    }
 }
 
 fn run_cache(action: &CacheAction, config: &Config) -> Result<CommandOutput> {

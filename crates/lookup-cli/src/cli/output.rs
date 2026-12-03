@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use ctl_core::prelude::*;
+use lookup_core::credentials::ProviderStatus;
 use serde::Serialize;
 use url::Url;
 
@@ -21,11 +22,13 @@ pub enum CommandOutput {
     Search(SearchOutput),
     /// Result of `lookup answer`.
     Answer(AnswerOutput),
+    /// Result of `lookup auth status`.
+    AuthStatus(AuthStatusOutput),
     /// Result of `lookup cache path`.
     CachePath(CachePathOutput),
     /// Result of `lookup cache prune`.
     CachePrune(CachePruneOutput),
-    /// Short status reply (`cache clear`, `daemon`).
+    /// Short status reply (`auth set/delete`, `cache clear`, `daemon`).
     Message(StatusOutput),
     /// Empty output used when stdio was owned by `lookup mcp`.
     Empty,
@@ -37,6 +40,7 @@ impl Present for CommandOutput {
             Self::Fetch(out) => out.present(),
             Self::Search(out) => out.present(),
             Self::Answer(out) => out.present(),
+            Self::AuthStatus(out) => out.present(),
             Self::CachePath(out) => out.present(),
             Self::CachePrune(out) => out.present(),
             Self::Message(out) => out.present(),
@@ -281,7 +285,33 @@ impl Present for CachePruneOutput {
     }
 }
 
-/// Output payload for status commands (`cache clear`, `daemon`).
+/// Output payload for `lookup auth status`. Never includes secret values.
+#[derive(Debug, Serialize)]
+pub struct AuthStatusOutput {
+    /// Per-provider availability and non-sensitive source metadata.
+    pub providers: Vec<ProviderStatus>,
+}
+
+impl Present for AuthStatusOutput {
+    fn present(&self) -> Document {
+        let mut fields = Fields::new();
+        for entry in &self.providers {
+            let state = if entry.configured {
+                "configured"
+            } else {
+                "missing"
+            };
+            fields = fields.row(
+                entry.provider.as_str(),
+                format!("{state} ({}, {})", entry.source, entry.env_var),
+            );
+        }
+        Document::new().fields(fields)
+    }
+}
+
+/// Output payload for status commands (`auth set/delete`, `cache clear`,
+/// `daemon`).
 #[derive(Debug, Serialize)]
 pub struct StatusOutput {
     /// Status string.

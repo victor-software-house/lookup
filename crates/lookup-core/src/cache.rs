@@ -24,7 +24,9 @@ use crate::fetch::{
     FetchError, FetchOptions, FetchResult, FreeFetchOutcome, fetch_free_conditional, normalize_url,
 };
 use crate::http::{HttpError, build_fetch_client_with};
-use crate::paid_fetch::{PaidFetchOptions, fetch_with_paid_conditional};
+use crate::paid_fetch::{
+    LazyPaidFetchOptions, LazyPaidKeys, PaidFetchOptions, fetch_with_paid_lazy,
+};
 use crate::ssrf::{HostPolicy, check_url_syntax};
 
 /// Schema version for serialized [`FetchResult`] cache entries (v2 includes
@@ -454,6 +456,25 @@ pub(crate) async fn fetch_cached_with_ttl_meta(
     ttl: Policy,
     paid_opts: &PaidFetchOptions<'_>,
 ) -> Result<CachedOutcome<FetchResult>, FetchError> {
+    let lazy = LazyPaidFetchOptions {
+        order: paid_opts.order,
+        only: paid_opts.only,
+        paid: paid_opts.paid,
+        keys: LazyPaidKeys::Explicit(paid_opts.keys),
+        endpoints: paid_opts.endpoints,
+    };
+    fetch_cached_with_ttl_lazy(client, cache, raw_url, options, policy, ttl, &lazy).await
+}
+
+pub(crate) async fn fetch_cached_with_ttl_lazy(
+    client: &Client,
+    cache: &Cache,
+    raw_url: &str,
+    options: &FetchOptions,
+    policy: CachePolicy,
+    ttl: Policy,
+    paid_opts: &LazyPaidFetchOptions<'_>,
+) -> Result<CachedOutcome<FetchResult>, FetchError> {
     let url = normalize_url(raw_url)?;
     check_url_syntax(&url, options.host_policy)
         .map_err(|err| FetchError::InvalidUrl(err.to_string()))?;
@@ -472,14 +493,9 @@ pub(crate) async fn fetch_cached_with_ttl_meta(
                 .is_none()
                 .then(|| candidate.as_ref().and_then(FetchResult::validators))
                 .flatten();
-            let outcome = fetch_with_paid_conditional(
-                client,
-                url.as_str(),
-                options,
-                paid_opts,
-                cond.as_ref(),
-            )
-            .await?;
+            let outcome =
+                fetch_with_paid_lazy(client, url.as_str(), options, paid_opts, cond.as_ref())
+                    .await?;
             resolve_conditional_outcome(outcome, candidate)
         },
     )

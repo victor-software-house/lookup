@@ -26,6 +26,7 @@
 pub mod cache;
 pub mod client;
 pub mod config;
+pub mod credentials;
 pub mod daemon;
 pub mod fetch;
 pub mod http;

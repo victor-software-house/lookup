@@ -35,15 +35,26 @@ rule:
                 regex: 'assert_.*snapshot$'
     - any:
         - not:
-            inside:
-              kind: token_tree
-              stopBy: neighbor
-              inside:
-                kind: macro_invocation
-                stopBy: neighbor
-                has:
-                  field: macro
-                  regex: '(?:^|::)(?:(?:format|write|e?print|concat|in)doc|dedent)$'
+            any:
+              - inside:
+                  kind: token_tree
+                  stopBy: neighbor
+                  inside:
+                    kind: macro_invocation
+                    stopBy: neighbor
+                    has:
+                      field: macro
+                      regex: '(?:^|::)(?:(?:format|write|e?print|concat|in)doc|dedent)$'
+              - inside:
+                  kind: token_tree
+                  stopBy: neighbor
+                  follows:
+                    regex: '^!$'
+                    stopBy: neighbor
+                    follows:
+                      kind: identifier
+                      regex: '^(?:(?:format|write|e?print|concat|in)doc|dedent)$'
+                      stopBy: neighbor
         - regex: '\r?\n[^\s"]'
         - regex: '(?s)\r?\n"[^\n]*\r?\n'
         - regex: '\r?\n"[^#\s][^\n]*"#*$'

@@ -34,7 +34,13 @@ reqwest = { workspace = true, features = [
 ] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
-tokio = { workspace = true, features = ["net", "rt-multi-thread", "time"] }
+tokio = { workspace = true, features = [
+  "io-util",
+  "net",
+  "process",
+  "rt-multi-thread",
+  "time",
+] }
 toml = { version = "1.2.3", default-features = false, features = [
   "parse",
   "serde",
@@ -48,6 +54,22 @@ unixd = { workspace = true, features = [
 ] }
 url.workspace = true
 yolowhtml = "0.1.3"
+
+[target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
+keyring-core = "1.1.0"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1.0.3", features = [
+  "keychain",
+  "protected",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+linux-keyutils-keyring-store = "1.0.0"
+oo7 = { version = "0.7.3", default-features = false, features = [
+  "native_crypto",
+  "tokio",
+] }
 
 [dev-dependencies]
 tempfile.workspace = true

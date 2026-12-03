@@ -10,23 +10,29 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::{error, fmt};
 
-use reqwest::Client;
+use reqwest::{Client, StatusCode};
 use unixd::cache::{Cache, Error as CacheError, Policy};
 
 use crate::answer::{
-    AnswerEndpoints, AnswerError, AnswerQuery, AnswerResult, answer_cached_with_ttl, run_answer,
+    AnswerEndpoints, AnswerError, AnswerQuery, AnswerResult, answer_cache_key, run_answer,
 };
 use crate::cache::{
-    CachePolicy, PaidMode, fetch_cached_with_ttl, open_cache_with_limits, resolve_cache_root,
+    CachePolicy, CacheSpec, PaidMode, cached_request, fetch_cached_with_ttl_lazy,
+    open_cache_with_limits, resolve_cache_root,
 };
 use crate::config::{
     AnswerProvider, Config, ExaSearchMode, PaidFetchProvider, SearchProvider, load_config,
 };
-use crate::fetch::{FetchError, FetchOptions, FetchResult, HostCapabilityCache, normalize_url};
-use crate::http::build_fetch_client_with;
-use crate::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys, fetch_with_paid};
+use crate::credentials::SecretBroker;
+use crate::fetch::{
+    FetchError, FetchOptions, FetchResult, FreeFetchOutcome, HostCapabilityCache, normalize_url,
+};
+use crate::http::{HttpError, build_fetch_client_with};
+use crate::paid_fetch::{
+    LazyPaidFetchOptions, LazyPaidKeys, PaidEndpoints, PaidKeys, fetch_with_paid_lazy,
+};
 use crate::search::{
-    SearchEndpoints, SearchError, SearchQuery, SearchResult, run_search, search_cached_with_ttl,
+    SearchEndpoints, SearchError, SearchQuery, SearchResult, run_search, search_cache_key,
 };
 use crate::ssrf::{HostPolicy, check_url_syntax};
 
@@ -151,6 +157,7 @@ impl AnswerCallOptions {
 pub struct LookupClientBuilder {
     config: Config,
     keys: Option<PaidKeys>,
+    secrets: Option<Arc<SecretBroker>>,
     cache_root: Option<PathBuf>,
     use_default_cache: bool,
     paid_endpoints: PaidEndpoints,
@@ -163,6 +170,7 @@ impl Default for LookupClientBuilder {
         Self {
             config: Config::default(),
             keys: None,
+            secrets: None,
             cache_root: None,
             use_default_cache: true,
             paid_endpoints: PaidEndpoints::default(),
@@ -180,10 +188,17 @@ impl LookupClientBuilder {
         self
     }
 
-    /// Sets explicit [`PaidKeys`] instead of reading the process environment.
+    /// Sets explicit [`PaidKeys`] instead of using [`SecretBroker`].
     #[must_use]
     pub fn keys(mut self, keys: PaidKeys) -> Self {
         self.keys = Some(keys);
+        self
+    }
+
+    /// Injects a custom [`SecretBroker`] for layered credential resolution.
+    #[must_use]
+    pub fn secret_broker(mut self, broker: Arc<SecretBroker>) -> Self {
+        self.secrets = Some(broker);
         self
     }
 
@@ -244,12 +259,15 @@ impl LookupClientBuilder {
         } else {
             None
         };
-        let keys = self.keys.unwrap_or_else(PaidKeys::from_env);
+        let secrets = self
+            .secrets
+            .unwrap_or_else(|| Arc::new(SecretBroker::new(&self.config.secrets)));
         let host_cache = Arc::new(HostCapabilityCache::new(self.config.http.host_cache_ttl));
         Ok(LookupClient {
             inner: Arc::new(LookupClientInner {
                 config: self.config,
-                keys,
+                explicit_keys: self.keys,
+                secrets,
                 free_client,
                 cache,
                 host_cache,
@@ -264,7 +282,8 @@ impl LookupClientBuilder {
 #[derive(Debug)]
 struct LookupClientInner {
     config: Config,
-    keys: PaidKeys,
+    explicit_keys: Option<PaidKeys>,
+    secrets: Arc<SecretBroker>,
     free_client: Client,
     cache: Option<Cache>,
     host_cache: Arc<HostCapabilityCache>,
@@ -328,11 +347,15 @@ impl LookupClient {
         if let Some(timeout) = options.timeout {
             fetch_opts.timeout = timeout;
         }
-        let paid_opts = PaidFetchOptions {
+        let key_source = self.inner.explicit_keys.as_ref().map_or_else(
+            || LazyPaidKeys::Broker(&self.inner.secrets),
+            LazyPaidKeys::Explicit,
+        );
+        let paid_opts = LazyPaidFetchOptions {
             order: &self.inner.config.fetch.paid,
             only: options.provider,
             paid: options.paid,
-            keys: &self.inner.keys,
+            keys: key_source,
             endpoints: &self.inner.paid_endpoints,
         };
         let ttl = Policy::new(
@@ -343,7 +366,7 @@ impl LookupClient {
         if options.cache_policy != CachePolicy::Bypass
             && let Some(cache) = &self.inner.cache
         {
-            return fetch_cached_with_ttl(
+            return fetch_cached_with_ttl_lazy(
                 &self.inner.free_client,
                 cache,
                 url.as_str(),
@@ -352,15 +375,27 @@ impl LookupClient {
                 ttl,
                 &paid_opts,
             )
-            .await;
+            .await
+            .map(|outcome| outcome.value);
         }
-        fetch_with_paid(
+        match fetch_with_paid_lazy(
             &self.inner.free_client,
             url.as_str(),
             &fetch_opts,
             &paid_opts,
+            None,
         )
-        .await
+        .await?
+        {
+            FreeFetchOutcome::Fetched(result) => Ok(result),
+            FreeFetchOutcome::NotModified {
+                final_url,
+                validators: _,
+            } => Err(FetchError::Http(HttpError::Status {
+                status: StatusCode::NOT_MODIFIED,
+                url: final_url,
+            })),
+        }
     }
 
     /// Executes a web search walking `config.search.order` (or
@@ -390,25 +425,43 @@ impl LookupClient {
         if options.cache_policy != CachePolicy::Bypass
             && let Some(cache) = &self.inner.cache
         {
-            return search_cached_with_ttl(
-                cache,
+            let key = search_cache_key(
                 &query,
                 &self.inner.config.search.order,
-                options.provider,
                 options.paid,
-                options.cache_policy,
-                ttl,
-                &self.inner.keys,
-                &self.inner.search_endpoints,
+                options.provider,
+            );
+            return cached_request(
+                CacheSpec {
+                    cache,
+                    policy: options.cache_policy,
+                    ttl,
+                    stale_note: "served stale cached search results after provider failure",
+                },
+                key,
+                |err| matches!(err, SearchError::Failed(_)),
+                || async {
+                    let keys = self.resolve_paid_keys(options.paid).await;
+                    run_search(
+                        &query,
+                        &self.inner.config.search.order,
+                        options.provider,
+                        options.paid,
+                        &keys,
+                        &self.inner.search_endpoints,
+                    )
+                    .await
+                },
             )
             .await;
         }
+        let keys = self.resolve_paid_keys(options.paid).await;
         run_search(
             &query,
             &self.inner.config.search.order,
             options.provider,
             options.paid,
-            &self.inner.keys,
+            &keys,
             &self.inner.search_endpoints,
         )
         .await
@@ -434,27 +487,55 @@ impl LookupClient {
         if options.cache_policy != CachePolicy::Bypass
             && let Some(cache) = &self.inner.cache
         {
-            return answer_cached_with_ttl(
-                cache,
+            let key = answer_cache_key(
                 &query,
                 &self.inner.config.answer.order,
-                options.provider,
                 options.paid,
-                options.cache_policy,
-                ttl,
-                &self.inner.keys,
-                &self.inner.answer_endpoints,
+                options.provider,
+            );
+            return cached_request(
+                CacheSpec {
+                    cache,
+                    policy: options.cache_policy,
+                    ttl,
+                    stale_note: "served stale cached answer after provider failure",
+                },
+                key,
+                |_| true,
+                || async {
+                    let keys = self.resolve_paid_keys(options.paid).await;
+                    run_answer(
+                        &query,
+                        &self.inner.config.answer.order,
+                        options.provider,
+                        options.paid,
+                        &keys,
+                        &self.inner.answer_endpoints,
+                    )
+                    .await
+                },
             )
             .await;
         }
+        let keys = self.resolve_paid_keys(options.paid).await;
         run_answer(
             &query,
             &self.inner.config.answer.order,
             options.provider,
             options.paid,
-            &self.inner.keys,
+            &keys,
             &self.inner.answer_endpoints,
         )
         .await
+    }
+
+    async fn resolve_paid_keys(&self, paid: PaidMode) -> PaidKeys {
+        if paid == PaidMode::Disabled {
+            return PaidKeys::default();
+        }
+        if let Some(explicit) = &self.inner.explicit_keys {
+            return explicit.clone();
+        }
+        self.inner.secrets.resolve_paid_keys().await
     }
 }
