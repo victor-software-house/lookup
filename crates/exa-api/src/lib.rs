@@ -11,6 +11,39 @@
 //! `WWW-Authenticate` on such a redirect, so a followed one carries
 //! `x-api-key` to the new host. Build it with
 //! [`reqwest::redirect::Policy::none`].
+//!
+//! ## Quick start
+//!
+//! ```no_run
+//! use exa_api::{ApiKey, BASE_URL, Client};
+//!
+//! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+//! let http = reqwest::Client::builder()
+//!     .redirect(reqwest::redirect::Policy::none())
+//!     .build()?;
+//! let client = Client::new_with_client(BASE_URL, http, ApiKey::new("exa-key")?);
+//! let response = client
+//!     .search()
+//!     .body_map(|body| body.query("rust async runtime"))
+//!     .send()
+//!     .await?
+//!     .into_inner();
+//! drop(response);
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! ## Key types
+//!
+//! - [`Client`]: generated async client for `/search`, `/contents`, and
+//!   `/answer`.
+//! - [`ApiKey`]: sensitive wrapper for the `x-api-key` header that omits the
+//!   key from `Debug` and error output.
+//! - [`BASE_URL`]: Exa's production endpoint (`https://api.exa.ai`).
+//! - [`types`] and [`builder`]: generated request/response models and fluent
+//!   request builders using `jiff` date/timestamp types.
+
+#![cfg_attr(docsrs, feature(doc_cfg))]
 
 use std::{error, fmt, future};
 
