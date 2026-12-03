@@ -99,6 +99,7 @@ impl error::Error for AnswerError {}
 /// Returns [`CacheError`] only if a duplicate part name were ever added.
 pub fn answer_cache_key(
     request: &AnswerQuery,
+    order: &[AnswerProvider],
     paid: PaidMode,
     only: Option<AnswerProvider>,
 ) -> Result<Key, CacheError> {
@@ -106,7 +107,13 @@ pub fn answer_cache_key(
         PerplexityTarget::Effort(level) => format!("effort:{}", level.as_str()),
         PerplexityTarget::Profile(id) => format!("profile:{id}"),
     };
-    let provider_part = only.map_or("order", AnswerProvider::as_str);
+    let provider_part = match only {
+        Some(provider) => provider.as_str().to_owned(),
+        None => {
+            let names: Vec<&str> = order.iter().copied().map(AnswerProvider::as_str).collect();
+            format!("order:{}", names.join(","))
+        }
+    };
     let paid_part = match paid {
         PaidMode::Allowed => "default",
         PaidMode::Disabled => "free",
@@ -144,7 +151,7 @@ pub async fn answer_cached(
         return run_answer(request, order, only, paid, keys, endpoints).await;
     }
 
-    let Ok(key) = answer_cache_key(request, paid, only) else {
+    let Ok(key) = answer_cache_key(request, order, paid, only) else {
         return run_answer(request, order, only, paid, keys, endpoints).await;
     };
 

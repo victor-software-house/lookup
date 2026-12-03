@@ -10,7 +10,7 @@ use jiff::Timestamp;
 use jiff::civil::Date as CivilDate;
 use reqwest::Client;
 
-use super::{SearchHit, SearchQuery, SearchResult, redact};
+use super::search::{SearchHit, SearchQuery, SearchResult, redact};
 use crate::config::ExaSearchMode;
 
 pub(crate) async fn search_exa(
@@ -85,6 +85,9 @@ pub(crate) async fn search_exa(
     }
     for notice in res.notices {
         notes.push(format!("exa notice ({}): {}", notice.code, notice.message));
+    }
+    if res.results.is_empty() && res.decisions.is_none() {
+        return Err("Exa returned no results".to_owned());
     }
     let decisions = format_exa_decisions(res.decisions);
     let hits = res

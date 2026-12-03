@@ -98,7 +98,6 @@
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
-pub mod answer;
 pub mod cache;
 pub mod cli;
 pub mod config;
@@ -106,8 +105,9 @@ pub mod daemon;
 pub mod fetch;
 pub mod format;
 pub mod http;
-pub mod output;
 pub mod paid_fetch;
 pub mod providers;
 pub mod quality;
-pub mod search;
+
+pub use crate::cli::output;
+pub use crate::providers::{answer, search};

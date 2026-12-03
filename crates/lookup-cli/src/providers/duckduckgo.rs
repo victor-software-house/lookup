@@ -9,7 +9,7 @@ use reqwest::header::CONTENT_TYPE;
 use url::Url;
 use url::form_urlencoded::Serializer as FormSerializer;
 
-use super::{SearchHit, SearchQuery, SearchResult};
+use super::search::{SearchHit, SearchQuery, SearchResult};
 
 /// Default `DuckDuckGo` HTML search endpoint.
 pub const DUCKDUCKGO_URL: &str = "https://html.duckduckgo.com/html/";
@@ -85,7 +85,7 @@ pub(crate) async fn search_duckduckgo(
 pub fn parse_duckduckgo_html(html: &str, limit: usize) -> Vec<SearchHit> {
     let document = HtmlDocument::from(html);
     let mut hits = Vec::new();
-    for card in document.select(".result").iter() {
+    for card in &document.select(".result") {
         if hits.len() >= limit {
             break;
         }

@@ -1,6 +1,12 @@
 //! Provider identifiers, option enums, and ordered fallback walking for
 //! `lookup fetch`, `lookup search`, and `lookup answer` (`LKP-009`).
 
+pub mod answer;
+mod duckduckgo;
+mod exa_search;
+mod perplexity_search;
+pub mod search;
+
 use std::str::FromStr;
 use std::{env, error, fmt};
 
