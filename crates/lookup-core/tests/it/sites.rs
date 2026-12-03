@@ -19,10 +19,10 @@ fn local_options() -> FetchOptions {
     }
 }
 
-fn local_client() -> reqwest::Client {
+fn local_client() -> Result<reqwest::Client, reqwest::Error> {
     let mut http = Config::default().http;
     http.allow_private_hosts = true;
-    build_fetch_client_with(&http).unwrap()
+    build_fetch_client_with(&http)
 }
 
 #[test]
@@ -82,7 +82,7 @@ fn non_matching_and_unsafe_urls_return_none_from_every_handler() {
 #[tokio::test]
 async fn github_handler_covers_blob_repo_tree_and_issue_fixtures() {
     let server = MockServer::start().await;
-    let client = local_client();
+    let client = local_client().unwrap();
     let opts = local_options();
     let endpoints = SiteEndpoints {
         github_api: server.uri(),
@@ -187,7 +187,7 @@ async fn github_handler_covers_blob_repo_tree_and_issue_fixtures() {
 #[tokio::test]
 async fn package_and_docs_handlers_cover_docs_rs_crates_io_npm_and_pypi() {
     let server = MockServer::start().await;
-    let client = local_client();
+    let client = local_client().unwrap();
     let opts = local_options();
     let endpoints = SiteEndpoints {
         docs_rs: Some(server.uri()),
@@ -256,6 +256,18 @@ async fn package_and_docs_handlers_cover_docs_rs_crates_io_npm_and_pypi() {
     assert_eq!(crates_hit.method, "site:crates-io");
     assert!(crates_hit.body.contains("# jiff 1.1.0 (crates.io)"));
     assert!(crates_hit.body.contains("Rust MSRV: 1.70"));
+}
+
+#[tokio::test]
+async fn npm_and_pypi_handlers_cover_recorded_fixtures() {
+    let server = MockServer::start().await;
+    let client = local_client().unwrap();
+    let opts = local_options();
+    let endpoints = SiteEndpoints {
+        npm: server.uri(),
+        pypi: server.uri(),
+        ..SiteEndpoints::default()
+    };
 
     // 3. npm (scoped package)
     Mock::given(method("GET"))
@@ -317,7 +329,7 @@ async fn package_and_docs_handlers_cover_docs_rs_crates_io_npm_and_pypi() {
 #[tokio::test]
 async fn knowledge_handlers_cover_stackoverflow_wikipedia_arxiv_and_rfc() {
     let server = MockServer::start().await;
-    let client = local_client();
+    let client = local_client().unwrap();
     let opts = local_options();
     let endpoints = SiteEndpoints {
         stackexchange: server.uri(),
@@ -395,6 +407,18 @@ async fn knowledge_handlers_cover_stackoverflow_wikipedia_arxiv_and_rfc() {
     assert_eq!(wiki_hit.method, "site:wikipedia");
     assert!(wiki_hit.body.contains("# HTTP"));
     assert!(wiki_hit.body.contains("request-response protocol"));
+}
+
+#[tokio::test]
+async fn arxiv_and_rfc_handlers_cover_recorded_fixtures() {
+    let server = MockServer::start().await;
+    let client = local_client().unwrap();
+    let opts = local_options();
+    let endpoints = SiteEndpoints {
+        arxiv: server.uri(),
+        rfc_editor: server.uri(),
+        ..SiteEndpoints::default()
+    };
 
     // 3. arXiv
     let arxiv_xml = [
