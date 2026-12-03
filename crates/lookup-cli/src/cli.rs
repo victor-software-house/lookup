@@ -258,16 +258,18 @@ fn build_sdk_client(config: &Config) -> Result<LookupClient> {
 fn run_fetch_cmd(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
     let paid = args.exec.paid_mode();
     let policy = args.exec.cache_policy();
-    let effective_timeout = args
-        .timeout
-        .map_or(config.http.timeout, Duration::from_secs);
+    let effective_timeout = Duration::from_secs(
+        args.timeout
+            .unwrap_or_else(|| config.http.timeout.as_secs())
+            .clamp(1, 45),
+    );
 
     let result = run_async(async {
         if policy != CachePolicy::Bypass {
             let socket = default_socket_path();
             let req = DaemonRequest {
                 url: args.url.clone(),
-                timeout_secs: effective_timeout.as_secs().clamp(1, 45),
+                timeout_secs: effective_timeout.as_secs(),
                 no_paid: args.exec.no_paid,
                 refresh: args.exec.refresh,
                 provider: args.provider.map(|p| p.as_str().to_owned()),
