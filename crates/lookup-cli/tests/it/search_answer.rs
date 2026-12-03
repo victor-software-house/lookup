@@ -254,6 +254,46 @@ async fn search_falls_back_to_perplexity_and_duckduckgo_and_rejects_unsupported_
     .unwrap_err();
     assert!(matches!(pplx_err, SearchError::UnsupportedFlag(_)));
     assert!(pplx_err.to_string().contains("--decision"));
+
+    // 4. Fallback walk when paid providers fail and DuckDuckGo rejects
+    //    `--since` returns SearchError::Failed (preserving prior skip notes and
+    //    stale fallback eligibility), not UnsupportedFlag.
+    let mut fallback_since = base_search_query("rust");
+    fallback_since.since = Some("2026-01-01".to_owned());
+    let fallback_err = run_search(
+        &fallback_since,
+        &order,
+        None,
+        PaidMode::Allowed,
+        &PaidKeys::default(),
+        &endpoints,
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(fallback_err, SearchError::Failed(_)));
+    assert!(fallback_err.to_string().contains("skipped exa"));
+
+    // 5. `--decision` treats non-identifier text before `=` as part of the
+    //    question and rejects duplicate decision names.
+    let mut dup_req = base_search_query("rust");
+    dup_req.decisions.push("dup=First question?".to_owned());
+    dup_req.decisions.push("dup=Second question?".to_owned());
+    let dup_err = run_search(
+        &dup_req,
+        &order,
+        Some(SearchProvider::Exa),
+        PaidMode::Allowed,
+        &PaidKeys {
+            exa: Some(EXA_SECRET.to_owned()),
+            perplexity: None,
+            firecrawl: None,
+        },
+        &endpoints,
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(dup_err, SearchError::UnsupportedFlag(_)));
+    assert!(dup_err.to_string().contains("duplicate"));
 }
 
 #[tokio::test]
