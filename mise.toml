@@ -14,6 +14,8 @@ lockfile_platforms = ["linux-x64", "macos-arm64"]
 [settings.task]
 # Keep user-global tasks out of repository task listings.
 ls_global = false
+# Require explicit usage specs instead of inferring them from run text.
+disable_spec_from_run_scripts = true
 
 # Every tool this root declares must match mise.lock or mise.<env>.lock.
 [tool_config]
@@ -28,10 +30,10 @@ rust = [
   # rustfmt's unstable options, and rustdoc as docs.rs builds it.
   { version = "nightly-2026-11-01", profile = "minimal", components = "rustfmt" },
 ]
-mr-boxington = "1.31.0"
-"github:EmbarkStudios/cargo-deny" = "0.21.0"
+mr-boxington = "1.32.0"
+"github:EmbarkStudios/cargo-deny" = "0.22.2"
 "github:bnjbvr/cargo-machete" = "0.10.1"
-"github:victor-software-house/qctl" = "0.6.0"
+"github:victor-software-house/qctl" = "0.7.0"
 jq = "1.8.2"
 # generate converts the vendored Exa description with yq and jq.
 yq = "4.54.1"

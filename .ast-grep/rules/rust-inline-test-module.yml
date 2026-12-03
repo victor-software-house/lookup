@@ -2,10 +2,12 @@
 id: inline-test-module
 language: rust
 severity: error
-message: "Inline #[cfg(test)] module exceeds 100 lines"
+message: "Inline #[cfg(test)] module exceeds 40 lines"
 note: >-
   Move the test module body into its own file (for example foo/tests.rs) and
   replace the inline block with #[cfg(test)] mod tests;.
+ignores:
+  - "crates/exa-api/src/generated.rs"
 rule:
   all:
     - kind: mod_item
@@ -26,4 +28,4 @@ rule:
               - kind: attribute_item
               - kind: line_comment
               - kind: block_comment
-    - regex: '(?s)(?:[^\n]*\n){100,}'
+    - regex: '(?s)(?:[^\n]*\n){40,}'

@@ -1,5 +1,5 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/victor-software-house/qctl/main/schema/tasks.schema.json
-schema_version: 5
+# yaml-language-server: $schema=https://github.com/victor-software-house/qctl/releases/download/v0.7.0/tasks.schema.json
+schema_version: 6
 prefix: LKP
 active: LKP-002
 queue:
@@ -102,6 +102,6 @@ archive:
     plan: docs/design/lookup.md
     completed: 2026-12-02T20:00:00
     evidence:
-      - Bootstrapped from rust-crate workspace template v0.0.169 with fresh Exa OpenAPI spec (2026-12-02, including lite, decisions, and warnings) and jiff timestamps.
+      - Bootstrapped from rust-crate workspace template v0.0.171 with fresh Exa OpenAPI spec (2026-12-02, including lite, decisions, and warnings) and jiff timestamps.
     disposition: completed
 horizon: []
