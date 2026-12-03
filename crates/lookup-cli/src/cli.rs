@@ -3,7 +3,7 @@
 use std::ffi::OsString;
 use std::time::Duration;
 
-use anyhow::Result;
+use anyhow::{Error, Result};
 use ctl_core::prelude::*;
 use serde::Serialize;
 use tokio::runtime::Builder;
@@ -78,10 +78,10 @@ impl From<FetchResult> for FetchOutput {
 impl Present for FetchOutput {
     fn present(&self) -> Document {
         let mut fields = Fields::new()
-            .row("url", &self.url)
-            .row("final_url", &self.final_url)
-            .row("content_type", &self.content_type)
-            .row("method", &self.method);
+            .row("url", self.url.as_str())
+            .row("final_url", self.final_url.as_str())
+            .row("content_type", self.content_type.as_str())
+            .row("method", self.method.as_str());
         if self.truncated {
             fields = fields.row("truncated", "true");
         }
@@ -143,10 +143,10 @@ fn run_fetch(args: &FetchArgs) -> Result<FetchOutput> {
     Ok(FetchOutput::from(result))
 }
 
-fn map_fetch_error(error: FetchError, paid: PaidPolicy) -> anyhow::Error {
+fn map_fetch_error(error: FetchError, paid: PaidPolicy) -> Error {
     match error {
         FetchError::InvalidUrl(url) => {
-            anyhow::Error::new(CommandError::new(format!("invalid URL: {url}")).kind("invalid_url"))
+            Error::new(CommandError::new(format!("invalid URL: {url}")).kind("invalid_url"))
         }
         FetchError::Http(HttpError::UnsupportedContentType { content_type }) => {
             let reason = match paid {
@@ -157,18 +157,18 @@ fn map_fetch_error(error: FetchError, paid: PaidPolicy) -> anyhow::Error {
                     format!("content type `{content_type}` cannot be converted locally")
                 }
             };
-            anyhow::Error::new(CommandError::new(reason).kind("unsupported_content_type"))
+            Error::new(CommandError::new(reason).kind("unsupported_content_type"))
         }
         FetchError::Http(HttpError::Timeout) => {
-            anyhow::Error::new(CommandError::new("request timed out").kind("timeout"))
+            Error::new(CommandError::new("request timed out").kind("timeout"))
         }
         FetchError::ClientInit(err) | FetchError::Http(HttpError::Transport(err)) => {
-            anyhow::Error::new(CommandError::new(err.to_string()).kind("fetch_failed"))
+            Error::new(CommandError::new(err.to_string()).kind("fetch_failed"))
         }
-        FetchError::Http(HttpError::Status { status, url }) => anyhow::Error::new(
-            CommandError::new(format!("HTTP {status} from {url}")).kind("fetch_failed"),
-        ),
-        FetchError::NoUsableContent => anyhow::Error::new(
+        FetchError::Http(HttpError::Status { status, url }) => {
+            Error::new(CommandError::new(format!("HTTP {status} from {url}")).kind("fetch_failed"))
+        }
+        FetchError::NoUsableContent => Error::new(
             CommandError::new(FetchError::NoUsableContent.to_string()).kind("no_usable_content"),
         ),
     }

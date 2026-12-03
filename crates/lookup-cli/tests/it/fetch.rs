@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use lookup_cli::fetch::{
     FetchError, FetchOptions, derive_llms_probe_urls, derive_md_probe_url, fetch_free,
-    normalize_url,
+    find_alternate_markdown_links, normalize_url,
 };
 use lookup_cli::http::HttpError;
 use lookup_cli::quality::{is_low_quality, passes_quality_gate};
@@ -385,25 +385,36 @@ async fn retries_429_once_rejects_pdf_and_marks_truncation() {
             if content_type == "application/pdf"
     ));
 
-    // Truncation sets truncated = true.
+    // Truncation sets truncated = true and trims partial trailing UTF-8 bytes
+    // without inserting U+FFFD.
     Mock::given(method("GET"))
         .and(path("/huge"))
         .respond_with(
             ResponseTemplate::new(200)
                 .insert_header("content-type", "text/plain")
-                .set_body_string("a".repeat(2048)),
+                .set_body_string("é".repeat(400)),
         )
         .mount(&server)
         .await;
     let truncated = fetch_free(
         &format!("{}/huge", server.uri()),
         &FetchOptions {
-            max_body_bytes: 512,
+            max_body_bytes: 511,
             ..FetchOptions::default()
         },
     )
     .await
     .unwrap();
     assert!(truncated.truncated);
-    assert_eq!(truncated.body.len(), 512);
+    assert_eq!(truncated.body.len(), 510);
+    assert!(!truncated.body.contains('\u{fffd}'));
+
+    // Cross-origin `<link rel="alternate">` is rejected to prevent SSRF.
+    let base = Url::parse("https://example.com/page").unwrap();
+    let hostile = r#"<html><head><link rel="alternate" type="text/markdown" href="http://169.254.169.254/latest.md"><link rel="alternate" type="text/markdown" href="/safe.md"></head></html>"#;
+    let links = find_alternate_markdown_links(hostile, &base);
+    assert_eq!(
+        links,
+        vec![Url::parse("https://example.com/safe.md").unwrap()]
+    );
 }
