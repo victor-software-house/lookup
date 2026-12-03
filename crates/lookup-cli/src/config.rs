@@ -164,6 +164,28 @@ impl Default for PerplexityTarget {
     }
 }
 
+/// Default paid fetch provider order tried after free steps 0 to 7.
+#[must_use]
+pub fn default_fetch_paid_order() -> Vec<PaidFetchProvider> {
+    vec![PaidFetchProvider::Exa, PaidFetchProvider::Perplexity]
+}
+
+/// Default search provider order.
+#[must_use]
+pub fn default_search_order() -> Vec<SearchProvider> {
+    vec![
+        SearchProvider::Exa,
+        SearchProvider::Perplexity,
+        SearchProvider::DuckDuckGo,
+    ]
+}
+
+/// Default answer provider order.
+#[must_use]
+pub fn default_answer_order() -> Vec<AnswerProvider> {
+    vec![AnswerProvider::Perplexity, AnswerProvider::Exa]
+}
+
 /// Paid fetch provider configuration.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FetchConfig {
@@ -174,7 +196,7 @@ pub struct FetchConfig {
 impl Default for FetchConfig {
     fn default() -> Self {
         Self {
-            paid: vec![PaidFetchProvider::Exa, PaidFetchProvider::Perplexity],
+            paid: default_fetch_paid_order(),
         }
     }
 }
@@ -189,11 +211,7 @@ pub struct SearchConfig {
 impl Default for SearchConfig {
     fn default() -> Self {
         Self {
-            order: vec![
-                SearchProvider::Exa,
-                SearchProvider::Perplexity,
-                SearchProvider::DuckDuckGo,
-            ],
+            order: default_search_order(),
         }
     }
 }
@@ -208,7 +226,7 @@ pub struct AnswerConfig {
 impl Default for AnswerConfig {
     fn default() -> Self {
         Self {
-            order: vec![AnswerProvider::Perplexity, AnswerProvider::Exa],
+            order: default_answer_order(),
         }
     }
 }
