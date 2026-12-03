@@ -7,6 +7,8 @@ exclude = [
   "target/**",
   "CHANGELOG.md",
   "crates/exa-api/src/generated.rs",
+  "crates/perplexity-api/src/generated.rs",
+  "crates/firecrawl-api/src/generated.rs",
   "openspec/schemas/**",
 ]
 # Prose uses semantic line breaks, so line length is not linted.

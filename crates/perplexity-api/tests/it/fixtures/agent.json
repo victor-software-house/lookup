@@ -1,0 +1,33 @@
+{
+  "id": "resp-1",
+  "object": "response",
+  "created_at": 1764720000,
+  "status": "completed",
+  "model": "openai/gpt-6-luna",
+  "effort": "fast@2026-11-11.0",
+  "output": [
+    {
+      "type": "search_results",
+      "results": [
+        {
+          "id": 1,
+          "title": "RFC 9110: HTTP Semantics",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html",
+          "snippet": "Published June 2022."
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "id": "msg-1",
+      "status": "completed",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "RFC 9110 was published in June 2022."
+        }
+      ]
+    }
+  ]
+}

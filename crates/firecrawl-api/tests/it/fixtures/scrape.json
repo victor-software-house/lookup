@@ -1,0 +1,11 @@
+{
+  "success": true,
+  "data": {
+    "markdown": "# Firecrawl Page\n\nRendered Markdown returned from Firecrawl v2 scrape.",
+    "metadata": {
+      "title": "Firecrawl Page",
+      "sourceURL": "https://example.com/page",
+      "statusCode": 200
+    }
+  }
+}

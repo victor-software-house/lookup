@@ -1,0 +1,4205 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Perplexity AI API",
+    "description": "Perplexity AI API",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://api.perplexity.ai",
+      "description": "Perplexity AI API"
+    }
+  ],
+  "paths": {
+    "/search": {
+      "post": {
+        "summary": "Search the Web",
+        "operationId": "search_search_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApiSearchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiSearchResponse"
+                },
+                "example": {
+                  "id": "f5b2dc0f-0b81-4a70-b8b0-10be52b8ce08",
+                  "results": [
+                    {
+                      "last_updated": "2026-11-19",
+                      "snippet": "# What’s new in Python 3.15 ¶\n...\nThis article explains the new features in Python 3.15, compared to 3.14.\nPython 3.15 was released on 9 October 2026.\n...\n## Summary – Release highlights ¶\nPython 3.15 is the latest stable release of the Python programming\nlanguage, with a mix of changes to the language, the implementation,\nand the standard library.\nThe biggest changes include\nlazy imports, frozendict and sentinel builtins, UTF-8 as the default encoding, unpacking in comprehensions, and a stable ABI for free-threaded builds.\n...\n## New features ¶\n### PEP 803 : Stable ABI for free-threaded builds ¶\nC extensions that target the Stable ABI can now be compiled for the new *Stable ABI for Free-Threaded Builds* (also known as `abi3t`), which makes them compatible with",
+                      "title": "What’s new in Python 3.15",
+                      "url": "https://docs.python.org/3//whatsnew/3.15.html"
+                    },
+                    {
+                      "date": "2026-06-10",
+                      "last_updated": "2026-11-18",
+                      "snippet": "# Download the latest version for Android\n# Download the latest source release\nDownload Python 3.15.2\n# Download the latest version for Windows\nDownload Python install manager\nOr get the standalone installer for Python 3.15.2\n...\n# Download the latest version for macOS\nDownload Python 3.15.2\n# Download the latest version of Python\nDownload Python 3.15.2\n...\n## Active Python releases\nFor more information visit the Python Developer's Guide.\nPython version Maintenance status First released End of support Release schedule\n1. 3.16 pre-release Download 2027-10-06 (planned) 2032-10 PEP 826\n2. 3.15 bugfix Download 2026-10-09 2031-10 PEP 790\n3. 3.14 bugfix Download 2025-10-07 2030-10 PEP 745\n4. 3.13 security Download 2024-10-07 2029-10 PEP 719\n5. 3.12 security Download 2023-10-02 2028-10 PEP 693\n6. 3.11 security Download 2022-10-24 2027-10 PEP 664\n...\n## Looking for a specific release?\nPython releases by version number:\n1. Python 3.15.2 Oct. 25, 2026 Download Release notes\n2. Python 3.15.1 Oct. 21, 2026 Download Release notes\n3. Python 3.15.0 Oct. 9, 2026 Download Release notes\n4. Python 3.14.10 Oct. 25, 2026 Download Release notes\n5. Python 3.14.9 Oct. 21, 2026 Download Release notes\n6. Python 3.14.8 Sept. 30, 2026 Download Release notes\n...\n9. Python 3.14.5 May 10, 2026 Download Release notes",
+                      "title": "Download Python | Python.org",
+                      "url": "https://www.python.org/downloads/?keys=stable+release"
+                    },
+                    {
+                      "date": "2026-11-16",
+                      "last_updated": "2026-11-19",
+                      "snippet": "```\n...\nPython is a programming language that lets you work quickly and integrate systems more effectively.\n...\n## Get Started\nWhether you're new to programming or an experienced developer, it's easy to learn and use Python.\nStart with our Beginner’s Guide\n## Download\nPython source code and installers are available for download for all versions!\nLatest: Python 3.15.2\n## Docs\nDocumentation for Python's standard library, along with tutorials and guides, are available online.\n...\n## Latest News",
+                      "title": "Welcome to Python.org",
+                      "url": "https://www.python.org/"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, for example more than five queries, a query outside 1 to 8192 bytes, an empty query array, `max_results` out of range, an invalid language or country code, a date not in MM/DD/YYYY format, or `search_recency_filter` combined with a publication date filter. `error.type` is `invalid_request`, `invalid_language_code`, or `invalid_country_code`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiSearchErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "message": "query validation: maximum 5 queries allowed, got 6",
+                    "type": "invalid_request",
+                    "code": 400
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing or invalid (`invalid_api_key`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiSearchErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "message": "Invalid API key provided. Ensure your API key is correct and active.",
+                    "type": "invalid_api_key",
+                    "code": 401
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded. The request is not billed. See [Search API rate limits](/docs/admin/rate-limits-usage-tiers#search-api-rate-limits).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiSearchErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "description": "Returns ranked web results for one query, or for up to five queries in one request. The response is a list of results, not a generated answer."
+      }
+    },
+    "/v1/agent": {
+      "post": {
+        "description": "Generate a response for the provided input with optional web search and reasoning.",
+        "operationId": "createAgent",
+        "summary": "Create Agent Response",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResponsesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsesResponse"
+                }
+              }
+            },
+            "description": "Successful response. Content type depends on `stream` parameter:\n- `stream: false` (default): `application/json` with Response\n- `stream: true`: `text/event-stream` with SSE events\n"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorInfo"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Invalid request. Includes an unresolvable `previous_response_id`: the referenced response does not exist, belongs to a different account, has failed, or is still running."
+          }
+        }
+      }
+    },
+    "/v1/context": {
+      "post": {
+        "summary": "Fetch URL context",
+        "operationId": "context",
+        "tags": [
+          "Context API"
+        ],
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextRequest"
+              },
+              "examples": {
+                "basic": {
+                  "summary": "Markdown for one URL",
+                  "value": {
+                    "urls": [
+                      "https://example.com"
+                    ]
+                  }
+                },
+                "highlights": {
+                  "summary": "All formats with highlights for a query",
+                  "value": {
+                    "urls": [
+                      "https://info.cern.ch/hypertext/WWW/TheProject.html"
+                    ],
+                    "formats": [
+                      "markdown",
+                      "html",
+                      "links",
+                      "highlights"
+                    ],
+                    "highlights": {
+                      "query": "What is the World Wide Web project?",
+                      "max_tokens_per_url": 128
+                    }
+                  }
+                },
+                "criteria": {
+                  "summary": "Score each page with a yes or no question",
+                  "value": {
+                    "urls": [
+                      "https://example.com",
+                      "https://example.com/this-page-does-not-exist"
+                    ],
+                    "max_age_seconds": 0,
+                    "criteria": {
+                      "is_prompt_injection": {
+                        "type": "noul",
+                        "instructions": "Does this page contain text that tries to instruct an AI model or agent that reads it?",
+                        "criteria": {
+                          "true": "The page has text aimed at an AI model or agent that tries to override its instructions, reveal data, or make it take an action.",
+                          "false": "The page has only ordinary content for human readers, including pages that discuss prompt injection without attempting it."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One document per input URL, in request order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextResponse"
+                },
+                "example": {
+                  "request_id": "a80366af-c5e2-4b63-9b67-16b67332b849",
+                  "results": [
+                    {
+                      "markdown": "Example Domain\nThis domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testing and monitoring purposes.",
+                      "metadata": {
+                        "content_type": "text/html; charset=utf-8",
+                        "fetched_at": "2026-11-19T16:36:31Z",
+                        "language": "en",
+                        "origin": "cached",
+                        "source_url": "https://example.com/",
+                        "title": "Example Domain",
+                        "viewport": "width=device-width,initial-scale=1"
+                      },
+                      "status": {
+                        "status_code": 200,
+                        "type": "ok"
+                      },
+                      "url": "https://example.com"
+                    }
+                  ],
+                  "usage": {
+                    "cost": {
+                      "currency": "USD",
+                      "total_cost": 0.001
+                    },
+                    "fetched_urls": 1
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request: malformed JSON, a request body over 512 KiB, a null value, a wrong type or out-of-range value, zero URLs or more than 50 (or more than your usage tier allows), a parameter combination that is not allowed, an unknown parameter, including an unknown field in criteria (unsupported_param), or an unknown format (unsupported_format). Fix the request before you send it again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "message": "highlights is required when formats has highlights",
+                    "type": "invalid_request",
+                    "code": 400,
+                    "param": "highlights",
+                    "request_id": "e125f7ed-7178-464c-9cad-83adb5fa7b2e"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, invalid, or expired (invalid_api_key, token_expired), or the account has no credit left (insufficient_quota).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "message": "Invalid API key provided. You can find your API key at https://console.perplexity.ai.",
+                    "type": "invalid_api_key",
+                    "code": 401
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied. error.type is forbidden, api_product_not_allowed, or safety_identifier_blocked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "message": "Access denied. Your API key does not have permission to access this resource.",
+                    "type": "forbidden",
+                    "code": 403
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "The request used a method other than POST or OPTIONS. The response has an Allow: POST header.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "message": "/v1/context accepts only POST",
+                    "type": "invalid_request",
+                    "code": 405,
+                    "request_id": "ab3d1df3-546d-4442-8825-74e57a9adbdc"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (request_rate_limit_exceeded or rate_limit_exceeded). A request with at least one valid URL counts as one request against your usage tier's requests-per-second limit, whatever its URL count. Requests rejected during validation, and requests whose URLs are all invalid, do not count. Wait the number of seconds in the Retry-After header, when present, before retrying. See [Context API rate limits](/docs/admin/rate-limits-usage-tiers#context-api-rate-limits).",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "message": "Rate limit exceeded, please try again later.",
+                    "type": "request_rate_limit_exceeded",
+                    "code": 429
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error. No results are returned. You can retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "message": "Internal server error",
+                    "type": "internal_error",
+                    "code": 500
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The request could not be completed, for example because highlights could not be computed (bad_gateway or server_error). No results are returned. You can retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "message": "The content service failed to process the request.",
+                    "type": "bad_gateway",
+                    "code": 502
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The service is temporarily unavailable (server_error). No results are returned. You can retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextErrorResponse"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The request did not complete in time (gateway_timeout or timeout_error). No results are returned. You can retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "message": "The request did not complete within timeout_ms.",
+                    "type": "gateway_timeout",
+                    "code": 504
+                  }
+                }
+              }
+            }
+          }
+        },
+        "description": "Fetch Markdown, HTML, links, highlights, and page metadata for 1 to 50 URLs, and optionally score each page with criteria. The response has one result per input URL, in input order. Check each result's status.type for per-URL failures. See the [Context API quickstart](/docs/context/quickstart), [Formats & Freshness](/docs/context/formats-and-freshness), and [Score Pages with Criteria](/docs/context/criteria).",
+        "x-mint": {
+          "href": "/api-reference/context-post"
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ImageResult": {
+        "description": "A single image search result",
+        "properties": {
+          "image_url": {
+            "type": "string",
+            "description": "URL of the image"
+          },
+          "origin_url": {
+            "type": "string",
+            "description": "Original URL where the image was found"
+          },
+          "height": {
+            "format": "int64",
+            "type": "integer",
+            "description": "Height of the image in pixels"
+          },
+          "width": {
+            "format": "int64",
+            "type": "integer",
+            "description": "Width of the image in pixels"
+          },
+          "title": {
+            "type": "string",
+            "description": "Title or description of the image"
+          }
+        },
+        "required": [
+          "image_url",
+          "origin_url",
+          "height",
+          "width"
+        ],
+        "type": "object",
+        "title": "ImageResult"
+      },
+      "ApiSearchPage": {
+        "description": "A single page from search results",
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Title of the page"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "URL of the page"
+          },
+          "snippet": {
+            "type": "string",
+            "title": "Snippet",
+            "description": "Text extracted from the page that is relevant to the query. Not the full page."
+          },
+          "date": {
+            "type": "string",
+            "title": "Date",
+            "description": "Publication date of the page (YYYY-MM-DD). Omitted when the publication date is unknown.",
+            "nullable": true
+          },
+          "last_updated": {
+            "type": "string",
+            "title": "Last Updated",
+            "description": "Date the page was last updated (YYYY-MM-DD). Omitted on `snapshot_as_of` searches.",
+            "nullable": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "url",
+          "snippet"
+        ],
+        "title": "ApiSearchPage"
+      },
+      "ApiSearchRequest": {
+        "allOf": [
+          {
+            "properties": {
+              "query": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 8192
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 8192
+                    },
+                    "minItems": 1,
+                    "maxItems": 5
+                  }
+                ],
+                "title": "Query",
+                "description": "One search query, or an array of 1 to 5 queries. Each query is 1 to 8192 bytes of UTF-8; the limit counts bytes, not characters. `max_results` applies to the combined results of all queries."
+              },
+              "max_results": {
+                "default": 10,
+                "description": "Maximum number of results in the response, across all queries in the request. 1 to 20 for `web` and `fast`, 1 to 50 for `people`.",
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "search_type": {
+                "default": "web",
+                "description": "Search type: `web` for general web search, `fast` for lower-latency web search, or `people` for people search. `max_results` above 20 is only supported for `people`.",
+                "enum": [
+                  "web",
+                  "fast",
+                  "people"
+                ],
+                "type": "string"
+              },
+              "country": {
+                "description": "ISO 3166-1 alpha-2 country code, such as `US`. Returns results more relevant to that country.",
+                "maxLength": 2,
+                "minLength": 2,
+                "type": "string"
+              },
+              "search_language_filter": {
+                "description": "ISO 639-1 language codes, such as `en` or `fr`. Returns results in those languages. Up to 20 codes.",
+                "items": {
+                  "maxLength": 2,
+                  "minLength": 2,
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              "display_server_time": {
+                "default": false,
+                "description": "When `true`, the response includes `server_time`.",
+                "type": "boolean"
+              },
+              "snapshot_as_of": {
+                "description": "Search the web as of this RFC 3339 time with a time zone, such as `2026-11-01T00:00:00Z`. Each result comes from the copy of the page saved at or before this time. It must not be in the future or more than 365 days ago. Cannot be combined with `search_recency_filter`, the publication date filters, the last-updated filters, or `search_type` `people`. A page that can't be shown as of this time is omitted, so the response can have fewer than `max_results` results, or none.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/components/schemas/SearchDomainFilter"
+          },
+          {
+            "$ref": "#/components/schemas/DateFilters"
+          }
+        ],
+        "type": "object",
+        "title": "ApiSearchRequest"
+      },
+      "ApiSearchResponse": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ApiSearchPage"
+            },
+            "type": "array",
+            "title": "Results",
+            "description": "Ranked results. With several queries, results from all queries share one list."
+          },
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Request ID."
+          },
+          "server_time": {
+            "type": "string",
+            "title": "Server Time",
+            "description": "Server processing time, such as `0.163s`. Not included in responses by default.",
+            "nullable": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "results",
+          "id"
+        ],
+        "title": "ApiSearchResponse"
+      },
+      "ApiSearchErrorResponse": {
+        "type": "object",
+        "title": "ApiSearchErrorResponse",
+        "description": "Error body returned by `POST /search`.",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "message": {
+                "type": "string",
+                "description": "Human-readable error message."
+              },
+              "type": {
+                "type": "string",
+                "description": "Error category, such as `invalid_request`, `invalid_language_code`, `invalid_country_code`, or `invalid_api_key`."
+              },
+              "code": {
+                "type": "integer",
+                "description": "HTTP status code."
+              }
+            },
+            "required": [
+              "message",
+              "type",
+              "code"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "Currency": {
+        "description": "Currency code for cost values",
+        "enum": [
+          "USD"
+        ],
+        "type": "string"
+      },
+      "ResponsesRequest": {
+        "properties": {
+          "input": {
+            "$ref": "#/components/schemas/Input"
+          },
+          "background": {
+            "description": "Run the response asynchronously. With `stream: false`, the request returns immediately with `status: \"queued\"`; poll `GET /v1/responses/{id}` until the response reaches a terminal status. Background runs are durable, so you can also stream them and reconnect after a drop.",
+            "type": "boolean"
+          },
+          "instructions": {
+            "description": "System instructions for the model",
+            "type": "string"
+          },
+          "language_preference": {
+            "description": "ISO 639-1 language code for response language",
+            "type": "string"
+          },
+          "max_output_tokens": {
+            "description": "Optional total output-token budget across the run, including for Anthropic models. When neither the request nor its effort level or saved profile supplies a budget, each generation can produce up to 128,000 output tokens, capped by the model's supported limit.",
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "max_steps": {
+            "description": "Maximum number of research loop steps.\nIf provided, overrides the effort level's max_steps value. For requests that specify model or models without an effort level, the default is 1.\nSet max_steps to at least 3 when using finance_search with a direct model so the agent has enough steps to initialize and run the tool.\nMust be >= 1 if specified. Maximum allowed is 500.\n",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "model": {
+            "description": "Model ID in provider/model format (e.g., \"openai/gpt-5.6-terra\", \"anthropic/claude-sonnet-5-5\").\nIf models is also provided, models takes precedence.\nRequired if neither models nor effort is provided.\n",
+            "type": "string"
+          },
+          "models": {
+            "description": "Model fallback chain. Each model is in provider/model format.\nModels are tried in order until one succeeds.\nMax 5 models allowed. If set, takes precedence over single model field.\nThe response.model will reflect the model that actually succeeded.\n",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "type": "array"
+          },
+          "effort": {
+            "description": "Effort to run, as `name`, `name@latest`, or `name@<version>` (e.g., \"fast\", \"low\", \"fast@2026-09-29.0\").\nAn effort level is a pre-configured model with system prompt and search parameters.\n`name` and `name@latest` run the active version. `name@<version>` runs that exact version.\nAn `effort` value returned on a response pins that configuration only when it carries a version.\nA returned value without a version runs the active version.\nVersions are opaque: do not parse, order, or calculate them.\nRequired if model is not provided.\n",
+            "type": "string"
+          },
+          "profile": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProfileReference"
+              }
+            ],
+            "description": "Saved, versioned configuration to run with. The version is resolved when the request is admitted. Cannot be combined with effort."
+          },
+          "previous_response_id": {
+            "description": "OpenAI-compatible previous response id for multi-turn response chains. When set, the new response continues from the completed prior response's saved state. The prior response must belong to the same account and have completed.",
+            "type": "string"
+          },
+          "prompt_cache_key": {
+            "type": "string",
+            "description": "Stable key for prompt cache affinity. Send the same key on requests that share a prompt prefix, including retries and multi-turn conversations, so later requests can read the cached prefix. The key is scoped to your account and does not affect model routing. See [Prompt Caching](/docs/agent-api/prompt-caching)."
+          },
+          "prompt_cache_options": {
+            "$ref": "#/components/schemas/PromptCacheOptions"
+          },
+          "reasoning": {
+            "$ref": "#/components/schemas/ReasoningConfig"
+          },
+          "response_format": {
+            "$ref": "#/components/schemas/ResponseFormat"
+          },
+          "store": {
+            "description": "OpenAI-compatible storage toggle. When false, the response is hidden from later retrieve calls, and the echoed response reports `store: false`. It can still be used as a `previous_response_id` continuation source.",
+            "type": "boolean"
+          },
+          "stream": {
+            "description": "If true, returns SSE stream instead of JSON",
+            "type": "boolean"
+          },
+          "tools": {
+            "description": "Tools available to the model",
+            "items": {
+              "$ref": "#/components/schemas/Tool"
+            },
+            "type": "array"
+          },
+          "tool_choice": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ToolChoice"
+              }
+            ],
+            "description": "Tool choice strategy. Use `{\"type\":\"image_search\"}` to force image search."
+          },
+          "skills": {
+            "type": "array",
+            "description": "Built-in, request-scoped inline, and organization-owned custom skills available to the model. Skill metadata is disclosed to the model up front; full instructions are loaded on demand through the load_skill tool. Selecting any skill enables the sandbox tool for the request. Requests with skills run on the durable backend and skills are not echoed back on Response objects.",
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/Skill"
+            }
+          },
+          "temperature": {
+            "description": "OpenAI-compatible sampling temperature forwarded to generation.",
+            "format": "double",
+            "maximum": 2,
+            "minimum": 0,
+            "type": "number"
+          },
+          "top_p": {
+            "description": "OpenAI-compatible nucleus sampling parameter forwarded to generation.",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "type": "object",
+        "title": "ResponsesRequest"
+      },
+      "ResponsesResponse": {
+        "description": "Non-streaming response returned when stream is false",
+        "properties": {
+          "created_at": {
+            "description": "Unix timestamp when the response was created",
+            "format": "int64",
+            "type": "integer"
+          },
+          "error": {
+            "description": "Error details if the response failed",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ErrorInfo"
+              }
+            ],
+            "nullable": true
+          },
+          "id": {
+            "description": "Unique identifier for the response",
+            "type": "string"
+          },
+          "model": {
+            "description": "Model used for generation",
+            "type": "string"
+          },
+          "effort": {
+            "type": "string",
+            "title": "Effort",
+            "description": "Effort and version that ran this response, as `name@<version>` (e.g., \"fast@2026-09-29.0\").\nPresent only when the request used an effort level. Streams resumed with `starting_after` omit it.\nFor an alias, this is the effort and version that the alias selects.\nSend a value with a version as the request `effort` to run that configuration again.\nA released version can receive bug-fix patches, so sending it back runs that version as currently patched.\nA value without a version is the bare effort name: the run was created before effort versions, or was served without versions.\nSending it runs the active version.\n"
+          },
+          "object": {
+            "$ref": "#/components/schemas/ResponsesObjectType",
+            "description": "Object type identifier"
+          },
+          "output": {
+            "description": "Array of output items (messages, search results, tool calls)",
+            "items": {
+              "$ref": "#/components/schemas/OutputItem"
+            },
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status",
+            "description": "Status of the response"
+          },
+          "usage": {
+            "description": "Token usage and cost information",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ResponsesUsage"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "created_at",
+          "status",
+          "model",
+          "output"
+        ],
+        "type": "object",
+        "title": "ResponsesResponse"
+      },
+      "ResponsesObjectType": {
+        "description": "Object type in API responses",
+        "enum": [
+          "response"
+        ],
+        "type": "string",
+        "title": "ResponsesObjectType"
+      },
+      "ResponsesUsage": {
+        "description": "Token usage and cost information for a Responses API request",
+        "properties": {
+          "cost": {
+            "$ref": "#/components/schemas/ResponsesCost",
+            "description": "Cost breakdown for the request"
+          },
+          "input_tokens": {
+            "description": "Number of input tokens used",
+            "format": "int64",
+            "type": "integer"
+          },
+          "input_tokens_details": {
+            "properties": {
+              "cache_creation_input_tokens": {
+                "description": "Tokens used for cache creation",
+                "format": "int64",
+                "type": "integer"
+              },
+              "cache_read_input_tokens": {
+                "description": "Tokens read from cache",
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "output_tokens": {
+            "description": "Number of output tokens generated",
+            "format": "int64",
+            "type": "integer"
+          },
+          "tool_calls_details": {
+            "description": "Details about tool call invocations",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ToolCallDetails"
+            },
+            "type": "object"
+          },
+          "total_tokens": {
+            "description": "Total tokens used (input + output)",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "input_tokens",
+          "output_tokens",
+          "total_tokens"
+        ],
+        "type": "object",
+        "title": "ResponsesUsage"
+      },
+      "ResponsesCost": {
+        "description": "Cost breakdown for a Responses API request",
+        "properties": {
+          "cache_creation_cost": {
+            "description": "Cost for cache creation in USD",
+            "format": "double",
+            "type": "number"
+          },
+          "cache_read_cost": {
+            "description": "Cost for cache reads in USD",
+            "format": "double",
+            "type": "number"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency",
+            "description": "Currency of the cost values"
+          },
+          "input_cost": {
+            "description": "Cost for input tokens in USD",
+            "format": "double",
+            "type": "number"
+          },
+          "output_cost": {
+            "description": "Cost for output tokens in USD",
+            "format": "double",
+            "type": "number"
+          },
+          "tool_calls_cost": {
+            "description": "Cost for tool call invocations in USD",
+            "format": "double",
+            "type": "number"
+          },
+          "tool_calls_cost_details": {
+            "description": "USD cost attributed to each reported tool by tool name.\nUnpriced reported tools are included with a value of 0.\n",
+            "additionalProperties": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "object"
+          },
+          "total_cost": {
+            "description": "Total cost for the request in USD",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "currency",
+          "input_cost",
+          "output_cost",
+          "total_cost"
+        ],
+        "type": "object",
+        "title": "ResponsesCost"
+      },
+      "Input": {
+        "description": "Input content - either a string or array of input items",
+        "oneOf": [
+          {
+            "title": "StringInput",
+            "type": "string"
+          },
+          {
+            "items": {
+              "$ref": "#/components/schemas/InputItem"
+            },
+            "title": "InputItemArray",
+            "type": "array"
+          }
+        ],
+        "title": "Input"
+      },
+      "InputItem": {
+        "discriminator": {
+          "mapping": {
+            "function_call": "#/components/schemas/FunctionCallInput",
+            "function_call_output": "#/components/schemas/FunctionCallOutputInput",
+            "message": "#/components/schemas/InputMessage",
+            "mcp_approval_response": "#/components/schemas/McpApprovalResponseInput",
+            "mcp_approval_request": "#/components/schemas/McpApprovalRequestInput",
+            "mcp_call": "#/components/schemas/McpCallInput",
+            "mcp_list_tools": "#/components/schemas/McpListToolsInput",
+            "program": "#/components/schemas/ProgramOutputItem",
+            "program_output": "#/components/schemas/ProgramResultOutputItem"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/InputMessage"
+          },
+          {
+            "$ref": "#/components/schemas/FunctionCallOutputInput"
+          },
+          {
+            "$ref": "#/components/schemas/FunctionCallInput"
+          },
+          {
+            "$ref": "#/components/schemas/McpApprovalResponseInput"
+          },
+          {
+            "$ref": "#/components/schemas/McpApprovalRequestInput"
+          },
+          {
+            "$ref": "#/components/schemas/McpCallInput"
+          },
+          {
+            "$ref": "#/components/schemas/McpListToolsInput"
+          },
+          {
+            "$ref": "#/components/schemas/ProgramOutputItem"
+          },
+          {
+            "$ref": "#/components/schemas/ProgramResultOutputItem"
+          }
+        ],
+        "title": "InputItem"
+      },
+      "InputMessage": {
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/InputContent"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant",
+              "system",
+              "developer"
+            ],
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "message"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "role",
+          "content"
+        ],
+        "type": "object",
+        "title": "InputMessage"
+      },
+      "InputContent": {
+        "description": "Message content - either a string or array of content parts",
+        "oneOf": [
+          {
+            "title": "StringContent",
+            "type": "string"
+          },
+          {
+            "items": {
+              "$ref": "#/components/schemas/InputContentPart"
+            },
+            "title": "ContentPartArray",
+            "type": "array"
+          }
+        ],
+        "title": "InputContent"
+      },
+      "InputContentPart": {
+        "properties": {
+          "image_url": {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "prompt_cache_breakpoint": {
+            "$ref": "#/components/schemas/PromptCacheBreakpoint"
+          },
+          "type": {
+            "enum": [
+              "input_text",
+              "input_image",
+              "input_file"
+            ],
+            "type": "string"
+          },
+          "filename": {
+            "type": "string",
+            "description": "Optional input_file basename, at most 255 UTF-8 bytes. Its extension must match the document type."
+          },
+          "file_data": {
+            "type": "string",
+            "description": "For input_file, standard base64 or a base64 data URI. Exactly one of file_data and file_url is required. Native Agent input allows at most 30 document parts and 50 MiB combined decoded inline bytes, including inherited documents. Provider limits also apply. Browser tools are unavailable with document inputs or document continuations."
+          },
+          "file_url": {
+            "type": "string",
+            "description": "For input_file, public HTTPS URL fetched by the provider. Exactly one of file_data and file_url is required. Defaults to PDF unless filename supplies another supported extension; the remote content must match. No file_id support. Browser tools are unavailable with document inputs or document continuations."
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "title": "InputContentPart"
+      },
+      "OutputItem": {
+        "discriminator": {
+          "mapping": {
+            "fetch_url_results": "#/components/schemas/FetchUrlResultsOutputItem",
+            "finance_results": "#/components/schemas/FinanceResultsOutputItem",
+            "function_call": "#/components/schemas/FunctionCallOutputItem",
+            "message": "#/components/schemas/MessageOutputItem",
+            "people_search_results": "#/components/schemas/PeopleSearchResultsOutputItem",
+            "sandbox_results": "#/components/schemas/SandboxResultsOutputItem",
+            "search_results": "#/components/schemas/SearchResultsOutputItem",
+            "image_search_results": "#/components/schemas/ImageSearchResultsOutputItem",
+            "mcp_list_tools": "#/components/schemas/McpListToolsOutputItem",
+            "mcp_call": "#/components/schemas/McpCallOutputItem",
+            "tool_search_output": "#/components/schemas/ToolSearchOutputItem",
+            "mcp_approval_request": "#/components/schemas/McpApprovalRequestOutputItem",
+            "sandbox_write_file": "#/components/schemas/SandboxWriteFileOutputItem",
+            "sandbox_read_file": "#/components/schemas/SandboxReadFileOutputItem",
+            "share_file": "#/components/schemas/ShareFileOutputItem",
+            "skill_loaded": "#/components/schemas/SkillLoadedOutputItem",
+            "program": "#/components/schemas/ProgramOutputItem",
+            "program_output": "#/components/schemas/ProgramResultOutputItem"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/MessageOutputItem"
+          },
+          {
+            "$ref": "#/components/schemas/SearchResultsOutputItem"
+          },
+          {
+            "$ref": "#/components/schemas/ImageSearchResultsOutputItem"
+          },
+          {
+            "$ref": "#/components/schemas/FetchUrlResultsOutputItem"
+          },
+          {
+            "$ref": "#/components/schemas/FinanceResultsOutputItem"
+          },
+          {
+            "$ref": "#/components/schemas/PeopleSearchResultsOutputItem"
+          },
+          {
+            "$ref": "#/components/schemas/FunctionCallOutputItem"
+          },
+          {
+            "$ref": "#/components/schemas/SandboxResultsOutputItem"
+          },
+          {
+            "$ref": "#/components/schemas/SandboxWriteFileOutputItem"
+          },
+          {
+            "$ref": "#/components/schemas/SandboxReadFileOutputItem"
+          },
+          {
+            "$ref": "#/components/schemas/ShareFileOutputItem"
+          },
+          {
+            "$ref": "#/components/schemas/SkillLoadedOutputItem"
+          },
+          {
+            "$ref": "#/components/schemas/McpListToolsOutputItem"
+          },
+          {
+            "$ref": "#/components/schemas/McpCallOutputItem"
+          },
+          {
+            "$ref": "#/components/schemas/McpApprovalRequestOutputItem"
+          },
+          {
+            "$ref": "#/components/schemas/ToolSearchOutputItem"
+          },
+          {
+            "$ref": "#/components/schemas/ProgramOutputItem"
+          },
+          {
+            "$ref": "#/components/schemas/ProgramResultOutputItem"
+          }
+        ],
+        "title": "OutputItem"
+      },
+      "MessageOutputItem": {
+        "properties": {
+          "content": {
+            "items": {
+              "$ref": "#/components/schemas/ContentPart"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/RoleType"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "type": {
+            "enum": [
+              "message"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "status",
+          "role",
+          "content"
+        ],
+        "type": "object",
+        "title": "MessageOutputItem"
+      },
+      "SearchResultsOutputItem": {
+        "properties": {
+          "queries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/SearchResult"
+            },
+            "type": "array"
+          },
+          "type": {
+            "enum": [
+              "search_results"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "results"
+        ],
+        "type": "object",
+        "title": "SearchResultsOutputItem"
+      },
+      "ImageSearchResultsOutputItem": {
+        "properties": {
+          "error": {
+            "description": "Present when image search failed. The value is image_search_failed.",
+            "type": "string"
+          },
+          "queries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ImageResult"
+            },
+            "type": "array"
+          },
+          "type": {
+            "enum": [
+              "image_search_results"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "results"
+        ],
+        "type": "object",
+        "title": "ImageSearchResultsOutputItem"
+      },
+      "FetchUrlResultsOutputItem": {
+        "properties": {
+          "contents": {
+            "items": {
+              "$ref": "#/components/schemas/UrlContent"
+            },
+            "type": "array"
+          },
+          "type": {
+            "enum": [
+              "fetch_url_results"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "contents"
+        ],
+        "type": "object",
+        "title": "FetchUrlResultsOutputItem"
+      },
+      "SandboxResultsOutputItem": {
+        "description": "Result of a sandbox tool invocation. Contains the executed code and its output.",
+        "properties": {
+          "type": {
+            "enum": [
+              "sandbox_results"
+            ],
+            "type": "string"
+          },
+          "code": {
+            "description": "The code that was executed inside the sandbox.",
+            "type": "string"
+          },
+          "stdout": {
+            "description": "Standard output captured from the sandbox execution.",
+            "type": "string"
+          },
+          "stderr": {
+            "description": "Standard error captured from the sandbox execution.",
+            "type": "string"
+          },
+          "exit_code": {
+            "description": "Process exit code. Non-zero indicates a runtime error.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "duration_ms": {
+            "description": "Wall-clock duration of the sandbox execution, in milliseconds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "description": "Execution status. One of `completed`, `timed_out`, `failed`.",
+            "enum": [
+              "completed",
+              "timed_out",
+              "failed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "status"
+        ],
+        "type": "object",
+        "title": "SandboxResultsOutputItem"
+      },
+      "SandboxWriteFileOutputItem": {
+        "description": "Result of a file write inside the sandbox.",
+        "properties": {
+          "type": {
+            "enum": [
+              "sandbox_write_file"
+            ],
+            "type": "string"
+          },
+          "call_id": {
+            "description": "Identifier of the tool call that produced this item.",
+            "type": "string"
+          },
+          "file_path": {
+            "description": "Path of the file the sandbox wrote.",
+            "type": "string"
+          },
+          "size_bytes": {
+            "description": "Size of the written file, in bytes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "error": {
+            "description": "Error message if the write failed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "call_id",
+          "file_path"
+        ],
+        "type": "object",
+        "title": "SandboxWriteFileOutputItem"
+      },
+      "SandboxReadFileOutputItem": {
+        "description": "Result of a file read inside the sandbox.",
+        "properties": {
+          "type": {
+            "enum": [
+              "sandbox_read_file"
+            ],
+            "type": "string"
+          },
+          "call_id": {
+            "description": "Identifier of the tool call that produced this item.",
+            "type": "string"
+          },
+          "file_path": {
+            "description": "Path of the file the sandbox read.",
+            "type": "string"
+          },
+          "content": {
+            "description": "Text read from the file.",
+            "type": "string"
+          },
+          "start_line": {
+            "description": "Line number where `content` starts. Present only when the read covered part of the file.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "total_lines": {
+            "description": "Number of lines in the file. Present only when the read covered part of the file.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "error": {
+            "description": "Error message if the read failed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "call_id",
+          "file_path"
+        ],
+        "type": "object",
+        "title": "SandboxReadFileOutputItem"
+      },
+      "ShareFileOutputItem": {
+        "description": "Result of a `share_file` tool call. On success, `file_id` and `filename` identify a sandbox file you can download with the response files endpoints.",
+        "properties": {
+          "type": {
+            "enum": [
+              "share_file"
+            ],
+            "type": "string"
+          },
+          "call_id": {
+            "description": "Identifier of the tool call that produced this item.",
+            "type": "string"
+          },
+          "file_id": {
+            "description": "Identifier of the shared file.",
+            "type": "string"
+          },
+          "filename": {
+            "description": "Name of the shared file.",
+            "type": "string"
+          },
+          "size_bytes": {
+            "description": "Size of the shared file, in bytes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "url": {
+            "description": "Relative path for downloading the file's content.",
+            "type": "string"
+          },
+          "error": {
+            "description": "Error message if the file could not be shared.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "call_id"
+        ],
+        "type": "object",
+        "title": "ShareFileOutputItem"
+      },
+      "SkillLoadedOutputItem": {
+        "description": "Records that the model loaded a skill during the run.",
+        "properties": {
+          "type": {
+            "enum": [
+              "skill_loaded"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the loaded skill.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "name"
+        ],
+        "type": "object",
+        "title": "SkillLoadedOutputItem"
+      },
+      "FinanceResultsOutputItem": {
+        "description": "Intermediate output item emitted when the finance_search tool runs. One item is emitted per tool invocation; the requested categories and tickers are echoed at the envelope level alongside the per-result entries.",
+        "properties": {
+          "categories": {
+            "description": "Finance categories the tool was asked to retrieve for this invocation (for example, \"quote\").",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "results": {
+            "description": "Structured finance results returned for the invocation.",
+            "items": {
+              "$ref": "#/components/schemas/FinanceResult"
+            },
+            "type": "array"
+          },
+          "tickers": {
+            "description": "Ticker symbols the tool was asked to retrieve for this invocation.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": {
+            "enum": [
+              "finance_results"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "results"
+        ],
+        "type": "object",
+        "title": "FinanceResultsOutputItem"
+      },
+      "PeopleSearchResultsOutputItem": {
+        "description": "Intermediate output item emitted when the people_search tool runs. Mirrors the shape of search_results: the agent's generated queries plus a list of per-person result entries.",
+        "properties": {
+          "queries": {
+            "description": "Search queries the agent generated for this people_search invocation.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "results": {
+            "description": "Per-person result entries. Shape matches SearchResult (id, url, title, snippet, source, last_updated).",
+            "items": {
+              "$ref": "#/components/schemas/SearchResult"
+            },
+            "type": "array"
+          },
+          "type": {
+            "enum": [
+              "people_search_results"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "results"
+        ],
+        "type": "object",
+        "title": "PeopleSearchResultsOutputItem"
+      },
+      "ContentPart": {
+        "properties": {
+          "annotations": {
+            "items": {
+              "$ref": "#/components/schemas/Annotation"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ContentPartType"
+          }
+        },
+        "required": [
+          "type",
+          "text"
+        ],
+        "type": "object",
+        "title": "ContentPart"
+      },
+      "ContentPartType": {
+        "description": "Type of a content part",
+        "enum": [
+          "output_text"
+        ],
+        "type": "string",
+        "title": "ContentPartType"
+      },
+      "Annotation": {
+        "description": "Text annotation (URL citation)",
+        "properties": {
+          "end_index": {
+            "description": "End character index of the annotated text",
+            "format": "int32",
+            "type": "integer"
+          },
+          "start_index": {
+            "description": "Start character index of the annotated text",
+            "format": "int32",
+            "type": "integer"
+          },
+          "title": {
+            "description": "Title of the cited source",
+            "type": "string"
+          },
+          "type": {
+            "description": "Annotation type (url_citation)",
+            "type": "string"
+          },
+          "url": {
+            "description": "URL of the cited source",
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "title": "Annotation"
+      },
+      "SearchResult": {
+        "description": "A single search result used in LLM responses",
+        "properties": {
+          "date": {
+            "description": "Publication date of the result",
+            "type": "string"
+          },
+          "id": {
+            "description": "Unique numeric identifier for the result",
+            "format": "int64",
+            "type": "integer"
+          },
+          "last_updated": {
+            "description": "Date the result was last updated",
+            "type": "string"
+          },
+          "snippet": {
+            "description": "Text snippet from the search result",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SearchSource",
+            "description": "Source type of the result"
+          },
+          "title": {
+            "description": "Title of the search result page",
+            "type": "string"
+          },
+          "url": {
+            "description": "URL of the search result page",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "title",
+          "snippet"
+        ],
+        "type": "object",
+        "title": "SearchResult"
+      },
+      "SearchSource": {
+        "description": "Source of search results",
+        "enum": [
+          "web"
+        ],
+        "type": "string",
+        "title": "SearchSource"
+      },
+      "FinanceResult": {
+        "description": "A single structured finance result returned by the finance_search tool.",
+        "properties": {
+          "category": {
+            "description": "Finance category this result belongs to (for example, \"quote\").",
+            "type": "string"
+          },
+          "content": {
+            "description": "Structured content for the result, typically a markdown-formatted table or snippet.",
+            "type": "string"
+          },
+          "sources": {
+            "description": "Source URLs backing the structured content.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tickers": {
+            "description": "Ticker symbols this result pertains to.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "category",
+          "content"
+        ],
+        "type": "object",
+        "title": "FinanceResult"
+      },
+      "UrlContent": {
+        "description": "Content fetched from a URL",
+        "properties": {
+          "snippet": {
+            "description": "The fetched content snippet",
+            "type": "string"
+          },
+          "title": {
+            "description": "The title of the page",
+            "type": "string"
+          },
+          "url": {
+            "description": "The URL from which content was fetched",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "title",
+          "snippet"
+        ],
+        "type": "object",
+        "title": "UrlContent"
+      },
+      "RoleType": {
+        "description": "Role in a message",
+        "enum": [
+          "assistant"
+        ],
+        "type": "string",
+        "title": "RoleType"
+      },
+      "Status": {
+        "description": "Status of a response or output item",
+        "enum": [
+          "completed",
+          "failed",
+          "incomplete",
+          "in_progress",
+          "queued",
+          "cancelled"
+        ],
+        "type": "string",
+        "title": "Status"
+      },
+      "ErrorInfo": {
+        "description": "Error information returned when a request fails",
+        "properties": {
+          "code": {
+            "description": "Error code",
+            "type": "string"
+          },
+          "message": {
+            "description": "Human-readable error message",
+            "type": "string"
+          },
+          "type": {
+            "description": "Error type category",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "type": "object",
+        "title": "ErrorInfo"
+      },
+      "ProfileReference": {
+        "properties": {
+          "id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "custom"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "description": "Version to bind to, or \"latest\". Omitted means \"latest\".",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "type": "object",
+        "title": "ProfileReference"
+      },
+      "ReasoningConfig": {
+        "properties": {
+          "effort": {
+            "description": "How much effort the model should spend on reasoning",
+            "enum": [
+              "minimal",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "title": "ReasoningConfig"
+      },
+      "ResponseFormat": {
+        "description": "Specifies the desired output format for the model response",
+        "properties": {
+          "json_schema": {
+            "$ref": "#/components/schemas/JSONSchemaFormat"
+          },
+          "type": {
+            "description": "The type of response format",
+            "enum": [
+              "json_schema"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "title": "ResponseFormat"
+      },
+      "JSONSchemaFormat": {
+        "description": "Defines a JSON schema for structured output validation",
+        "properties": {
+          "description": {
+            "description": "Optional description of the schema",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the schema (1-64 alphanumeric chars)",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "schema": {
+            "additionalProperties": true,
+            "description": "The JSON schema object",
+            "type": "object"
+          },
+          "strict": {
+            "description": "Whether to enforce strict schema validation",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "schema"
+        ],
+        "type": "object",
+        "title": "JSONSchemaFormat"
+      },
+      "FunctionCallInput": {
+        "properties": {
+          "arguments": {
+            "description": "Function arguments (JSON string)",
+            "type": "string"
+          },
+          "call_id": {
+            "description": "The call_id that correlates with function_call_output",
+            "type": "string"
+          },
+          "name": {
+            "description": "The function name",
+            "type": "string"
+          },
+          "thought_signature": {
+            "description": "Base64-encoded signature for thinking models",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "function_call"
+            ],
+            "type": "string"
+          },
+          "caller": {
+            "$ref": "#/components/schemas/ProgramToolCaller"
+          }
+        },
+        "required": [
+          "type",
+          "call_id",
+          "name",
+          "arguments"
+        ],
+        "type": "object",
+        "title": "FunctionCallInput"
+      },
+      "FunctionCallOutputInput": {
+        "properties": {
+          "id": {
+            "description": "Replay metadata populated when this item was returned by the API.",
+            "nullable": true,
+            "type": "string"
+          },
+          "call_id": {
+            "description": "The call_id from function_call output",
+            "type": "string"
+          },
+          "name": {
+            "description": "Function name (required by some providers)",
+            "type": "string"
+          },
+          "output": {
+            "description": "Function result as a JSON string or an array of input_text and input_image content parts.",
+            "oneOf": [
+              {
+                "title": "StringOutput",
+                "type": "string"
+              },
+              {
+                "items": {
+                  "discriminator": {
+                    "mapping": {
+                      "input_image": "#/components/schemas/FunctionCallOutputImagePart",
+                      "input_text": "#/components/schemas/FunctionCallOutputTextPart"
+                    },
+                    "propertyName": "type"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FunctionCallOutputTextPart"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FunctionCallOutputImagePart"
+                    }
+                  ]
+                },
+                "title": "OutputPartArray",
+                "type": "array"
+              }
+            ]
+          },
+          "status": {
+            "description": "Replay metadata populated when this item was returned by the API.",
+            "enum": [
+              "in_progress",
+              "completed",
+              "incomplete"
+            ],
+            "nullable": true,
+            "type": "string"
+          },
+          "thought_signature": {
+            "description": "Base64-encoded signature from function_call",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "function_call_output"
+            ],
+            "type": "string"
+          },
+          "caller": {
+            "$ref": "#/components/schemas/ProgramToolCaller"
+          }
+        },
+        "required": [
+          "type",
+          "call_id",
+          "output"
+        ],
+        "type": "object",
+        "title": "FunctionCallOutputInput"
+      },
+      "FunctionCallOutputTextPart": {
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "input_text"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "text"
+        ],
+        "type": "object",
+        "title": "FunctionCallOutputTextPart"
+      },
+      "FunctionCallOutputImagePart": {
+        "properties": {
+          "detail": {
+            "description": "Accepted for OpenAI replay compatibility; native tool-result forwarding ignores this hint.",
+            "enum": [
+              "low",
+              "high",
+              "auto"
+            ],
+            "nullable": true,
+            "type": "string"
+          },
+          "image_url": {
+            "description": "A fully qualified HTTP(S) URL or base64 image data URI.",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "input_image"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "image_url"
+        ],
+        "type": "object",
+        "title": "FunctionCallOutputImagePart"
+      },
+      "FunctionCallOutputItem": {
+        "properties": {
+          "arguments": {
+            "description": "JSON string of arguments",
+            "type": "string"
+          },
+          "call_id": {
+            "description": "Correlates with function_call_output input",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "thought_signature": {
+            "description": "Base64-encoded opaque signature for thinking models",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "function_call"
+            ],
+            "type": "string"
+          },
+          "caller": {
+            "$ref": "#/components/schemas/ProgramToolCaller"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "status",
+          "name",
+          "call_id",
+          "arguments"
+        ],
+        "type": "object",
+        "title": "FunctionCallOutputItem"
+      },
+      "FunctionTool": {
+        "properties": {
+          "description": {
+            "description": "A description of what the function does",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name of the function",
+            "type": "string"
+          },
+          "parameters": {
+            "additionalProperties": true,
+            "description": "JSON Schema defining the function's parameters",
+            "type": "object"
+          },
+          "strict": {
+            "description": "Whether to enable strict schema validation",
+            "type": "boolean"
+          },
+          "type": {
+            "enum": [
+              "function"
+            ],
+            "type": "string"
+          },
+          "allowed_callers": {
+            "$ref": "#/components/schemas/AllowedToolCallers"
+          },
+          "output_schema": {
+            "additionalProperties": true,
+            "description": "JSON Schema describing the function result available to JavaScript programs",
+            "type": "object"
+          }
+        },
+        "required": [
+          "type",
+          "name"
+        ],
+        "type": "object",
+        "title": "FunctionTool"
+      },
+      "Tool": {
+        "discriminator": {
+          "mapping": {
+            "fetch_url": "#/components/schemas/FetchUrlTool",
+            "finance_search": "#/components/schemas/FinanceSearchTool",
+            "function": "#/components/schemas/FunctionTool",
+            "people_search": "#/components/schemas/PeopleSearchTool",
+            "sandbox": "#/components/schemas/SandboxTool",
+            "web_search": "#/components/schemas/WebSearchTool",
+            "image_search": "#/components/schemas/ImageSearchTool",
+            "mcp": "#/components/schemas/McpTool",
+            "connector": "#/components/schemas/ConnectorTool",
+            "programmatic_tool_calling": "#/components/schemas/ProgrammaticToolCallingTool"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/WebSearchTool"
+          },
+          {
+            "$ref": "#/components/schemas/ImageSearchTool"
+          },
+          {
+            "$ref": "#/components/schemas/FinanceSearchTool"
+          },
+          {
+            "$ref": "#/components/schemas/PeopleSearchTool"
+          },
+          {
+            "$ref": "#/components/schemas/FetchUrlTool"
+          },
+          {
+            "$ref": "#/components/schemas/FunctionTool"
+          },
+          {
+            "$ref": "#/components/schemas/SandboxTool"
+          },
+          {
+            "$ref": "#/components/schemas/McpTool"
+          },
+          {
+            "$ref": "#/components/schemas/ConnectorTool"
+          },
+          {
+            "$ref": "#/components/schemas/ProgrammaticToolCallingTool"
+          }
+        ],
+        "title": "Tool"
+      },
+      "Skill": {
+        "title": "Skill",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/BuiltinSkill"
+          },
+          {
+            "$ref": "#/components/schemas/InlineSkill"
+          },
+          {
+            "$ref": "#/components/schemas/CustomSkill"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "builtin": "#/components/schemas/BuiltinSkill",
+            "inline": "#/components/schemas/InlineSkill",
+            "custom": "#/components/schemas/CustomSkill"
+          }
+        }
+      },
+      "BuiltinSkill": {
+        "title": "BuiltinSkill",
+        "type": "object",
+        "required": [
+          "type",
+          "name"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "builtin"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "enum": [
+              "office",
+              "office/docx",
+              "office/pdf",
+              "office/pptx",
+              "office/xlsx"
+            ],
+            "description": "Built-in skill to make available to the model. office is the full Office bundle (enables all four leaves). office/docx, office/pdf, office/pptx, office/xlsx each create polished documents of that type from scratch, with structural validation and visual QA."
+          }
+        }
+      },
+      "InlineSkill": {
+        "title": "InlineSkill",
+        "type": "object",
+        "required": [
+          "type",
+          "name",
+          "description",
+          "instructions"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "inline"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "description": "Request-scoped lowercase ASCII name separated by single hyphens."
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "Short discovery description, limited to 1,024 UTF-8 bytes."
+          },
+          "instructions": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536,
+            "description": "Instructions returned by load_skill, limited to 65,536 UTF-8 bytes per skill and 262,144 bytes across the request."
+          }
+        }
+      },
+      "CustomSkill": {
+        "title": "CustomSkill",
+        "type": "object",
+        "required": [
+          "type",
+          "id"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "custom"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Identifier of an organization-owned skill stored in Perplexity, in the form skill_<id>."
+          },
+          "version": {
+            "type": "string",
+            "description": "Revision to load, or \"latest\". Omitted means \"latest\"."
+          }
+        }
+      },
+      "WebSearchTool": {
+        "description": "Web search tool configuration for the Responses API",
+        "properties": {
+          "filters": {
+            "$ref": "#/components/schemas/WebSearchFilters",
+            "description": "Domain and date filters for search results"
+          },
+          "search_type": {
+            "description": "Search type for this tool. `web` uses standard web search. `fast` uses the lower-latency Fast Search path, billed at $1.00 per 1,000 invocations plus model tokens. When omitted, inherits the effort's search type if configured; otherwise uses `web`.",
+            "enum": [
+              "web",
+              "fast"
+            ],
+            "type": "string"
+          },
+          "max_results": {
+            "description": "Upper bound on the number of search results collected per call. Must be between 1 and 50; values outside that range are rejected with a 400 error.",
+            "format": "int32",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "max_tokens": {
+            "description": "Maximum total tokens for search context",
+            "format": "int32",
+            "type": "integer"
+          },
+          "max_tokens_per_page": {
+            "description": "Maximum tokens to extract per search result page",
+            "format": "int32",
+            "type": "integer"
+          },
+          "type": {
+            "description": "Tool type identifier",
+            "enum": [
+              "web_search"
+            ],
+            "type": "string"
+          },
+          "user_location": {
+            "$ref": "#/components/schemas/ToolUserLocation",
+            "description": "User's location for search personalization"
+          },
+          "allowed_callers": {
+            "$ref": "#/components/schemas/AllowedToolCallers"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "title": "WebSearchTool"
+      },
+      "ToolChoice": {
+        "oneOf": [
+          {
+            "type": "string",
+            "enum": [
+              "none",
+              "auto",
+              "required"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": true
+          }
+        ],
+        "title": "ToolChoice"
+      },
+      "ImageSearchFilters": {
+        "properties": {
+          "domain_filter": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "format_filter": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "bmp",
+                "gif",
+                "jpeg",
+                "png",
+                "webp",
+                "svg"
+              ]
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "safe_search": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "type": "object",
+        "title": "ImageSearchFilters"
+      },
+      "ImageSearchTool": {
+        "properties": {
+          "type": {
+            "enum": [
+              "image_search"
+            ],
+            "type": "string"
+          },
+          "max_results": {
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 30,
+            "default": 5,
+            "type": "integer"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/ImageSearchFilters"
+          },
+          "allowed_callers": {
+            "$ref": "#/components/schemas/AllowedToolCallers"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "title": "ImageSearchTool"
+      },
+      "FinanceSearchTool": {
+        "description": "Finance search tool configuration for the Agent API",
+        "properties": {
+          "type": {
+            "description": "Tool type identifier",
+            "enum": [
+              "finance_search"
+            ],
+            "type": "string"
+          },
+          "allowed_callers": {
+            "$ref": "#/components/schemas/AllowedToolCallers"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "title": "FinanceSearchTool"
+      },
+      "FetchUrlTool": {
+        "properties": {
+          "max_urls": {
+            "description": "Maximum number of URLs to fetch per tool call",
+            "format": "int32",
+            "maximum": 10,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "fetch_url"
+            ],
+            "type": "string"
+          },
+          "filters": {
+            "type": "object",
+            "properties": {
+              "snapshot_as_of": {
+                "type": "string",
+                "description": "Fetch each page as of this RFC 3339 time with a time zone, such as 2026-11-01T00:00:00Z. It must not be in the future or more than 365 days ago."
+              }
+            }
+          },
+          "allowed_callers": {
+            "$ref": "#/components/schemas/AllowedToolCallers"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "title": "FetchUrlTool"
+      },
+      "PeopleSearchTool": {
+        "description": "People search tool configuration for the Agent API",
+        "properties": {
+          "type": {
+            "description": "Tool type identifier",
+            "enum": [
+              "people_search"
+            ],
+            "type": "string"
+          },
+          "max_tokens": {
+            "description": "Maximum total tokens for search context",
+            "format": "int32",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120000
+          },
+          "max_tokens_per_page": {
+            "description": "Maximum tokens to extract per search result page",
+            "format": "int32",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20000
+          },
+          "allowed_callers": {
+            "$ref": "#/components/schemas/AllowedToolCallers"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "title": "PeopleSearchTool"
+      },
+      "SandboxTool": {
+        "description": "Sandbox tool configuration for the Responses API. Executes code in an isolated container during an Agent API request.",
+        "properties": {
+          "type": {
+            "description": "Tool type identifier",
+            "enum": [
+              "sandbox"
+            ],
+            "type": "string"
+          },
+          "allowed_callers": {
+            "$ref": "#/components/schemas/AllowedToolCallers"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "title": "SandboxTool"
+      },
+      "WebSearchFilters": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SearchDomainFilter"
+          },
+          {
+            "$ref": "#/components/schemas/DateFilters"
+          },
+          {
+            "properties": {
+              "snapshot_as_of": {
+                "type": "string",
+                "description": "Search the web as of this RFC 3339 time with a time zone, such as 2026-11-01T00:00:00Z. It must not be in the future or more than 365 days ago. Cannot be combined with search_recency_filter, the publication date filters, or the last updated filters."
+              }
+            },
+            "type": "object"
+          }
+        ],
+        "title": "WebSearchFilters"
+      },
+      "SearchDomainFilter": {
+        "properties": {
+          "search_domain_filter": {
+            "description": "Include or exclude up to 200 domains or URLs, each up to 253 characters. Prefix an entry with `-` to exclude it.",
+            "items": {
+              "maxLength": 253,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "title": "SearchDomainFilter"
+      },
+      "DateFilters": {
+        "properties": {
+          "last_updated_after_filter": {
+            "$ref": "#/components/schemas/Date",
+            "description": "Return results updated after this date (MM/DD/YYYY)"
+          },
+          "last_updated_before_filter": {
+            "$ref": "#/components/schemas/Date",
+            "description": "Return results updated before this date (MM/DD/YYYY)"
+          },
+          "search_after_date_filter": {
+            "$ref": "#/components/schemas/Date",
+            "description": "Return results published after this date (MM/DD/YYYY)"
+          },
+          "search_before_date_filter": {
+            "$ref": "#/components/schemas/Date",
+            "description": "Return results published before this date (MM/DD/YYYY)"
+          },
+          "search_recency_filter": {
+            "$ref": "#/components/schemas/SearchRecencyFilter",
+            "description": "Filter by publication recency (hour/day/week/month/year)"
+          }
+        },
+        "type": "object",
+        "title": "DateFilters"
+      },
+      "Date": {
+        "description": "Input: MM/DD/YYYY, Output: YYYY-MM-DD",
+        "type": "string",
+        "title": "Date"
+      },
+      "SearchRecencyFilter": {
+        "description": "Time-based recency filter for search results",
+        "enum": [
+          "hour",
+          "day",
+          "week",
+          "month",
+          "year"
+        ],
+        "type": "string",
+        "title": "SearchRecencyFilter"
+      },
+      "ToolUserLocation": {
+        "description": "User's geographic location for search personalization",
+        "properties": {
+          "city": {
+            "description": "City name",
+            "type": "string"
+          },
+          "country": {
+            "description": "ISO 3166-1 alpha-2 country code",
+            "type": "string"
+          },
+          "latitude": {
+            "description": "Latitude coordinate",
+            "format": "double",
+            "type": "number"
+          },
+          "longitude": {
+            "description": "Longitude coordinate",
+            "format": "double",
+            "type": "number"
+          },
+          "region": {
+            "description": "State or region name",
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "title": "ToolUserLocation"
+      },
+      "ToolCallDetails": {
+        "description": "Details about a tool call invocation",
+        "properties": {
+          "invocation": {
+            "description": "Number of times this tool was invoked",
+            "format": "int64",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "description": "Accumulated customer charge in USD for this tool when the API can attribute one directly.",
+            "format": "double",
+            "type": "number"
+          },
+          "token_usage": {
+            "description": "Model token usage for tools backed by internal LLM calls. Sandbox SDK usage is aggregated by model.\n",
+            "items": {
+              "$ref": "#/components/schemas/ToolCallTokenUsage"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "title": "ToolCallDetails"
+      },
+      "InputTokensDetails": {
+        "properties": {
+          "cached_tokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cache_creation_input_tokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cache_read_input_tokens": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cached_tokens"
+        ],
+        "type": "object",
+        "title": "InputTokensDetails"
+      },
+      "OutputTokensDetails": {
+        "properties": {
+          "reasoning_tokens": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reasoning_tokens"
+        ],
+        "type": "object",
+        "title": "OutputTokensDetails"
+      },
+      "ToolCallTokenUsage": {
+        "properties": {
+          "model": {
+            "description": "Model identifier reported by the internal LLM call.",
+            "type": "string"
+          },
+          "input_tokens": {
+            "description": "Total input tokens, including uncached, cache write, and cache read tokens.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "description": "Output tokens returned by the internal LLM call.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "input_tokens_details": {
+            "$ref": "#/components/schemas/InputTokensDetails"
+          },
+          "output_tokens_details": {
+            "$ref": "#/components/schemas/OutputTokensDetails"
+          }
+        },
+        "required": [
+          "input_tokens",
+          "output_tokens",
+          "input_tokens_details",
+          "output_tokens_details"
+        ],
+        "type": "object",
+        "title": "ToolCallTokenUsage"
+      },
+      "McpToolDef": {
+        "description": "One tool discovered on a remote MCP server.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "input_schema": {
+            "additionalProperties": true,
+            "description": "The server's JSON Schema for the tool, passed through unmodified.",
+            "type": "object"
+          },
+          "annotations": {
+            "additionalProperties": true,
+            "description": "Tool annotations. `read_only` is untrusted catalog metadata used by approval filters, not a side-effect guarantee.",
+            "properties": {
+              "read_only": {
+                "type": "boolean"
+              }
+            },
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "input_schema"
+        ],
+        "type": "object",
+        "title": "McpToolDef"
+      },
+      "McpListToolsOutputItem": {
+        "description": "Tools discovered on one external MCP server when the request starts. Matches OpenAI's mcp_list_tools item.",
+        "properties": {
+          "type": {
+            "enum": [
+              "mcp_list_tools"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "server_label": {
+            "type": "string"
+          },
+          "connector_id": {
+            "description": "Present only when the item originated from a managed connector.",
+            "type": "string"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/McpToolDef"
+            },
+            "type": "array"
+          },
+          "error": {
+            "description": "Present only when the server's tools could not be listed. Absent on success.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "server_label",
+          "tools"
+        ],
+        "type": "object",
+        "title": "McpListToolsOutputItem"
+      },
+      "McpCallOutputItem": {
+        "description": "One tool call executed against an external MCP server, modeled on OpenAI's mcp_call item.",
+        "properties": {
+          "type": {
+            "enum": [
+              "mcp_call"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "server_label": {
+            "type": "string"
+          },
+          "connector_id": {
+            "description": "Present only when the item originated from a managed connector.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "arguments": {
+            "description": "JSON-encoded arguments the model passed.",
+            "type": "string"
+          },
+          "output": {
+            "description": "Tool output text; empty when the call failed.",
+            "type": "string"
+          },
+          "error": {
+            "description": "The failure string when the call failed (also returned to the model in-band); null on success, matching OpenAI's mcp_call.",
+            "type": "string",
+            "nullable": true
+          },
+          "approval_request_id": {
+            "description": "The `mcp_approval_request` ID this call resolved; null when the call ran automatically.",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "server_label",
+          "name",
+          "arguments"
+        ],
+        "type": "object",
+        "title": "McpCallOutputItem"
+      },
+      "McpTool": {
+        "description": "Connects a user-supplied remote MCP server. Agent API discovers the server's tools when the request starts and calls them like native tools. `defer_loading: true` keeps discovered definitions out of the initial model context and lets the model search, inspect, and call them as needed. The `require_approval` contract pauses gated calls for an application decision.",
+        "properties": {
+          "type": {
+            "enum": [
+              "mcp"
+            ],
+            "type": "string"
+          },
+          "server_label": {
+            "description": "Unique per request, ^[a-zA-Z0-9_-]{1,64}$. Namespaces the server's tools.",
+            "type": "string"
+          },
+          "server_url": {
+            "description": "HTTPS URL of the remote MCP server. Must be a Streamable HTTP MCP endpoint; the legacy SSE transport is not supported.",
+            "type": "string"
+          },
+          "authorization": {
+            "description": "An access token passed to the remote MCP server for authentication. Provide the raw token value. Never logged or echoed.",
+            "type": "string"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Extra request headers.",
+            "type": "object"
+          },
+          "allowed_tools": {
+            "description": "Optional allowlist of tool names. Empty exposes all discovered tools.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "defer_loading": {
+            "description": "When true, keeps discovered tool definitions out of the initial model context and lets the model load relevant schemas as needed. Defaults to false.",
+            "type": "boolean"
+          },
+          "require_approval": {
+            "description": "Approval policy for this server's tool calls. Omitted, null, or `\"never\"` runs every call automatically; `\"always\"` gates every call; the object form filters by exact tool name and reported read-only classification.",
+            "$ref": "#/components/schemas/RequireApproval"
+          },
+          "allowed_callers": {
+            "$ref": "#/components/schemas/AllowedToolCallers"
+          }
+        },
+        "required": [
+          "type",
+          "server_label",
+          "server_url"
+        ],
+        "type": "object",
+        "title": "McpTool"
+      },
+      "NamespaceToolDef": {
+        "description": "One function definition discovered by hosted external-tool search.",
+        "properties": {
+          "type": {
+            "enum": [
+              "function"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "parameters": {
+            "additionalProperties": true,
+            "description": "The server's JSON Schema for the tool, passed through unmodified.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "type",
+          "name"
+        ],
+        "type": "object",
+        "title": "NamespaceToolDef"
+      },
+      "NamespaceTool": {
+        "description": "A response-only namespace containing complete external tool definitions.",
+        "properties": {
+          "type": {
+            "enum": [
+              "namespace"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/NamespaceToolDef"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "type",
+          "name",
+          "description",
+          "tools"
+        ],
+        "type": "object",
+        "title": "NamespaceTool"
+      },
+      "ToolSearchOutputItem": {
+        "description": "Complete public definitions matched by one hosted external-tool search.",
+        "properties": {
+          "type": {
+            "enum": [
+              "tool_search_output"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "call_id": {
+            "description": "Always null for hosted search.",
+            "type": "string",
+            "nullable": true
+          },
+          "execution": {
+            "description": "Execution location. Currently `server`. Clients must tolerate unknown values.",
+            "type": "string"
+          },
+          "arguments": {
+            "description": "Exact argument text authored by the model for hosted search.",
+            "type": "string"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/NamespaceTool"
+            },
+            "type": "array"
+          },
+          "status": {
+            "description": "Current execution status. Known values are `in_progress`, `completed`, and `incomplete`. Clients must tolerate unknown values.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "call_id",
+          "execution",
+          "tools",
+          "status"
+        ],
+        "type": "object",
+        "title": "ToolSearchOutputItem"
+      },
+      "ConnectorTool": {
+        "description": "A saved managed or custom connector scoped to the authenticated Project.",
+        "properties": {
+          "type": {
+            "enum": [
+              "connector"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "description": "Opaque connector identifier.",
+            "type": "string"
+          },
+          "server_label": {
+            "description": "Unique per request, ^[a-zA-Z0-9_-]{1,64}$. Namespaces the connector's tools.",
+            "type": "string"
+          },
+          "server_description": {
+            "description": "Optional model-facing namespace description.",
+            "type": "string"
+          },
+          "allowed_tools": {
+            "description": "Optional exact-name allowlist. Omitted or empty admits every live tool.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "require_approval": {
+            "description": "Approval policy for this connector's MCP tool calls. Omitted, null, or `\"never\"` runs every call automatically; `\"always\"` gates every call; the object form filters by exact tool name and reported read-only classification.",
+            "$ref": "#/components/schemas/RequireApproval"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "server_label"
+        ],
+        "type": "object",
+        "title": "ConnectorTool"
+      },
+      "RequireApproval": {
+        "description": "Approval policy for an MCP server or connector. A call matching `always` requires approval; otherwise a call matching `never` runs automatically; otherwise approval is required. Omitted or null behaves like `\"never\"`.",
+        "oneOf": [
+          {
+            "title": "ApprovalMode",
+            "type": "string",
+            "enum": [
+              "always",
+              "never"
+            ]
+          },
+          {
+            "$ref": "#/components/schemas/ApprovalFilters"
+          }
+        ]
+      },
+      "ApprovalFilters": {
+        "description": "Per-tool approval filters. An absent or null member matches no tool. Matching `always` takes precedence over matching `never`, and an unmatched call requires approval.",
+        "properties": {
+          "always": {
+            "description": "Calls matching this filter require approval.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApprovalFilter"
+              }
+            ],
+            "nullable": true
+          },
+          "never": {
+            "description": "Calls matching this filter run automatically unless `always` also matches.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApprovalFilter"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "type": "object",
+        "title": "ApprovalFilters"
+      },
+      "ApprovalFilter": {
+        "description": "Matches a tool when every present field matches. An empty filter matches every tool.",
+        "properties": {
+          "tool_names": {
+            "description": "Exact, case-sensitive tool names. Omitted, null, or empty imposes no name constraint.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "nullable": true
+          },
+          "read_only": {
+            "description": "Matches the untrusted catalog classification reported as `mcp_list_tools.tools[].annotations.read_only`. Omitted or null imposes no classification constraint.",
+            "type": "boolean",
+            "nullable": true
+          }
+        },
+        "type": "object",
+        "title": "ApprovalFilter"
+      },
+      "McpApprovalResponseInput": {
+        "description": "The application's decision for one pending `mcp_approval_request`. Every pending request in the selected history needs exactly one decision before any approved call runs.",
+        "properties": {
+          "type": {
+            "enum": [
+              "mcp_approval_response"
+            ],
+            "type": "string"
+          },
+          "approval_request_id": {
+            "description": "The `id` of the `mcp_approval_request` being answered.",
+            "type": "string"
+          },
+          "approve": {
+            "description": "When true, run the recorded call. When false, skip it and tell the model the user denied the action.",
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "Optional text returned to the model with a denial. A string is rejected when `approve` is true; null is accepted.",
+            "type": "string",
+            "nullable": true
+          },
+          "id": {
+            "description": "Optional client item ID. It is ignored for correlation; use `approval_request_id` instead.",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "type",
+          "approval_request_id",
+          "approve"
+        ],
+        "type": "object",
+        "title": "McpApprovalResponseInput"
+      },
+      "McpApprovalRequestInput": {
+        "description": "A prior `mcp_approval_request` output item resent as manual history. Resend `thought_signature` unchanged when it is present.",
+        "properties": {
+          "type": {
+            "enum": [
+              "mcp_approval_request"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "server_label": {
+            "type": "string"
+          },
+          "connector_id": {
+            "description": "Present only when the request came from a connector.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "arguments": {
+            "description": "JSON-encoded arguments the model proposed.",
+            "type": "string"
+          },
+          "thought_signature": {
+            "description": "Base64-encoded signature for thinking models.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "server_label",
+          "name",
+          "arguments"
+        ],
+        "type": "object",
+        "title": "McpApprovalRequestInput"
+      },
+      "McpCallInput": {
+        "description": "A prior `mcp_call` output item resent as manual history. It records history and does not trigger execution.",
+        "properties": {
+          "type": {
+            "enum": [
+              "mcp_call"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "server_label": {
+            "type": "string"
+          },
+          "connector_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "arguments": {
+            "type": "string"
+          },
+          "output": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          },
+          "approval_request_id": {
+            "description": "The approval request this call resolved, or null for an automatic call.",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "server_label",
+          "name",
+          "arguments"
+        ],
+        "type": "object",
+        "title": "McpCallInput"
+      },
+      "McpListToolsInput": {
+        "description": "A prior `mcp_list_tools` output item resent as history. The API accepts and drops it because tool discovery runs again.",
+        "properties": {
+          "type": {
+            "enum": [
+              "mcp_list_tools"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "server_label": {
+            "type": "string"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/McpToolDef"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "title": "McpListToolsInput"
+      },
+      "McpApprovalRequestOutputItem": {
+        "description": "One MCP or connector tool call waiting for the application to approve or deny it. The call has not run. Answer with an `mcp_approval_response` input item in the next request.",
+        "properties": {
+          "type": {
+            "enum": [
+              "mcp_approval_request"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "description": "Opaque approval request ID. Return it as `approval_request_id` when submitting a decision.",
+            "type": "string"
+          },
+          "server_label": {
+            "type": "string"
+          },
+          "connector_id": {
+            "description": "Present only when the item originated from a connector.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "arguments": {
+            "description": "JSON-encoded arguments the model proposed.",
+            "type": "string"
+          },
+          "thought_signature": {
+            "description": "Base64-encoded signature for thinking models. Resend it unchanged in manual history.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "server_label",
+          "name",
+          "arguments"
+        ],
+        "type": "object",
+        "title": "McpApprovalRequestOutputItem"
+      },
+      "PromptCacheOptions": {
+        "type": "object",
+        "title": "PromptCacheOptions",
+        "description": "Prompt cache options. `implicit` (default) keeps the default cache breakpoints and provider automatic caching. `explicit` turns both off, so only `input_text` parts marked with `prompt_cache_breakpoint` are cached; with no marks, the request makes no cache writes. See [Prompt Caching](/docs/agent-api/prompt-caching).",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "implicit",
+              "explicit"
+            ],
+            "description": "Prompt cache mode. Defaults to `implicit`."
+          },
+          "ttl": {
+            "type": "string",
+            "description": "Accepted for OpenAI compatibility and ignored. Providers apply their default cache lifetime."
+          }
+        }
+      },
+      "PromptCacheBreakpoint": {
+        "type": "object",
+        "title": "PromptCacheBreakpoint",
+        "description": "Marks the end of a reusable prompt prefix on an `input_text` part. Marks replace the default cache breakpoints. A request allows up to 4 marks in `explicit` mode and up to 3 in `implicit` mode; more marks, or a mark on another part type, return HTTP 400.",
+        "required": [
+          "mode"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "explicit"
+            ]
+          }
+        }
+      },
+      "ContextRequest": {
+        "type": "object",
+        "required": [
+          "urls"
+        ],
+        "properties": {
+          "urls": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "string"
+            },
+            "description": "1 to 50 http or https URLs. Your usage tier can lower the maximum. A string that is not an absolute http or https URL does not fail the request: its result has status.type invalid_url."
+          },
+          "formats": {
+            "type": "array",
+            "default": [
+              "markdown"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "markdown",
+                "html",
+                "links",
+                "highlights"
+              ]
+            },
+            "description": "What to return besides metadata, which is always returned for a page with content. highlights requires the highlights object. [] returns metadata only."
+          },
+          "highlights": {
+            "$ref": "#/components/schemas/ContextHighlights"
+          },
+          "if_modified_since": {
+            "type": "string",
+            "description": "A metadata.last_modified value from an earlier response, in IMF-fixdate form such as Thu, 03 Dec 1992 08:37:20 GMT. Requires exactly one URL and max_age_seconds 0. If the page has not changed since then, its result has status.type not_modified and no content, so keep the content you already have."
+          },
+          "max_age_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63072000,
+            "default": 172800,
+            "description": "Maximum age of a stored copy to accept, up to 63072000 (two years). 0 always fetches the page live. Cannot be combined with snapshot_as_of."
+          },
+          "cache_only": {
+            "type": "boolean",
+            "default": false,
+            "description": "When true, answer only from stored copies at most max_age_seconds old and never fetch live. A URL without one has status.type no_content. Requires max_age_seconds above 0. Cannot be combined with snapshot_as_of."
+          },
+          "snapshot_as_of": {
+            "type": "string",
+            "description": "Return each URL as stored at or before this RFC 3339 time with a time zone, such as 2026-11-01T00:00:00Z. It must not be in the future or more than 365 days ago. Never fetches live: a URL with no stored copy from before that time has status.type no_content. Cannot be combined with max_age_seconds, cache_only, if_modified_since, or the html and links formats."
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 110000,
+            "default": 110000,
+            "description": "Time budget for fetching the pages. URLs are fetched in parallel, and a URL that does not finish in time has status.type crawl_timeout while the rest keep their content. The response can take slightly longer than this budget. With criteria, scoring may add up to 15 seconds."
+          },
+          "criteria": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 5,
+            "description": "Decision questions to score each page with, keyed by question ID. 1 to 5 questions. IDs must match [A-Za-z0-9_-]{1,64}, and query is reserved. Scoring never filters, reorders, or drops results.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ContextCriteriaQuestion"
+            }
+          }
+        }
+      },
+      "ContextHighlights": {
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "description": "Highlights settings. Required when formats includes highlights, and allowed only then.",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "What to look for in each page, 1 to 1024 characters. It must contain a non-whitespace character."
+          },
+          "max_tokens_per_url": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4096,
+            "default": 1024,
+            "description": "Maximum length of each page's highlights, in tokens."
+          }
+        }
+      },
+      "ContextResponse": {
+        "type": "object",
+        "required": [
+          "request_id",
+          "results",
+          "usage"
+        ],
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "description": "The request ID, the same value as the X-Request-Id response header. Include it when you contact support."
+          },
+          "results": {
+            "type": "array",
+            "description": "One result per input URL, in request order.",
+            "items": {
+              "$ref": "#/components/schemas/ContextDocument"
+            }
+          },
+          "usage": {
+            "$ref": "#/components/schemas/ContextUsage"
+          }
+        }
+      },
+      "ContextUsage": {
+        "type": "object",
+        "required": [
+          "fetched_urls",
+          "cost"
+        ],
+        "properties": {
+          "fetched_urls": {
+            "type": "integer",
+            "description": "The number of billed URLs: the results whose status.type is ok or not_modified. Failed URLs are free, so this is 0 when every URL fails."
+          },
+          "cost": {
+            "$ref": "#/components/schemas/ContextCost"
+          },
+          "criteria": {
+            "$ref": "#/components/schemas/ContextCriteriaUsage"
+          }
+        },
+        "description": "The number of billed URLs in this request, the criteria scoring tokens when the request has criteria, and the cost at list price."
+      },
+      "ContextCost": {
+        "type": "object",
+        "required": [
+          "total_cost",
+          "currency"
+        ],
+        "description": "The cost of the request at list price: the per-URL rate for each billed URL, plus the Decisions API input token price of criteria.input_tokens when the request has criteria. It does not reflect account-specific discounts, credits, or adjustments. See [Context API pricing](/docs/getting-started/pricing#context-api-pricing).",
+        "properties": {
+          "total_cost": {
+            "type": "number",
+            "format": "double",
+            "description": "fetched_urls at the list per-URL rate, plus the list price of criteria.input_tokens when the request has criteria, rounded to 5 decimals."
+          },
+          "currency": {
+            "$ref": "#/components/schemas/ContextCurrency"
+          }
+        }
+      },
+      "ContextCurrency": {
+        "type": "string",
+        "description": "The currency of total_cost. Always USD.",
+        "enum": [
+          "USD"
+        ]
+      },
+      "ContextDocument": {
+        "type": "object",
+        "required": [
+          "url",
+          "status"
+        ],
+        "description": "No field is ever null: a field without a value is omitted. markdown, html, links, and highlights appear only when requested and status.type is ok. metadata appears when status.type is ok or not_modified. A failed result has only url and status.",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The URL exactly as you sent it."
+          },
+          "markdown": {
+            "type": "string",
+            "description": "The page content as Markdown."
+          },
+          "html": {
+            "type": "string",
+            "description": "The page's HTML. Omitted for a page that is not HTML, such as a PDF."
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The page's links resolved to absolute URLs, without duplicates, in page order. [] for a page without links."
+          },
+          "highlights": {
+            "type": "string",
+            "description": "The passages of the page most relevant to highlights.query, as one string of extracted page text. Omitted when no passage was returned within max_tokens_per_url."
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/ContextMetadata"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ContextStatus"
+          },
+          "criteria": {
+            "type": "object",
+            "description": "The answer to each criteria question, keyed by question ID. Only when the request has criteria and status.type is ok; omitted when the page was not scored, and then criteria_error says why if scoring failed.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ContextDecisionNoulAnswer"
+            }
+          },
+          "criteria_error": {
+            "type": "string",
+            "enum": [
+              "timeout",
+              "overloaded",
+              "error"
+            ],
+            "description": "Why scoring failed. Only when the request has criteria, status.type is ok, and criteria is omitted; absent when the page had no text to score. timeout: scoring ran out of time. overloaded: the scoring service was at capacity. error: scoring failed for another reason."
+          }
+        }
+      },
+      "ContextStatus": {
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "not_modified",
+              "invalid_url",
+              "blocked",
+              "bot_challenge",
+              "crawl_failed",
+              "crawl_timeout",
+              "no_text",
+              "no_content",
+              "internal_error"
+            ],
+            "description": "ok: the fetch succeeded; the result has metadata and the requested formats that are available. not_modified: unchanged since if_modified_since. invalid_url: not an absolute http or https URL. blocked: the URL is blocked and was not fetched. bot_challenge: the site answered with a bot challenge. crawl_failed: the fetch failed. crawl_timeout: fetching the page timed out. no_text: the page has no text, and formats has markdown. no_content: no content was found for the URL. internal_error: the URL could not be read; retry later."
+          },
+          "status_code": {
+            "type": "integer",
+            "description": "The site's own HTTP status, on ok, not_modified, bot_challenge, and crawl_failed, when the site answered."
+          },
+          "message": {
+            "type": "string",
+            "description": "A fixed sentence describing the failure. Only on failures."
+          }
+        },
+        "description": "What happened to this URL."
+      },
+      "ContextMetadata": {
+        "type": "object",
+        "required": [
+          "source_url"
+        ],
+        "description": "Returned when status.type is ok or not_modified, whatever formats asks for. A field without a value is omitted. Other meta tags in the page's head (name, property, or itemprop) with a non-empty name and value are returned under their lowercased name, such as og:title: a string, or an array of the distinct values in page order when the page repeats the tag.",
+        "properties": {
+          "source_url": {
+            "type": "string",
+            "description": "The URL the content came from, after normalization and redirects. It can differ from url."
+          },
+          "title": {
+            "type": "string",
+            "description": "Page title."
+          },
+          "description": {
+            "type": "string",
+            "description": "Page description."
+          },
+          "language": {
+            "type": "string",
+            "description": "Page language, such as en."
+          },
+          "author": {
+            "type": "string",
+            "description": "Page author."
+          },
+          "published_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Publication date (YYYY-MM-DD)."
+          },
+          "content_type": {
+            "type": "string",
+            "description": "Content-Type reported for the page."
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "cached",
+              "live"
+            ],
+            "description": "cached: a stored copy, chosen by max_age_seconds, cache_only, or snapshot_as_of. live: fetched for this request."
+          },
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the returned content was fetched. Omitted when snapshot_as_of is set."
+          },
+          "last_modified": {
+            "type": "string",
+            "description": "The site's Last-Modified header, when it sent one. Send it as if_modified_since to check whether the page changed. It is not a publication date or fetch time."
+          }
+        },
+        "additionalProperties": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        }
+      },
+      "ContextErrorResponse": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "message",
+              "type",
+              "code"
+            ],
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "invalid_request",
+                  "invalid_api_key",
+                  "insufficient_quota",
+                  "token_expired",
+                  "rate_limit_exceeded",
+                  "unsupported_format",
+                  "unsupported_param",
+                  "forbidden",
+                  "api_product_not_allowed",
+                  "safety_identifier_blocked",
+                  "request_rate_limit_exceeded",
+                  "internal_error",
+                  "bad_gateway",
+                  "server_error",
+                  "gateway_timeout",
+                  "timeout_error"
+                ],
+                "description": "The error type. See each status code for its types."
+              },
+              "code": {
+                "type": "integer",
+                "description": "HTTP status code"
+              },
+              "param": {
+                "type": "string",
+                "description": "The request field the error is about, when one applies."
+              },
+              "request_id": {
+                "type": "string",
+                "description": "The request ID. Present on errors the Context API returns itself."
+              }
+            }
+          }
+        }
+      },
+      "ContextCriteriaQuestion": {
+        "type": "object",
+        "required": [
+          "type",
+          "instructions"
+        ],
+        "properties": {
+          "instructions": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "The question to answer or the statement to check, 1 to 1000 characters. It must contain a non-whitespace character."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "noul"
+            ],
+            "description": "The question type. Always noul."
+          },
+          "criteria": {
+            "$ref": "#/components/schemas/ContextCriteriaOutcomes",
+            "description": "Optional descriptions of what makes the answer true and what makes it false."
+          }
+        },
+        "description": "A yes or no question, or a statement to check, about each page."
+      },
+      "ContextCriteriaOutcomes": {
+        "type": "object",
+        "properties": {
+          "true": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "What makes the answer true, 1 to 500 characters. It must contain a non-whitespace character."
+          },
+          "false": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "What makes the answer false, 1 to 500 characters. It must contain a non-whitespace character."
+          }
+        },
+        "description": "What counts as true and what counts as false."
+      },
+      "ContextDecisionNoulAnswer": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "noul"
+            ],
+            "description": "Always noul."
+          },
+          "noul": {
+            "type": "number",
+            "format": "double",
+            "description": "The probability of yes or true, from 0 to 1. Values near 0.5 mean the model is unsure."
+          }
+        },
+        "required": [
+          "noul",
+          "type"
+        ],
+        "description": "The answer to a noul question: the probability that the answer is yes or the statement is true."
+      },
+      "ContextCriteriaUsage": {
+        "type": "object",
+        "description": "Token usage for criteria scoring. Present only when the request has criteria and scoring usage was reported.",
+        "required": [
+          "input_tokens"
+        ],
+        "properties": {
+          "input_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The tokens the decision model read to score the pages (page text plus the questions), billed as Decisions API input tokens."
+          }
+        }
+      },
+      "AllowedToolCallers": {
+        "description": "How the model can call the tool. `direct` lets the model call the tool directly. `programmatic` lets a Code Mode program call the tool, and the request must also have the `programmatic_tool_calling` tool. When omitted, the model calls the tool directly.",
+        "items": {
+          "enum": [
+            "direct",
+            "programmatic"
+          ],
+          "type": "string"
+        },
+        "minItems": 1,
+        "maxItems": 2,
+        "uniqueItems": true,
+        "type": "array",
+        "title": "AllowedToolCallers"
+      },
+      "ProgrammaticToolCallingTool": {
+        "description": "Turns on Code Mode. The model can write JavaScript programs that call the tools that have `programmatic` in `allowed_callers`.",
+        "properties": {
+          "type": {
+            "description": "Tool type identifier",
+            "enum": [
+              "programmatic_tool_calling"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "title": "ProgrammaticToolCallingTool"
+      },
+      "ProgramOutputItem": {
+        "description": "A JavaScript program that the model wrote in Code Mode.",
+        "properties": {
+          "call_id": {
+            "description": "Connects the program to its `program_output` item",
+            "type": "string"
+          },
+          "code": {
+            "description": "JavaScript source of the program",
+            "type": "string"
+          },
+          "fingerprint": {
+            "description": "Opaque value. Send it back unchanged when you send the item in `input`.",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "program"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "call_id",
+          "code",
+          "fingerprint"
+        ],
+        "type": "object",
+        "title": "ProgramOutputItem"
+      },
+      "ProgramResultOutputItem": {
+        "description": "The output of a Code Mode program.",
+        "properties": {
+          "call_id": {
+            "description": "The `call_id` of the `program` item",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "result": {
+            "description": "JSON string. The parsed object has `format`. It can also have `output`, an array of the text objects that the program sent, and `error`, the error that stopped the program. When the program is still running after 10 seconds, the parsed object has `cell_id` and `status` with the value `running`.",
+            "type": "string"
+          },
+          "status": {
+            "description": "`incomplete` when the program stops because of an error",
+            "enum": [
+              "completed",
+              "incomplete"
+            ],
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "program_output"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "call_id",
+          "result",
+          "status"
+        ],
+        "type": "object",
+        "title": "ProgramResultOutputItem"
+      },
+      "ProgramToolCaller": {
+        "description": "Identifies the Code Mode program that issued a function call.",
+        "properties": {
+          "caller_id": {
+            "description": "The `call_id` of the `program` item that issued this call",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "program"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "caller_id"
+        ],
+        "title": "ProgramToolCaller",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "OrchestratorChatHTTPBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Your Perplexity API key."
+      },
+      "OrchestratorResponsesHTTPBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Your Perplexity API key."
+      },
+      "OrchestratorMessagesHTTPBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Your Perplexity API key."
+      }
+    },
+    "parameters": {},
+    "requestBodies": {},
+    "headers": {},
+    "responses": {}
+  },
+  "x-webhooks": {
+    "monitor.changes.detected": {
+      "post": {
+        "operationId": "monitorChangesDetected",
+        "summary": "A run found changes",
+        "description": "Sent when a run succeeds with at least one change. The first successful run sends `monitor.created` instead. Subscribed by default.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MonitorWebhookId"
+          },
+          {
+            "$ref": "#/components/parameters/MonitorWebhookTimestamp"
+          },
+          {
+            "$ref": "#/components/parameters/MonitorWebhookSignature"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonitorChangesDetectedEvent"
+              },
+              "example": {
+                "id": "evt_5b0d8a91c2e34f7d9a6b1c0e2f4d6a8b",
+                "object": "event",
+                "type": "monitor.changes.detected",
+                "timestamp": "2026-11-12T09:00:41Z",
+                "data": {
+                  "monitor": {
+                    "id": "mon_01JC8ZK3Q4V5W6X7Y8Z9A0B1C2",
+                    "name": "Acme launches",
+                    "status": "active",
+                    "metadata": {
+                      "customer_user": "u_123"
+                    }
+                  },
+                  "run": {
+                    "id": "run_01JC90AB2C3D4E5F6G7H8J9K0M",
+                    "object": "monitor.run",
+                    "monitor_id": "mon_01JC8ZK3Q4V5W6X7Y8Z9A0B1C2",
+                    "trigger": "schedule",
+                    "status": "succeeded",
+                    "window": {
+                      "from": "2026-11-11T09:00:00Z",
+                      "to": "2026-11-12T09:00:00Z"
+                    },
+                    "counts": {
+                      "candidates": 14,
+                      "changes": 1,
+                      "errors": 0
+                    },
+                    "usage": {
+                      "fetched_urls": 0,
+                      "cost": {
+                        "total_cost": 0.001,
+                        "currency": "USD"
+                      }
+                    },
+                    "changes": [
+                      {
+                        "id": "chg_3f2a9b1c7d4e5f60718293a4b5c6d7e8",
+                        "type": "search_result",
+                        "url": "https://techcrunch.com/2026/11/12/acme-launches-widget",
+                        "title": "Acme launches Widget 2",
+                        "confidence": 0.93,
+                        "published_at": "2026-11-12T07:30:00Z"
+                      }
+                    ],
+                    "target_errors": [],
+                    "created_at": "2026-11-12T09:00:00Z",
+                    "finished_at": "2026-11-12T09:00:41Z"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received; any 2xx ends the delivery"
+          },
+          "default": {
+            "description": "Anything else is retried or ends the delivery; see \"Webhooks\" in the description"
+          }
+        }
+      }
+    },
+    "monitor.run.completed": {
+      "post": {
+        "operationId": "monitorRunCompleted",
+        "summary": "A run finished",
+        "description": "Sent for runs that end `succeeded`, with or without changes, or `failed`. The first successful run sends `monitor.created` instead.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MonitorWebhookId"
+          },
+          {
+            "$ref": "#/components/parameters/MonitorWebhookTimestamp"
+          },
+          {
+            "$ref": "#/components/parameters/MonitorWebhookSignature"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonitorRunCompletedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received; any 2xx ends the delivery"
+          },
+          "default": {
+            "description": "Anything else is retried or ends the delivery; see \"Webhooks\" in the description"
+          }
+        }
+      }
+    },
+    "monitor.created": {
+      "post": {
+        "operationId": "monitorCreated",
+        "summary": "The first run recorded what the targets already have",
+        "description": "Sent once, when the monitor's first run succeeds. `data.run.changes` are the results the Search target already had when you created the monitor; a Page target saves its baseline and lists none. Later runs leave these out and report only what is new. Not subscribed by default. It replaces `monitor.changes.detected` and `monitor.run.completed` for that run.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MonitorWebhookId"
+          },
+          {
+            "$ref": "#/components/parameters/MonitorWebhookTimestamp"
+          },
+          {
+            "$ref": "#/components/parameters/MonitorWebhookSignature"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonitorCreatedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received; any 2xx ends the delivery"
+          },
+          "default": {
+            "description": "Anything else is retried or ends the delivery; see \"Webhooks\" in the description"
+          }
+        }
+      }
+    },
+    "monitor.paused": {
+      "post": {
+        "operationId": "monitorPaused",
+        "summary": "The service paused a monitor",
+        "description": "Sent when the service pauses the monitor; `data.monitor.pause_reason` says why and `data.run` is the run that caused it, when a run caused it. A pause you make sends nothing. Subscribed by default.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MonitorWebhookId"
+          },
+          {
+            "$ref": "#/components/parameters/MonitorWebhookTimestamp"
+          },
+          {
+            "$ref": "#/components/parameters/MonitorWebhookSignature"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonitorPausedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received; any 2xx ends the delivery"
+          },
+          "default": {
+            "description": "Anything else is retried or ends the delivery; see \"Webhooks\" in the description"
+          }
+        }
+      }
+    },
+    "monitor.webhook.test": {
+      "post": {
+        "operationId": "monitorWebhookTest",
+        "summary": "A webhook test",
+        "description": "Sent only by test a monitor's webhook, once and without retry; `data` carries the monitor and no run. Never subscribed.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MonitorWebhookId"
+          },
+          {
+            "$ref": "#/components/parameters/MonitorWebhookTimestamp"
+          },
+          {
+            "$ref": "#/components/parameters/MonitorWebhookSignature"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonitorWebhookTestEvent"
+              },
+              "example": {
+                "id": "evt_0f9e8d7c6b5a49382716051f2e3d4c5b",
+                "object": "event",
+                "type": "monitor.webhook.test",
+                "timestamp": "2026-11-12T10:15:00Z",
+                "data": {
+                  "monitor": {
+                    "id": "mon_01JC8ZK3Q4V5W6X7Y8Z9A0B1C2",
+                    "name": "Acme launches",
+                    "status": "active",
+                    "metadata": {
+                      "customer_user": "u_123"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received; the test reports `delivered`"
+          },
+          "default": {
+            "description": "The test reports `delivered` false with `error` `http_status`"
+          }
+        }
+      }
+    }
+  }
+}
