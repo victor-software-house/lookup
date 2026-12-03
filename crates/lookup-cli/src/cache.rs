@@ -168,12 +168,14 @@ pub async fn fetch_cached_with_client(
     };
 
     // Re-check under the lock and keep any stale entry for transient failures.
-    let (lock, under_lock) = task::spawn_blocking(move || {
+    let Ok((lock, under_lock)) = task::spawn_blocking(move || {
         let state = lock.lookup::<FetchResult>();
         (lock, state)
     })
     .await
-    .map_err(|_join| FetchError::NoUsableContent)?;
+    else {
+        return fetch_free_with_client(client, url.as_str(), options).await;
+    };
 
     let stale_candidate = match under_lock {
         Ok(Lookup::Fresh(cached)) if policy == CachePolicy::Normal => return Ok(cached.value),

@@ -138,8 +138,7 @@ async fn step_2_and_3_direct_markdown_sends_identity_and_accept_headers() {
         ))
         .respond_with(
             ResponseTemplate::new(200)
-                .insert_header("content-type", "text/markdown; charset=utf-8")
-                .set_body_string(body.clone()),
+                .set_body_raw(body.as_bytes().to_vec(), "text/markdown; charset=utf-8"),
         )
         .mount(&server)
         .await;
@@ -162,18 +161,14 @@ async fn step_4_alternate_markdown_link_wins_when_present() {
     Mock::given(method("GET"))
         .and(path("/doc"))
         .respond_with(
-            ResponseTemplate::new(200)
-                .insert_header("content-type", "text/html")
-                .set_body_string(html),
+            ResponseTemplate::new(200).set_body_raw(html.as_bytes().to_vec(), "text/html"),
         )
         .mount(&server)
         .await;
     Mock::given(method("GET"))
         .and(path("/doc.md"))
         .respond_with(
-            ResponseTemplate::new(200)
-                .insert_header("content-type", "text/markdown")
-                .set_body_string(alt_md.clone()),
+            ResponseTemplate::new(200).set_body_raw(alt_md.as_bytes().to_vec(), "text/markdown"),
         )
         .mount(&server)
         .await;
@@ -194,18 +189,14 @@ async fn step_5_md_probe_resolves_directory_index_and_falls_through_on_html() {
     Mock::given(method("GET"))
         .and(path("/docs/"))
         .respond_with(
-            ResponseTemplate::new(200)
-                .insert_header("content-type", "text/html")
-                .set_body_string(html),
+            ResponseTemplate::new(200).set_body_raw(html.as_bytes().to_vec(), "text/html"),
         )
         .mount(&server)
         .await;
     Mock::given(method("GET"))
         .and(path("/docs/index.html.md"))
         .respond_with(
-            ResponseTemplate::new(200)
-                .insert_header("content-type", "text/markdown")
-                .set_body_string(md.clone()),
+            ResponseTemplate::new(200).set_body_raw(md.as_bytes().to_vec(), "text/markdown"),
         )
         .mount(&server)
         .await;
@@ -232,11 +223,7 @@ async fn step_6_readability_extracts_article_and_converts_to_markdown() {
 
     Mock::given(method("GET"))
         .and(path("/post.html"))
-        .respond_with(
-            ResponseTemplate::new(200)
-                .insert_header("content-type", "text/html")
-                .set_body_string(html),
-        )
+        .respond_with(ResponseTemplate::new(200).set_body_raw(html.into_bytes(), "text/html"))
         .mount(&server)
         .await;
 
@@ -261,9 +248,7 @@ async fn step_7_llms_txt_prefers_deeper_match_even_when_root_answers_first() {
     Mock::given(method("GET"))
         .and(path("/docs/guide/intro"))
         .respond_with(
-            ResponseTemplate::new(200)
-                .insert_header("content-type", "text/html")
-                .set_body_string(shell_html),
+            ResponseTemplate::new(200).set_body_raw(shell_html.as_bytes().to_vec(), "text/html"),
         )
         .mount(&server)
         .await;
@@ -271,19 +256,14 @@ async fn step_7_llms_txt_prefers_deeper_match_even_when_root_answers_first() {
         .and(path("/docs/guide/llms.txt"))
         .respond_with(
             ResponseTemplate::new(200)
-                .insert_header("content-type", "text/plain")
-                .set_body_string(deeper_body.clone())
+                .set_body_raw(deeper_body.as_bytes().to_vec(), "text/plain")
                 .set_delay(Duration::from_millis(80)),
         )
         .mount(&server)
         .await;
     Mock::given(method("GET"))
         .and(path("/llms.txt"))
-        .respond_with(
-            ResponseTemplate::new(200)
-                .insert_header("content-type", "text/plain")
-                .set_body_string(root_body),
-        )
+        .respond_with(ResponseTemplate::new(200).set_body_raw(root_body.into_bytes(), "text/plain"))
         .mount(&server)
         .await;
 
@@ -310,9 +290,7 @@ async fn low_quality_fallback_returns_first_body_over_100_chars_with_note() {
     Mock::given(method("GET"))
         .and(path("/spa"))
         .respond_with(
-            ResponseTemplate::new(200)
-                .insert_header("content-type", "text/html")
-                .set_body_string(js_gate_html),
+            ResponseTemplate::new(200).set_body_raw(js_gate_html.into_bytes(), "text/html"),
         )
         .mount(&server)
         .await;
@@ -346,9 +324,7 @@ async fn retries_429_once_rejects_pdf_and_marks_truncation() {
     Mock::given(method("GET"))
         .and(path("/rate-limited"))
         .respond_with(
-            ResponseTemplate::new(200)
-                .insert_header("content-type", "text/markdown")
-                .set_body_string(md.clone()),
+            ResponseTemplate::new(200).set_body_raw(md.as_bytes().to_vec(), "text/markdown"),
         )
         .mount(&server)
         .await;
@@ -365,9 +341,7 @@ async fn retries_429_once_rejects_pdf_and_marks_truncation() {
     Mock::given(method("GET"))
         .and(path("/paper.pdf"))
         .respond_with(
-            ResponseTemplate::new(200)
-                .insert_header("content-type", "application/pdf")
-                .set_body_bytes(b"%PDF-1.7"),
+            ResponseTemplate::new(200).set_body_raw(b"%PDF-1.7".to_vec(), "application/pdf"),
         )
         .mount(&server)
         .await;
@@ -388,9 +362,7 @@ async fn retries_429_once_rejects_pdf_and_marks_truncation() {
     Mock::given(method("GET"))
         .and(path("/huge"))
         .respond_with(
-            ResponseTemplate::new(200)
-                .insert_header("content-type", "text/plain")
-                .set_body_string("é".repeat(400)),
+            ResponseTemplate::new(200).set_body_raw("é".repeat(400).into_bytes(), "text/plain"),
         )
         .mount(&server)
         .await;

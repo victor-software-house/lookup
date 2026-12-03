@@ -7,7 +7,7 @@ use std::{fmt, str};
 
 use jiff::Timestamp;
 use jiff::fmt::rfc2822::DateTimeParser;
-use reqwest::header::{ACCEPT, ACCEPT_ENCODING, CONTENT_TYPE, HeaderMap, HeaderValue, RETRY_AFTER};
+use reqwest::header::{ACCEPT, ACCEPT_ENCODING, CONTENT_TYPE, HeaderValue, RETRY_AFTER};
 use reqwest::{Client, Response, StatusCode};
 use tokio::time;
 use url::Url;
@@ -112,11 +112,8 @@ impl Error for HttpError {
 ///
 /// Returns an error if the TLS backend or HTTP client fails to initialize.
 pub fn build_fetch_client() -> Result<Client, reqwest::Error> {
-    let mut headers = HeaderMap::new();
-    headers.insert(ACCEPT_ENCODING, HeaderValue::from_static("identity"));
     Client::builder()
         .user_agent(format!("lookup/{}", env!("CARGO_PKG_VERSION")))
-        .default_headers(headers)
         .build()
 }
 
