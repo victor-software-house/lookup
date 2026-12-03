@@ -6,6 +6,8 @@ use std::{env, error, fmt};
 
 use serde::Deserialize;
 
+use crate::cache::PaidMode;
+
 /// Paid providers supported by `lookup fetch` after free steps 0 to 7.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -71,7 +73,7 @@ pub enum SearchProvider {
     Exa,
     /// Perplexity `/search`.
     Perplexity,
-    /// DuckDuckGo HTML fallback (free, no key).
+    /// `DuckDuckGo` HTML fallback (free, no key).
     DuckDuckGo,
 }
 
@@ -280,8 +282,8 @@ pub fn env_key_present(name: &str) -> bool {
 }
 
 /// Walks `order` (or runs `only` alone with no fallback) asynchronously,
-/// skipping providers disallowed by `no_paid` or missing their required API
-/// key and recording every skip reason in `notes`.
+/// skipping providers disallowed by `paid` or missing their required API key
+/// and recording every skip reason in `notes`.
 ///
 /// # Errors
 ///
@@ -290,7 +292,7 @@ pub fn env_key_present(name: &str) -> bool {
 pub async fn walk_providers<P, T, E, K, F, Fut>(
     order: &[P],
     only: Option<P>,
-    no_paid: bool,
+    paid: PaidMode,
     key_present: K,
     mut run: F,
 ) -> Result<WalkSuccess<P, T>, WalkError>
@@ -301,6 +303,7 @@ where
     F: FnMut(P) -> Fut,
     Fut: Future<Output = Result<T, E>>,
 {
+    let no_paid = paid == PaidMode::Disabled;
     if let Some(provider) = only {
         if no_paid && provider.is_paid() {
             let reason = format!(

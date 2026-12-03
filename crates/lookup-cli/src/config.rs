@@ -407,14 +407,13 @@ pub fn resolve_config_path() -> Option<(PathBuf, bool)> {
 /// Returns [`ConfigError`] if an explicit file is missing, unreadable, or
 /// fails validation.
 pub fn load_config(override_path: Option<&Path>) -> Result<Config, ConfigError> {
-    let (path, explicit) = match override_path {
-        Some(path) => (path.to_path_buf(), true),
-        None => {
-            let Some(found) = resolve_config_path() else {
-                return Ok(Config::default());
-            };
-            found
-        }
+    let (path, explicit) = if let Some(path) = override_path {
+        (path.to_path_buf(), true)
+    } else {
+        let Some(found) = resolve_config_path() else {
+            return Ok(Config::default());
+        };
+        found
     };
     match fs::read_to_string(&path) {
         Ok(text) => parse_config(&text),
