@@ -9,9 +9,17 @@ use lookup_cli::fetch::{
 };
 use lookup_cli::http::HttpError;
 use lookup_cli::quality::{is_low_quality, passes_quality_gate};
+use lookup_cli::ssrf::HostPolicy;
 use url::Url;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
+
+fn local_fetch_options() -> FetchOptions {
+    FetchOptions {
+        host_policy: HostPolicy::AllowPrivate,
+        ..local_fetch_options()
+    }
+}
 
 fn rich_markdown(title: &str) -> String {
     [
@@ -138,7 +146,7 @@ async fn step_2_and_3_direct_markdown_sends_identity_and_accept_headers() {
         .mount(&server)
         .await;
 
-    let result = fetch_free(&format!("{}/doc", server.uri()), &FetchOptions::default())
+    let result = fetch_free(&format!("{}/doc", server.uri()), &local_fetch_options())
         .await
         .unwrap();
     assert_eq!(result.method, "direct-markdown");
@@ -185,7 +193,7 @@ async fn step_4_alternate_markdown_link_wins_when_present() {
         .mount(&server)
         .await;
 
-    let result = fetch_free(&format!("{}/doc", server.uri()), &FetchOptions::default())
+    let result = fetch_free(&format!("{}/doc", server.uri()), &local_fetch_options())
         .await
         .unwrap();
     assert_eq!(result.method, "alternate-link");
@@ -213,7 +221,7 @@ async fn step_5_md_probe_resolves_directory_index_and_falls_through_on_html() {
         .mount(&server)
         .await;
 
-    let result = fetch_free(&format!("{}/docs/", server.uri()), &FetchOptions::default())
+    let result = fetch_free(&format!("{}/docs/", server.uri()), &local_fetch_options())
         .await
         .unwrap();
     assert_eq!(result.method, "md-probe");
@@ -241,7 +249,7 @@ async fn step_6_readability_extracts_article_and_converts_to_markdown() {
 
     let result = fetch_free(
         &format!("{}/post.html", server.uri()),
-        &FetchOptions::default(),
+        &local_fetch_options(),
     )
     .await
     .unwrap();
@@ -281,7 +289,7 @@ async fn step_7_llms_txt_prefers_deeper_match_even_when_root_answers_first() {
 
     let result = fetch_free(
         &format!("{}/docs/guide/intro", server.uri()),
-        &FetchOptions::default(),
+        &local_fetch_options(),
     )
     .await
     .unwrap();
@@ -307,7 +315,7 @@ async fn low_quality_fallback_returns_first_body_over_100_chars_with_note() {
         .mount(&server)
         .await;
 
-    let result = fetch_free(&format!("{}/spa", server.uri()), &FetchOptions::default())
+    let result = fetch_free(&format!("{}/spa", server.uri()), &local_fetch_options())
         .await
         .unwrap();
     assert_eq!(result.method, "readability");
@@ -343,7 +351,7 @@ async fn retries_429_once_rejects_pdf_and_marks_truncation() {
 
     let retried = fetch_free(
         &format!("{}/rate-limited", server.uri()),
-        &FetchOptions::default(),
+        &local_fetch_options(),
     )
     .await
     .unwrap();
@@ -359,7 +367,7 @@ async fn retries_429_once_rejects_pdf_and_marks_truncation() {
         .await;
     let pdf_err = fetch_free(
         &format!("{}/paper.pdf", server.uri()),
-        &FetchOptions::default(),
+        &local_fetch_options(),
     )
     .await
     .unwrap_err();
@@ -382,7 +390,7 @@ async fn retries_429_once_rejects_pdf_and_marks_truncation() {
         &format!("{}/huge", server.uri()),
         &FetchOptions {
             max_body_bytes: 511,
-            ..FetchOptions::default()
+            ..local_fetch_options()
         },
     )
     .await

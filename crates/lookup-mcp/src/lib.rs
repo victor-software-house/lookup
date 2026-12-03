@@ -250,8 +250,8 @@ impl LookupMcpServer {
 
         let slice = SessionPageStore::slice_body(&stored.result.body, offset, length);
         let payload = FetchToolOutput {
-            page_id: stored.id.clone(),
-            resource_uri: stored.uri.clone(),
+            page_id: stored.retained.then(|| stored.id.clone()),
+            resource_uri: stored.retained.then(|| stored.uri.clone()),
             url: stored.result.url.clone(),
             final_url: stored.result.final_url.clone(),
             content_type: stored.result.content_type.clone(),
@@ -266,16 +266,24 @@ impl LookupMcpServer {
         let mut header_lines = vec![
             format!("url: {}", payload.final_url),
             format!("method: {}", payload.method),
-            format!("resource: {}", payload.resource_uri),
         ];
+        if let Some(uri) = &payload.resource_uri {
+            header_lines.push(format!("resource: {uri}"));
+        }
         if !payload.notes.is_empty() {
             header_lines.push(format!("notes: {}", payload.notes.join("; ")));
         }
         if let Some(next) = payload.next_offset {
-            header_lines.push(format!(
-                r#"continuation: call fetch with page_id="{}" offset={next}"#,
-                payload.page_id
-            ));
+            if let Some(id) = &payload.page_id {
+                header_lines.push(format!(
+                    r#"continuation: call fetch with page_id="{id}" offset={next}"#
+                ));
+            } else {
+                header_lines.push(format!(
+                    r#"continuation: call fetch with url="{}" offset={next}"#,
+                    payload.final_url
+                ));
+            }
         }
         header_lines.push(String::new());
         header_lines.push(payload.body.clone());
@@ -400,8 +408,10 @@ impl LookupMcpServer {
 
 #[derive(Serialize)]
 struct FetchToolOutput {
-    page_id: String,
-    resource_uri: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    page_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    resource_uri: Option<String>,
     url: String,
     final_url: String,
     content_type: String,

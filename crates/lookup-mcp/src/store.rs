@@ -20,6 +20,8 @@ pub struct StoredPage {
     pub result: FetchResult,
     /// Approximate UTF-8 byte footprint.
     pub bytes: usize,
+    /// Whether the page fit within `max_bytes` and was retained in the store.
+    pub retained: bool,
 }
 
 /// One paginated slice returned from [`SessionPageStore::slice_body`].
@@ -75,13 +77,15 @@ impl SessionPageStore {
         let id = format!("p{}", state.next_id);
         let uri = format!("lookup-page://{id}");
         let bytes = result.body.len() + result.url.len() + result.final_url.len();
+        let retained = bytes <= self.max_bytes;
         let entry = StoredPage {
             id: id.clone(),
             uri,
             result,
             bytes,
+            retained,
         };
-        if bytes > self.max_bytes {
+        if !retained {
             return entry;
         }
         while state.pages.len() >= self.max_pages

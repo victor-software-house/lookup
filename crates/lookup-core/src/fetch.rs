@@ -12,11 +12,13 @@ use serde::{Deserialize, Serialize};
 use tokio::task::JoinSet;
 use url::Url;
 
+use crate::config::HttpConfig;
 use crate::http::{
     DEFAULT_TIMEOUT, FETCH_ACCEPT_HEADER, HttpError, HttpPayload, MAX_BODY_BYTES, MediaKind,
-    build_fetch_client, get_text,
+    build_fetch_client_with, get_text,
 };
 use crate::quality::{has_minimum_length, passes_quality_gate};
+use crate::ssrf::HostPolicy;
 
 /// Per-probe timeout ceiling for concurrent `llms.txt` / `llms.md` discovery.
 const LLMS_PROBE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -31,6 +33,8 @@ pub struct FetchOptions {
     pub timeout: Duration,
     /// Maximum body bytes read per HTTP response.
     pub max_body_bytes: usize,
+    /// Host IP policy (`PublicOnly` by default).
+    pub host_policy: HostPolicy,
 }
 
 impl Default for FetchOptions {
@@ -38,6 +42,7 @@ impl Default for FetchOptions {
         Self {
             timeout: DEFAULT_TIMEOUT,
             max_body_bytes: MAX_BODY_BYTES,
+            host_policy: HostPolicy::PublicOnly,
         }
     }
 }
@@ -145,7 +150,11 @@ fn repair_scheme(input: &str) -> String {
 /// fails (including unsupported binary content types), or no step produces
 /// usable text.
 pub async fn fetch_free(raw_url: &str, options: &FetchOptions) -> Result<FetchResult, FetchError> {
-    let client = build_fetch_client().map_err(FetchError::ClientInit)?;
+    let http = HttpConfig {
+        allow_private_hosts: options.host_policy == HostPolicy::AllowPrivate,
+        ..HttpConfig::default()
+    };
+    let client = build_fetch_client_with(&http).map_err(FetchError::ClientInit)?;
     fetch_free_with_client(&client, raw_url, options).await
 }
 

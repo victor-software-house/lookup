@@ -197,7 +197,7 @@ impl LookupClientBuilder {
 
     /// Disables local on-disk caching for this client instance.
     #[must_use]
-    pub const fn without_cache(mut self) -> Self {
+    pub fn without_cache(mut self) -> Self {
         self.cache_root = None;
         self.use_default_cache = false;
         self
@@ -323,6 +323,7 @@ impl LookupClient {
         let fetch_opts = FetchOptions {
             timeout: options.timeout.unwrap_or(self.inner.config.http.timeout),
             max_body_bytes: self.inner.config.http.max_body_bytes,
+            host_policy,
         };
         let paid_opts = PaidFetchOptions {
             order: &self.inner.config.fetch.paid,

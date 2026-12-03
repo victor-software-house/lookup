@@ -8,6 +8,7 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::{error, fmt};
 
+use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use tokio::net::lookup_host;
 use url::{Host, Url};
 
@@ -172,14 +173,16 @@ pub async fn check_public_url(url: &Url, policy: HostPolicy) -> Result<(), SsrfE
     if policy == HostPolicy::AllowPrivate {
         return Ok(());
     }
-    let Some(host) = url.host_str() else {
-        return Err(SsrfError::MissingHost);
+    let domain = match url.host() {
+        Some(Host::Domain(domain)) => domain,
+        Some(Host::Ipv4(_) | Host::Ipv6(_)) => return Ok(()),
+        None => return Err(SsrfError::MissingHost),
     };
     let port = url.port_or_known_default().unwrap_or(443);
-    let addrs = lookup_host((host, port))
+    let addrs = lookup_host((domain, port))
         .await
         .map_err(|err| SsrfError::DnsFailed {
-            host: host.to_owned(),
+            host: domain.to_owned(),
             reason: err.to_string(),
         })?;
     let mut saw_any = false;
@@ -187,15 +190,50 @@ pub async fn check_public_url(url: &Url, policy: HostPolicy) -> Result<(), SsrfE
         saw_any = true;
         if is_non_public_ip(addr.ip()) {
             return Err(SsrfError::BlockedHost {
-                host: host.to_owned(),
+                host: domain.to_owned(),
             });
         }
     }
     if !saw_any {
         return Err(SsrfError::DnsFailed {
-            host: host.to_owned(),
+            host: domain.to_owned(),
             reason: "host resolved to no addresses".to_owned(),
         });
     }
     Ok(())
+}
+
+/// Custom `reqwest` DNS resolver that refuses any hostname resolving to a
+/// non-public IP address at connect time, preventing DNS-rebinding and
+/// redirect-hop SSRF bypasses.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PublicOnlyDnsResolver;
+
+impl Resolve for PublicOnlyDnsResolver {
+    fn resolve(&self, name: Name) -> Resolving {
+        let host = name.as_str().to_owned();
+        Box::pin(async move {
+            let addrs = lookup_host((host.as_str(), 0)).await.map_err(|err| {
+                Box::new(SsrfError::DnsFailed {
+                    host: host.clone(),
+                    reason: err.to_string(),
+                }) as Box<dyn error::Error + Send + Sync>
+            })?;
+            let mut public = Vec::new();
+            for addr in addrs {
+                if is_non_public_ip(addr.ip()) {
+                    return Err(Box::new(SsrfError::BlockedHost { host })
+                        as Box<dyn error::Error + Send + Sync>);
+                }
+                public.push(addr);
+            }
+            if public.is_empty() {
+                return Err(Box::new(SsrfError::DnsFailed {
+                    host,
+                    reason: "host resolved to no addresses".to_owned(),
+                }) as Box<dyn error::Error + Send + Sync>);
+            }
+            Ok(Box::new(public.into_iter()) as Addrs)
+        })
+    }
 }
