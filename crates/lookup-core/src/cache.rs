@@ -18,7 +18,7 @@ use crate::config::{HttpConfig, PaidFetchProvider, default_fetch_paid_order};
 use crate::fetch::{FetchError, FetchOptions, FetchResult, fetch_free_with_client, normalize_url};
 use crate::http::{HttpError, build_fetch_client_with};
 use crate::paid_fetch::{PaidFetchOptions, fetch_with_paid};
-use crate::ssrf::{HostPolicy, check_public_url};
+use crate::ssrf::{HostPolicy, check_url_syntax};
 
 /// Schema version for serialized [`FetchResult`] cache entries.
 pub const CACHE_SCHEMA_VERSION: u32 = 1;
@@ -300,8 +300,7 @@ pub async fn fetch_cached_with_client(
     paid: PaidMode,
 ) -> Result<FetchResult, FetchError> {
     let url = normalize_url(raw_url)?;
-    check_public_url(&url, options.host_policy)
-        .await
+    check_url_syntax(&url, options.host_policy)
         .map_err(|err| FetchError::InvalidUrl(err.to_string()))?;
     cached_request(
         CacheSpec {
@@ -360,8 +359,7 @@ pub async fn fetch_cached_with_ttl(
     paid_opts: &PaidFetchOptions<'_>,
 ) -> Result<FetchResult, FetchError> {
     let url = normalize_url(raw_url)?;
-    check_public_url(&url, options.host_policy)
-        .await
+    check_url_syntax(&url, options.host_policy)
         .map_err(|err| FetchError::InvalidUrl(err.to_string()))?;
     cached_request(
         CacheSpec {

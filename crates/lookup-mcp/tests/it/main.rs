@@ -2,11 +2,6 @@
 //! `SessionPageStore`, UTF-8 pagination, `[mcp].tools` filtering, SSRF refusal,
 //! `fetch`/`search`/`answer` tool calls, and `lookup-page://<id>` resources.
 
-#![expect(
-    clippy::unwrap_used,
-    reason = "integration tests panic on setup failure"
-)]
-
 use lookup_core::client::LookupClient;
 use lookup_core::config::Config;
 use lookup_core::fetch::FetchResult;

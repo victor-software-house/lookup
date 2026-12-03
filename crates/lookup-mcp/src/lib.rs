@@ -9,7 +9,7 @@ pub mod store;
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
-use std::{error, fmt};
+use std::{error, fmt, future};
 
 use lookup_core::cache::{CachePolicy, PaidMode};
 use lookup_core::client::{AnswerCallOptions, FetchCallOptions, LookupClient, SearchCallOptions};
@@ -250,14 +250,14 @@ impl LookupMcpServer {
 
         let slice = SessionPageStore::slice_body(&stored.result.body, offset, length);
         let payload = FetchToolOutput {
-            page_id: stored.retained.then(|| stored.id.clone()),
-            resource_uri: stored.retained.then(|| stored.uri.clone()),
-            url: stored.result.url.clone(),
-            final_url: stored.result.final_url.clone(),
-            content_type: stored.result.content_type.clone(),
-            method: stored.result.method.clone(),
+            page_id: stored.retained.then_some(stored.id),
+            resource_uri: stored.retained.then_some(stored.uri),
+            url: stored.result.url,
+            final_url: stored.result.final_url,
+            content_type: stored.result.content_type,
+            method: stored.result.method,
             truncated: stored.result.truncated,
-            notes: stored.result.notes.clone(),
+            notes: stored.result.notes,
             offset: slice.offset,
             total_chars: slice.total_chars,
             next_offset: slice.next_offset,
@@ -457,12 +457,12 @@ impl ServerHandler for LookupMcpServer {
             )
     }
 
-    async fn list_tools(
+    fn list_tools(
         &self,
         _request: Option<PaginatedRequestParams>,
         _context: RequestContext<RoleServer>,
-    ) -> Result<ListToolsResult, McpError> {
-        Ok(ListToolsResult::with_all_items(self.advertised_tools()))
+    ) -> impl Future<Output = Result<ListToolsResult, McpError>> + Send + '_ {
+        future::ready(Ok(ListToolsResult::with_all_items(self.advertised_tools())))
     }
 
     fn get_tool(&self, name: &str) -> Option<Tool> {
@@ -497,11 +497,11 @@ impl ServerHandler for LookupMcpServer {
         Ok(CallToolResponse::from(result))
     }
 
-    async fn list_resources(
+    fn list_resources(
         &self,
         _request: Option<PaginatedRequestParams>,
         _context: RequestContext<RoleServer>,
-    ) -> Result<ListResourcesResult, McpError> {
+    ) -> impl Future<Output = Result<ListResourcesResult, McpError>> + Send + '_ {
         let items = self
             .pages
             .list()
@@ -514,25 +514,25 @@ impl ServerHandler for LookupMcpServer {
                 res
             })
             .collect();
-        Ok(ListResourcesResult::with_all_items(items))
+        future::ready(Ok(ListResourcesResult::with_all_items(items)))
     }
 
-    async fn read_resource(
+    fn read_resource(
         &self,
         request: ReadResourceRequestParams,
         _context: RequestContext<RoleServer>,
-    ) -> Result<ReadResourceResponse, McpError> {
+    ) -> impl Future<Output = Result<ReadResourceResponse, McpError>> + Send + '_ {
         let Some(page) = self.pages.get(&request.uri) else {
-            return Err(McpError::resource_not_found(
+            return future::ready(Err(McpError::resource_not_found(
                 format!("unknown page resource `{}`", request.uri),
                 None,
-            ));
+            )));
         };
         let contents =
             ResourceContents::text(page.result.body, page.uri).with_mime_type("text/markdown");
-        Ok(ReadResourceResponse::from(ReadResourceResult::new(vec![
-            contents,
-        ])))
+        future::ready(Ok(ReadResourceResponse::from(ReadResourceResult::new(
+            vec![contents],
+        ))))
     }
 }
 

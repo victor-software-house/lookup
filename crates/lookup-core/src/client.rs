@@ -28,7 +28,7 @@ use crate::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys, fetch_with_pa
 use crate::search::{
     SearchEndpoints, SearchError, SearchQuery, SearchResult, run_search, search_cached_with_ttl,
 };
-use crate::ssrf::{HostPolicy, check_public_url};
+use crate::ssrf::{HostPolicy, check_url_syntax};
 
 /// Error returned while building a [`LookupClient`].
 #[derive(Debug)]
@@ -315,8 +315,7 @@ impl LookupClient {
     ) -> Result<FetchResult, FetchError> {
         let url = normalize_url(raw_url)?;
         let host_policy = HostPolicy::from_http(&self.inner.config.http);
-        check_public_url(&url, host_policy)
-            .await
+        check_url_syntax(&url, host_policy)
             .map_err(|err| FetchError::InvalidUrl(err.to_string()))?;
 
         let fetch_opts = FetchOptions {

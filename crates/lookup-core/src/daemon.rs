@@ -34,7 +34,7 @@ use crate::config::{Config, HttpConfig, PaidFetchProvider, TtlWindow};
 use crate::fetch::{FetchError, FetchOptions, FetchResult, normalize_url};
 use crate::http::{HttpError, build_fetch_client, build_fetch_client_with};
 use crate::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys};
-use crate::ssrf::{HostPolicy, check_public_url};
+use crate::ssrf::{HostPolicy, check_url_syntax};
 
 /// Wire protocol version spoken between `lookup` CLI and `lookup daemon`.
 pub const LOOKUP_PROTOCOL: Protocol = Protocol::new(1);
@@ -248,13 +248,11 @@ impl AsyncRpcHandler for LookupRpcHandler {
         let normalized =
             normalize_url(&request.url).map_err(|err| DaemonFetchError::from_fetch(&err, paid))?;
         let host_policy = HostPolicy::from_http(&self.http);
-        check_public_url(&normalized, host_policy)
-            .await
-            .map_err(|err| DaemonFetchError {
-                code: "invalid_url".to_owned(),
-                message: err.to_string(),
-                retryable: false,
-            })?;
+        check_url_syntax(&normalized, host_policy).map_err(|err| DaemonFetchError {
+            code: "invalid_url".to_owned(),
+            message: err.to_string(),
+            retryable: false,
+        })?;
         let digest = fetch_cache_key_for_order(&normalized, paid, only, &order).map_or_else(
             |_| normalized.as_str().to_owned(),
             |k| k.digest().to_owned(),

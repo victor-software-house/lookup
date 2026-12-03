@@ -1,11 +1,6 @@
 //! Integration tests for `lookup-core`: pure Rust SDK `LookupClient` builder,
 //! SSRF default-deny host validation, and opt-in `allow_private_hosts`.
 
-#![expect(
-    clippy::unwrap_used,
-    reason = "integration tests panic on setup failure"
-)]
-
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use lookup_core::client::{FetchCallOptions, LookupClient};
@@ -65,11 +60,9 @@ async fn lookup_client_rejects_private_hosts_by_default_and_allows_opt_in() {
         Err(SsrfError::BlockedHost { host: _ })
     ));
     let public_ipv6 = Url::parse("https://[2606:4700::1]/").unwrap();
-    assert!(
-        check_public_url(&public_ipv6, HostPolicy::PublicOnly)
-            .await
-            .is_ok()
-    );
+    check_public_url(&public_ipv6, HostPolicy::PublicOnly)
+        .await
+        .unwrap();
 
     // Default config blocks loopback targets.
     let strict_client = LookupClient::builder().without_cache().build().unwrap();
