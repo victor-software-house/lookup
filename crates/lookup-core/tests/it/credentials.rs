@@ -56,7 +56,7 @@ impl KeystoreBackend for MemoryKeystore {
             let value = self
                 .entries
                 .lock()
-                .unwrap()
+                .map_err(|err| CredentialError::Backend(err.to_string()))?
                 .get(&(service, account))
                 .cloned();
             Ok(value.map(|secret| KeystoreRead {
@@ -78,7 +78,7 @@ impl KeystoreBackend for MemoryKeystore {
         Box::pin(async move {
             self.entries
                 .lock()
-                .unwrap()
+                .map_err(|err| CredentialError::Backend(err.to_string()))?
                 .insert((service, account), secret);
             Ok("memory-keystore")
         })
@@ -95,7 +95,7 @@ impl KeystoreBackend for MemoryKeystore {
             let existed = self
                 .entries
                 .lock()
-                .unwrap()
+                .map_err(|err| CredentialError::Backend(err.to_string()))?
                 .remove(&(service, account))
                 .is_some();
             Ok(existed)
