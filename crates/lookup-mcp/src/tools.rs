@@ -29,10 +29,10 @@ pub struct MapToolParams {
     pub exclude_paths: Vec<String>,
     /// Include subdomains of the seed host (default `false`).
     #[serde(default)]
-    pub include_subdomains: bool,
-    /// Preserve query parameters instead of collapsing them (default `false`).
+    pub include_subdomains: Option<bool>,
+    /// Collapse query parameters when deduplicating URLs (default `true`).
     #[serde(default)]
-    pub keep_query_params: bool,
+    pub ignore_query_params: Option<bool>,
     /// Maximum URLs returned (1 to 500, default 100).
     #[serde(default)]
     pub limit: Option<usize>,
@@ -82,8 +82,8 @@ pub(crate) async fn run_map_tool(client: &LookupClient, params: MapToolParams) -
         search: params.search,
         include_paths: params.include_paths,
         exclude_paths: params.exclude_paths,
-        include_subdomains: params.include_subdomains,
-        ignore_query_params: !params.keep_query_params,
+        include_subdomains: params.include_subdomains.unwrap_or(false),
+        ignore_query_params: params.ignore_query_params.unwrap_or(true),
         limit: params.limit.unwrap_or(100).clamp(1, 500),
         timeout: None,
         paid: if params.no_paid {

@@ -23,7 +23,7 @@ async fn map_discovers_and_filters_from_llms_txt_nested_sitemap_and_html_links()
     let llms_body = [
         "# Docs",
         &format!("- [Getting Started]({base}/docs/start?ref=nav)"),
-        &format!("- [External](https://other.example.com/offsite)"),
+        "- [External](https://other.example.com/offsite)",
     ]
     .join("\n");
     Mock::given(method("GET"))
@@ -271,8 +271,12 @@ async fn crawl_enforces_depth_max_pages_child_prefix_and_query_dedup() {
         .await
         .unwrap();
     assert_eq!(capped.pages.len(), 2);
+}
 
-    // Default strict client blocks non-public crawl and map seeds.
+#[tokio::test]
+async fn map_and_crawl_reject_non_public_hosts_by_default() {
+    let origin = MockServer::start().await;
+    let base = origin.uri();
     let strict = LookupClient::builder().without_cache().build().unwrap();
     assert!(matches!(
         strict

@@ -328,13 +328,10 @@ fn dispatch(cli: Cli) -> Result<CommandOutput> {
     let config = load_config(cli.config.as_deref())
         .map_err(|err| command_error("invalid_config".to_owned(), err.to_string()))?;
     match cli.command {
-        Command::Fetch(args) => {
-            if let Some(subpages) = args.subpages {
-                run_subpages_cmd(&args, subpages, &config).map(CommandOutput::Crawl)
-            } else {
-                run_fetch_cmd(&args, &config).map(CommandOutput::Fetch)
-            }
-        }
+        Command::Fetch(args) => args.subpages.map_or_else(
+            || run_fetch_cmd(&args, &config).map(CommandOutput::Fetch),
+            |subpages| run_subpages_cmd(&args, subpages, &config).map(CommandOutput::Crawl),
+        ),
         Command::Map(args) => run_map_cmd(&args, &config).map(CommandOutput::Map),
         Command::Crawl(args) => run_crawl_cmd(&args, &config).map(CommandOutput::Crawl),
         Command::Search(args) => run_search_cmd(&args, &config).map(CommandOutput::Search),

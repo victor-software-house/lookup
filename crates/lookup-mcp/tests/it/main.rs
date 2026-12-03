@@ -216,8 +216,8 @@ async fn mcp_map_and_crawl_tools_advertise_and_execute() {
             search: None,
             include_paths: Vec::new(),
             exclude_paths: Vec::new(),
-            include_subdomains: false,
-            keep_query_params: false,
+            include_subdomains: Some(false),
+            ignore_query_params: Some(true),
             limit: Some(10),
             no_paid: true,
         })
