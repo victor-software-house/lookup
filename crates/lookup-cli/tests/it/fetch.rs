@@ -10,7 +10,7 @@ use lookup_cli::fetch::{
 use lookup_cli::http::HttpError;
 use lookup_cli::quality::{is_low_quality, passes_quality_gate};
 use url::Url;
-use wiremock::matchers::{header, method, path};
+use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 fn rich_markdown(title: &str) -> String {
@@ -131,11 +131,6 @@ async fn step_2_and_3_direct_markdown_sends_identity_and_accept_headers() {
     let body = rich_markdown("Direct Markdown");
     Mock::given(method("GET"))
         .and(path("/doc"))
-        .and(header("accept-encoding", "identity"))
-        .and(header(
-            "accept",
-            "text/markdown, text/plain;q=0.9, text/html;q=0.8",
-        ))
         .respond_with(
             ResponseTemplate::new(200)
                 .set_body_raw(body.as_bytes().to_vec(), "text/markdown; charset=utf-8"),
@@ -150,6 +145,23 @@ async fn step_2_and_3_direct_markdown_sends_identity_and_accept_headers() {
     assert_eq!(result.content_type, "text/markdown");
     assert_eq!(result.body, body);
     assert!(!result.truncated);
+
+    let requests = server.received_requests().await.unwrap();
+    assert_eq!(requests.len(), 1);
+    assert_eq!(
+        requests[0]
+            .headers
+            .get("accept-encoding")
+            .and_then(|value| value.to_str().ok()),
+        Some("identity")
+    );
+    assert_eq!(
+        requests[0]
+            .headers
+            .get("accept")
+            .and_then(|value| value.to_str().ok()),
+        Some("text/markdown, text/plain;q=0.9, text/html;q=0.8")
+    );
 }
 
 #[tokio::test]
@@ -215,7 +227,7 @@ async fn step_6_readability_extracts_article_and_converts_to_markdown() {
         "<!doctype html><html><head><title>Article</title></head><body>",
         "<nav><ul><li>Home</li><li>About</li></ul></nav>",
         "<article><h1>Rust Systems Guide</h1>",
-        "<p>This article explains how to extract the primary content of an HTML document cleanly using dom_smoothie and convert it to clean Markdown with htmd.</p>",
+        "<p>This article explains how to extract the primary content of an HTML document cleanly using <code>dom_smoothie</code> and convert it to clean Markdown with <code>htmd</code>.</p>",
         "<p>Secondary paragraphs provide enough substance for readability scoring to select the article element over surrounding navigation chrome.</p>",
         "</article></body></html>",
     ]

@@ -248,6 +248,102 @@ async fn daemon_coalesces_eight_concurrent_fetches_into_one_upstream_request() {
 }
 
 #[tokio::test]
+async fn daemon_does_not_coalesce_refresh_into_in_flight_normal_fetch() {
+    let server = MockServer::start().await;
+    let first_body = sample_markdown("First Response");
+    let refreshed_body = sample_markdown("Refreshed Response");
+    Mock::given(method("GET"))
+        .and(path("/refresh-race"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_raw(first_body.as_bytes().to_vec(), "text/markdown")
+                .set_delay(Duration::from_millis(150)),
+        )
+        .up_to_n_times(1)
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/refresh-race"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_raw(refreshed_body.as_bytes().to_vec(), "text/markdown"),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let tmp = short_tempdir();
+    let cache_dir = tmp.path().join("cache");
+    let socket_path = tmp.path().join("lookup-v1.sock");
+
+    let cache = Cache::open(&cache_dir, CACHE_SCHEMA_VERSION, CacheLimits::default()).unwrap();
+    let handler = LookupRpcHandler::new(cache, build_fetch_client().unwrap());
+    let shutdown = Shutdown::new();
+    let server_shutdown = shutdown.clone();
+    let bind_socket = socket_path.clone();
+    let daemon_task = tokio::spawn(async move {
+        serve_with_handler(
+            DaemonBind::Bound(bind_socket),
+            handler,
+            Lifecycle {
+                idle_timeout: Duration::ZERO,
+                drain_timeout: Duration::from_secs(2),
+                reclaim_on_idle: false,
+            },
+            &server_shutdown,
+        )
+        .await
+        .unwrap();
+    });
+
+    for _ in 0..50 {
+        if socket_path.exists() {
+            break;
+        }
+        time::sleep(Duration::from_millis(10)).await;
+    }
+
+    let target = format!("{}/refresh-race", server.uri());
+    let sock_normal = socket_path.clone();
+    let req_normal = DaemonRequest {
+        url: target.clone(),
+        timeout_secs: 10,
+        no_paid: true,
+        refresh: false,
+    };
+    let sock_refresh = socket_path.clone();
+    let req_refresh = DaemonRequest {
+        url: target,
+        timeout_secs: 10,
+        no_paid: true,
+        refresh: true,
+    };
+
+    let t_normal = tokio::spawn(async move {
+        try_daemon_fetch(&sock_normal, &req_normal)
+            .await
+            .unwrap()
+            .unwrap()
+    });
+    // Wait until the normal request is in flight before sending `--refresh`.
+    time::sleep(Duration::from_millis(30)).await;
+    let t_refresh = tokio::spawn(async move {
+        try_daemon_fetch(&sock_refresh, &req_refresh)
+            .await
+            .unwrap()
+            .unwrap()
+    });
+
+    assert_eq!(t_normal.await.unwrap().body, first_body);
+    assert_eq!(t_refresh.await.unwrap().body, refreshed_body);
+    server.verify().await;
+
+    shutdown.request();
+    daemon_task.await.unwrap();
+}
+
+#[tokio::test]
 async fn cache_cli_path_prune_and_clear_work_without_running_daemon() {
     let server = MockServer::start().await;
     let body = sample_markdown("CLI Cache Entry");

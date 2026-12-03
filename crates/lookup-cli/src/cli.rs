@@ -14,12 +14,11 @@ use unixd::tokio::AsyncRpcError;
 
 use crate::cache::{CachePolicy, PaidMode, fetch_cached, open_cache, resolve_cache_root};
 use crate::daemon::{
-    DaemonBind, DaemonRequest, default_socket_path, install_service, serve_daemon,
-    try_daemon_fetch, uninstall_service,
+    DaemonBind, DaemonFetchError, DaemonRequest, default_socket_path, install_service,
+    serve_daemon, try_daemon_fetch, uninstall_service,
 };
 use crate::fetch::{FetchError, FetchOptions, FetchResult, fetch_free};
 use crate::format::formats;
-use crate::http::HttpError;
 
 /// Command-line interface for `lookup`.
 #[derive(Debug, Parser)]
@@ -291,9 +290,7 @@ fn run_fetch(args: &FetchArgs) -> Result<FetchOutput> {
                 return Ok(hit);
             }
             if let Err(AsyncRpcError::Remote(fault)) = outcome {
-                return Err(Error::new(
-                    CommandError::new(fault.message).kind(fault.code),
-                ));
+                return Err(command_error(fault.code, fault.message));
             }
         }
 
@@ -303,12 +300,12 @@ fn run_fetch(args: &FetchArgs) -> Result<FetchOutput> {
         {
             return fetch_cached(&cache, &args.url, &options, policy, paid)
                 .await
-                .map_err(|error| map_fetch_error(error, paid));
+                .map_err(|error| map_fetch_error(&error, paid));
         }
 
         fetch_free(&args.url, &options)
             .await
-            .map_err(|error| map_fetch_error(error, paid))
+            .map_err(|error| map_fetch_error(&error, paid))
     })?;
     Ok(FetchOutput::from(result))
 }
@@ -407,33 +404,11 @@ fn run_daemon(action: &DaemonAction) -> Result<CommandOutput> {
     }
 }
 
-fn map_fetch_error(error: FetchError, paid: PaidMode) -> Error {
-    match error {
-        FetchError::InvalidUrl(url) => {
-            Error::new(CommandError::new(format!("invalid URL: {url}")).kind("invalid_url"))
-        }
-        FetchError::Http(HttpError::UnsupportedContentType { content_type }) => {
-            let reason = match paid {
-                PaidMode::Disabled => format!(
-                    "content type `{content_type}` cannot be converted locally and `--no-paid` is set"
-                ),
-                PaidMode::Allowed => {
-                    format!("content type `{content_type}` cannot be converted locally")
-                }
-            };
-            Error::new(CommandError::new(reason).kind("unsupported_content_type"))
-        }
-        FetchError::Http(HttpError::Timeout) => {
-            Error::new(CommandError::new("request timed out").kind("timeout"))
-        }
-        FetchError::ClientInit(err) | FetchError::Http(HttpError::Transport(err)) => {
-            Error::new(CommandError::new(err.to_string()).kind("fetch_failed"))
-        }
-        FetchError::Http(HttpError::Status { status, url }) => {
-            Error::new(CommandError::new(format!("HTTP {status} from {url}")).kind("fetch_failed"))
-        }
-        FetchError::NoUsableContent => Error::new(
-            CommandError::new(FetchError::NoUsableContent.to_string()).kind("no_usable_content"),
-        ),
-    }
+fn map_fetch_error(error: &FetchError, paid: PaidMode) -> Error {
+    let (code, message) = DaemonFetchError::from_fetch(error, paid).into_parts();
+    command_error(code, message)
+}
+
+fn command_error(code: String, message: String) -> Error {
+    Error::new(CommandError::new(message).kind(code))
 }
