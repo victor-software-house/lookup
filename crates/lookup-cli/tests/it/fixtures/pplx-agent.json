@@ -3,6 +3,7 @@
   "object": "response",
   "created_at": 1764700000,
   "status": "completed",
+  "model": "openai/gpt-6-luna",
   "output": [
     {
       "type": "search_results",
