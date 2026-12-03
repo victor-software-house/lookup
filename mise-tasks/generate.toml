@@ -1,0 +1,15 @@
+# generate rewrites the committed conversion and client; generate:check builds
+# both under target/ and diffs them as part of verify:lint and verify.
+"generate" = { description = "Convert the vendored Exa description to OpenAPI 3.0 and generate the client", shell = "bash -o pipefail -c", run = [
+  "yq -o json crates/exa-api/openapi/exa.yaml | jq --indent 2 -f crates/exa-api/openapi/to-3.0.jq > crates/exa-api/openapi/exa-3.0.json",
+  "cargo run --quiet --package codegen -- crates/exa-api/openapi/exa-3.0.json crates/exa-api/src/generated.rs",
+  "rustfmt +nightly-2026-11-01 --config-path rustfmt.toml crates/exa-api/src/generated.rs",
+] }
+"generate:check" = { description = "Fail when the committed conversion or client differs from a fresh generation", shell = "bash -o pipefail -c", run = [
+  "mkdir -p target/generate-check",
+  "yq -o json crates/exa-api/openapi/exa.yaml | jq --indent 2 -f crates/exa-api/openapi/to-3.0.jq > target/generate-check/exa-3.0.json",
+  "cargo run --quiet --package codegen -- target/generate-check/exa-3.0.json target/generate-check/generated.rs",
+  "rustfmt +nightly-2026-11-01 --config-path rustfmt.toml target/generate-check/generated.rs",
+  "diff -u crates/exa-api/openapi/exa-3.0.json target/generate-check/exa-3.0.json",
+  "diff -u crates/exa-api/src/generated.rs target/generate-check/generated.rs",
+] }

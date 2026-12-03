@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: no-escaped-newline
+language: rust
+severity: error
+message: Multiline string literal uses an escaped newline instead of readable text
+note: >-
+  Write multiline text with indoc! or formatdoc!, or move long fixtures into a
+  file under tests/fixtures/. Trailing newlines like "1.2.3\n", CRLF fixtures
+  with \r, raw strings, and char literals are allowed.
+rule:
+  all:
+    - kind: string_literal
+    - regex: '(?s)(?:^|[^\\])(?:\\\\)*\\n.+"$'
+    - not:
+        regex: '(?:^|[^\\])(?:\\\\)*\\r'

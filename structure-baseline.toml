@@ -1,0 +1,7 @@
+# Tracked Rust source files over 800 non-test lines at adoption.
+# Entries may only shrink and must be removed once a file drops to 800 lines
+# or fewer. Regenerate once at adoption with
+# `mise run check:structure -- --write-baseline`.
+
+[files]
+"crates/exa-api/src/generated.rs" = 13286
