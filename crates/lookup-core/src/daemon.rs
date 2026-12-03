@@ -61,8 +61,8 @@ pub fn default_socket_path() -> PathBuf {
 pub struct DaemonRequest {
     /// Target URL to fetch.
     pub url: String,
-    /// Timeout budget in seconds.
-    pub timeout_secs: u64,
+    /// Timeout budget in milliseconds.
+    pub timeout_ms: u64,
     /// Whether paid steps are disabled.
     pub no_paid: bool,
     /// Whether to bypass fresh cache reads and refresh from upstream.
@@ -263,7 +263,7 @@ impl AsyncRpcHandler for LookupRpcHandler {
         } else {
             CachePolicy::Normal
         };
-        let caller_timeout = Duration::from_secs(request.timeout_secs.clamp(1, 45));
+        let caller_timeout = Duration::from_millis(request.timeout_ms.max(1));
         let upstream_timeout = caller_timeout.max(self.http.timeout);
         let options = FetchOptions {
             timeout: upstream_timeout,
@@ -550,8 +550,9 @@ pub async fn try_daemon_fetch(
     socket: &Path,
     request: &DaemonRequest,
 ) -> Result<Option<FetchResult>, AsyncRpcError> {
-    let client = AsyncRpcClient::new(socket, LOOKUP_PROTOCOL)
-        .with_deadline(Duration::from_secs(request.timeout_secs.saturating_add(5)));
+    let client = AsyncRpcClient::new(socket, LOOKUP_PROTOCOL).with_deadline(
+        Duration::from_millis(request.timeout_ms.max(1)).saturating_add(Duration::from_secs(5)),
+    );
     match client.call::<DaemonRequest, FetchResult>(request).await {
         Ok(result) => Ok(Some(result)),
         Err(AsyncRpcError::Unavailable) => Ok(None),

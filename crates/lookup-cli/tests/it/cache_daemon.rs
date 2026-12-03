@@ -250,7 +250,7 @@ async fn daemon_coalesces_eight_concurrent_fetches_into_one_upstream_request() {
         let sock = socket_path.clone();
         let req = DaemonRequest {
             url: target.clone(),
-            timeout_secs: 10,
+            timeout_ms: 10_000,
             no_paid: true,
             refresh: false,
             provider: None,
@@ -331,7 +331,7 @@ async fn daemon_does_not_coalesce_refresh_into_in_flight_normal_fetch() {
     let sock_normal = socket_path.clone();
     let req_normal = DaemonRequest {
         url: target.clone(),
-        timeout_secs: 10,
+        timeout_ms: 10_000,
         no_paid: true,
         refresh: false,
         provider: None,
@@ -340,7 +340,7 @@ async fn daemon_does_not_coalesce_refresh_into_in_flight_normal_fetch() {
     let sock_refresh = socket_path.clone();
     let req_refresh = DaemonRequest {
         url: target,
-        timeout_secs: 10,
+        timeout_ms: 10_000,
         no_paid: true,
         refresh: true,
         provider: None,
