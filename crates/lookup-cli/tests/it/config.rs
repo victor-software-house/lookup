@@ -172,7 +172,7 @@ fn unknown_keys_bad_durations_wrong_providers_and_conflicts_fail_at_load() {
 
     // Empty `fetch.paid = []` is valid (disables paid fetch fallback).
     let no_paid_cfg = parse_config(&["[fetch]", "paid = []"].join("\n")).unwrap();
-    assert!(no_paid_cfg.fetch.paid.is_empty());
+    assert_eq!(no_paid_cfg.fetch.paid, Vec::new());
 }
 
 #[tokio::test]
