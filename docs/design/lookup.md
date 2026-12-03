@@ -153,7 +153,7 @@ Each step returns immediately on a passing result or escalates as fast as possib
 
 | # | Step | Fast-path and fall-through rules |
 |--:|:--|:--|
-| 0 | Normalize the URL: repair `https:/`, add `https://` when omitted | rejects non-HTTP(S) schemes; resolves host and rejects loopback, private, link-local, and metadata IPs (re-checked on every redirect hop and crawled link) unless `http.allow_private_hosts = true` |
+| 0 | Normalize the URL: repair `https:/`, add `https://` when omitted | rejects non-HTTP(S) schemes; a custom `reqwest` DNS resolver filters loopback, private, link-local, and metadata IPs at connect time (defeating DNS rebinding), re-checked on every redirect hop and crawled link unless `http.allow_private_hosts = true` |
 | 1 | Site handlers (next section) | runs before generic HTTP when host and path match |
 | 2 | One GET with `Accept: text/markdown, text/plain;q=0.9, text/html;q=0.8`, `Accept-Encoding: identity`, and conditional `If-None-Match` / `If-Modified-Since` on revalidation | separate `connect_timeout` (3 s) and `ttfb_timeout` (5 s); `304 Not Modified` extends cache freshness with zero body read; `429` with `Retry-After > retry_429_max_wait` fails fast to paid when allowed |
 | 3 | Direct `text/markdown`, `text/plain`, or non-HTML text returns immediately | binary/PDF/Office skips HTML steps and jumps directly to paid steps |

@@ -23,8 +23,10 @@ use super::provider_cache_part;
 use crate::cache::{
     CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheableResult, PaidMode, cached_request,
 };
-use crate::config::{ExaSearchMode, PerplexitySearchType, SearchProvider, walk_providers};
-use crate::http::build_fetch_client;
+use crate::config::{
+    ExaSearchMode, HttpConfig, PerplexitySearchType, SearchProvider, walk_providers,
+};
+use crate::http::build_fetch_client_with;
 use crate::paid_fetch::{PaidKeys, build_paid_client};
 
 /// Freshness horizon for `lookup search` responses (1 hour).
@@ -271,7 +273,11 @@ pub async fn run_search(
 
     let paid_client = build_paid_client(request.timeout)
         .map_err(|err| SearchError::Failed(format!("HTTP client init failed: {err}")))?;
-    let free_client = build_fetch_client()
+    let ddg_http = HttpConfig {
+        allow_private_hosts: endpoints.duckduckgo != DUCKDUCKGO_URL,
+        ..HttpConfig::default()
+    };
+    let free_client = build_fetch_client_with(&ddg_http)
         .map_err(|err| SearchError::Failed(format!("HTTP client init failed: {err}")))?;
 
     let walk = walk_providers(

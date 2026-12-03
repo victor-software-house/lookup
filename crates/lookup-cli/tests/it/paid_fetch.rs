@@ -4,10 +4,26 @@
 //! keys.
 
 use lookup_cli::cache::{PaidMode, classify_failure, fetch_cache_key_for};
-use lookup_cli::config::{PaidFetchProvider, default_fetch_paid_order};
+use lookup_cli::config::{HttpConfig, PaidFetchProvider, default_fetch_paid_order};
 use lookup_cli::fetch::FetchOptions;
-use lookup_cli::http::build_fetch_client;
+use lookup_cli::http::{HttpClient, build_fetch_client_with};
 use lookup_cli::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys, fetch_with_paid};
+use lookup_cli::ssrf::HostPolicy;
+
+fn local_client() -> HttpClient {
+    build_fetch_client_with(&HttpConfig {
+        allow_private_hosts: true,
+        ..HttpConfig::default()
+    })
+    .unwrap()
+}
+
+fn local_fetch_options() -> FetchOptions {
+    FetchOptions {
+        host_policy: HostPolicy::AllowPrivate,
+        ..FetchOptions::default()
+    }
+}
 use url::Url;
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -47,7 +63,7 @@ async fn paid_steps_do_not_run_when_free_step_succeeds_or_no_paid_is_set() {
         .mount(&paid_server)
         .await;
 
-    let free_client = build_fetch_client().unwrap();
+    let free_client = local_client();
     let keys = PaidKeys {
         exa: Some(EXA_SECRET.to_owned()),
         perplexity: Some(PPLX_SECRET.to_owned()),
@@ -71,7 +87,7 @@ async fn paid_steps_do_not_run_when_free_step_succeeds_or_no_paid_is_set() {
     let res = fetch_with_paid(
         &free_client,
         &format!("{}/free", origin.uri()),
-        &FetchOptions::default(),
+        &local_fetch_options(),
         &opts,
     )
     .await
@@ -90,7 +106,7 @@ async fn paid_steps_do_not_run_when_free_step_succeeds_or_no_paid_is_set() {
     let err = fetch_with_paid(
         &free_client,
         &format!("{}/paper.pdf", origin.uri()),
-        &FetchOptions::default(),
+        &local_fetch_options(),
         &no_paid_opts,
     )
     .await
@@ -110,7 +126,7 @@ async fn paid_steps_do_not_run_when_free_step_succeeds_or_no_paid_is_set() {
     let no_key_err = fetch_with_paid(
         &free_client,
         &format!("{}/paper.pdf", origin.uri()),
-        &FetchOptions::default(),
+        &local_fetch_options(),
         &no_key_opts,
     )
     .await
@@ -165,7 +181,7 @@ async fn falls_through_from_exa_to_perplexity_context_and_supports_optional_fire
         .mount(&fc_server)
         .await;
 
-    let free_client = build_fetch_client().unwrap();
+    let free_client = local_client();
     let keys = PaidKeys {
         exa: Some(EXA_SECRET.to_owned()),
         perplexity: Some(PPLX_SECRET.to_owned()),
@@ -189,7 +205,7 @@ async fn falls_through_from_exa_to_perplexity_context_and_supports_optional_fire
     let result = fetch_with_paid(
         &free_client,
         &format!("{}/blocked", origin.uri()),
-        &FetchOptions::default(),
+        &local_fetch_options(),
         &opts,
     )
     .await
@@ -210,7 +226,7 @@ async fn falls_through_from_exa_to_perplexity_context_and_supports_optional_fire
     let fc_result = fetch_with_paid(
         &free_client,
         &format!("{}/blocked", origin.uri()),
-        &FetchOptions::default(),
+        &local_fetch_options(),
         &fc_opts,
     )
     .await
@@ -247,7 +263,7 @@ async fn paid_fetch_preserves_transient_error_for_stale_fallback() {
         .mount(&origin)
         .await;
 
-    let free_client = build_fetch_client().unwrap();
+    let free_client = local_client();
     let order = default_fetch_paid_order();
     let keys = PaidKeys::default();
     let endpoints = PaidEndpoints {
@@ -265,7 +281,7 @@ async fn paid_fetch_preserves_transient_error_for_stale_fallback() {
     let error = fetch_with_paid(
         &free_client,
         &format!("{}/flaky", origin.uri()),
-        &FetchOptions::default(),
+        &local_fetch_options(),
         &paid_opts,
     )
     .await

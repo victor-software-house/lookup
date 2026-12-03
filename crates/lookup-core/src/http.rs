@@ -2,11 +2,13 @@
 //! 50 MiB bounded streaming reads, and single HTTP 429 `Retry-After` handling.
 
 use std::error::Error;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use std::{fmt, str};
 
 use jiff::Timestamp;
 use jiff::fmt::rfc2822::DateTimeParser;
+pub use reqwest::Client as HttpClient;
 use reqwest::header::{ACCEPT, ACCEPT_ENCODING, CONTENT_TYPE, HeaderValue, RETRY_AFTER};
 use reqwest::redirect::Policy as RedirectPolicy;
 use reqwest::{Client, Response, StatusCode};
@@ -14,6 +16,7 @@ use tokio::time;
 use url::Url;
 
 use crate::config::HttpConfig;
+use crate::ssrf::{HostPolicy, PublicOnlyDnsResolver, check_url_syntax};
 
 /// Default total timeout for a `lookup fetch` run (20 seconds).
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(20);
@@ -119,7 +122,12 @@ pub fn build_fetch_client() -> Result<Client, reqwest::Error> {
 }
 
 /// Builds the anonymous, redirect-following HTTP client honoring
-/// `connect_timeout`, `max_redirects`, and `user_agent` from `http`.
+/// `connect_timeout`, `max_redirects`, `allow_private_hosts`, and `user_agent`
+/// from `http`.
+///
+/// When `http.allow_private_hosts` is `false` (the default), every redirect hop
+/// is checked against [`check_url_syntax`] and every connect-time DNS lookup
+/// goes through [`PublicOnlyDnsResolver`].
 ///
 /// # Errors
 ///
@@ -127,9 +135,23 @@ pub fn build_fetch_client() -> Result<Client, reqwest::Error> {
 pub fn build_fetch_client_with(http: &HttpConfig) -> Result<Client, reqwest::Error> {
     let default_ua = format!("lookup/{}", env!("CARGO_PKG_VERSION"));
     let user_agent = http.user_agent.as_deref().unwrap_or(&default_ua);
-    let mut builder = Client::builder()
-        .redirect(RedirectPolicy::limited(http.max_redirects))
-        .user_agent(user_agent);
+    let max_redirects = http.max_redirects;
+    let mut builder = Client::builder().user_agent(user_agent);
+    if http.allow_private_hosts {
+        builder = builder.redirect(RedirectPolicy::limited(max_redirects));
+    } else {
+        builder = builder
+            .dns_resolver(Arc::new(PublicOnlyDnsResolver))
+            .redirect(RedirectPolicy::custom(move |attempt| {
+                if attempt.previous().len() >= max_redirects {
+                    return attempt.error("too many redirects");
+                }
+                if let Err(err) = check_url_syntax(attempt.url(), HostPolicy::PublicOnly) {
+                    return attempt.error(err);
+                }
+                attempt.follow()
+            }));
+    }
     if !http.connect_timeout.is_zero() {
         builder = builder.connect_timeout(http.connect_timeout);
     }

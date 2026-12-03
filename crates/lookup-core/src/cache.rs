@@ -14,10 +14,11 @@ use unixd::cache::{
 };
 use url::Url;
 
-use crate::config::{PaidFetchProvider, default_fetch_paid_order};
+use crate::config::{HttpConfig, PaidFetchProvider, default_fetch_paid_order};
 use crate::fetch::{FetchError, FetchOptions, FetchResult, fetch_free_with_client, normalize_url};
-use crate::http::{HttpError, build_fetch_client};
+use crate::http::{HttpError, build_fetch_client_with};
 use crate::paid_fetch::{PaidFetchOptions, fetch_with_paid};
+use crate::ssrf::{HostPolicy, check_url_syntax};
 
 /// Schema version for serialized [`FetchResult`] cache entries.
 pub const CACHE_SCHEMA_VERSION: u32 = 1;
@@ -182,7 +183,11 @@ pub async fn fetch_cached(
     policy: CachePolicy,
     paid: PaidMode,
 ) -> Result<FetchResult, FetchError> {
-    let client = build_fetch_client().map_err(FetchError::ClientInit)?;
+    let http = HttpConfig {
+        allow_private_hosts: options.host_policy == HostPolicy::AllowPrivate,
+        ..HttpConfig::default()
+    };
+    let client = build_fetch_client_with(&http).map_err(FetchError::ClientInit)?;
     fetch_cached_with_client(&client, cache, raw_url, options, policy, paid).await
 }
 
@@ -295,6 +300,8 @@ pub async fn fetch_cached_with_client(
     paid: PaidMode,
 ) -> Result<FetchResult, FetchError> {
     let url = normalize_url(raw_url)?;
+    check_url_syntax(&url, options.host_policy)
+        .map_err(|err| FetchError::InvalidUrl(err.to_string()))?;
     cached_request(
         CacheSpec {
             cache,
@@ -352,6 +359,8 @@ pub async fn fetch_cached_with_ttl(
     paid_opts: &PaidFetchOptions<'_>,
 ) -> Result<FetchResult, FetchError> {
     let url = normalize_url(raw_url)?;
+    check_url_syntax(&url, options.host_policy)
+        .map_err(|err| FetchError::InvalidUrl(err.to_string()))?;
     cached_request(
         CacheSpec {
             cache,

@@ -12,14 +12,14 @@
 //! ## Example
 //!
 //! ```
-//! use lookup_cli::config::{PaidFetchProvider, parse_config};
+//! use lookup_core::config::{PaidFetchProvider, parse_config};
 //!
 //! let config = parse_config("fetch.paid = ['perplexity', 'exa']\n")?;
 //! assert_eq!(
 //!     config.fetch.paid,
 //!     vec![PaidFetchProvider::Perplexity, PaidFetchProvider::Exa]
 //! );
-//! # Ok::<(), lookup_cli::config::ConfigError>(())
+//! # Ok::<(), lookup_core::config::ConfigError>(())
 //! ```
 
 mod limits;

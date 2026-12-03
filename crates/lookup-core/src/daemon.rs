@@ -34,9 +34,10 @@ use crate::config::{Config, HttpConfig, PaidFetchProvider, TtlWindow};
 use crate::fetch::{FetchError, FetchOptions, FetchResult, normalize_url};
 use crate::http::{HttpError, build_fetch_client, build_fetch_client_with};
 use crate::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys};
+use crate::ssrf::{HostPolicy, check_url_syntax};
 
 /// Wire protocol version spoken between `lookup` CLI and `lookup daemon`.
-pub const LOOKUP_PROTOCOL: Protocol = Protocol::new(1);
+pub const LOOKUP_PROTOCOL: Protocol = Protocol::new(2);
 
 /// Resolves the default Unix socket path for `lookup daemon`.
 ///
@@ -60,8 +61,8 @@ pub fn default_socket_path() -> PathBuf {
 pub struct DaemonRequest {
     /// Target URL to fetch.
     pub url: String,
-    /// Timeout budget in seconds.
-    pub timeout_secs: u64,
+    /// Timeout budget in milliseconds.
+    pub timeout_ms: u64,
     /// Whether paid steps are disabled.
     pub no_paid: bool,
     /// Whether to bypass fresh cache reads and refresh from upstream.
@@ -88,7 +89,7 @@ impl DaemonFetchError {
     /// Maps a [`FetchError`] and [`PaidMode`] into the canonical CLI/daemon
     /// error code, message, and retryability.
     #[must_use]
-    pub(crate) fn from_fetch(error: &FetchError, paid: PaidMode) -> Self {
+    pub fn from_fetch(error: &FetchError, paid: PaidMode) -> Self {
         match error {
             FetchError::InvalidUrl(url) => Self {
                 code: "invalid_url".to_owned(),
@@ -143,7 +144,9 @@ impl DaemonFetchError {
         }
     }
 
-    pub(crate) fn into_parts(self) -> (String, String) {
+    /// Consumes the error and returns `(code, message)`.
+    #[must_use]
+    pub fn into_parts(self) -> (String, String) {
         (self.code, self.message)
     }
 }
@@ -244,6 +247,12 @@ impl AsyncRpcHandler for LookupRpcHandler {
         };
         let normalized =
             normalize_url(&request.url).map_err(|err| DaemonFetchError::from_fetch(&err, paid))?;
+        let host_policy = HostPolicy::from_http(&self.http);
+        check_url_syntax(&normalized, host_policy).map_err(|err| DaemonFetchError {
+            code: "invalid_url".to_owned(),
+            message: err.to_string(),
+            retryable: false,
+        })?;
         let digest = fetch_cache_key_for_order(&normalized, paid, only, &order).map_or_else(
             |_| normalized.as_str().to_owned(),
             |k| k.digest().to_owned(),
@@ -254,11 +263,13 @@ impl AsyncRpcHandler for LookupRpcHandler {
         } else {
             CachePolicy::Normal
         };
-        let caller_timeout = Duration::from_secs(request.timeout_secs.clamp(1, 45));
+        let max_timeout = self.http.timeout.max(Duration::from_secs(45));
+        let caller_timeout = Duration::from_millis(request.timeout_ms.max(1)).min(max_timeout);
         let upstream_timeout = caller_timeout.max(self.http.timeout);
         let options = FetchOptions {
             timeout: upstream_timeout,
             max_body_bytes: self.http.max_body_bytes,
+            host_policy,
         };
         let ttl = Policy::new(self.fetch_ttl.fresh, self.fetch_ttl.stale);
 
@@ -540,8 +551,9 @@ pub async fn try_daemon_fetch(
     socket: &Path,
     request: &DaemonRequest,
 ) -> Result<Option<FetchResult>, AsyncRpcError> {
-    let client = AsyncRpcClient::new(socket, LOOKUP_PROTOCOL)
-        .with_deadline(Duration::from_secs(request.timeout_secs.saturating_add(5)));
+    let client = AsyncRpcClient::new(socket, LOOKUP_PROTOCOL).with_deadline(
+        Duration::from_millis(request.timeout_ms.max(1)).saturating_add(Duration::from_secs(5)),
+    );
     match client.call::<DaemonRequest, FetchResult>(request).await {
         Ok(result) => Ok(Some(result)),
         Err(AsyncRpcError::Unavailable) => Ok(None),

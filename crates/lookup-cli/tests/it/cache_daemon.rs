@@ -1,17 +1,20 @@
 //! Integration tests for `unixd-cache` disk caching, stale-if-error policy,
 //! `lookup cache` CLI subcommands, and `unixd` async daemon coalescing.
 
+use std::fs;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
 use lookup_cli::cache::{CACHE_SCHEMA_VERSION, CachePolicy, PaidMode, fetch_cached};
+use lookup_cli::config::{Config, HttpConfig};
 use lookup_cli::daemon::{
     DaemonBind, DaemonRequest, LookupRpcHandler, serve_with_handler, try_daemon_fetch,
 };
 use lookup_cli::fetch::FetchOptions;
-use lookup_cli::http::build_fetch_client;
+use lookup_cli::http::build_fetch_client_with;
+use lookup_cli::ssrf::HostPolicy;
 use serde_json::Value;
 use tokio::time;
 use unixd::cache::{Cache, Limits as CacheLimits, ManualClock};
@@ -19,6 +22,24 @@ use unixd::os::shutdown::Shutdown;
 use unixd::protocol::Lifecycle;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
+
+fn local_fetch_options() -> FetchOptions {
+    FetchOptions {
+        host_policy: HostPolicy::AllowPrivate,
+        ..FetchOptions::default()
+    }
+}
+
+fn local_daemon_handler(cache: Cache) -> LookupRpcHandler {
+    let mut config = Config::default();
+    config.http.allow_private_hosts = true;
+    let client = build_fetch_client_with(&HttpConfig {
+        allow_private_hosts: true,
+        ..HttpConfig::default()
+    })
+    .unwrap();
+    LookupRpcHandler::with_config(cache, client, &config)
+}
 
 fn short_tempdir() -> tempfile::TempDir {
     tempfile::Builder::new()
@@ -77,7 +98,7 @@ async fn second_identical_fetch_hits_cache_with_zero_extra_network_calls() {
     let first = fetch_cached(
         &cache,
         &url,
-        &FetchOptions::default(),
+        &local_fetch_options(),
         CachePolicy::Normal,
         PaidMode::Allowed,
     )
@@ -86,7 +107,7 @@ async fn second_identical_fetch_hits_cache_with_zero_extra_network_calls() {
     let second = fetch_cached(
         &cache,
         &url,
-        &FetchOptions::default(),
+        &local_fetch_options(),
         CachePolicy::Normal,
         PaidMode::Allowed,
     )
@@ -136,7 +157,7 @@ async fn stale_cache_serves_on_503_but_never_on_404() {
     let fresh = fetch_cached(
         &cache,
         &url,
-        &FetchOptions::default(),
+        &local_fetch_options(),
         CachePolicy::Normal,
         PaidMode::Allowed,
     )
@@ -151,7 +172,7 @@ async fn stale_cache_serves_on_503_but_never_on_404() {
     let stale = fetch_cached(
         &cache,
         &url,
-        &FetchOptions::default(),
+        &local_fetch_options(),
         CachePolicy::Normal,
         PaidMode::Allowed,
     )
@@ -168,7 +189,7 @@ async fn stale_cache_serves_on_503_but_never_on_404() {
     let err = fetch_cached(
         &cache,
         &url,
-        &FetchOptions::default(),
+        &local_fetch_options(),
         CachePolicy::Normal,
         PaidMode::Allowed,
     )
@@ -197,7 +218,7 @@ async fn daemon_coalesces_eight_concurrent_fetches_into_one_upstream_request() {
     let socket_path = tmp.path().join("lookup-v1.sock");
 
     let cache = Cache::open(&cache_dir, CACHE_SCHEMA_VERSION, CacheLimits::default()).unwrap();
-    let handler = LookupRpcHandler::new(cache, build_fetch_client().unwrap());
+    let handler = local_daemon_handler(cache);
     let shutdown = Shutdown::new();
     let server_shutdown = shutdown.clone();
     let bind_socket = socket_path.clone();
@@ -229,7 +250,7 @@ async fn daemon_coalesces_eight_concurrent_fetches_into_one_upstream_request() {
         let sock = socket_path.clone();
         let req = DaemonRequest {
             url: target.clone(),
-            timeout_secs: 10,
+            timeout_ms: 10_000,
             no_paid: true,
             refresh: false,
             provider: None,
@@ -280,7 +301,7 @@ async fn daemon_does_not_coalesce_refresh_into_in_flight_normal_fetch() {
     let socket_path = tmp.path().join("lookup-v1.sock");
 
     let cache = Cache::open(&cache_dir, CACHE_SCHEMA_VERSION, CacheLimits::default()).unwrap();
-    let handler = LookupRpcHandler::new(cache, build_fetch_client().unwrap());
+    let handler = local_daemon_handler(cache);
     let shutdown = Shutdown::new();
     let server_shutdown = shutdown.clone();
     let bind_socket = socket_path.clone();
@@ -310,7 +331,7 @@ async fn daemon_does_not_coalesce_refresh_into_in_flight_normal_fetch() {
     let sock_normal = socket_path.clone();
     let req_normal = DaemonRequest {
         url: target.clone(),
-        timeout_secs: 10,
+        timeout_ms: 10_000,
         no_paid: true,
         refresh: false,
         provider: None,
@@ -319,7 +340,7 @@ async fn daemon_does_not_coalesce_refresh_into_in_flight_normal_fetch() {
     let sock_refresh = socket_path.clone();
     let req_refresh = DaemonRequest {
         url: target,
-        timeout_secs: 10,
+        timeout_ms: 10_000,
         no_paid: true,
         refresh: true,
         provider: None,
@@ -372,9 +393,16 @@ async fn cache_cli_path_prune_and_clear_work_without_running_daemon() {
     let tmp = short_tempdir();
     let cache_dir = tmp.path().join("cache");
     let absent_sock = tmp.path().join("absent.sock");
+    let cfg_path = tmp.path().join("config.toml");
+    fs::write(
+        &cfg_path,
+        ["[http]", "allow_private_hosts = true"].join("\n"),
+    )
+    .unwrap();
     let target = format!("{}/item", server.uri());
 
     let fetched = lookup_cmd(&cache_dir, &absent_sock)
+        .env("LOOKUP_CONFIG", &cfg_path)
         .args(["fetch", &target, "--format", "json"])
         .output()
         .unwrap();
