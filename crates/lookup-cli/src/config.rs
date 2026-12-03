@@ -433,6 +433,7 @@ pub fn parse_config(toml_text: &str) -> Result<Config, ConfigError> {
     let raw: RawConfig =
         toml::from_str(toml_text).map_err(|err| ConfigError::Parse(err.to_string()))?;
 
+    validate_limits(&raw)?;
     let fetch_paid = match raw.fetch.paid {
         Some(list) => {
             parse_provider_list::<PaidFetchProvider>("fetch.paid", &list, EmptyPolicy::Allow)?
@@ -452,7 +453,6 @@ pub fn parse_config(toml_text: &str) -> Result<Config, ConfigError> {
         None => default_answer_order(),
     };
 
-    validate_limits(&raw)?;
     let perplexity_search = raw.perplexity.search.unwrap_or_default();
     let target = resolve_perplexity_target(raw.perplexity)?;
 
