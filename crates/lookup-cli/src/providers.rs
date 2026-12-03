@@ -4,12 +4,12 @@
 use std::str::FromStr;
 use std::{env, error, fmt};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::cache::PaidMode;
 
 /// Paid providers supported by `lookup fetch` after free steps 0 to 7.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PaidFetchProvider {
     /// Exa `/contents`.
@@ -66,7 +66,7 @@ impl FromStr for PaidFetchProvider {
 }
 
 /// Providers supported by `lookup search`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SearchProvider {
     /// Exa `/search`.
@@ -124,7 +124,7 @@ impl FromStr for SearchProvider {
 }
 
 /// Providers supported by `lookup answer`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AnswerProvider {
     /// Perplexity Agent API (`POST /v1/agent`).
