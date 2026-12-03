@@ -2,6 +2,8 @@
 
 use std::process::ExitCode;
 
+use lookup_cli::cli;
+
 fn main() -> ExitCode {
-    lookup_cli::cli::run()
+    cli::run()
 }

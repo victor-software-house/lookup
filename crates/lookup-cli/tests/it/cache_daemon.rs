@@ -59,9 +59,7 @@ async fn second_identical_fetch_hits_cache_with_zero_extra_network_calls() {
     Mock::given(method("GET"))
         .and(path("/cached"))
         .respond_with(
-            ResponseTemplate::new(200)
-                .insert_header("content-type", "text/markdown")
-                .set_body_string(body.clone()),
+            ResponseTemplate::new(200).set_body_raw(body.as_bytes().to_vec(), "text/markdown"),
         )
         .expect(1)
         .mount(&server)
@@ -107,9 +105,7 @@ async fn stale_cache_serves_on_503_but_never_on_404() {
     Mock::given(method("GET"))
         .and(path("/flaky"))
         .respond_with(
-            ResponseTemplate::new(200)
-                .insert_header("content-type", "text/markdown")
-                .set_body_string(body.clone()),
+            ResponseTemplate::new(200).set_body_raw(body.as_bytes().to_vec(), "text/markdown"),
         )
         .up_to_n_times(1)
         .mount(&server)
@@ -189,8 +185,7 @@ async fn daemon_coalesces_eight_concurrent_fetches_into_one_upstream_request() {
         .and(path("/coalesce"))
         .respond_with(
             ResponseTemplate::new(200)
-                .insert_header("content-type", "text/markdown")
-                .set_body_string(body.clone())
+                .set_body_raw(body.as_bytes().to_vec(), "text/markdown")
                 .set_delay(Duration::from_millis(80)),
         )
         .expect(1)
@@ -258,11 +253,7 @@ async fn cache_cli_path_prune_and_clear_work_without_running_daemon() {
     let body = sample_markdown("CLI Cache Entry");
     Mock::given(method("GET"))
         .and(path("/item"))
-        .respond_with(
-            ResponseTemplate::new(200)
-                .insert_header("content-type", "text/markdown")
-                .set_body_string(body),
-        )
+        .respond_with(ResponseTemplate::new(200).set_body_raw(body.into_bytes(), "text/markdown"))
         .mount(&server)
         .await;
 

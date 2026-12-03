@@ -35,17 +35,20 @@ async fn fetch_cli_renders_text_json_and_body_only_markdown_without_ansi_in_json
     Mock::given(method("GET"))
         .and(path("/page"))
         .respond_with(
-            ResponseTemplate::new(200)
-                .insert_header("content-type", "text/markdown")
-                .set_body_string(body.clone()),
+            ResponseTemplate::new(200).set_body_raw(body.as_bytes().to_vec(), "text/markdown"),
         )
         .mount(&server)
         .await;
 
+    let tmp = tempfile::tempdir().unwrap();
+    let cache_dir = tmp.path().join("cache");
+    let absent_sock = tmp.path().join("absent.sock");
     let target = format!("{}/page", server.uri());
 
     // 1. Default / `--format text` includes header fields and body.
     let text_out = lookup_cmd()
+        .env("LOOKUP_CACHE_DIR", &cache_dir)
+        .env("LOOKUP_SOCKET", &absent_sock)
         .args(["fetch", &target, "--format", "text"])
         .output()
         .unwrap();
@@ -61,6 +64,8 @@ async fn fetch_cli_renders_text_json_and_body_only_markdown_without_ansi_in_json
     // 2. `--format json` under `CLICOLOR_FORCE=1` emits valid JSON with zero
     //    ESC bytes.
     let json_out = lookup_cmd()
+        .env("LOOKUP_CACHE_DIR", &cache_dir)
+        .env("LOOKUP_SOCKET", &absent_sock)
         .env("CLICOLOR_FORCE", "1")
         .env("FORCE_COLOR", "3")
         .args(["fetch", &target, "--format", "json"])
@@ -81,6 +86,8 @@ async fn fetch_cli_renders_text_json_and_body_only_markdown_without_ansi_in_json
 
     // 3. `--format markdown` writes the body alone with no header fields.
     let md_out = lookup_cmd()
+        .env("LOOKUP_CACHE_DIR", &cache_dir)
+        .env("LOOKUP_SOCKET", &absent_sock)
         .args(["fetch", &target, "--format", "markdown"])
         .output()
         .unwrap();

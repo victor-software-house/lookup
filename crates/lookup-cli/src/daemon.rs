@@ -10,7 +10,7 @@ use std::{env, error, fmt, fs, io};
 
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
-use unixd::cache::Cache;
+use unixd::cache::{Cache, Error as CacheError};
 use unixd::os::lock::{InstanceLock, LockError};
 use unixd::os::private::{PathError, ensure_private_dir};
 use unixd::os::runtime::RuntimeDir;
@@ -71,35 +71,45 @@ pub struct DaemonFetchError {
 }
 
 impl DaemonFetchError {
-    fn from_fetch(error: &FetchError) -> Self {
+    fn from_fetch(error: &FetchError, paid: PaidMode) -> Self {
         match error {
             FetchError::InvalidUrl(url) => Self {
                 code: "invalid_url".to_owned(),
                 message: format!("invalid URL: {url}"),
                 retryable: false,
             },
-            FetchError::Http(HttpError::UnsupportedContentType { content_type }) => Self {
-                code: "unsupported_content_type".to_owned(),
-                message: format!("content type `{content_type}` cannot be converted locally"),
-                retryable: false,
-            },
+            FetchError::Http(HttpError::UnsupportedContentType { content_type }) => {
+                let message = match paid {
+                    PaidMode::Disabled => format!(
+                        "content type `{content_type}` cannot be converted locally and `--no-paid` is set"
+                    ),
+                    PaidMode::Allowed => {
+                        format!("content type `{content_type}` cannot be converted locally")
+                    }
+                };
+                Self {
+                    code: "unsupported_content_type".to_owned(),
+                    message,
+                    retryable: false,
+                }
+            }
             FetchError::Http(HttpError::Timeout) => Self {
                 code: "timeout".to_owned(),
                 message: "request timed out".to_owned(),
                 retryable: true,
             },
             FetchError::Http(HttpError::Transport(err)) => Self {
-                code: "network".to_owned(),
-                message: format!("HTTP request failed: {err}"),
+                code: "fetch_failed".to_owned(),
+                message: err.to_string(),
                 retryable: true,
             },
             FetchError::Http(HttpError::Status { status, url }) => Self {
-                code: "http_status".to_owned(),
+                code: "fetch_failed".to_owned(),
                 message: format!("HTTP {status} from {url}"),
                 retryable: status.as_u16() == 429 || status.is_server_error(),
             },
             FetchError::ClientInit(err) => Self {
-                code: "client_init".to_owned(),
+                code: "fetch_failed".to_owned(),
                 message: err.to_string(),
                 retryable: false,
             },
@@ -156,17 +166,18 @@ impl AsyncRpcHandler for LookupRpcHandler {
     type Error = DaemonFetchError;
 
     async fn handle(&self, request: DaemonRequest) -> Result<FetchResult, DaemonFetchError> {
-        let normalized =
-            normalize_url(&request.url).map_err(|err| DaemonFetchError::from_fetch(&err))?;
         let paid = if request.no_paid {
             PaidMode::Disabled
         } else {
             PaidMode::Allowed
         };
-        let flight_key = fetch_cache_key(&normalized, paid).map_or_else(
+        let normalized =
+            normalize_url(&request.url).map_err(|err| DaemonFetchError::from_fetch(&err, paid))?;
+        let digest = fetch_cache_key(&normalized, paid).map_or_else(
             |_| normalized.as_str().to_owned(),
             |k| k.digest().to_owned(),
         );
+        let flight_key = format!("{digest}:refresh={}", request.refresh);
         let policy = if request.refresh {
             CachePolicy::Refresh
         } else {
@@ -185,7 +196,7 @@ impl AsyncRpcHandler for LookupRpcHandler {
             .run(flight_key, move || async move {
                 fetch_cached_with_client(&client, &cache, &url_str, &options, policy, paid)
                     .await
-                    .map_err(|err| DaemonFetchError::from_fetch(&err))
+                    .map_err(|err| DaemonFetchError::from_fetch(&err, paid))
             })
             .await;
 
@@ -219,7 +230,7 @@ pub enum DaemonError {
     /// Service installation, uninstallation, or socket activation failed.
     Service(InstallError),
     /// Cache directory could not be opened safely.
-    Cache(unixd::cache::Error),
+    Cache(CacheError),
     /// HTTP client failed to initialize.
     Http(reqwest::Error),
     /// Underlying OS I/O or lock error.
@@ -317,7 +328,7 @@ fn map_path_err(error: PathError) -> DaemonError {
 fn acquire_listener(bind: DaemonBind) -> Result<(StdUnixListener, ManagedGuard), DaemonError> {
     match bind {
         DaemonBind::Activated => {
-            let listener = adopt_activated_listener().map_err(DaemonError::Service)?;
+            let listener = adopt_activated_listener().map_err(map_path_err)?;
             Ok((
                 listener,
                 ManagedGuard {
