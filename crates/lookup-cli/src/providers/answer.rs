@@ -12,12 +12,12 @@ use perplexity_api::types::error::ConversionError as PerplexityConversionError;
 use perplexity_api::{ApiKey as PerplexityKey, Client as PerplexityClient, types as pplx_types};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
-use tokio::task;
-use unixd::cache::{Cache, Error as CacheError, Key, Lookup, Policy};
+use unixd::cache::{Cache, Error as CacheError, Key, Policy};
 
-use crate::cache::{CACHE_SCHEMA_VERSION, CachePolicy, PaidMode};
+use super::provider_cache_part;
+use crate::cache::{CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, PaidMode, cached_request};
 use crate::config::{AnswerProvider, PerplexityTarget, walk_providers};
-use crate::paid_fetch::{PaidKeys, build_paid_client};
+use crate::paid_fetch::{PaidKeys, build_paid_client, redact_secret};
 
 /// Freshness horizon for `lookup answer` responses (1 day).
 pub const ANSWER_FRESH: Duration = Duration::from_hours(24);
@@ -107,13 +107,7 @@ pub fn answer_cache_key(
         PerplexityTarget::Effort(level) => format!("effort:{}", level.as_str()),
         PerplexityTarget::Profile(id) => format!("profile:{id}"),
     };
-    let provider_part = match only {
-        Some(provider) => provider.as_str().to_owned(),
-        None => {
-            let names: Vec<&str> = order.iter().copied().map(AnswerProvider::as_str).collect();
-            format!("order:{}", names.join(","))
-        }
-    };
+    let provider_part = provider_cache_part(order, only);
     let paid_part = match paid {
         PaidMode::Allowed => "default",
         PaidMode::Disabled => "free",
@@ -147,64 +141,22 @@ pub async fn answer_cached(
     keys: &PaidKeys,
     endpoints: &AnswerEndpoints,
 ) -> Result<AnswerResult, AnswerError> {
-    if policy == CachePolicy::Bypass {
-        return run_answer(request, order, only, paid, keys, endpoints).await;
-    }
-
-    let Ok(key) = answer_cache_key(request, order, paid, only) else {
-        return run_answer(request, order, only, paid, keys, endpoints).await;
-    };
-
-    if policy == CachePolicy::Normal {
-        let lookup_cache = cache.clone();
-        let lookup_key = key.clone();
-        if let Ok(Ok(Lookup::Fresh(cached))) =
-            task::spawn_blocking(move || lookup_cache.lookup::<AnswerResult>(&lookup_key)).await
-        {
-            return Ok(cached.value);
-        }
-    }
-
-    let lock_cache = cache.clone();
-    let lock_key = key.clone();
-    let Ok(Ok(lock)) = task::spawn_blocking(move || lock_cache.lock(&lock_key)).await else {
-        return run_answer(request, order, only, paid, keys, endpoints).await;
-    };
-
-    let Ok((lock, under_lock)) = task::spawn_blocking(move || {
-        let state = lock.lookup::<AnswerResult>();
-        (lock, state)
-    })
+    cached_request(
+        CacheSpec {
+            cache,
+            policy,
+            ttl: Policy::new(ANSWER_FRESH, ANSWER_STALE),
+        },
+        answer_cache_key(request, order, paid, only),
+        |_| true,
+        |stale| {
+            stale
+                .notes
+                .push("served stale cache entry after answer failure".to_owned());
+        },
+        || run_answer(request, order, only, paid, keys, endpoints),
+    )
     .await
-    else {
-        return run_answer(request, order, only, paid, keys, endpoints).await;
-    };
-
-    let stale_candidate = match under_lock {
-        Ok(Lookup::Fresh(cached)) if policy == CachePolicy::Normal => return Ok(cached.value),
-        Ok(Lookup::Fresh(cached) | Lookup::Stale(cached)) => Some(cached.value),
-        Ok(Lookup::Miss) | Err(_) => None,
-    };
-
-    match run_answer(request, order, only, paid, keys, endpoints).await {
-        Ok(result) => {
-            let to_store = result.clone();
-            let _ = task::spawn_blocking(move || {
-                let _ = lock.store(&to_store, Policy::new(ANSWER_FRESH, ANSWER_STALE));
-            })
-            .await;
-            Ok(result)
-        }
-        Err(error) => {
-            if let Some(mut stale) = stale_candidate {
-                stale
-                    .notes
-                    .push("served stale cache entry after answer failure".to_owned());
-                return Ok(stale);
-            }
-            Err(error)
-        }
-    }
 }
 
 /// Runs `lookup answer` directly without cache lookup.
@@ -231,7 +183,7 @@ pub async fn run_answer(
         order,
         only,
         paid,
-        |var| has_key(keys, var),
+        |var| keys.has(var),
         |provider| call_answer_provider(&client, provider, request, keys, endpoints),
     )
     .await;
@@ -252,14 +204,6 @@ pub async fn run_answer(
     }
 }
 
-fn has_key(keys: &PaidKeys, var: &str) -> bool {
-    match var {
-        "PERPLEXITY_API_KEY" => keys.perplexity.as_deref().is_some_and(|v| !v.is_empty()),
-        "EXA_API_KEY" => keys.exa.as_deref().is_some_and(|v| !v.is_empty()),
-        _ => false,
-    }
-}
-
 async fn call_answer_provider(
     client: &Client,
     provider: AnswerProvider,
@@ -269,19 +213,11 @@ async fn call_answer_provider(
 ) -> Result<AnswerResult, String> {
     match provider {
         AnswerProvider::Perplexity => {
-            let key = keys
-                .perplexity
-                .as_deref()
-                .filter(|v| !v.is_empty())
-                .ok_or_else(|| "`PERPLEXITY_API_KEY` is not set".to_owned())?;
+            let key = keys.require("PERPLEXITY_API_KEY")?;
             answer_perplexity(client, &endpoints.perplexity, key, request).await
         }
         AnswerProvider::Exa => {
-            let key = keys
-                .exa
-                .as_deref()
-                .filter(|v| !v.is_empty())
-                .ok_or_else(|| "`EXA_API_KEY` is not set".to_owned())?;
+            let key = keys.require("EXA_API_KEY")?;
             answer_exa(client, &endpoints.exa, key, request).await
         }
     }
@@ -327,7 +263,7 @@ async fn answer_perplexity(
         })
         .send()
         .await
-        .map_err(|err| redact(&err.to_string(), key))?
+        .map_err(|err| redact_secret(&err.to_string(), key))?
         .into_inner();
 
     let mut text_parts = Vec::new();
@@ -393,7 +329,7 @@ async fn answer_exa(
         .body_map(|body| body.query(request.question.clone()).text(false))
         .send()
         .await
-        .map_err(|err| redact(&err.to_string(), key))?
+        .map_err(|err| redact_secret(&err.to_string(), key))?
         .into_inner();
     let answer = match response.answer {
         exa_types::AnswerResponseAnswer::String(text) => text,
@@ -431,12 +367,4 @@ fn join_paragraphs(parts: &[String]) -> String {
         out.push_str(part);
     }
     out
-}
-
-fn redact(text: &str, secret: &str) -> String {
-    if secret.is_empty() {
-        text.to_owned()
-    } else {
-        text.replace(secret, "<redacted>")
-    }
 }

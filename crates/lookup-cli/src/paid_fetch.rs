@@ -68,22 +68,34 @@ impl PaidKeys {
         }
     }
 
+    /// Returns whether the named environment variable has a non-empty key.
+    #[must_use]
+    pub(crate) fn has(&self, env_var: &str) -> bool {
+        self.get(env_var).is_some()
+    }
+
+    /// Returns the non-empty key for `env_var` or a descriptive error.
+    pub(crate) fn require(&self, env_var: &str) -> Result<&str, String> {
+        self.get(env_var)
+            .ok_or_else(|| format!("`{env_var}` is not set"))
+    }
+
+    fn get(&self, env_var: &str) -> Option<&str> {
+        let raw = match env_var {
+            "EXA_API_KEY" => self.exa.as_deref(),
+            "PERPLEXITY_API_KEY" => self.perplexity.as_deref(),
+            "FIRECRAWL_API_KEY" => self.firecrawl.as_deref(),
+            _ => None,
+        };
+        raw.filter(|v| !v.is_empty())
+    }
+
     fn has_env_var(&self, name: &str) -> bool {
-        match name {
-            "EXA_API_KEY" => self.exa.as_deref().is_some_and(|v| !v.is_empty()),
-            "PERPLEXITY_API_KEY" => self.perplexity.as_deref().is_some_and(|v| !v.is_empty()),
-            "FIRECRAWL_API_KEY" => self.firecrawl.as_deref().is_some_and(|v| !v.is_empty()),
-            _ => false,
-        }
+        self.has(name)
     }
 
     fn key_for(&self, provider: PaidFetchProvider) -> Option<&str> {
-        let raw = match provider {
-            PaidFetchProvider::Exa => self.exa.as_deref(),
-            PaidFetchProvider::Perplexity => self.perplexity.as_deref(),
-            PaidFetchProvider::Firecrawl => self.firecrawl.as_deref(),
-        };
-        raw.filter(|v| !v.is_empty())
+        self.get(provider.env_var())
     }
 }
 
@@ -378,10 +390,14 @@ async fn fetch_via_firecrawl(
 }
 
 /// Strips any accidental echo of an API key from a third-party error string.
-fn sanitize_error(message: &str, key: &str) -> String {
-    if key.is_empty() {
+pub(crate) fn redact_secret(message: &str, secret: &str) -> String {
+    if secret.is_empty() {
         message.to_owned()
     } else {
-        message.replace(key, "<redacted>")
+        message.replace(secret, "<redacted>")
     }
+}
+
+fn sanitize_error(message: &str, key: &str) -> String {
+    redact_secret(message, key)
 }

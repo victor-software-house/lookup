@@ -135,8 +135,8 @@ impl Present for SearchOutput {
 }
 
 fn format_markdown_link(title: &str, url: &str) -> String {
-    let safe_title = title
-        .trim()
+    let collapsed = title.split_whitespace().collect::<Vec<_>>().join(" ");
+    let safe_title = collapsed
         .replace('\\', "\\\\")
         .replace('[', "\\[")
         .replace(']', "\\]");
