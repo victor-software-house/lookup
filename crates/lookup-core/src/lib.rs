@@ -35,5 +35,5 @@ pub mod providers;
 pub mod quality;
 pub mod ssrf;
 
-pub use crate::fetch::sites;
+pub use crate::fetch::{crawl, map, sites};
 pub use crate::providers::{answer, search};

@@ -5,6 +5,7 @@
 //! [`rmcp`], returning both clean Markdown text and typed `structuredContent`.
 
 pub mod store;
+pub mod tools;
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -28,6 +29,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 pub use self::store::{PageSlice, SessionPageStore, StoredPage};
+pub use self::tools::{CrawlToolParams, MapToolParams};
 
 /// Error returned while running [`serve_stdio`].
 #[derive(Debug)]
@@ -183,6 +185,20 @@ impl LookupMcpServer {
                 "answer",
                 "Synthesize a cited answer to a factual question via Perplexity Agent or Exa /answer.",
                 schema_for_type::<AnswerToolParams>(),
+            ));
+        }
+        if self.enabled_tools.contains("map") {
+            tools.push(Tool::new(
+                "map",
+                "Discover candidate URLs on a site from llms.txt, sitemap.xml, and 1-hop HTML links (with optional Firecrawl /v2/map fallback).",
+                schema_for_type::<MapToolParams>(),
+            ));
+        }
+        if self.enabled_tools.contains("crawl") {
+            tools.push(Tool::new(
+                "crawl",
+                "Fetch a seed URL and bounded child pages (capped by max_pages, max_depth, child_prefix_only, and concurrency) through the free-first fetch pipeline.",
+                schema_for_type::<CrawlToolParams>(),
             ));
         }
         tools
@@ -404,6 +420,16 @@ impl LookupMcpServer {
             Err(err) => Ok(tool_error("answer_failed", &err.to_string())),
         }
     }
+
+    /// Executes the MCP `map` tool.
+    pub async fn execute_map(&self, params: MapToolParams) -> CallToolResult {
+        tools::run_map_tool(&self.client, params).await
+    }
+
+    /// Executes the MCP `crawl` tool.
+    pub async fn execute_crawl(&self, params: CrawlToolParams) -> CallToolResult {
+        tools::run_crawl_tool(&self.client, params).await
+    }
 }
 
 #[derive(Serialize)]
@@ -425,13 +451,13 @@ struct FetchToolOutput {
     body: String,
 }
 
-fn structured_success(text: String, structured: Value) -> CallToolResult {
+pub(crate) fn structured_success(text: String, structured: Value) -> CallToolResult {
     let mut res = CallToolResult::success(vec![ContentBlock::text(text)]);
     res.structured_content = Some(structured);
     res
 }
 
-fn tool_error(code: &str, message: &str) -> CallToolResult {
+pub(crate) fn tool_error(code: &str, message: &str) -> CallToolResult {
     let mut res = CallToolResult::error(vec![ContentBlock::text(format!("{code}: {message}"))]);
     res.structured_content = Some(json!({ "error": code, "message": message }));
     res
@@ -487,6 +513,8 @@ impl ServerHandler for LookupMcpServer {
             "fetch" => self.execute_fetch(decode_args(request.arguments)?).await?,
             "search" => self.execute_search(decode_args(request.arguments)?).await?,
             "answer" => self.execute_answer(decode_args(request.arguments)?).await?,
+            "map" => self.execute_map(decode_args(request.arguments)?).await,
+            "crawl" => self.execute_crawl(decode_args(request.arguments)?).await,
             other => {
                 return Err(McpError::invalid_params(
                     format!("unknown tool `{other}`"),

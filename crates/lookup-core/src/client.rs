@@ -24,6 +24,8 @@ use crate::config::{
     AnswerProvider, Config, ExaSearchMode, PaidFetchProvider, SearchProvider, load_config,
 };
 use crate::credentials::SecretBroker;
+use crate::fetch::crawl::{CrawlError, CrawlOptions, CrawlResult, crawl_site};
+use crate::fetch::map::{DEFAULT_MAP_LIMIT, MapError, MapOptions, MapResult, map_urls_lazy};
 use crate::fetch::{
     FetchError, FetchOptions, FetchResult, FreeFetchOutcome, HostCapabilityCache, normalize_url,
 };
@@ -150,6 +152,69 @@ impl AnswerCallOptions {
             cache_policy: CachePolicy::Normal,
         }
     }
+}
+
+/// Per-call options for [`LookupClient::map`].
+#[derive(Clone, Debug)]
+pub struct MapCallOptions {
+    /// Optional relevance query filtering discovered URLs.
+    pub search: Option<String>,
+    /// Keep only URLs matching one of these path prefixes.
+    pub include_paths: Vec<String>,
+    /// Exclude URLs matching any of these path prefixes.
+    pub exclude_paths: Vec<String>,
+    /// Include subdomains of the seed host.
+    pub include_subdomains: bool,
+    /// Strip query parameters when deduplicating URLs.
+    pub ignore_query_params: bool,
+    /// Maximum URLs returned (default 100).
+    pub limit: usize,
+    /// Optional timeout override (defaults to `[http].timeout`).
+    pub timeout: Option<Duration>,
+    /// Paid fallback policy (`Allowed` or `Disabled`).
+    pub paid: PaidMode,
+}
+
+impl Default for MapCallOptions {
+    fn default() -> Self {
+        Self {
+            search: None,
+            include_paths: Vec::new(),
+            exclude_paths: Vec::new(),
+            include_subdomains: false,
+            ignore_query_params: true,
+            limit: DEFAULT_MAP_LIMIT,
+            timeout: None,
+            paid: PaidMode::Allowed,
+        }
+    }
+}
+
+/// Per-call options for [`LookupClient::crawl`]. Unset fields fall back to
+/// `[crawl]` configuration defaults.
+#[derive(Clone, Debug, Default)]
+pub struct CrawlCallOptions {
+    /// Override maximum pages fetched (defaults to `[crawl].max_pages`).
+    pub max_pages: Option<usize>,
+    /// Override maximum BFS depth (defaults to `[crawl].max_depth`).
+    pub max_depth: Option<usize>,
+    /// Override concurrent fetch count (defaults to `[crawl].concurrency`).
+    pub concurrency: Option<usize>,
+    /// Override child-prefix restriction (defaults to
+    /// `[crawl].child_prefix_only`).
+    pub child_prefix_only: Option<bool>,
+    /// Override query-param dedup (defaults to `[crawl].ignore_query_params`).
+    pub ignore_query_params: Option<bool>,
+    /// Include subdomains of the seed host (default `false`).
+    pub include_subdomains: bool,
+    /// Optional explicit paid fetch provider override forwarded to each page.
+    pub provider: Option<PaidFetchProvider>,
+    /// Optional per-page timeout override.
+    pub timeout: Option<Duration>,
+    /// Paid step policy.
+    pub paid: PaidMode,
+    /// Cache policy.
+    pub cache_policy: CachePolicy,
 }
 
 /// Builder for [`LookupClient`].
@@ -527,6 +592,73 @@ impl LookupClient {
             &self.inner.answer_endpoints,
         )
         .await
+    }
+
+    /// Discovers candidate URLs on a seed host using free sources (`llms.txt`,
+    /// `sitemap.xml`, 1-hop HTML links) with optional Firecrawl `/v2/map` paid
+    /// fallback (`LKP-014`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`MapError`] on invalid or SSRF-blocked seed URLs.
+    pub async fn map(&self, raw_url: &str, options: MapCallOptions) -> Result<MapResult, MapError> {
+        let map_opts = MapOptions {
+            search: options.search,
+            include_paths: options.include_paths,
+            exclude_paths: options.exclude_paths,
+            include_subdomains: options.include_subdomains,
+            ignore_query_params: options.ignore_query_params,
+            limit: options.limit,
+            timeout: options.timeout.unwrap_or(self.inner.config.http.timeout),
+            ttfb_timeout: self.inner.config.http.ttfb_timeout,
+            max_body_bytes: self.inner.config.http.max_body_bytes,
+            host_policy: HostPolicy::from_http(&self.inner.config.http),
+            paid: options.paid,
+        };
+        let key_source = self.inner.explicit_keys.as_ref().map_or_else(
+            || LazyPaidKeys::Broker(&self.inner.secrets),
+            LazyPaidKeys::Explicit,
+        );
+        map_urls_lazy(
+            &self.inner.free_client,
+            raw_url,
+            &map_opts,
+            key_source,
+            &self.inner.paid_endpoints,
+        )
+        .await
+    }
+
+    /// Executes a strictly bounded BFS crawl starting from `raw_url` honoring
+    /// `[crawl]` safety bounds and SSRF host policy (`LKP-014`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CrawlError`] when the seed URL is invalid/blocked or zero
+    /// pages could be fetched.
+    pub async fn crawl(
+        &self,
+        raw_url: &str,
+        options: CrawlCallOptions,
+    ) -> Result<CrawlResult, CrawlError> {
+        let defaults = &self.inner.config.crawl;
+        let crawl_opts = CrawlOptions {
+            max_pages: options.max_pages.unwrap_or(defaults.max_pages),
+            max_depth: options.max_depth.unwrap_or(defaults.max_depth),
+            concurrency: options.concurrency.unwrap_or(defaults.concurrency),
+            child_prefix_only: options
+                .child_prefix_only
+                .unwrap_or(defaults.child_prefix_only),
+            ignore_query_params: options
+                .ignore_query_params
+                .unwrap_or(defaults.ignore_query_params),
+            include_subdomains: options.include_subdomains,
+            provider: options.provider,
+            timeout: options.timeout,
+            paid: options.paid,
+            cache_policy: options.cache_policy,
+        };
+        crawl_site(self, raw_url, &crawl_opts).await
     }
 
     async fn resolve_paid_keys(&self, paid: PaidMode) -> PaidKeys {
