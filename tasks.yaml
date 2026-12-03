@@ -1,19 +1,8 @@
 # yaml-language-server: $schema=https://github.com/victor-software-house/qctl/releases/download/v0.7.0/tasks.schema.json
 schema_version: 6
 prefix: LKP
-active: LKP-002
+active: LKP-009
 queue:
-  - id: LKP-002
-    title: lookup fetch free path
-    scope: crates/lookup-cli
-    outcome: lookup fetch URL runs fetch steps 0 to 7 with the quality gate
-    blocked_by: []
-    acceptance:
-      - A local test server exercises every step and its fall-through
-      - Each result names its method in text and JSON output
-      - A table test covers both low-quality rules and the fallback note
-    plan: docs/design/lookup.md
-
   - id: LKP-009
     title: Provider order and configuration
     scope: crates/lookup-cli
@@ -26,24 +15,11 @@ queue:
       - An unknown key, an unknown provider, or a provider listed under a command it cannot serve fails at load and names the key
     plan: docs/design/lookup.md
 
-  - id: LKP-008
-    title: Local cache and socket-activated daemon
-    scope: crates/lookup-cli
-    outcome: lookup caches responses through unixd-cache and coalesces concurrent calls through unixd
-    blocked_by:
-      - LKP-002
-    acceptance:
-      - A second identical request makes no network call
-      - A 503 serves the stale entry and a 404 does not
-      - lookup cache path, prune, and clear manage the store without requiring a running daemon
-    plan: docs/design/lookup.md
-
   - id: LKP-003
     title: First nine site handlers
     scope: crates/lookup-cli
     outcome: github, docs-rs, crates-io, npm, pypi, stackoverflow, wikipedia, arxiv, and rfc handlers
-    blocked_by:
-      - LKP-002
+    blocked_by: []
     acceptance:
       - One recorded fixture per handler passes
       - A non-matching URL returns None from every handler
@@ -54,7 +30,6 @@ queue:
     scope: crates/lookup-cli
     outcome: firecrawl-api generated client, and Exa contents and Firecrawl scrape as fetch steps 8 and 9 with --no-paid
     blocked_by:
-      - LKP-002
       - LKP-009
     acceptance:
       - With --no-paid or no key, lookup fails, names the step, and sends no request
@@ -89,12 +64,31 @@ queue:
     title: Release binaries
     scope: repository
     outcome: macOS arm64 and Linux binaries attach to GitHub Releases
-    blocked_by:
-      - LKP-002
+    blocked_by: []
     acceptance:
       - The published archive runs lookup --version on both platforms
     plan: docs/design/lookup.md
 archive:
+  - id: LKP-008
+    title: Local cache and socket-activated daemon
+    scope: crates/lookup-cli
+    outcome: lookup caches responses through unixd-cache and coalesces concurrent calls through unixd
+    plan: docs/design/lookup.md
+    completed: 2026-12-03T08:09:04
+    evidence:
+      - 'Merged via PR #3 (5d99a572) and Stack #4 CI run 47063052268; integration tests prove unixd-cache hits, 503 stale vs 404 failure, 8-way daemon coalescing, refresh isolation, and lookup cache path/prune/clear.'
+    disposition: completed
+
+  - id: LKP-002
+    title: lookup fetch free path
+    scope: crates/lookup-cli
+    outcome: lookup fetch URL runs fetch steps 0 to 7 with the quality gate
+    plan: docs/design/lookup.md
+    completed: 2026-12-03T08:08:59
+    evidence:
+      - 'Merged via PR #2 (4ab4c637) and Stack #4 CI run 47063052268; local test server covers steps 0 to 7, quality gate, and text/json/markdown CLI output.'
+    disposition: completed
+
   - id: LKP-001
     title: exa-api client and workspace bootstrap
     scope: crates/exa-api, crates/codegen, crates/lookup-cli
