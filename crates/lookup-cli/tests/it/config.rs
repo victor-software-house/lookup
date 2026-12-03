@@ -4,6 +4,7 @@
 use std::fs;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use lookup_cli::cache::PaidMode;
 use lookup_cli::config::{
     AnswerProvider, Config, ConfigError, ExaSearchMode, PaidFetchProvider, PerplexityEffort,
     PerplexitySearchType, PerplexityTarget, SearchProvider, load_config, parse_config,
@@ -123,7 +124,7 @@ async fn walk_skips_missing_keys_and_failures_and_honors_provider_and_no_paid() 
     let ok = walk_providers(
         &order,
         None,
-        false,
+        PaidMode::Allowed,
         |var| var == "PERPLEXITY_API_KEY",
         |provider| {
             calls.fetch_add(1, Ordering::SeqCst);
@@ -150,7 +151,7 @@ async fn walk_skips_missing_keys_and_failures_and_honors_provider_and_no_paid() 
     let only_err = walk_providers(
         &order,
         Some(SearchProvider::Perplexity),
-        false,
+        PaidMode::Allowed,
         |_| true,
         |_| {
             only_calls.fetch_add(1, Ordering::SeqCst);
@@ -168,7 +169,7 @@ async fn walk_skips_missing_keys_and_failures_and_honors_provider_and_no_paid() 
     let paid_err = walk_providers(
         &[PaidFetchProvider::Exa, PaidFetchProvider::Perplexity],
         None,
-        true,
+        PaidMode::Disabled,
         |_| true,
         |_| {
             paid_calls.fetch_add(1, Ordering::SeqCst);
