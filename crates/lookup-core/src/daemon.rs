@@ -37,7 +37,7 @@ use crate::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys};
 use crate::ssrf::{HostPolicy, check_url_syntax};
 
 /// Wire protocol version spoken between `lookup` CLI and `lookup daemon`.
-pub const LOOKUP_PROTOCOL: Protocol = Protocol::new(1);
+pub const LOOKUP_PROTOCOL: Protocol = Protocol::new(2);
 
 /// Resolves the default Unix socket path for `lookup daemon`.
 ///
@@ -263,7 +263,8 @@ impl AsyncRpcHandler for LookupRpcHandler {
         } else {
             CachePolicy::Normal
         };
-        let caller_timeout = Duration::from_millis(request.timeout_ms.max(1));
+        let max_timeout = self.http.timeout.max(Duration::from_secs(45));
+        let caller_timeout = Duration::from_millis(request.timeout_ms.max(1)).min(max_timeout);
         let upstream_timeout = caller_timeout.max(self.http.timeout);
         let options = FetchOptions {
             timeout: upstream_timeout,
