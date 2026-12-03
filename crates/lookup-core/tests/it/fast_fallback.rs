@@ -246,10 +246,10 @@ async fn spa_next_data_and_llms_full_txt_extraction_work() {
 
     // SPA shell with substantive prose inside __NEXT_DATA__.
     let spa_html = [
-        r#"<!doctype html><html><head><title>Next App Docs</title></head><body>"#,
+        "<!doctype html><html><head><title>Next App Docs</title></head><body>",
         r#"<div id="__next"></div>"#,
         r#"<script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"article":{"body":"Server hydration payloads frequently contain complete documentation text even when the initial HTML body contains only an empty mount root for client rendering."}}}}</script>"#,
-        r"</body></html>",
+        "</body></html>",
     ]
     .join("\n");
     Mock::given(method("GET"))
@@ -370,7 +370,7 @@ async fn conditional_304_revalidation_extends_cache_without_redownloading() {
     .unwrap();
     assert_eq!(revalidated.body, body);
     assert_eq!(revalidated.method, "direct-markdown");
-    assert!(revalidated.notes.is_empty());
+    assert_eq!(revalidated.notes, Vec::<String>::new());
 }
 
 #[tokio::test]
