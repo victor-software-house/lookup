@@ -6,10 +6,6 @@
 //! Flags a chosen provider cannot honour return an explicit error instead of
 //! being silently dropped.
 
-mod duckduckgo;
-mod exa;
-mod perplexity;
-
 use std::collections::BTreeMap;
 use std::time::Duration;
 use std::{error, fmt};
@@ -20,10 +16,10 @@ use serde::{Deserialize, Serialize};
 use tokio::task;
 use unixd::cache::{Cache, Error as CacheError, Key, Lookup, Policy};
 
-use self::duckduckgo::search_duckduckgo;
-pub use self::duckduckgo::{DUCKDUCKGO_URL, parse_duckduckgo_html};
-use self::exa::search_exa;
-use self::perplexity::search_perplexity;
+use super::duckduckgo::search_duckduckgo;
+pub use super::duckduckgo::{DUCKDUCKGO_URL, parse_duckduckgo_html};
+use super::exa_search::{search_exa, validate_decisions};
+use super::perplexity_search::search_perplexity;
 use crate::cache::{CACHE_SCHEMA_VERSION, CachePolicy, PaidMode};
 use crate::config::{ExaSearchMode, PerplexitySearchType, SearchProvider, walk_providers};
 use crate::http::build_fetch_client;
@@ -71,6 +67,9 @@ pub struct SearchQuery {
     pub since: Option<String>,
     /// Exa search type (`lite`, `auto`, `deep`).
     pub exa_mode: ExaSearchMode,
+    /// Explicit `--type` CLI override when set by the caller (rejected on
+    /// non-Exa providers).
+    pub explicit_exa_type: Option<ExaSearchMode>,
     /// Perplexity search type (`fast`, `web`).
     pub perplexity_type: PerplexitySearchType,
     /// Optional Exa Decisions yes/no questions (`QUESTION` or `NAME=QUESTION`).
@@ -137,10 +136,17 @@ impl error::Error for SearchError {}
 /// Returns [`CacheError`] only if a duplicate part name were ever added.
 pub fn search_cache_key(
     request: &SearchQuery,
+    order: &[SearchProvider],
     paid: PaidMode,
     only: Option<SearchProvider>,
 ) -> Result<Key, CacheError> {
-    let provider_part = only.map_or("order", SearchProvider::as_str);
+    let provider_part = match only {
+        Some(provider) => provider.as_str().to_owned(),
+        None => {
+            let names: Vec<&str> = order.iter().copied().map(SearchProvider::as_str).collect();
+            format!("order:{}", names.join(","))
+        }
+    };
     let paid_part = match paid {
         PaidMode::Allowed => "default",
         PaidMode::Disabled => "free",
@@ -185,7 +191,7 @@ pub async fn search_cached(
         return run_search(request, order, only, paid, keys, endpoints).await;
     }
 
-    let Ok(key) = search_cache_key(request, paid, only) else {
+    let Ok(key) = search_cache_key(request, order, paid, only) else {
         return run_search(request, order, only, paid, keys, endpoints).await;
     };
 
@@ -327,9 +333,14 @@ pub(crate) fn validate_provider_flags(
 ) -> Result<(), SearchError> {
     match provider {
         SearchProvider::Exa => {
-            exa::validate_decisions(&request.decisions).map_err(SearchError::UnsupportedFlag)
+            validate_decisions(&request.decisions).map_err(SearchError::UnsupportedFlag)
         }
         SearchProvider::Perplexity => {
+            if request.explicit_exa_type.is_some() {
+                return Err(SearchError::UnsupportedFlag(
+                    "provider `perplexity` does not support `--type`".to_owned(),
+                ));
+            }
             if !request.decisions.is_empty() {
                 return Err(SearchError::UnsupportedFlag(
                     "provider `perplexity` does not support `--decision`".to_owned(),
@@ -338,6 +349,11 @@ pub(crate) fn validate_provider_flags(
             Ok(())
         }
         SearchProvider::DuckDuckGo => {
+            if request.explicit_exa_type.is_some() {
+                return Err(SearchError::UnsupportedFlag(
+                    "provider `duckduckgo` does not support `--type`".to_owned(),
+                ));
+            }
             if !request.include_domains.is_empty() {
                 return Err(SearchError::UnsupportedFlag(
                     "provider `duckduckgo` does not support `--include-domain`".to_owned(),

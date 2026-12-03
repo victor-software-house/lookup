@@ -1,5 +1,7 @@
 //! Clap parser and `ctl-core` `App` entry point for `lookup`.
 
+pub mod output;
+
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -77,6 +79,38 @@ pub enum Command {
     },
 }
 
+/// Shared execution flags flattened into `fetch`, `search`, and `answer`.
+#[derive(Debug, Args)]
+pub struct ExecutionArgs {
+    /// Disable paid provider steps.
+    #[arg(long)]
+    pub no_paid: bool,
+    /// Skip reading and writing the local cache.
+    #[arg(long)]
+    pub no_cache: bool,
+    /// Bypass fresh cached entries and write the refreshed result.
+    #[arg(long)]
+    pub refresh: bool,
+}
+
+impl ExecutionArgs {
+    const fn paid_mode(&self) -> PaidMode {
+        if self.no_paid {
+            PaidMode::Disabled
+        } else {
+            PaidMode::Allowed
+        }
+    }
+
+    const fn cache_policy(&self) -> CachePolicy {
+        match (self.no_cache, self.refresh) {
+            (true, _) => CachePolicy::Bypass,
+            (false, true) => CachePolicy::Refresh,
+            (false, false) => CachePolicy::Normal,
+        }
+    }
+}
+
 /// Arguments for `lookup fetch`.
 #[derive(Debug, Args)]
 pub struct FetchArgs {
@@ -85,19 +119,13 @@ pub struct FetchArgs {
     /// Request timeout in seconds (1 to 45).
     #[arg(long, default_value_t = 20, value_parser = clap::value_parser!(u64).range(1..=45))]
     pub timeout: u64,
-    /// Disable paid fallback steps.
-    #[arg(long)]
-    pub no_paid: bool,
     /// Run one explicit paid fetch provider (`exa`, `perplexity`, `firecrawl`)
     /// with no fallback.
     #[arg(long)]
     pub provider: Option<PaidFetchProvider>,
-    /// Skip reading and writing the local cache.
-    #[arg(long)]
-    pub no_cache: bool,
-    /// Bypass fresh cached entries and write the refreshed result.
-    #[arg(long)]
-    pub refresh: bool,
+    /// Shared paid-mode and cache flags.
+    #[command(flatten)]
+    pub exec: ExecutionArgs,
 }
 
 /// Arguments for `lookup search`.
@@ -131,15 +159,9 @@ pub struct SearchArgs {
     /// Request timeout in seconds (1 to 45).
     #[arg(long, default_value_t = 20, value_parser = clap::value_parser!(u64).range(1..=45))]
     pub timeout: u64,
-    /// Disable paid search providers (leaves `duckduckgo` only).
-    #[arg(long)]
-    pub no_paid: bool,
-    /// Skip reading and writing the local cache.
-    #[arg(long)]
-    pub no_cache: bool,
-    /// Bypass fresh cached entries and write the refreshed result.
-    #[arg(long)]
-    pub refresh: bool,
+    /// Shared paid-mode and cache flags.
+    #[command(flatten)]
+    pub exec: ExecutionArgs,
 }
 
 /// Arguments for `lookup answer`.
@@ -153,15 +175,9 @@ pub struct AnswerArgs {
     /// Request timeout in seconds (1 to 60).
     #[arg(long, default_value_t = 30, value_parser = clap::value_parser!(u64).range(1..=60))]
     pub timeout: u64,
-    /// Disable paid providers.
-    #[arg(long)]
-    pub no_paid: bool,
-    /// Skip reading and writing the local cache.
-    #[arg(long)]
-    pub no_cache: bool,
-    /// Bypass fresh cached entries and write the refreshed result.
-    #[arg(long)]
-    pub refresh: bool,
+    /// Shared paid-mode and cache flags.
+    #[command(flatten)]
+    pub exec: ExecutionArgs,
 }
 
 /// Subcommands under `lookup cache`.
@@ -226,32 +242,14 @@ fn dispatch(cli: Cli) -> Result<CommandOutput> {
     }
 }
 
-fn resolve_policy(no_cache: bool, refresh: bool) -> CachePolicy {
-    if no_cache {
-        CachePolicy::Bypass
-    } else if refresh {
-        CachePolicy::Refresh
-    } else {
-        CachePolicy::Normal
-    }
-}
-
-fn resolve_paid(no_paid: bool) -> PaidMode {
-    if no_paid {
-        PaidMode::Disabled
-    } else {
-        PaidMode::Allowed
-    }
-}
-
 fn run_fetch_cmd(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
     let runtime = Builder::new_multi_thread().enable_all().build()?;
     let options = FetchOptions {
         timeout: Duration::from_secs(args.timeout),
         ..FetchOptions::default()
     };
-    let paid = resolve_paid(args.no_paid);
-    let policy = resolve_policy(args.no_cache, args.refresh);
+    let paid = args.exec.paid_mode();
+    let policy = args.exec.cache_policy();
 
     let result = runtime.block_on(async {
         if policy != CachePolicy::Bypass {
@@ -259,8 +257,8 @@ fn run_fetch_cmd(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
             let req = DaemonRequest {
                 url: args.url.clone(),
                 timeout_secs: args.timeout,
-                no_paid: args.no_paid,
-                refresh: args.refresh,
+                no_paid: args.exec.no_paid,
+                refresh: args.exec.refresh,
                 provider: args.provider.map(|p| p.as_str().to_owned()),
                 paid_order: config.fetch.paid.clone(),
             };
@@ -310,8 +308,8 @@ fn run_fetch_cmd(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
 
 fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
     let runtime = Builder::new_multi_thread().enable_all().build()?;
-    let paid = resolve_paid(args.no_paid);
-    let policy = resolve_policy(args.no_cache, args.refresh);
+    let paid = args.exec.paid_mode();
+    let policy = args.exec.cache_policy();
     let request = SearchQuery {
         query: args.query.clone(),
         limit: args.limit,
@@ -319,6 +317,7 @@ fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
         exclude_domains: args.exclude_domains.clone(),
         since: args.since.clone(),
         exa_mode: args.search_type.unwrap_or(config.exa.search),
+        explicit_exa_type: args.search_type,
         perplexity_type: config.perplexity.search,
         decisions: args.decisions.clone(),
         timeout: Duration::from_secs(args.timeout),
@@ -363,8 +362,8 @@ fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
 
 fn run_answer_cmd(args: &AnswerArgs, config: &Config) -> Result<AnswerOutput> {
     let runtime = Builder::new_multi_thread().enable_all().build()?;
-    let paid = resolve_paid(args.no_paid);
-    let policy = resolve_policy(args.no_cache, args.refresh);
+    let paid = args.exec.paid_mode();
+    let policy = args.exec.cache_policy();
     let request = AnswerQuery {
         question: args.question.clone(),
         perplexity_target: config.perplexity.target.clone(),

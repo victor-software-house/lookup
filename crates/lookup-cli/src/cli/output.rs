@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 
 use ctl_core::prelude::*;
 use serde::Serialize;
+use url::Url;
 
 use crate::answer::{AnswerResult, AnswerSource};
 use crate::fetch::FetchResult;
@@ -133,6 +134,20 @@ impl Present for SearchOutput {
     }
 }
 
+fn format_markdown_link(title: &str, url: &str) -> String {
+    let safe_title = title
+        .trim()
+        .replace('\\', "\\\\")
+        .replace('[', "\\[")
+        .replace(']', "\\]");
+    match Url::parse(url.trim()) {
+        Ok(parsed) if matches!(parsed.scheme(), "http" | "https") => {
+            format!("[{safe_title}](<{}>)", parsed.as_str())
+        }
+        Ok(_) | Err(_) => safe_title,
+    }
+}
+
 fn render_search_markdown(results: &[SearchHit], decisions: &BTreeMap<String, String>) -> String {
     let mut lines = Vec::new();
     if !decisions.is_empty() {
@@ -143,7 +158,8 @@ fn render_search_markdown(results: &[SearchHit], decisions: &BTreeMap<String, St
         lines.push(String::new());
     }
     for (idx, hit) in results.iter().enumerate() {
-        lines.push(format!("{}. [{}]({})", idx + 1, hit.title, hit.url));
+        let link = format_markdown_link(&hit.title, &hit.url);
+        lines.push(format!("{}. {link}", idx + 1));
         if let Some(date) = &hit.published_date {
             lines.push(format!("   Published: {date}"));
         }
@@ -197,7 +213,8 @@ impl Present for AnswerOutput {
             verbatim.push_str("## Sources");
             for (idx, src) in self.sources.iter().enumerate() {
                 verbatim.push('\n');
-                let _ = write!(verbatim, "{}. [{}]({})", idx + 1, src.title, src.url);
+                let link = format_markdown_link(&src.title, &src.url);
+                let _ = write!(verbatim, "{}. {link}", idx + 1);
             }
         }
         Document::new().fields(fields).verbatim(verbatim)

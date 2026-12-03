@@ -36,6 +36,7 @@ fn base_search_query(query: &str) -> SearchQuery {
         exclude_domains: Vec::new(),
         since: None,
         exa_mode: ExaSearchMode::Lite,
+        explicit_exa_type: None,
         perplexity_type: PerplexitySearchType::Fast,
         decisions: Vec::new(),
         timeout: Duration::from_secs(10),
@@ -131,7 +132,15 @@ async fn search_exa_lite_with_decisions_warnings_and_caching() {
     let doc_blocks = output.present().blocks().len();
     assert!(doc_blocks >= 2);
     assert!(json_text.contains("workspace_lints"));
-    let cache_key = search_cache_key(&req, PaidMode::Allowed, None).unwrap();
+    let cache_key = search_cache_key(&req, &order, PaidMode::Allowed, None).unwrap();
+    let reordered_key = search_cache_key(
+        &req,
+        &[SearchProvider::Perplexity, SearchProvider::Exa],
+        PaidMode::Allowed,
+        None,
+    )
+    .unwrap();
+    assert_ne!(cache_key.digest(), reordered_key.digest());
     assert!(!json_text.contains(EXA_SECRET));
     assert!(!cache_key.digest().contains(EXA_SECRET));
 
@@ -237,6 +246,21 @@ async fn search_falls_back_to_perplexity_and_duckduckgo_and_rejects_unsupported_
     .unwrap_err();
     assert!(matches!(err, SearchError::UnsupportedFlag(_)));
     assert!(err.to_string().contains("--since"));
+
+    let mut bad_type = base_search_query("rust");
+    bad_type.explicit_exa_type = Some(ExaSearchMode::Deep);
+    let type_err = run_search(
+        &bad_type,
+        &order,
+        Some(SearchProvider::Perplexity),
+        PaidMode::Allowed,
+        &pplx_keys,
+        &endpoints,
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(type_err, SearchError::UnsupportedFlag(_)));
+    assert!(type_err.to_string().contains("--type"));
 
     let mut bad_pplx = base_search_query("rust");
     bad_pplx
@@ -444,10 +468,20 @@ async fn answer_perplexity_effort_profile_and_exa_fallback_render_text_and_json(
     let json_val: Value = serde_json::to_value(&output).unwrap();
     assert_eq!(json_val["method"], "exa-answer");
     assert!(output.present().blocks().len() >= 2);
-    let key_digest = answer_cache_key(&effort_req, PaidMode::Allowed, None)
+    let key_digest = answer_cache_key(&effort_req, &order, PaidMode::Allowed, None)
         .unwrap()
         .digest()
         .to_owned();
+    let alt_digest = answer_cache_key(
+        &effort_req,
+        &[AnswerProvider::Exa, AnswerProvider::Perplexity],
+        PaidMode::Allowed,
+        None,
+    )
+    .unwrap()
+    .digest()
+    .to_owned();
+    assert_ne!(key_digest, alt_digest);
     let dump = format!("{json_val} {key_digest}");
     assert!(!dump.contains(EXA_SECRET));
     assert!(!dump.contains(PPLX_SECRET));

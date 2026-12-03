@@ -7,7 +7,7 @@ use jiff::civil::Date as CivilDate;
 use perplexity_api::{ApiKey as PerplexityKey, Client as PerplexityClient, types as pplx_types};
 use reqwest::Client;
 
-use super::{SearchHit, SearchQuery, SearchResult, redact};
+use super::search::{SearchHit, SearchQuery, SearchResult, redact};
 use crate::config::PerplexitySearchType;
 
 pub(crate) async fn search_perplexity(
@@ -68,6 +68,9 @@ pub(crate) async fn search_perplexity(
         .map_err(|err| redact(&err.to_string(), key))?
         .into_inner();
 
+    if response.results.is_empty() {
+        return Err("Perplexity returned no results".to_owned());
+    }
     let hits = response
         .results
         .into_iter()
