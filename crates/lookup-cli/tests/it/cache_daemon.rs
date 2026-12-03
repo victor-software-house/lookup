@@ -259,7 +259,7 @@ async fn daemon_does_not_coalesce_refresh_into_in_flight_normal_fetch() {
         .respond_with(
             ResponseTemplate::new(200)
                 .set_body_raw(first_body.as_bytes().to_vec(), "text/markdown")
-                .set_delay(Duration::from_millis(150)),
+                .set_delay(Duration::from_millis(250)),
         )
         .up_to_n_times(1)
         .expect(1)
@@ -332,8 +332,18 @@ async fn daemon_does_not_coalesce_refresh_into_in_flight_normal_fetch() {
             .unwrap()
             .unwrap()
     });
-    // Wait until the normal request is in flight before sending `--refresh`.
-    time::sleep(Duration::from_millis(30)).await;
+    // Wait until the normal request has actually reached upstream (and holds
+    // the per-key cache lock) before sending `--refresh`.
+    for _ in 0..200 {
+        if server
+            .received_requests()
+            .await
+            .is_some_and(|reqs| !reqs.is_empty())
+        {
+            break;
+        }
+        time::sleep(Duration::from_millis(5)).await;
+    }
     let t_refresh = tokio::spawn(async move {
         try_daemon_fetch(&sock_refresh, &req_refresh)
             .await
