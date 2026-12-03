@@ -97,9 +97,9 @@ components = "clippy"
 profile = "minimal"
 
 [[tools.rust]]
-version = "nightly-2026-11-01"
+version = "nightly-2026-11-18"
 backend = "core:rust"
-specifiers = ["nightly-2026-11-01"]
+specifiers = ["nightly-2026-11-18"]
 
 [tools.rust.options]
 components = "rustfmt"

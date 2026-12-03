@@ -28,7 +28,7 @@ rust = [
   # Pinned stable: build, lint, test.
   { version = "1.100.0", profile = "minimal", components = "clippy", mr_boxington = true },
   # rustfmt's unstable options, and rustdoc as docs.rs builds it.
-  { version = "nightly-2026-11-01", profile = "minimal", components = "rustfmt" },
+  { version = "nightly-2026-11-18", profile = "minimal", components = "rustfmt" },
 ]
 mr-boxington = "1.32.0"
 "github:EmbarkStudios/cargo-deny" = "0.22.2"
@@ -41,9 +41,9 @@ yq = "4.54.1"
 # The shared Rust tasks read their toolchains from here and name none.
 [env]
 # format runs rustfmt on the nightly, for its unstable options.
-RUSTFMT_TOOLCHAIN = "+nightly-2026-11-01"
+RUSTFMT_TOOLCHAIN = "+nightly-2026-11-18"
 # doc builds on the nightly, as docs.rs does.
-RUST_NIGHTLY = "nightly-2026-11-01"
+RUST_NIGHTLY = "nightly-2026-11-18"
 # cargo skips a crates.io release younger than this, unless Cargo.lock contains it.
 CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE = "3 days"
 # The crates.io logins whose crates `mise run update:own` takes past the cooldown.

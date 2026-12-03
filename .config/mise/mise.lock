@@ -71,20 +71,20 @@ url = "https://github.com/Fission-AI/OpenSpec/releases/download/v2.2.0/openspec-
 url_api = "https://api.github.com/repos/Fission-AI/OpenSpec/releases/assets/788665295"
 
 [[tools."github:victor-software-house/verctl"]]
-version = "0.9.1"
+version = "0.9.4"
 backend = "github:victor-software-house/verctl"
-specifiers = ["0.9.1"]
+specifiers = ["0.9.4"]
 
 [tools."github:victor-software-house/verctl"."platforms.linux-x64"]
-checksum = "sha256:f49076e7ef93f7bab533e5eba543b8b12e13b7bf92b5742cb5254b70b6c00d4f"
-url = "https://github.com/victor-software-house/verctl/releases/download/v0.9.1/verctl_0.9.1_linux_x64.tar.gz"
-url_api = "https://api.github.com/repos/victor-software-house/verctl/releases/assets/825293413"
+checksum = "sha256:14b12bc19baf213211195ca590c8b2c54828112588a68dd2ecd6c2c20e1c0339"
+url = "https://github.com/victor-software-house/verctl/releases/download/v0.9.4/verctl_0.9.4_linux_x64.tar.gz"
+url_api = "https://api.github.com/repos/victor-software-house/verctl/releases/assets/826615086"
 provenance = "github-attestations"
 
 [tools."github:victor-software-house/verctl"."platforms.macos-arm64"]
-checksum = "sha256:3fc30257d9c5921fcee7960a0535b104e0c1623cc464050bc0b1048323501a5b"
-url = "https://github.com/victor-software-house/verctl/releases/download/v0.9.1/verctl_0.9.1_macos_arm64.tar.gz"
-url_api = "https://api.github.com/repos/victor-software-house/verctl/releases/assets/825293065"
+checksum = "sha256:89655deffe576eb36e01508c9cba761cd57aa549a736746ed3a3760d6b16c0f6"
+url = "https://github.com/victor-software-house/verctl/releases/download/v0.9.4/verctl_0.9.4_macos_arm64.tar.gz"
+url_api = "https://api.github.com/repos/victor-software-house/verctl/releases/assets/826614875"
 provenance = "github-attestations"
 
 [[tools.jactionlint]]
