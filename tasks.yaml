@@ -1,0 +1,107 @@
+# yaml-language-server: $schema=https://github.com/victor-software-house/qctl/releases/download/v0.7.0/tasks.schema.json
+schema_version: 6
+prefix: LKP
+active: LKP-002
+queue:
+  - id: LKP-002
+    title: lookup fetch free path
+    scope: crates/lookup-cli
+    outcome: lookup fetch URL runs fetch steps 0 to 7 with the quality gate
+    blocked_by: []
+    acceptance:
+      - A local test server exercises every step and its fall-through
+      - Each result names its method in text and JSON output
+      - A table test covers both low-quality rules and the fallback note
+    plan: docs/design/lookup.md
+
+  - id: LKP-009
+    title: Provider order and configuration
+    scope: crates/lookup-cli
+    outcome: Each command walks its providers in a configured order, with --provider for one provider alone
+    blocked_by: []
+    acceptance:
+      - With no configuration file, fetch, search, and answer use the default orders in the design
+      - A configuration file that reorders or shortens a list changes which provider runs first
+      - A provider that fails or has no key makes the next one run, and notes names the skipped provider and the reason
+      - An unknown key, an unknown provider, or a provider listed under a command it cannot serve fails at load and names the key
+    plan: docs/design/lookup.md
+
+  - id: LKP-008
+    title: Local cache and socket-activated daemon
+    scope: crates/lookup-cli
+    outcome: lookup caches responses through unixd-cache and coalesces concurrent calls through unixd
+    blocked_by:
+      - LKP-002
+    acceptance:
+      - A second identical request makes no network call
+      - A 503 serves the stale entry and a 404 does not
+      - lookup cache path, prune, and clear manage the store without requiring a running daemon
+    plan: docs/design/lookup.md
+
+  - id: LKP-003
+    title: First nine site handlers
+    scope: crates/lookup-cli
+    outcome: github, docs-rs, crates-io, npm, pypi, stackoverflow, wikipedia, arxiv, and rfc handlers
+    blocked_by:
+      - LKP-002
+    acceptance:
+      - One recorded fixture per handler passes
+      - A non-matching URL returns None from every handler
+    plan: docs/design/lookup.md
+
+  - id: LKP-004
+    title: Paid fetch steps
+    scope: crates/lookup-cli
+    outcome: firecrawl-api generated client, and Exa contents and Firecrawl scrape as fetch steps 8 and 9 with --no-paid
+    blocked_by:
+      - LKP-002
+      - LKP-009
+    acceptance:
+      - With --no-paid or no key, lookup fails, names the step, and sends no request
+      - generate:check covers firecrawl-api
+      - A test with a known key finds it in no output or error
+    plan: docs/design/lookup.md
+
+  - id: LKP-005
+    title: lookup search
+    scope: crates/lookup-cli
+    outcome: lookup search QUERY walks Exa (auto, lite, decisions, warnings), then DuckDuckGo, in the configured order
+    blocked_by:
+      - LKP-009
+    acceptance:
+      - A recorded DuckDuckGo page and a recorded Exa response both render as results
+      - A flag the chosen provider cannot honour is an error
+    plan: docs/design/lookup.md
+
+  - id: LKP-006
+    title: Perplexity client and lookup answer
+    scope: crates/lookup-cli
+    outcome: perplexity-api generated client, and lookup answer walks Perplexity, then Exa answer, in the configured order
+    blocked_by:
+      - LKP-009
+    acceptance:
+      - Recorded responses render in text and JSON output
+      - generate:check covers perplexity-api
+      - The configured Perplexity preset or profile reaches the request, and both set at once is an error
+    plan: docs/design/lookup.md
+
+  - id: LKP-007
+    title: Release binaries
+    scope: repository
+    outcome: macOS arm64 and Linux binaries attach to GitHub Releases
+    blocked_by:
+      - LKP-002
+    acceptance:
+      - The published archive runs lookup --version on both platforms
+    plan: docs/design/lookup.md
+archive:
+  - id: LKP-001
+    title: exa-api client and workspace bootstrap
+    scope: crates/exa-api, crates/codegen, crates/lookup-cli
+    outcome: Shared Rust template workspace with progenitor 0.17 + jiff Exa client for /search, /contents, and /answer
+    plan: docs/design/lookup.md
+    completed: 2026-12-02T20:00:00
+    evidence:
+      - Bootstrapped from rust-crate workspace template v0.0.171 with fresh Exa OpenAPI spec (2026-12-02, including lite, decisions, and warnings) and jiff timestamps.
+    disposition: completed
+horizon: []

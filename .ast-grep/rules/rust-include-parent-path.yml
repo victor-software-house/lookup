@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: include-parent-path
+language: rust
+severity: error
+message: Include path climbs with .., uses backslashes, is absolute, or is computed
+note: >-
+  Keep embedded files under src/assets/ (or tests/fixtures/ in tests) and pass
+  either a relative string literal or concat!(env!("OUT_DIR"|"CARGO_MANIFEST_DIR"),
+  "...") made only of relative forward-slash literals with no .. segments.
+rule:
+  all:
+    - kind: macro_invocation
+    - has:
+        field: macro
+        regex: '^(?:(?:core|std)::)?include(?:_str|_bytes)?$'
+    - not:
+        any:
+          - all:
+              - has:
+                  kind: token_tree
+                  regex: '^\(\s*"[^"\\]*"\s*,?\s*\)$'
+              - not:
+                  has:
+                    kind: token_tree
+                    regex: '^\(\s*"(?:/|[A-Za-z]:|(?:[^"]*/)?\.\.(?:/|"))'
+          - all:
+              - has:
+                  kind: token_tree
+                  regex: |
+                    (?xs)^\(\s*(?:(?:core|std)::)?concat!\s*\(\s*
+                    (?:(?:core|std)::)?env!\s*\(\s*
+                    "(?:OUT_DIR|CARGO_MANIFEST_DIR)"\s*\)
+                    (?:\s*,\s*"[^"\\]*")+\s*,?\s*\)\s*,?\s*\)$
+              - not:
+                  has:
+                    kind: token_tree
+                    regex: '(?s)(?:^|/|"\s*,\s*")\.(?:"\s*,\s*")?\.(?:/|"|$)'
