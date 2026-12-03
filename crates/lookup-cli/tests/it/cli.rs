@@ -1,6 +1,7 @@
 //! Subprocess CLI tests for `lookup`: `--format text|json|markdown`,
 //! `CLICOLOR_FORCE=1` plain-JSON guarantee, and flag validation.
 
+use std::fs;
 use std::process::Command;
 
 use serde_json::Value;
@@ -43,10 +44,26 @@ async fn fetch_cli_renders_text_json_and_body_only_markdown_without_ansi_in_json
     let tmp = tempfile::tempdir().unwrap();
     let cache_dir = tmp.path().join("cache");
     let absent_sock = tmp.path().join("absent.sock");
+    let cfg_path = tmp.path().join("config.toml");
+    fs::write(
+        &cfg_path,
+        ["[http]", "allow_private_hosts = true"].join("\n"),
+    )
+    .unwrap();
     let target = format!("{}/page", server.uri());
+
+    // 0. Default config blocks localhost SSRF.
+    let blocked_out = lookup_cmd()
+        .env("LOOKUP_CACHE_DIR", &cache_dir)
+        .env("LOOKUP_SOCKET", &absent_sock)
+        .args(["fetch", &target, "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(!blocked_out.status.success());
 
     // 1. Default / `--format text` includes header fields and body.
     let text_out = lookup_cmd()
+        .env("LOOKUP_CONFIG", &cfg_path)
         .env("LOOKUP_CACHE_DIR", &cache_dir)
         .env("LOOKUP_SOCKET", &absent_sock)
         .args(["fetch", &target, "--format", "text"])
@@ -64,6 +81,7 @@ async fn fetch_cli_renders_text_json_and_body_only_markdown_without_ansi_in_json
     // 2. `--format json` under `CLICOLOR_FORCE=1` emits valid JSON with zero
     //    ESC bytes.
     let json_out = lookup_cmd()
+        .env("LOOKUP_CONFIG", &cfg_path)
         .env("LOOKUP_CACHE_DIR", &cache_dir)
         .env("LOOKUP_SOCKET", &absent_sock)
         .env("CLICOLOR_FORCE", "1")
@@ -86,6 +104,7 @@ async fn fetch_cli_renders_text_json_and_body_only_markdown_without_ansi_in_json
 
     // 3. `--format markdown` writes the body alone with no header fields.
     let md_out = lookup_cmd()
+        .env("LOOKUP_CONFIG", &cfg_path)
         .env("LOOKUP_CACHE_DIR", &cache_dir)
         .env("LOOKUP_SOCKET", &absent_sock)
         .args(["fetch", &target, "--format", "markdown"])

@@ -27,6 +27,8 @@ pub enum CommandOutput {
     CachePrune(CachePruneOutput),
     /// Short status reply (`cache clear`, `daemon`).
     Message(StatusOutput),
+    /// Empty output used when stdio was owned by `lookup mcp`.
+    Empty,
 }
 
 impl Present for CommandOutput {
@@ -38,6 +40,7 @@ impl Present for CommandOutput {
             Self::CachePath(out) => out.present(),
             Self::CachePrune(out) => out.present(),
             Self::Message(out) => out.present(),
+            Self::Empty => Document::new(),
         }
     }
 }

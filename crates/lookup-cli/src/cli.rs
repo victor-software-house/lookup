@@ -8,32 +8,25 @@ use std::time::Duration;
 
 use anyhow::{Error, Result};
 use ctl_core::prelude::*;
-use tokio::runtime::Builder;
-use unixd::cache::{Cache, Limits as DiskCacheLimits, Policy};
-use unixd::os::shutdown::Shutdown;
-use unixd::tokio::AsyncRpcError;
-
-use crate::answer::{AnswerEndpoints, AnswerQuery, answer_cached_with_ttl, run_answer};
-use crate::cache::{
-    CachePolicy, PaidMode, fetch_cached_with_ttl, open_cache_with_limits, resolve_cache_root,
-};
-use crate::config::{
+use lookup_core::cache::{CachePolicy, PaidMode, open_cache_with_limits, resolve_cache_root};
+use lookup_core::client::{AnswerCallOptions, FetchCallOptions, LookupClient, SearchCallOptions};
+use lookup_core::config::{
     AnswerProvider, Config, ExaSearchMode, PaidFetchProvider, SearchProvider, load_config,
 };
-use crate::daemon::{
+use lookup_core::daemon::{
     DaemonBind, DaemonFetchError, DaemonRequest, default_socket_path, install_service,
     serve_daemon_with_config, try_daemon_fetch, uninstall_service,
 };
-use crate::fetch::{FetchError, FetchOptions};
+use lookup_core::fetch::FetchError;
+use lookup_core::search::SearchError;
+use tokio::runtime::Builder;
+use unixd::os::shutdown::Shutdown;
+use unixd::tokio::AsyncRpcError;
+
 use crate::format::formats;
-use crate::http::build_fetch_client_with;
 use crate::output::{
     AnswerOutput, CachePathOutput, CachePruneOutput, CommandOutput, FetchOutput, SearchOutput,
     StatusOutput,
-};
-use crate::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys, fetch_with_paid};
-use crate::search::{
-    SearchEndpoints, SearchError, SearchQuery, run_search, search_cached_with_ttl,
 };
 
 /// Command-line interface for `lookup`.
@@ -60,8 +53,7 @@ pub struct Cli {
 /// Top-level `lookup` subcommands.
 #[derive(Debug, Subcommand)]
 pub enum Command {
-    /// Fetch a URL through the free source order (steps 0 to 7), then optional
-    /// paid fallbacks.
+    /// Fetch a URL through the free source order, then optional paid fallbacks.
     Fetch(FetchArgs),
     /// Search the web (default order: Exa `lite`, Perplexity `fast`,
     /// `DuckDuckGo` HTML).
@@ -69,6 +61,8 @@ pub enum Command {
     /// Synthesize a cited web answer (default order: Perplexity Agent, Exa
     /// `/answer`).
     Answer(AnswerArgs),
+    /// Serve the Model Context Protocol (MCP) server over stdin/stdout.
+    Mcp,
     /// Inspect or clean the on-disk `unixd-cache` store.
     Cache {
         /// Cache action.
@@ -149,7 +143,7 @@ pub struct SearchArgs {
     /// Inclusive lower bound on publication date (`YYYY-MM-DD`).
     #[arg(long)]
     pub since: Option<String>,
-    /// Exa search type (`lite`, `auto`, `deep`), overriding `search.exa.mode`.
+    /// Exa search type (`lite`, `auto`, `deep`), overriding `[exa].search`.
     #[arg(long = "type")]
     pub search_type: Option<ExaSearchMode>,
     /// Attach an Exa Decisions yes/no question (`QUESTION` or `NAME=QUESTION`,
@@ -241,6 +235,7 @@ fn dispatch(cli: Cli) -> Result<CommandOutput> {
         Command::Fetch(args) => run_fetch_cmd(&args, &config).map(CommandOutput::Fetch),
         Command::Search(args) => run_search_cmd(&args, &config).map(CommandOutput::Search),
         Command::Answer(args) => run_answer_cmd(&args, &config).map(CommandOutput::Answer),
+        Command::Mcp => run_mcp_cmd(&config),
         Command::Cache { action } => run_cache(&action, &config),
         Command::Daemon { action } => run_daemon(&action, &config),
     }
@@ -253,18 +248,14 @@ fn run_async<T>(future: impl Future<Output = Result<T>>) -> Result<T> {
         .block_on(future)
 }
 
-fn open_active_cache(policy: CachePolicy, limits: DiskCacheLimits) -> Option<Cache> {
-    (policy != CachePolicy::Bypass)
-        .then(resolve_cache_root)
-        .flatten()
-        .and_then(|root| open_cache_with_limits(&root, limits).ok())
+fn build_sdk_client(config: &Config) -> Result<LookupClient> {
+    LookupClient::builder()
+        .config(config.clone())
+        .build()
+        .map_err(|err| command_error("client_init".to_owned(), err.to_string()))
 }
 
 fn run_fetch_cmd(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
-    let options = FetchOptions {
-        timeout: Duration::from_secs(args.timeout),
-        max_body_bytes: config.http.max_body_bytes,
-    };
     let paid = args.exec.paid_mode();
     let policy = args.exec.cache_policy();
 
@@ -288,83 +279,38 @@ fn run_fetch_cmd(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
             }
         }
 
-        let free_client = build_fetch_client_with(&config.http)
-            .map_err(|err| map_fetch_error(&FetchError::ClientInit(err), paid))?;
-        let keys = PaidKeys::from_env();
-        let endpoints = PaidEndpoints::default();
-        let paid_opts = PaidFetchOptions {
-            order: &config.fetch.paid,
-            only: args.provider,
+        let client = build_sdk_client(config)?;
+        let opts = FetchCallOptions {
+            timeout: Some(Duration::from_secs(args.timeout)),
+            provider: args.provider,
             paid,
-            keys: &keys,
-            endpoints: &endpoints,
+            cache_policy: policy,
         };
-        let ttl = Policy::new(config.cache.ttl.fetch.fresh, config.cache.ttl.fetch.stale);
-
-        let outcome = if let Some(cache) = open_active_cache(policy, config.cache.disk) {
-            fetch_cached_with_ttl(
-                &free_client,
-                &cache,
-                &args.url,
-                &options,
-                policy,
-                ttl,
-                &paid_opts,
-            )
+        client
+            .fetch(&args.url, opts)
             .await
-        } else {
-            fetch_with_paid(&free_client, &args.url, &options, &paid_opts).await
-        };
-        outcome.map_err(|error| map_fetch_error(&error, paid))
+            .map_err(|error| map_fetch_error(&error, paid))
     })?;
     Ok(FetchOutput::from(result))
 }
 
 fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
-    let paid = args.exec.paid_mode();
-    let policy = args.exec.cache_policy();
-    let request = SearchQuery {
+    let client = build_sdk_client(config)?;
+    let opts = SearchCallOptions {
         query: args.query.clone(),
         limit: args.limit,
         include_domains: args.include_domains.clone(),
         exclude_domains: args.exclude_domains.clone(),
         since: args.since.clone(),
-        exa_mode: args.search_type.unwrap_or(config.exa.search),
-        explicit_exa_type: args.search_type,
-        perplexity_type: config.perplexity.search,
+        search_type: args.search_type,
         decisions: args.decisions.clone(),
-        timeout: Duration::from_secs(args.timeout),
+        provider: args.provider,
+        timeout: Some(Duration::from_secs(args.timeout)),
+        paid: args.exec.paid_mode(),
+        cache_policy: args.exec.cache_policy(),
     };
-    let keys = PaidKeys::from_env();
-    let endpoints = SearchEndpoints::default();
-
     let result = run_async(async {
-        let ttl = Policy::new(config.cache.ttl.search.fresh, config.cache.ttl.search.stale);
-        let outcome = if let Some(cache) = open_active_cache(policy, config.cache.disk) {
-            search_cached_with_ttl(
-                &cache,
-                &request,
-                &config.search.order,
-                args.provider,
-                paid,
-                policy,
-                ttl,
-                &keys,
-                &endpoints,
-            )
-            .await
-        } else {
-            run_search(
-                &request,
-                &config.search.order,
-                args.provider,
-                paid,
-                &keys,
-                &endpoints,
-            )
-            .await
-        };
-        outcome.map_err(|err| match err {
+        client.search(opts).await.map_err(|err| match err {
             SearchError::UnsupportedFlag(msg) => command_error("unsupported_flag".to_owned(), msg),
             SearchError::Failed(msg) => command_error("search_failed".to_owned(), msg),
         })
@@ -373,45 +319,31 @@ fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
 }
 
 fn run_answer_cmd(args: &AnswerArgs, config: &Config) -> Result<AnswerOutput> {
-    let paid = args.exec.paid_mode();
-    let policy = args.exec.cache_policy();
-    let request = AnswerQuery {
+    let client = build_sdk_client(config)?;
+    let opts = AnswerCallOptions {
         question: args.question.clone(),
-        perplexity_target: config.perplexity.target.clone(),
-        timeout: Duration::from_secs(args.timeout),
+        provider: args.provider,
+        timeout: Some(Duration::from_secs(args.timeout)),
+        paid: args.exec.paid_mode(),
+        cache_policy: args.exec.cache_policy(),
     };
-    let keys = PaidKeys::from_env();
-    let endpoints = AnswerEndpoints::default();
-
     let result = run_async(async {
-        let ttl = Policy::new(config.cache.ttl.answer.fresh, config.cache.ttl.answer.stale);
-        let outcome = if let Some(cache) = open_active_cache(policy, config.cache.disk) {
-            answer_cached_with_ttl(
-                &cache,
-                &request,
-                &config.answer.order,
-                args.provider,
-                paid,
-                policy,
-                ttl,
-                &keys,
-                &endpoints,
-            )
+        client
+            .answer(opts)
             .await
-        } else {
-            run_answer(
-                &request,
-                &config.answer.order,
-                args.provider,
-                paid,
-                &keys,
-                &endpoints,
-            )
-            .await
-        };
-        outcome.map_err(|err| command_error("answer_failed".to_owned(), err.to_string()))
+            .map_err(|err| command_error("answer_failed".to_owned(), err.to_string()))
     })?;
     Ok(AnswerOutput::from(result))
+}
+
+fn run_mcp_cmd(config: &Config) -> Result<CommandOutput> {
+    let client = build_sdk_client(config)?;
+    run_async(async {
+        lookup_mcp::serve_stdio(client)
+            .await
+            .map_err(|err| command_error("mcp_error".to_owned(), err.to_string()))
+    })?;
+    Ok(CommandOutput::Empty)
 }
 
 fn run_cache(action: &CacheAction, config: &Config) -> Result<CommandOutput> {

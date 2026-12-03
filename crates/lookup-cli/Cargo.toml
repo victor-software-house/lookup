@@ -37,35 +37,19 @@ clap = { version = "4.6.10", default-features = false, features = [
   "string",
 ] }
 ctl-core = "0.8.0-rc.5"
-dom_smoothie = "0.20.0"
-exa-api = { path = "../exa-api" }
-firecrawl-api = { path = "../firecrawl-api" }
-htmd = "0.7.0"
-jiff.workspace = true
-perplexity-api = { path = "../perplexity-api" }
-reqwest = { workspace = true, features = [
-  "charset",
-  "http2",
-  "rustls",
-  "stream",
-] }
+lookup-core.workspace = true
+lookup-mcp = { path = "../lookup-mcp" }
 serde = { workspace = true, features = ["derive"] }
-serde_json.workspace = true
-tokio = { workspace = true, features = ["net", "rt-multi-thread", "time"] }
-toml = { version = "1.2.3+spec-1.1.0", default-features = false, features = [
-  "parse",
-  "serde",
-  "std",
-] }
-unixd = { version = "0.0.7", default-features = false, features = [
+tokio = { workspace = true, features = ["rt-multi-thread"] }
+unixd = { workspace = true, features = [
   "cache",
-  "secrets",
   "service",
   "tokio",
 ] }
-url = "2.5.9"
+url.workspace = true
 
 [dev-dependencies]
-tempfile = "3.27.0"
+serde_json.workspace = true
+tempfile.workspace = true
 tokio = { workspace = true, features = ["macros"] }
 wiremock.workspace = true

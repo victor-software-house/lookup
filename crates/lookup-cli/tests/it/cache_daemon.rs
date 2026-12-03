@@ -1,6 +1,7 @@
 //! Integration tests for `unixd-cache` disk caching, stale-if-error policy,
 //! `lookup cache` CLI subcommands, and `unixd` async daemon coalescing.
 
+use std::fs;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
@@ -372,9 +373,16 @@ async fn cache_cli_path_prune_and_clear_work_without_running_daemon() {
     let tmp = short_tempdir();
     let cache_dir = tmp.path().join("cache");
     let absent_sock = tmp.path().join("absent.sock");
+    let cfg_path = tmp.path().join("config.toml");
+    fs::write(
+        &cfg_path,
+        ["[http]", "allow_private_hosts = true"].join("\n"),
+    )
+    .unwrap();
     let target = format!("{}/item", server.uri());
 
     let fetched = lookup_cmd(&cache_dir, &absent_sock)
+        .env("LOOKUP_CONFIG", &cfg_path)
         .args(["fetch", &target, "--format", "json"])
         .output()
         .unwrap();
