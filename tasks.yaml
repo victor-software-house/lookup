@@ -1,18 +1,20 @@
 # yaml-language-server: $schema=https://github.com/victor-software-house/qctl/releases/download/v0.7.0/tasks.schema.json
 schema_version: 6
 prefix: LKP
-active: LKP-009
+active: LKP-010
 queue:
-  - id: LKP-009
-    title: Provider order and configuration
+  - id: LKP-010
+    title: TOML configuration and full resource customization
     scope: crates/lookup-cli
-    outcome: Each command walks its providers in a configured order, with --provider for one provider alone
+    outcome: >-
+      Switch configuration to ~/.config/lookup/config.toml (TOML 1.1,
+      deny_unknown_fields) with full opt-in customization of disk cache, daemon memory cache, TTLs,
+      HTTP/fallback timeouts, daemon limits, secrets, crawl, and MCP settings
     blocked_by: []
     acceptance:
-      - With no configuration file, fetch, search, and answer use the default orders in the design
-      - A configuration file that reorders or shortens a list changes which provider runs first
-      - A provider that fails or has no key makes the next one run, and notes names the skipped provider and the reason
-      - An unknown key, an unknown provider, or a provider listed under a command it cannot serve fails at load and names the key
+      - With no config.toml file, all commands use compiled defaults matching docs/design/lookup.md
+      - Valid config.toml overrides disk cache bounds, memory cache size, per-command TTLs, HTTP timeouts, and provider orders
+      - Unknown keys, invalid durations, or invalid providers fail at load naming the key
     plan: docs/design/lookup.md
 
   - id: LKP-003
@@ -25,41 +27,6 @@ queue:
       - A non-matching URL returns None from every handler
     plan: docs/design/lookup.md
 
-  - id: LKP-004
-    title: Paid fetch steps
-    scope: crates/lookup-cli
-    outcome: perplexity-api and optional firecrawl-api generated clients, and Exa contents then Perplexity Context (with optional Firecrawl) as paid fetch steps 8 and 9 with --no-paid
-    blocked_by:
-      - LKP-009
-    acceptance:
-      - With --no-paid or no key, lookup fails, names the step, and sends no request
-      - generate:check covers firecrawl-api
-      - A test with a known key finds it in no output or error
-    plan: docs/design/lookup.md
-
-  - id: LKP-005
-    title: lookup search
-    scope: crates/lookup-cli
-    outcome: lookup search QUERY walks Exa (lite default, auto/deep flag, decisions, warnings), Perplexity fast/web, then DuckDuckGo, in the configured order
-    blocked_by:
-      - LKP-009
-    acceptance:
-      - A recorded DuckDuckGo page and a recorded Exa response both render as results
-      - A flag the chosen provider cannot honour is an error
-    plan: docs/design/lookup.md
-
-  - id: LKP-006
-    title: Perplexity client and lookup answer
-    scope: crates/lookup-cli
-    outcome: perplexity-api generated client, and lookup answer walks Perplexity, then Exa answer, in the configured order
-    blocked_by:
-      - LKP-009
-    acceptance:
-      - Recorded responses render in text and JSON output
-      - generate:check covers perplexity-api
-      - The configured Perplexity preset or profile reaches the request, and both set at once is an error
-    plan: docs/design/lookup.md
-
   - id: LKP-007
     title: Release binaries
     scope: repository
@@ -68,7 +35,109 @@ queue:
     acceptance:
       - The published archive runs lookup --version on both platforms
     plan: docs/design/lookup.md
+
+  - id: LKP-011
+    title: Layered lookup-core SDK crate and embedded lookup mcp server
+    scope: crates/lookup-core, crates/lookup-mcp, crates/lookup-cli
+    outcome: >-
+      Extract pure Rust SDK crate lookup-core (no clap, ctl-core, or rmcp) with
+      LookupClient builder, and add lookup-mcp (rmcp) embedded as lookup mcp over stdio
+    blocked_by:
+      - LKP-010
+    acceptance:
+      - lookup-core compiles with zero CLI or MCP dependencies and exposes typed async fetch, search, and answer APIs
+      - lookup mcp serves search, fetch (with pagination and page resources), and answer over stdio returning clean text and structuredContent
+      - lookup-cli delegates all command execution to lookup-core and lookup-mcp with zero duplicated logic
+      - lookup mcp enforces bounded LRU session storage (max_session_pages and max_session_bytes) and rejects non-public hosts by default
+    plan: docs/design/lookup.md
+
+  - id: LKP-012
+    title: Fast-fallback fetch engine, yolowhtml, conditional 304, and daemon memory cache
+    scope: crates/lookup-core
+    outcome: >-
+      Replace dom_smoothie+htmd with yolowhtml single-parse extraction and barrier
+      detection, add split connect/TTFB/probe timeouts, raced free probes, fast 429 paid
+      failover, ETag/Last-Modified 304 revalidation, daemon quick_cache hot tier,
+      per-host capability cache, llms-full.txt, and SPA JSON extraction
+    blocked_by:
+      - LKP-011
+    acceptance:
+      - Tarpitted or WAF-blocked origins fail over to paid steps under the short connect/TTFB or barrier path without stalling for the full timeout
+      - Conditional ETag/Last-Modified 304 extends cache freshness without re-downloading or re-parsing bodies
+      - Daemon serves hot hits from bounded in-memory quick_cache and skips doomed per-host probes on subsequent requests
+    plan: docs/design/lookup.md
+
+  - id: LKP-013
+    title: Native OS credentials, secret command broker, and unixd-secrets daemon store
+    scope: crates/lookup-core, crates/lookup-cli
+    outcome: >-
+      Resolve keys via env, single-flighted secrets.command, and native OS keystores
+      (macOS Data Protection / Login Keychain; Linux CREDENTIALS_DIRECTORY, pure-Rust
+      Secret Service, keyutils) backed by unixd-secrets in the daemon, with lookup auth
+      set/status/delete
+    blocked_by:
+      - LKP-011
+    acceptance:
+      - Daemon resolves keys without inheriting interactive shell env via secrets.command or native OS keystore and holds them only in zeroized unixd-secrets memory
+      - lookup auth set, status, and delete manage provider keys without leaking any secret to stdout, stderr, logs, or cache keys
+      - OS credential module stays isolated behind a clean trait ready for shared extraction across crates
+    plan: docs/design/lookup.md
+
+  - id: LKP-014
+    title: Bounded lookup map and lookup crawl
+    scope: crates/lookup-core, crates/lookup-mcp, crates/lookup-cli
+    outcome: >-
+      Add free-first lookup map (llms.txt, sitemap.xml, optional 1-hop links,
+      Firecrawl /v2/map fallback) and strictly bounded lookup crawl / fetch --subpages with
+      depth, page, prefix, concurrency, and query-param dedup budgets
+    blocked_by:
+      - LKP-012
+    acceptance:
+      - lookup map discovers and filters URLs from recorded llms.txt, sitemap index, HTML links, and Firecrawl /v2/map fixtures
+      - lookup crawl enforces max-pages, depth, child-prefix, concurrency, and query-param dedup limits while reusing the free-first fetch pipeline and cache
+      - lookup map and lookup crawl re-check SSRF host bounds on every redirect hop and crawled link unless http.allow_private_hosts is true
+    plan: docs/design/lookup.md
 archive:
+  - id: LKP-006
+    title: Perplexity client and lookup answer
+    scope: crates/lookup-cli
+    outcome: perplexity-api generated client, and lookup answer walks Perplexity, then Exa answer, in the configured order
+    plan: docs/design/lookup.md
+    completed: 2026-12-03T10:52:12
+    evidence:
+      - 'Merged via PR #7 (720c132) and PR #10 (0fa39bb) on Stack #8 green merge_group run 47087681793; perplexity-api generate:check and Perplexity Agent effort/profile plus Exa answer tests pass.'
+    disposition: completed
+
+  - id: LKP-005
+    title: lookup search
+    scope: crates/lookup-cli
+    outcome: lookup search QUERY walks Exa (lite default, auto/deep flag, decisions, warnings), Perplexity fast/web, then DuckDuckGo, in the configured order
+    plan: docs/design/lookup.md
+    completed: 2026-12-03T10:52:12
+    evidence:
+      - 'Merged via PR #10 (0fa39bb) on Stack #8 green merge_group run 47087681793; Exa lite/decisions/warnings, Perplexity fast/web, DuckDuckGo HTML, unsupported-flag errors, and caching tests pass.'
+    disposition: completed
+
+  - id: LKP-004
+    title: Paid fetch steps
+    scope: crates/lookup-cli
+    outcome: perplexity-api and optional firecrawl-api generated clients, and Exa contents then Perplexity Context (with optional Firecrawl) as paid fetch steps 8 and 9 with --no-paid
+    plan: docs/design/lookup.md
+    completed: 2026-12-03T10:52:12
+    evidence:
+      - 'Merged via PR #7 (720c132) and PR #9 (d0850d8) on Stack #8 green merge_group run 47087681793; Exa contents, Perplexity Context, optional Firecrawl scrape, generate:check, and redaction tests pass.'
+    disposition: completed
+
+  - id: LKP-009
+    title: Provider order and configuration
+    scope: crates/lookup-cli
+    outcome: Each command walks its providers in a configured order, with --provider for one provider alone
+    plan: docs/design/lookup.md
+    completed: 2026-12-03T10:52:12
+    evidence:
+      - 'Merged via PR #6 (1f9db83) on Stack #8 green merge_group run 47087681793; config and provider-order integration tests pass.'
+    disposition: completed
+
   - id: LKP-008
     title: Local cache and socket-activated daemon
     scope: crates/lookup-cli
