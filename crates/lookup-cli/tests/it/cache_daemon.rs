@@ -1,0 +1,397 @@
+//! Integration tests for `unixd-cache` disk caching, stale-if-error policy,
+//! `lookup cache` CLI subcommands, and `unixd` async daemon coalescing.
+
+use std::path::Path;
+use std::process::Command;
+use std::sync::Arc;
+use std::time::Duration;
+
+use lookup_cli::cache::{CACHE_SCHEMA_VERSION, CachePolicy, PaidMode, fetch_cached};
+use lookup_cli::daemon::{
+    DaemonBind, DaemonRequest, LookupRpcHandler, serve_with_handler, try_daemon_fetch,
+};
+use lookup_cli::fetch::FetchOptions;
+use lookup_cli::http::build_fetch_client;
+use serde_json::Value;
+use tokio::time;
+use unixd::cache::{Cache, Limits as CacheLimits, ManualClock};
+use unixd::os::shutdown::Shutdown;
+use unixd::protocol::Lifecycle;
+use wiremock::matchers::{method, path};
+use wiremock::{Mock, MockServer, ResponseTemplate};
+
+fn short_tempdir() -> tempfile::TempDir {
+    tempfile::Builder::new()
+        .prefix("lkp-")
+        .tempdir_in("/tmp")
+        .unwrap()
+}
+
+fn lookup_cmd(cache_dir: &Path, socket_path: &Path) -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_lookup"));
+    for var in [
+        "CLICOLOR",
+        "CLICOLOR_FORCE",
+        "FORCE_COLOR",
+        "NO_COLOR",
+        "COLORTERM",
+    ] {
+        cmd.env_remove(var);
+    }
+    cmd.env("LOOKUP_CACHE_DIR", cache_dir);
+    cmd.env("LOOKUP_SOCKET", socket_path);
+    cmd
+}
+
+fn sample_markdown(label: &str) -> String {
+    [
+        format!("# {label}"),
+        String::new(),
+        "Complete technical documentation stored in unixd-cache and served without hitting the upstream server a second time.".to_owned(),
+    ]
+    .join("\n")
+}
+
+#[tokio::test]
+async fn second_identical_fetch_hits_cache_with_zero_extra_network_calls() {
+    let server = MockServer::start().await;
+    let body = sample_markdown("Cached Document");
+    Mock::given(method("GET"))
+        .and(path("/cached"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_raw(body.as_bytes().to_vec(), "text/markdown"),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let tmp = short_tempdir();
+    let cache = Cache::open(
+        tmp.path().join("cache"),
+        CACHE_SCHEMA_VERSION,
+        CacheLimits::default(),
+    )
+    .unwrap();
+    let url = format!("{}/cached", server.uri());
+
+    let first = fetch_cached(
+        &cache,
+        &url,
+        &FetchOptions::default(),
+        CachePolicy::Normal,
+        PaidMode::Allowed,
+    )
+    .await
+    .unwrap();
+    let second = fetch_cached(
+        &cache,
+        &url,
+        &FetchOptions::default(),
+        CachePolicy::Normal,
+        PaidMode::Allowed,
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(first.body, body);
+    assert_eq!(second.body, body);
+    server.verify().await;
+}
+
+#[tokio::test]
+async fn stale_cache_serves_on_503_but_never_on_404() {
+    let server = MockServer::start().await;
+    let body = sample_markdown("Stale Eligible");
+    Mock::given(method("GET"))
+        .and(path("/flaky"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_raw(body.as_bytes().to_vec(), "text/markdown"),
+        )
+        .up_to_n_times(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/flaky"))
+        .respond_with(ResponseTemplate::new(503))
+        .up_to_n_times(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/flaky"))
+        .respond_with(ResponseTemplate::new(404))
+        .mount(&server)
+        .await;
+
+    let tmp = short_tempdir();
+    let clock = Arc::new(ManualClock::new(1_000_000));
+    let cache = Cache::with_clock(
+        tmp.path().join("cache"),
+        CACHE_SCHEMA_VERSION,
+        CacheLimits::default(),
+        Arc::clone(&clock),
+    )
+    .unwrap();
+    let url = format!("{}/flaky", server.uri());
+
+    let fresh = fetch_cached(
+        &cache,
+        &url,
+        &FetchOptions::default(),
+        CachePolicy::Normal,
+        PaidMode::Allowed,
+    )
+    .await
+    .unwrap();
+    assert_eq!(fresh.body, body);
+
+    // Advance past the 1-day fresh window into the 7-day stale window.
+    clock.advance(Duration::from_hours(36));
+
+    // 503 serves stale with an explanatory note.
+    let stale = fetch_cached(
+        &cache,
+        &url,
+        &FetchOptions::default(),
+        CachePolicy::Normal,
+        PaidMode::Allowed,
+    )
+    .await
+    .unwrap();
+    assert_eq!(stale.body, body);
+    assert!(
+        stale.notes.iter().any(|note| note.contains("stale")),
+        "expected stale note, got {:?}",
+        stale.notes
+    );
+
+    // 404 is not transient and must NOT serve stale.
+    let err = fetch_cached(
+        &cache,
+        &url,
+        &FetchOptions::default(),
+        CachePolicy::Normal,
+        PaidMode::Allowed,
+    )
+    .await
+    .unwrap_err();
+    assert!(err.to_string().contains("404"), "unexpected error: {err}");
+}
+
+#[tokio::test]
+async fn daemon_coalesces_eight_concurrent_fetches_into_one_upstream_request() {
+    let server = MockServer::start().await;
+    let body = sample_markdown("Coalesced Page");
+    Mock::given(method("GET"))
+        .and(path("/coalesce"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_raw(body.as_bytes().to_vec(), "text/markdown")
+                .set_delay(Duration::from_millis(80)),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let tmp = short_tempdir();
+    let cache_dir = tmp.path().join("cache");
+    let socket_path = tmp.path().join("lookup-v1.sock");
+
+    let cache = Cache::open(&cache_dir, CACHE_SCHEMA_VERSION, CacheLimits::default()).unwrap();
+    let handler = LookupRpcHandler::new(cache, build_fetch_client().unwrap());
+    let shutdown = Shutdown::new();
+    let server_shutdown = shutdown.clone();
+    let bind_socket = socket_path.clone();
+    let daemon_task = tokio::spawn(async move {
+        serve_with_handler(
+            DaemonBind::Bound(bind_socket),
+            handler,
+            Lifecycle {
+                idle_timeout: Duration::ZERO,
+                drain_timeout: Duration::from_secs(2),
+                reclaim_on_idle: false,
+            },
+            &server_shutdown,
+        )
+        .await
+        .unwrap();
+    });
+
+    for _ in 0..50 {
+        if socket_path.exists() {
+            break;
+        }
+        time::sleep(Duration::from_millis(10)).await;
+    }
+
+    let target = format!("{}/coalesce", server.uri());
+    let mut rpc_tasks = Vec::new();
+    for _ in 0..8 {
+        let sock = socket_path.clone();
+        let req = DaemonRequest {
+            url: target.clone(),
+            timeout_secs: 10,
+            no_paid: true,
+            refresh: false,
+        };
+        rpc_tasks.push(tokio::spawn(async move {
+            try_daemon_fetch(&sock, &req).await.unwrap().unwrap()
+        }));
+    }
+    for task in rpc_tasks {
+        let reply = task.await.unwrap();
+        assert_eq!(reply.body, body);
+    }
+    server.verify().await;
+
+    shutdown.request();
+    daemon_task.await.unwrap();
+}
+
+#[tokio::test]
+async fn daemon_does_not_coalesce_refresh_into_in_flight_normal_fetch() {
+    let server = MockServer::start().await;
+    let first_body = sample_markdown("First Response");
+    let refreshed_body = sample_markdown("Refreshed Response");
+    Mock::given(method("GET"))
+        .and(path("/refresh-race"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_raw(first_body.as_bytes().to_vec(), "text/markdown")
+                .set_delay(Duration::from_millis(150)),
+        )
+        .up_to_n_times(1)
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/refresh-race"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_raw(refreshed_body.as_bytes().to_vec(), "text/markdown"),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let tmp = short_tempdir();
+    let cache_dir = tmp.path().join("cache");
+    let socket_path = tmp.path().join("lookup-v1.sock");
+
+    let cache = Cache::open(&cache_dir, CACHE_SCHEMA_VERSION, CacheLimits::default()).unwrap();
+    let handler = LookupRpcHandler::new(cache, build_fetch_client().unwrap());
+    let shutdown = Shutdown::new();
+    let server_shutdown = shutdown.clone();
+    let bind_socket = socket_path.clone();
+    let daemon_task = tokio::spawn(async move {
+        serve_with_handler(
+            DaemonBind::Bound(bind_socket),
+            handler,
+            Lifecycle {
+                idle_timeout: Duration::ZERO,
+                drain_timeout: Duration::from_secs(2),
+                reclaim_on_idle: false,
+            },
+            &server_shutdown,
+        )
+        .await
+        .unwrap();
+    });
+
+    for _ in 0..50 {
+        if socket_path.exists() {
+            break;
+        }
+        time::sleep(Duration::from_millis(10)).await;
+    }
+
+    let target = format!("{}/refresh-race", server.uri());
+    let sock_normal = socket_path.clone();
+    let req_normal = DaemonRequest {
+        url: target.clone(),
+        timeout_secs: 10,
+        no_paid: true,
+        refresh: false,
+    };
+    let sock_refresh = socket_path.clone();
+    let req_refresh = DaemonRequest {
+        url: target,
+        timeout_secs: 10,
+        no_paid: true,
+        refresh: true,
+    };
+
+    let t_normal = tokio::spawn(async move {
+        try_daemon_fetch(&sock_normal, &req_normal)
+            .await
+            .unwrap()
+            .unwrap()
+    });
+    // Wait until the normal request is in flight before sending `--refresh`.
+    time::sleep(Duration::from_millis(30)).await;
+    let t_refresh = tokio::spawn(async move {
+        try_daemon_fetch(&sock_refresh, &req_refresh)
+            .await
+            .unwrap()
+            .unwrap()
+    });
+
+    assert_eq!(t_normal.await.unwrap().body, first_body);
+    assert_eq!(t_refresh.await.unwrap().body, refreshed_body);
+    server.verify().await;
+
+    shutdown.request();
+    daemon_task.await.unwrap();
+}
+
+#[tokio::test]
+async fn cache_cli_path_prune_and_clear_work_without_running_daemon() {
+    let server = MockServer::start().await;
+    let body = sample_markdown("CLI Cache Entry");
+    Mock::given(method("GET"))
+        .and(path("/item"))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(body.into_bytes(), "text/markdown"))
+        .mount(&server)
+        .await;
+
+    let tmp = short_tempdir();
+    let cache_dir = tmp.path().join("cache");
+    let absent_sock = tmp.path().join("absent.sock");
+    let target = format!("{}/item", server.uri());
+
+    let fetched = lookup_cmd(&cache_dir, &absent_sock)
+        .args(["fetch", &target, "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(
+        fetched.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&fetched.stderr)
+    );
+
+    let path_out = lookup_cmd(&cache_dir, &absent_sock)
+        .args(["cache", "path", "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(path_out.status.success());
+    let path_json: Value = serde_json::from_slice(&path_out.stdout).unwrap();
+    assert_eq!(path_json["entries"], 1);
+
+    let prune_out = lookup_cmd(&cache_dir, &absent_sock)
+        .args(["cache", "prune", "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(prune_out.status.success());
+
+    let clear_out = lookup_cmd(&cache_dir, &absent_sock)
+        .args(["cache", "clear", "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(clear_out.status.success());
+
+    let after_clear = lookup_cmd(&cache_dir, &absent_sock)
+        .args(["cache", "path", "--format", "json"])
+        .output()
+        .unwrap();
+    let after_json: Value = serde_json::from_slice(&after_clear.stdout).unwrap();
+    assert_eq!(after_json["entries"], 0);
+}

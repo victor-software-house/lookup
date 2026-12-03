@@ -1,16 +1,24 @@
 //! Clap parser and `ctl-core` `App` entry point for `lookup`.
 
 use std::ffi::OsString;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use anyhow::{Error, Result};
 use ctl_core::prelude::*;
 use serde::Serialize;
 use tokio::runtime::Builder;
+use unixd::os::shutdown::Shutdown;
+use unixd::protocol::Lifecycle;
+use unixd::tokio::AsyncRpcError;
 
+use crate::cache::{CachePolicy, PaidMode, fetch_cached, open_cache, resolve_cache_root};
+use crate::daemon::{
+    DaemonBind, DaemonFetchError, DaemonRequest, default_socket_path, install_service,
+    serve_daemon, try_daemon_fetch, uninstall_service,
+};
 use crate::fetch::{FetchError, FetchOptions, FetchResult, fetch_free};
 use crate::format::formats;
-use crate::http::HttpError;
 
 /// Command-line interface for `lookup`.
 #[derive(Debug, Parser)]
@@ -35,6 +43,18 @@ pub struct Cli {
 pub enum Command {
     /// Fetch a URL through the free source order (steps 0 to 7).
     Fetch(FetchArgs),
+    /// Inspect or clean the on-disk `unixd-cache` store.
+    Cache {
+        /// Cache action.
+        #[command(subcommand)]
+        action: CacheAction,
+    },
+    /// Run or install the optional socket-activated `unixd` daemon.
+    Daemon {
+        /// Daemon action.
+        #[command(subcommand)]
+        action: DaemonAction,
+    },
 }
 
 /// Arguments for `lookup fetch`.
@@ -48,6 +68,62 @@ pub struct FetchArgs {
     /// Disable paid fallback steps.
     #[arg(long)]
     pub no_paid: bool,
+    /// Skip reading and writing the local cache.
+    #[arg(long)]
+    pub no_cache: bool,
+    /// Bypass fresh cached entries and write the refreshed result.
+    #[arg(long)]
+    pub refresh: bool,
+}
+
+/// Subcommands under `lookup cache`.
+#[derive(Debug, Subcommand)]
+pub enum CacheAction {
+    /// Print the cache root path and current entry count and size.
+    Path,
+    /// Remove expired, unused, and over-cap cache entries.
+    Prune,
+    /// Remove every entry from the local cache.
+    Clear,
+}
+
+/// Subcommands under `lookup daemon`.
+#[derive(Debug, Subcommand)]
+pub enum DaemonAction {
+    /// Serve `lookup` RPC requests over a per-user Unix socket.
+    Serve {
+        /// Adopt a socket-activated listener from `launchd` or `systemd
+        /// --user`.
+        #[arg(long)]
+        activated: bool,
+        /// Explicit Unix socket path when running in managed mode.
+        #[arg(long)]
+        socket: Option<PathBuf>,
+    },
+    /// Install the user service unit (`launchd` or `systemd --user`).
+    Install,
+    /// Remove the user service unit.
+    Uninstall,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+enum CommandOutput {
+    Fetch(FetchOutput),
+    CachePath(CachePathOutput),
+    CachePrune(CachePruneOutput),
+    Message(StatusOutput),
+}
+
+impl Present for CommandOutput {
+    fn present(&self) -> Document {
+        match self {
+            Self::Fetch(out) => out.present(),
+            Self::CachePath(out) => out.present(),
+            Self::CachePrune(out) => out.present(),
+            Self::Message(out) => out.present(),
+        }
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -92,6 +168,67 @@ impl Present for FetchOutput {
     }
 }
 
+#[derive(Debug, Serialize)]
+struct CachePathOutput {
+    path: String,
+    entries: u64,
+    bytes: u64,
+}
+
+impl Present for CachePathOutput {
+    fn present(&self) -> Document {
+        Document::new().fields(
+            Fields::new()
+                .row("path", self.path.as_str())
+                .row("entries", self.entries.to_string())
+                .row("bytes", self.bytes.to_string()),
+        )
+    }
+}
+
+#[derive(Debug, Serialize)]
+struct CachePruneOutput {
+    path: String,
+    before_entries: u64,
+    after_entries: u64,
+    before_bytes: u64,
+    after_bytes: u64,
+    expired_removed: u64,
+    unused_removed: u64,
+    capacity_removed: u64,
+}
+
+impl Present for CachePruneOutput {
+    fn present(&self) -> Document {
+        Document::new().fields(
+            Fields::new()
+                .row("path", self.path.as_str())
+                .row("before_entries", self.before_entries.to_string())
+                .row("after_entries", self.after_entries.to_string())
+                .row("expired_removed", self.expired_removed.to_string())
+                .row("unused_removed", self.unused_removed.to_string())
+                .row("capacity_removed", self.capacity_removed.to_string()),
+        )
+    }
+}
+
+#[derive(Debug, Serialize)]
+struct StatusOutput {
+    status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    path: Option<String>,
+}
+
+impl Present for StatusOutput {
+    fn present(&self) -> Document {
+        let mut fields = Fields::new().row("status", self.status.as_str());
+        if let Some(path) = &self.path {
+            fields = fields.row("path", path.as_str());
+        }
+        Document::new().fields(fields)
+    }
+}
+
 /// Runs `lookup` against process arguments.
 pub fn run() -> ExitCode {
     build_app().run(dispatch)
@@ -112,16 +249,12 @@ fn build_app() -> App<Cli> {
         .view(|cli| cli.output.view())
 }
 
-fn dispatch(cli: Cli) -> Result<FetchOutput> {
+fn dispatch(cli: Cli) -> Result<CommandOutput> {
     match cli.command {
-        Command::Fetch(args) => run_fetch(&args),
+        Command::Fetch(args) => run_fetch(&args).map(CommandOutput::Fetch),
+        Command::Cache { action } => run_cache(&action),
+        Command::Daemon { action } => run_daemon(&action),
     }
-}
-
-#[derive(Clone, Copy)]
-enum PaidPolicy {
-    Allowed,
-    Disabled,
 }
 
 fn run_fetch(args: &FetchArgs) -> Result<FetchOutput> {
@@ -131,43 +264,151 @@ fn run_fetch(args: &FetchArgs) -> Result<FetchOutput> {
         ..FetchOptions::default()
     };
     let paid = if args.no_paid {
-        PaidPolicy::Disabled
+        PaidMode::Disabled
     } else {
-        PaidPolicy::Allowed
+        PaidMode::Allowed
     };
-    let result = runtime
-        .block_on(fetch_free(&args.url, &options))
-        .map_err(|error| map_fetch_error(error, paid))?;
+    let policy = if args.no_cache {
+        CachePolicy::Bypass
+    } else if args.refresh {
+        CachePolicy::Refresh
+    } else {
+        CachePolicy::Normal
+    };
+
+    let result = runtime.block_on(async {
+        if policy != CachePolicy::Bypass {
+            let socket = default_socket_path();
+            let req = DaemonRequest {
+                url: args.url.clone(),
+                timeout_secs: args.timeout,
+                no_paid: args.no_paid,
+                refresh: args.refresh,
+            };
+            let outcome = try_daemon_fetch(&socket, &req).await;
+            if let Ok(Some(hit)) = outcome {
+                return Ok(hit);
+            }
+            if let Err(AsyncRpcError::Remote(fault)) = outcome {
+                return Err(command_error(fault.code, fault.message));
+            }
+        }
+
+        if policy != CachePolicy::Bypass
+            && let Some(root) = resolve_cache_root()
+            && let Ok(cache) = open_cache(&root)
+        {
+            return fetch_cached(&cache, &args.url, &options, policy, paid)
+                .await
+                .map_err(|error| map_fetch_error(&error, paid));
+        }
+
+        fetch_free(&args.url, &options)
+            .await
+            .map_err(|error| map_fetch_error(&error, paid))
+    })?;
     Ok(FetchOutput::from(result))
 }
 
-fn map_fetch_error(error: FetchError, paid: PaidPolicy) -> Error {
-    match error {
-        FetchError::InvalidUrl(url) => {
-            Error::new(CommandError::new(format!("invalid URL: {url}")).kind("invalid_url"))
+fn run_cache(action: &CacheAction) -> Result<CommandOutput> {
+    let root = resolve_cache_root().ok_or_else(|| {
+        Error::new(
+            CommandError::new("cannot determine per-user cache directory").kind("cache_error"),
+        )
+    })?;
+    let cache = open_cache(&root)
+        .map_err(|err| Error::new(CommandError::new(err.to_string()).kind("cache_error")))?;
+    let path_str = root.display().to_string();
+    match action {
+        CacheAction::Path => {
+            let usage = cache.usage().map_err(|err| {
+                Error::new(CommandError::new(err.to_string()).kind("cache_error"))
+            })?;
+            Ok(CommandOutput::CachePath(CachePathOutput {
+                path: path_str,
+                entries: usage.entries,
+                bytes: usage.bytes,
+            }))
         }
-        FetchError::Http(HttpError::UnsupportedContentType { content_type }) => {
-            let reason = match paid {
-                PaidPolicy::Disabled => format!(
-                    "content type `{content_type}` cannot be converted locally and `--no-paid` is set"
-                ),
-                PaidPolicy::Allowed => {
-                    format!("content type `{content_type}` cannot be converted locally")
-                }
-            };
-            Error::new(CommandError::new(reason).kind("unsupported_content_type"))
+        CacheAction::Prune => {
+            let report = cache.prune().map_err(|err| {
+                Error::new(CommandError::new(err.to_string()).kind("cache_error"))
+            })?;
+            Ok(CommandOutput::CachePrune(CachePruneOutput {
+                path: path_str,
+                before_entries: report.before_entries,
+                after_entries: report.after_entries,
+                before_bytes: report.before_bytes,
+                after_bytes: report.after_bytes,
+                expired_removed: report.expired_removed,
+                unused_removed: report.unused_removed,
+                capacity_removed: report.capacity_removed,
+            }))
         }
-        FetchError::Http(HttpError::Timeout) => {
-            Error::new(CommandError::new("request timed out").kind("timeout"))
+        CacheAction::Clear => {
+            cache.clear().map_err(|err| {
+                Error::new(CommandError::new(err.to_string()).kind("cache_error"))
+            })?;
+            Ok(CommandOutput::Message(StatusOutput {
+                status: "cleared".to_owned(),
+                path: Some(path_str),
+            }))
         }
-        FetchError::ClientInit(err) | FetchError::Http(HttpError::Transport(err)) => {
-            Error::new(CommandError::new(err.to_string()).kind("fetch_failed"))
-        }
-        FetchError::Http(HttpError::Status { status, url }) => {
-            Error::new(CommandError::new(format!("HTTP {status} from {url}")).kind("fetch_failed"))
-        }
-        FetchError::NoUsableContent => Error::new(
-            CommandError::new(FetchError::NoUsableContent.to_string()).kind("no_usable_content"),
-        ),
     }
+}
+
+fn run_daemon(action: &DaemonAction) -> Result<CommandOutput> {
+    match action {
+        DaemonAction::Serve { activated, socket } => {
+            let root = resolve_cache_root().ok_or_else(|| {
+                Error::new(
+                    CommandError::new("cannot determine per-user cache directory")
+                        .kind("cache_error"),
+                )
+            })?;
+            let bind = if *activated {
+                DaemonBind::Activated
+            } else {
+                DaemonBind::Managed(socket.clone().unwrap_or_else(default_socket_path))
+            };
+            let runtime = Builder::new_multi_thread().enable_all().build()?;
+            let shutdown = Shutdown::new();
+            runtime
+                .block_on(serve_daemon(bind, &root, Lifecycle::default(), &shutdown))
+                .map_err(|err| {
+                    Error::new(CommandError::new(err.to_string()).kind("daemon_error"))
+                })?;
+            Ok(CommandOutput::Message(StatusOutput {
+                status: "stopped".to_owned(),
+                path: None,
+            }))
+        }
+        DaemonAction::Install => {
+            let socket = install_service().map_err(|err| {
+                Error::new(CommandError::new(err.to_string()).kind("daemon_error"))
+            })?;
+            Ok(CommandOutput::Message(StatusOutput {
+                status: "installed".to_owned(),
+                path: Some(socket.display().to_string()),
+            }))
+        }
+        DaemonAction::Uninstall => {
+            uninstall_service().map_err(|err| {
+                Error::new(CommandError::new(err.to_string()).kind("daemon_error"))
+            })?;
+            Ok(CommandOutput::Message(StatusOutput {
+                status: "uninstalled".to_owned(),
+                path: None,
+            }))
+        }
+    }
+}
+
+fn map_fetch_error(error: &FetchError, paid: PaidMode) -> Error {
+    let (code, message) = DaemonFetchError::from_fetch(error, paid).into_parts();
+    command_error(code, message)
+}
+
+fn command_error(code: String, message: String) -> Error {
+    Error::new(CommandError::new(message).kind(code))
 }
