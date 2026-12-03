@@ -3,6 +3,7 @@
 
 mod credentials;
 mod fast_fallback;
+mod sites;
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
