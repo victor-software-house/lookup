@@ -114,9 +114,9 @@ impl ExecutionArgs {
 pub struct FetchArgs {
     /// URL to fetch (adds `https://` when omitted).
     pub url: String,
-    /// Request timeout in seconds (1 to 45).
-    #[arg(long, default_value_t = 20, value_parser = clap::value_parser!(u64).range(1..=45))]
-    pub timeout: u64,
+    /// Request timeout in seconds (1 to 45; defaults to `[http].timeout`).
+    #[arg(long, value_parser = clap::value_parser!(u64).range(1..=45))]
+    pub timeout: Option<u64>,
     /// Run one explicit paid fetch provider (`exa`, `perplexity`, `firecrawl`)
     /// with no fallback.
     #[arg(long)]
@@ -154,9 +154,9 @@ pub struct SearchArgs {
     /// with no fallback.
     #[arg(long)]
     pub provider: Option<SearchProvider>,
-    /// Request timeout in seconds (1 to 45).
-    #[arg(long, default_value_t = 20, value_parser = clap::value_parser!(u64).range(1..=45))]
-    pub timeout: u64,
+    /// Request timeout in seconds (1 to 45; defaults to `[http].timeout`).
+    #[arg(long, value_parser = clap::value_parser!(u64).range(1..=45))]
+    pub timeout: Option<u64>,
     /// Shared paid-mode and cache flags.
     #[command(flatten)]
     pub exec: ExecutionArgs,
@@ -170,9 +170,9 @@ pub struct AnswerArgs {
     /// Run one explicit answer provider (`perplexity`, `exa`) with no fallback.
     #[arg(long)]
     pub provider: Option<AnswerProvider>,
-    /// Request timeout in seconds (1 to 60).
-    #[arg(long, default_value_t = 30, value_parser = clap::value_parser!(u64).range(1..=60))]
-    pub timeout: u64,
+    /// Request timeout in seconds (1 to 60; defaults to 30 s).
+    #[arg(long, value_parser = clap::value_parser!(u64).range(1..=60))]
+    pub timeout: Option<u64>,
     /// Shared paid-mode and cache flags.
     #[command(flatten)]
     pub exec: ExecutionArgs,
@@ -258,13 +258,16 @@ fn build_sdk_client(config: &Config) -> Result<LookupClient> {
 fn run_fetch_cmd(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
     let paid = args.exec.paid_mode();
     let policy = args.exec.cache_policy();
+    let effective_timeout = args
+        .timeout
+        .map_or(config.http.timeout, Duration::from_secs);
 
     let result = run_async(async {
         if policy != CachePolicy::Bypass {
             let socket = default_socket_path();
             let req = DaemonRequest {
                 url: args.url.clone(),
-                timeout_secs: args.timeout,
+                timeout_secs: effective_timeout.as_secs().clamp(1, 45),
                 no_paid: args.exec.no_paid,
                 refresh: args.exec.refresh,
                 provider: args.provider.map(|p| p.as_str().to_owned()),
@@ -281,7 +284,7 @@ fn run_fetch_cmd(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
 
         let client = build_sdk_client(config)?;
         let opts = FetchCallOptions {
-            timeout: Some(Duration::from_secs(args.timeout)),
+            timeout: Some(effective_timeout),
             provider: args.provider,
             paid,
             cache_policy: policy,
@@ -305,7 +308,7 @@ fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
         search_type: args.search_type,
         decisions: args.decisions.clone(),
         provider: args.provider,
-        timeout: Some(Duration::from_secs(args.timeout)),
+        timeout: args.timeout.map(Duration::from_secs),
         paid: args.exec.paid_mode(),
         cache_policy: args.exec.cache_policy(),
     };
@@ -323,7 +326,7 @@ fn run_answer_cmd(args: &AnswerArgs, config: &Config) -> Result<AnswerOutput> {
     let opts = AnswerCallOptions {
         question: args.question.clone(),
         provider: args.provider,
-        timeout: Some(Duration::from_secs(args.timeout)),
+        timeout: args.timeout.map(Duration::from_secs),
         paid: args.exec.paid_mode(),
         cache_policy: args.exec.cache_policy(),
     };
