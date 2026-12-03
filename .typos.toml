@@ -12,4 +12,10 @@ extend-exclude = [
   "crates/exa-api/openapi/**",
   "crates/exa-api/src/generated.rs",
   "crates/exa-api/tests/it/fixtures/**",
+  "crates/perplexity-api/openapi/**",
+  "crates/perplexity-api/src/generated.rs",
+  "crates/perplexity-api/tests/it/fixtures/**",
+  "crates/firecrawl-api/openapi/**",
+  "crates/firecrawl-api/src/generated.rs",
+  "crates/firecrawl-api/tests/it/fixtures/**",
 ]

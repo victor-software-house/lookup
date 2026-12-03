@@ -1,0 +1,20 @@
+{
+  "request_id": "ctx-req-1",
+  "results": [
+    {
+      "url": "https://example.com/docs",
+      "status": {
+        "type": "ok",
+        "status_code": 200
+      },
+      "markdown": "# Example Docs\n\nComplete technical documentation rendered as Markdown."
+    }
+  ],
+  "usage": {
+    "fetched_urls": 1,
+    "cost": {
+      "currency": "USD",
+      "total_cost": 0.001
+    }
+  }
+}

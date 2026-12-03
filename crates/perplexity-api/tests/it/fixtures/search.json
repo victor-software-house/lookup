@@ -1,0 +1,12 @@
+{
+  "id": "search-req-1",
+  "results": [
+    {
+      "title": "serde-saphyr - crates.io",
+      "url": "https://crates.io/crates/serde-saphyr",
+      "snippet": "YAML (de)serializer for Serde with panic-free parsing.",
+      "date": "2026-11-20",
+      "last_updated": "2026-11-21"
+    }
+  ]
+}

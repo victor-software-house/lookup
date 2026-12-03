@@ -1,0 +1,11 @@
+# gitleaks reads this file from the repository root; default rules stay on.
+[extend]
+useDefault = true
+
+# Perplexity's upstream OpenAPI description includes Svix's public example
+# webhook signing secret in its Monitors example payload (unused by `lookup`).
+[[allowlists]]
+description = "Perplexity upstream OpenAPI Svix documentation example secret"
+paths = ['''^crates/perplexity-api/openapi/perplexity\.json$''']
+regexTarget = "line"
+regexes = ['''"secret": "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"''']

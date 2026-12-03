@@ -24,8 +24,8 @@ workspace = true
 # `reqwest::Client`, so TLS features belong to the caller.
 [dependencies]
 jiff = { workspace = true, features = ["serde"] }
-progenitor-client = "0.17.0"
-regress = "0.12.0"
+progenitor-client.workspace = true
+regress.workspace = true
 reqwest = { workspace = true, features = ["json", "query", "stream"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true

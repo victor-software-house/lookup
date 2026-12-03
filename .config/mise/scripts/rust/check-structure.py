@@ -15,7 +15,7 @@ WARN_LIMIT = 500
 FAIL_LIMIT = 800
 MAX_DIR_FILES = 12
 SINGLE_INTEGRATION_BINARY = True
-GENERATED_PATHS = ["crates/exa-api/src/generated.rs"]
+GENERATED_PATHS = ["crates/exa-api/src/generated.rs", "crates/perplexity-api/src/generated.rs", "crates/firecrawl-api/src/generated.rs"]
 BASELINE_FILE = Path("structure-baseline.toml")
 
 INLINE_TEST_MOD_RULE = r"""
