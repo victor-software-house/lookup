@@ -233,6 +233,7 @@ async fn daemon_coalesces_eight_concurrent_fetches_into_one_upstream_request() {
             no_paid: true,
             refresh: false,
             provider: None,
+            paid_order: Vec::new(),
         };
         rpc_tasks.push(tokio::spawn(async move {
             try_daemon_fetch(&sock, &req).await.unwrap().unwrap()
@@ -312,6 +313,8 @@ async fn daemon_does_not_coalesce_refresh_into_in_flight_normal_fetch() {
         timeout_secs: 10,
         no_paid: true,
         refresh: false,
+        provider: None,
+        paid_order: Vec::new(),
     };
     let sock_refresh = socket_path.clone();
     let req_refresh = DaemonRequest {
@@ -320,6 +323,7 @@ async fn daemon_does_not_coalesce_refresh_into_in_flight_normal_fetch() {
         no_paid: true,
         refresh: true,
         provider: None,
+        paid_order: Vec::new(),
     };
 
     let t_normal = tokio::spawn(async move {

@@ -237,3 +237,41 @@ async fn falls_through_from_exa_to_perplexity_context_and_supports_optional_fire
         assert!(!combined.contains(secret), "secret leaked: {secret}");
     }
 }
+
+#[tokio::test]
+async fn paid_fetch_preserves_transient_error_for_stale_fallback() {
+    let origin = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/flaky"))
+        .respond_with(ResponseTemplate::new(503))
+        .mount(&origin)
+        .await;
+
+    let free_client = build_fetch_client().unwrap();
+    let order = default_fetch_paid_order();
+    let keys = PaidKeys::default();
+    let endpoints = PaidEndpoints {
+        exa: origin.uri(),
+        perplexity: origin.uri(),
+        firecrawl: origin.uri(),
+    };
+    let paid_opts = PaidFetchOptions {
+        order: &order,
+        only: None,
+        paid: PaidMode::Allowed,
+        keys: &keys,
+        endpoints: &endpoints,
+    };
+    let error = fetch_with_paid(
+        &free_client,
+        &format!("{}/flaky", origin.uri()),
+        &FetchOptions::default(),
+        &paid_opts,
+    )
+    .await
+    .unwrap_err();
+    assert!(
+        lookup_cli::cache::classify_failure(&error).is_some(),
+        "expected transient free error to remain stale-eligible, got: {error}"
+    );
+}

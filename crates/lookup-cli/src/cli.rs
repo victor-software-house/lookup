@@ -16,7 +16,7 @@ use crate::cache::{CachePolicy, PaidMode, fetch_cached_with_paid, open_cache, re
 use crate::config::{Config, PaidFetchProvider, load_config};
 use crate::daemon::{
     DaemonBind, DaemonFetchError, DaemonRequest, default_socket_path, install_service,
-    serve_daemon, try_daemon_fetch, uninstall_service,
+    serve_daemon_with_order, try_daemon_fetch, uninstall_service,
 };
 use crate::fetch::{FetchError, FetchOptions, FetchResult};
 use crate::format::formats;
@@ -265,7 +265,7 @@ fn dispatch(cli: Cli) -> Result<CommandOutput> {
     match cli.command {
         Command::Fetch(args) => run_fetch(&args, &config).map(CommandOutput::Fetch),
         Command::Cache { action } => run_cache(&action),
-        Command::Daemon { action } => run_daemon(&action),
+        Command::Daemon { action } => run_daemon(&action, &config),
     }
 }
 
@@ -297,6 +297,7 @@ fn run_fetch(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
                 no_paid: args.no_paid,
                 refresh: args.refresh,
                 provider: args.provider.map(|p| p.as_str().to_owned()),
+                paid_order: config.fetch.paid.clone(),
             };
             let outcome = try_daemon_fetch(&socket, &req).await;
             if let Ok(Some(hit)) = outcome {
@@ -389,7 +390,7 @@ fn run_cache(action: &CacheAction) -> Result<CommandOutput> {
     }
 }
 
-fn run_daemon(action: &DaemonAction) -> Result<CommandOutput> {
+fn run_daemon(action: &DaemonAction, config: &Config) -> Result<CommandOutput> {
     match action {
         DaemonAction::Serve { activated, socket } => {
             let root = resolve_cache_root().ok_or_else(|| {
@@ -406,7 +407,13 @@ fn run_daemon(action: &DaemonAction) -> Result<CommandOutput> {
             let runtime = Builder::new_multi_thread().enable_all().build()?;
             let shutdown = Shutdown::new();
             runtime
-                .block_on(serve_daemon(bind, &root, Lifecycle::default(), &shutdown))
+                .block_on(serve_daemon_with_order(
+                    bind,
+                    &root,
+                    config.fetch.paid.clone(),
+                    Lifecycle::default(),
+                    &shutdown,
+                ))
                 .map_err(|err| {
                     Error::new(CommandError::new(err.to_string()).kind("daemon_error"))
                 })?;
