@@ -10,8 +10,8 @@ pub mod cli;
 pub mod format;
 
 pub use lookup_core::{
-    answer, cache, client, config, credentials, daemon, fetch, http, paid_fetch, providers,
-    quality, search, sites, ssrf,
+    answer, cache, client, config, crawl, credentials, daemon, fetch, http, map, paid_fetch,
+    providers, quality, search, sites, ssrf,
 };
 
 pub use crate::cli::output;

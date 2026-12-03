@@ -1,42 +1,8 @@
 # yaml-language-server: $schema=https://github.com/victor-software-house/qctl/releases/download/v0.7.0/tasks.schema.json
 schema_version: 6
 prefix: LKP
-active: LKP-003
+active: LKP-014
 queue:
-  - id: LKP-003
-    title: First nine site handlers
-    scope: crates/lookup-cli
-    outcome: github, docs-rs, crates-io, npm, pypi, stackoverflow, wikipedia, arxiv, and rfc handlers
-    blocked_by: []
-    acceptance:
-      - One recorded fixture per handler passes
-      - A non-matching URL returns None from every handler
-    plan: docs/design/lookup.md
-
-  - id: LKP-013
-    title: Native OS credentials, secret command broker, and unixd-secrets daemon store
-    scope: crates/lookup-core, crates/lookup-cli
-    outcome: >-
-      Resolve keys via env, single-flighted secrets.command, and native OS keystores
-      (macOS Data Protection / Login Keychain; Linux CREDENTIALS_DIRECTORY, pure-Rust
-      Secret Service, keyutils) backed by unixd-secrets in the daemon, with lookup auth
-      set/status/delete
-    blocked_by: []
-    acceptance:
-      - Daemon resolves keys without inheriting interactive shell env via secrets.command or native OS keystore and holds them only in zeroized unixd-secrets memory
-      - lookup auth set, status, and delete manage provider keys without leaking any secret to stdout, stderr, logs, or cache keys
-      - OS credential module stays isolated behind a clean trait ready for shared extraction across crates
-    plan: docs/design/lookup.md
-
-  - id: LKP-007
-    title: Release binaries
-    scope: repository
-    outcome: macOS arm64 and Linux binaries attach to GitHub Releases
-    blocked_by: []
-    acceptance:
-      - The published archive runs lookup --version on both platforms
-    plan: docs/design/lookup.md
-
   - id: LKP-014
     title: Bounded lookup map and lookup crawl
     scope: crates/lookup-core, crates/lookup-mcp, crates/lookup-cli
@@ -50,7 +16,40 @@ queue:
       - lookup crawl enforces max-pages, depth, child-prefix, concurrency, and query-param dedup limits while reusing the free-first fetch pipeline and cache
       - lookup map and lookup crawl re-check SSRF host bounds on every redirect hop and crawled link unless http.allow_private_hosts is true
     plan: docs/design/lookup.md
+
+  - id: LKP-003
+    title: First nine site handlers
+    scope: crates/lookup-cli
+    outcome: github, docs-rs, crates-io, npm, pypi, stackoverflow, wikipedia, arxiv, and rfc handlers
+    blocked_by: []
+    acceptance:
+      - One recorded fixture per handler passes
+      - A non-matching URL returns None from every handler
+    plan: docs/design/lookup.md
+
+  - id: LKP-007
+    title: Release binaries
+    scope: repository
+    outcome: macOS arm64 and Linux binaries attach to GitHub Releases
+    blocked_by: []
+    acceptance:
+      - The published archive runs lookup --version on both platforms
+    plan: docs/design/lookup.md
 archive:
+  - id: LKP-013
+    title: Native OS credentials, secret command broker, and unixd-secrets daemon store
+    scope: crates/lookup-core, crates/lookup-cli
+    outcome: >-
+      Resolve keys via env, single-flighted secrets.command, and native OS keystores
+      (macOS Data Protection / Login Keychain; Linux CREDENTIALS_DIRECTORY, pure-Rust
+      Secret Service, keyutils) backed by unixd-secrets in the daemon, with lookup auth
+      set/status/delete
+    plan: docs/design/lookup.md
+    completed: 2026-12-03T13:49:22
+    evidence:
+      - 'Merged via PR #16 (f2add73); isolated KeystoreBackend trait, NativeKeystore (macOS Data Protection/Keychain, Linux pure-Rust oo7/keyutils), single-flighted secrets.command, unixd-secrets caching, and lookup auth tests pass.'
+    disposition: completed
+
   - id: LKP-012
     title: Fast-fallback fetch engine, yolowhtml, conditional 304, and daemon memory cache
     scope: crates/lookup-core

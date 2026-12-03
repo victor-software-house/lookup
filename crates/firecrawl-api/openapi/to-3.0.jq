@@ -1,15 +1,15 @@
 # Narrows the vendored Firecrawl v2 OpenAPI 3.0 description
 # (https://docs.firecrawl.dev/api-reference/v2-openapi.json, retrieved
-# 2026-12-03) to `POST /scrape` and its reachable schemas.
+# 2026-12-03) to `POST /scrape`, `POST /map`, and their reachable schemas.
 #
 # Rules:
-# - Keeps only `/scrape` and components it reaches transitively.
+# - Keeps only `/scrape`, `/map`, and components they reach transitively.
 # - Unifies non-200 error response bodies onto a single `ScrapeErrorResponse`
 #   schema because progenitor requires one error type per operation.
 # - Drops `additionalProperties: false` and `x-*` extensions for forward
 #   compatibility and clean `jiff` date-time conversion.
 
-def kept_paths: "/scrape";
+def kept_paths: "/scrape", "/map";
 
 def refs: [.. | objects | .["$ref"]? // empty] | unique;
 
@@ -59,6 +59,7 @@ def unify_errors:
 
 .paths |= with_entries(select(.key | IN(kept_paths)))
 | .paths["/scrape"].post.responses |= unify_errors
+| .paths["/map"].post.responses |= unify_errors
 | .components.schemas.ScrapeErrorResponse = {
     "type": "object",
     "properties": {

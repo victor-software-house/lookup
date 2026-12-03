@@ -10,7 +10,10 @@ use std::time::Duration;
 use anyhow::{Error, Result};
 use ctl_core::prelude::*;
 use lookup_core::cache::{CachePolicy, PaidMode, open_cache_with_limits, resolve_cache_root};
-use lookup_core::client::{AnswerCallOptions, FetchCallOptions, LookupClient, SearchCallOptions};
+use lookup_core::client::{
+    AnswerCallOptions, CrawlCallOptions, FetchCallOptions, LookupClient, MapCallOptions,
+    SearchCallOptions,
+};
 use lookup_core::config::{
     AnswerProvider, Config, ExaSearchMode, PaidFetchProvider, SearchProvider, load_config,
 };
@@ -20,6 +23,7 @@ use lookup_core::daemon::{
     serve_daemon_with_config, try_daemon_fetch, uninstall_service,
 };
 use lookup_core::fetch::FetchError;
+use lookup_core::map::DEFAULT_MAP_LIMIT;
 use lookup_core::search::SearchError;
 use tokio::runtime::Builder;
 use unixd::os::shutdown::Shutdown;
@@ -27,8 +31,8 @@ use unixd::tokio::AsyncRpcError;
 
 use crate::format::formats;
 use crate::output::{
-    AnswerOutput, AuthStatusOutput, CachePathOutput, CachePruneOutput, CommandOutput, FetchOutput,
-    SearchOutput, StatusOutput,
+    AnswerOutput, AuthStatusOutput, CachePathOutput, CachePruneOutput, CommandOutput, CrawlOutput,
+    FetchOutput, MapOutput, SearchOutput, StatusOutput,
 };
 
 /// Command-line interface for `lookup`.
@@ -57,6 +61,12 @@ pub struct Cli {
 pub enum Command {
     /// Fetch a URL through the free source order, then optional paid fallbacks.
     Fetch(FetchArgs),
+    /// Discover candidate URLs on a host (`llms.txt`, `sitemap.xml`, 1-hop HTML
+    /// links, and optional Firecrawl `/v2/map` fallback).
+    Map(MapArgs),
+    /// Fetch a seed URL and bounded child pages through the free-first fetch
+    /// pipeline and cache.
+    Crawl(CrawlArgs),
     /// Search the web (default order: Exa `lite`, Perplexity `fast`,
     /// `DuckDuckGo` HTML).
     Search(SearchArgs),
@@ -129,6 +139,66 @@ pub struct FetchArgs {
     /// with no fallback.
     #[arg(long)]
     pub provider: Option<PaidFetchProvider>,
+    /// Also fetch up to N bounded child subpages under the seed URL's path
+    /// prefix (depth 1).
+    #[arg(long, value_parser = clap::value_parser!(usize).range(1..=50))]
+    pub subpages: Option<usize>,
+    /// Shared paid-mode and cache flags.
+    #[command(flatten)]
+    pub exec: ExecutionArgs,
+}
+
+/// Arguments for `lookup map`.
+#[derive(Debug, Args)]
+pub struct MapArgs {
+    /// Seed URL whose host will be mapped.
+    pub url: String,
+    /// Optional relevance query filtering discovered URLs.
+    #[arg(long)]
+    pub search: Option<String>,
+    /// Keep only URLs matching these path prefixes (repeatable).
+    #[arg(long = "include-path")]
+    pub include_paths: Vec<String>,
+    /// Exclude URLs matching these path prefixes (repeatable).
+    #[arg(long = "exclude-path")]
+    pub exclude_paths: Vec<String>,
+    /// Include subdomains of the seed host.
+    #[arg(long)]
+    pub include_subdomains: bool,
+    /// Preserve query parameters instead of collapsing them.
+    #[arg(long)]
+    pub keep_query_params: bool,
+    /// Maximum number of URLs to return (1 to 500).
+    #[arg(long, default_value_t = DEFAULT_MAP_LIMIT, value_parser = clap::value_parser!(usize).range(1..=500))]
+    pub limit: usize,
+    /// Disable paid Firecrawl `/v2/map` fallback.
+    #[arg(long)]
+    pub no_paid: bool,
+}
+
+/// Arguments for `lookup crawl`.
+#[derive(Debug, Args)]
+pub struct CrawlArgs {
+    /// Seed URL to crawl.
+    pub url: String,
+    /// Maximum total pages fetched including the seed URL.
+    #[arg(long, value_parser = clap::value_parser!(usize).range(1..=100))]
+    pub max_pages: Option<usize>,
+    /// Maximum BFS discovery depth from the seed URL.
+    #[arg(long, value_parser = clap::value_parser!(usize).range(0..=5))]
+    pub max_depth: Option<usize>,
+    /// Maximum concurrent page fetches.
+    #[arg(long, value_parser = clap::value_parser!(usize).range(1..=32))]
+    pub concurrency: Option<usize>,
+    /// Allow links outside the seed URL's child path prefix.
+    #[arg(long)]
+    pub all_paths: bool,
+    /// Preserve query parameters instead of collapsing them.
+    #[arg(long)]
+    pub keep_query_params: bool,
+    /// Include subdomains of the seed host.
+    #[arg(long)]
+    pub include_subdomains: bool,
     /// Shared paid-mode and cache flags.
     #[command(flatten)]
     pub exec: ExecutionArgs,
@@ -259,7 +329,15 @@ fn dispatch(cli: Cli) -> Result<CommandOutput> {
     let config = load_config(cli.config.as_deref())
         .map_err(|err| command_error("invalid_config".to_owned(), err.to_string()))?;
     match cli.command {
-        Command::Fetch(args) => run_fetch_cmd(&args, &config).map(CommandOutput::Fetch),
+        Command::Fetch(args) => {
+            if let Some(subpages) = args.subpages {
+                run_subpages_cmd(&args, subpages, &config).map(CommandOutput::Crawl)
+            } else {
+                run_fetch_cmd(&args, &config).map(CommandOutput::Fetch)
+            }
+        }
+        Command::Map(args) => run_map_cmd(&args, &config).map(CommandOutput::Map),
+        Command::Crawl(args) => run_crawl_cmd(&args, &config).map(CommandOutput::Crawl),
         Command::Search(args) => run_search_cmd(&args, &config).map(CommandOutput::Search),
         Command::Answer(args) => run_answer_cmd(&args, &config).map(CommandOutput::Answer),
         Command::Mcp => run_mcp_cmd(&config),
@@ -324,6 +402,75 @@ fn run_fetch_cmd(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
             .map_err(|error| map_fetch_error(&error, paid))
     })?;
     Ok(FetchOutput::from(result))
+}
+
+fn run_subpages_cmd(args: &FetchArgs, subpages: usize, config: &Config) -> Result<CrawlOutput> {
+    let opts = CrawlCallOptions {
+        max_pages: Some(subpages.saturating_add(1)),
+        max_depth: Some(1),
+        concurrency: None,
+        child_prefix_only: Some(true),
+        ignore_query_params: None,
+        include_subdomains: false,
+        timeout: args.timeout.map(Duration::from_secs),
+        paid: args.exec.paid_mode(),
+        cache_policy: args.exec.cache_policy(),
+    };
+    let result = run_async(async {
+        let client = build_sdk_client(config)?;
+        client
+            .crawl(&args.url, opts)
+            .await
+            .map_err(|err| command_error("crawl_failed".to_owned(), err.to_string()))
+    })?;
+    Ok(CrawlOutput::from(result))
+}
+
+fn run_map_cmd(args: &MapArgs, config: &Config) -> Result<MapOutput> {
+    let opts = MapCallOptions {
+        search: args.search.clone(),
+        include_paths: args.include_paths.clone(),
+        exclude_paths: args.exclude_paths.clone(),
+        include_subdomains: args.include_subdomains,
+        ignore_query_params: !args.keep_query_params,
+        limit: args.limit,
+        timeout: None,
+        paid: if args.no_paid {
+            PaidMode::Disabled
+        } else {
+            PaidMode::Allowed
+        },
+    };
+    let result = run_async(async {
+        let client = build_sdk_client(config)?;
+        client
+            .map(&args.url, opts)
+            .await
+            .map_err(|err| command_error("map_failed".to_owned(), err.to_string()))
+    })?;
+    Ok(MapOutput::from(result))
+}
+
+fn run_crawl_cmd(args: &CrawlArgs, config: &Config) -> Result<CrawlOutput> {
+    let opts = CrawlCallOptions {
+        max_pages: args.max_pages,
+        max_depth: args.max_depth,
+        concurrency: args.concurrency,
+        child_prefix_only: args.all_paths.then_some(false),
+        ignore_query_params: args.keep_query_params.then_some(false),
+        include_subdomains: args.include_subdomains,
+        timeout: None,
+        paid: args.exec.paid_mode(),
+        cache_policy: args.exec.cache_policy(),
+    };
+    let result = run_async(async {
+        let client = build_sdk_client(config)?;
+        client
+            .crawl(&args.url, opts)
+            .await
+            .map_err(|err| command_error("crawl_failed".to_owned(), err.to_string()))
+    })?;
+    Ok(CrawlOutput::from(result))
 }
 
 fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {

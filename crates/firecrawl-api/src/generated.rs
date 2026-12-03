@@ -1306,6 +1306,249 @@ pub mod types {
             value.parse()
         }
     }
+    ///`MapResponse`
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, Default)]
+    pub struct MapResponse {
+        #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+        pub links: ::std::vec::Vec<MapResponseLinksItem>,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub success: ::std::option::Option<bool>,
+    }
+    impl MapResponse {
+        pub fn builder() -> builder::MapResponse {
+            Default::default()
+        }
+    }
+    ///`MapResponseLinksItem`
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    pub struct MapResponseLinksItem {
+        ///A description of the page, if available.
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub description: ::std::option::Option<::std::string::String>,
+        ///The title of the page, if available.
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub title: ::std::option::Option<::std::string::String>,
+        pub url: ::std::string::String,
+    }
+    impl MapResponseLinksItem {
+        pub fn builder() -> builder::MapResponseLinksItem {
+            Default::default()
+        }
+    }
+    ///`MapUrlsBody`
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    pub struct MapUrlsBody {
+        #[serde(
+            rename = "auditMetadata",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub audit_metadata: ::std::option::Option<AuditMetadata>,
+        ///Bypass the sitemap cache to retrieve fresh URLs. Sitemap data is
+        /// cached for up to 7 days; use this parameter when your sitemap has
+        /// been recently updated.
+        #[serde(rename = "ignoreCache", default)]
+        pub ignore_cache: bool,
+        ///Do not return URLs with query parameters
+        #[serde(
+            rename = "ignoreQueryParameters",
+            default = "defaults::default_bool::<true>"
+        )]
+        pub ignore_query_parameters: bool,
+        ///Include subdomains of the website
+        #[serde(
+            rename = "includeSubdomains",
+            default = "defaults::default_bool::<true>"
+        )]
+        pub include_subdomains: bool,
+        ///Maximum number of links to return
+        #[serde(default = "defaults::default_u64::<i64, 5000>")]
+        pub limit: i64,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub location: ::std::option::Option<MapUrlsBodyLocation>,
+        ///Specify a search query to order the results by relevance. Example:
+        /// 'blog' will return URLs that contain the word 'blog' in the URL
+        /// ordered by relevance.
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub search: ::std::option::Option<::std::string::String>,
+        ///Sitemap mode when mapping. If you set it to `skip`, the sitemap
+        /// won't be used to find URLs. If you set it to `only`, only URLs that
+        /// are in the sitemap will be returned. By default (`include`), the
+        /// sitemap and other methods will be used together to find URLs.
+        #[serde(default = "defaults::map_urls_body_sitemap")]
+        pub sitemap: MapUrlsBodySitemap,
+        #[serde(
+            rename = "threatProtection",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub threat_protection: ::std::option::Option<ThreatProtectionOverride>,
+        ///Timeout in milliseconds. There is no timeout by default.
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub timeout: ::std::option::Option<i64>,
+        ///The base URL to start crawling from
+        pub url: ::std::string::String,
+    }
+    impl MapUrlsBody {
+        pub fn builder() -> builder::MapUrlsBody {
+            Default::default()
+        }
+    }
+    ///Location settings for the request. When specified, this will use an
+    /// appropriate proxy if available and emulate the corresponding language
+    /// and timezone settings. Defaults to 'US' if not specified.
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    pub struct MapUrlsBodyLocation {
+        ///ISO 3166-1 alpha-2 country code (e.g., 'US', 'AU', 'DE', 'JP')
+        #[serde(default = "defaults::map_urls_body_location_country")]
+        pub country: MapUrlsBodyLocationCountry,
+        ///Preferred languages and locales for the request in order of priority. Defaults to the language of the specified location. See https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Accept-Language
+        #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+        pub languages: ::std::vec::Vec<::std::string::String>,
+    }
+    impl ::std::default::Default for MapUrlsBodyLocation {
+        fn default() -> Self {
+            Self {
+                country: defaults::map_urls_body_location_country(),
+                languages: Default::default(),
+            }
+        }
+    }
+    impl MapUrlsBodyLocation {
+        pub fn builder() -> builder::MapUrlsBodyLocation {
+            Default::default()
+        }
+    }
+    ///ISO 3166-1 alpha-2 country code (e.g., 'US', 'AU', 'DE', 'JP')
+    #[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+    #[serde(transparent)]
+    pub struct MapUrlsBodyLocationCountry(::std::string::String);
+    impl ::std::ops::Deref for MapUrlsBodyLocationCountry {
+        type Target = ::std::string::String;
+        fn deref(&self) -> &::std::string::String {
+            &self.0
+        }
+    }
+    impl ::std::convert::From<MapUrlsBodyLocationCountry> for ::std::string::String {
+        fn from(value: MapUrlsBodyLocationCountry) -> Self {
+            value.0
+        }
+    }
+    impl ::std::str::FromStr for MapUrlsBodyLocationCountry {
+        type Err = self::error::ConversionError;
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            ::std::convert::TryFrom::try_from(value)
+        }
+    }
+    impl ::std::convert::TryFrom<&str> for MapUrlsBodyLocationCountry {
+        type Error = self::error::ConversionError;
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+                ::std::sync::LazyLock::new(|| {
+                    ::regress::Regex::with_flags("^[A-Z]{2}$", "u").unwrap()
+                });
+            if PATTERN.find(value).is_none() {
+                return Err("doesn't match pattern \"^[A-Z]{2}$\"".into());
+            }
+            Ok(Self(value.to_string()))
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for MapUrlsBodyLocationCountry {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            ::std::convert::TryFrom::try_from(value.as_str())
+        }
+    }
+    impl<'de> ::serde::Deserialize<'de> for MapUrlsBodyLocationCountry {
+        fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+        where
+            D: ::serde::Deserializer<'de>,
+        {
+            ::std::convert::TryFrom::try_from(::std::string::String::deserialize(deserializer)?)
+                .map_err(|e: self::error::ConversionError| {
+                    <D::Error as ::serde::de::Error>::custom(e.to_string())
+                })
+        }
+    }
+    impl ::std::default::Default for MapUrlsBodyLocationCountry {
+        fn default() -> Self {
+            MapUrlsBodyLocationCountry("US".to_string())
+        }
+    }
+    ///Sitemap mode when mapping. If you set it to `skip`, the sitemap won't be
+    /// used to find URLs. If you set it to `only`, only URLs that are in the
+    /// sitemap will be returned. By default (`include`), the sitemap and other
+    /// methods will be used together to find URLs.
+    #[derive(
+        :: serde :: Deserialize,
+        :: serde :: Serialize,
+        Clone,
+        Copy,
+        Debug,
+        Eq,
+        Hash,
+        Ord,
+        PartialEq,
+        PartialOrd,
+    )]
+    pub enum MapUrlsBodySitemap {
+        #[serde(rename = "skip")]
+        Skip,
+        #[serde(rename = "include")]
+        Include,
+        #[serde(rename = "only")]
+        Only,
+    }
+    impl ::std::fmt::Display for MapUrlsBodySitemap {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::Skip => f.write_str("skip"),
+                Self::Include => f.write_str("include"),
+                Self::Only => f.write_str("only"),
+            }
+        }
+    }
+    impl ::std::str::FromStr for MapUrlsBodySitemap {
+        type Err = self::error::ConversionError;
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "skip" => Ok(Self::Skip),
+                "include" => Ok(Self::Include),
+                "only" => Ok(Self::Only),
+                _ => Err("invalid value".into()),
+            }
+        }
+    }
+    impl ::std::convert::TryFrom<&str> for MapUrlsBodySitemap {
+        type Error = self::error::ConversionError;
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for MapUrlsBodySitemap {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::default::Default for MapUrlsBodySitemap {
+        fn default() -> Self {
+            MapUrlsBodySitemap::Include
+        }
+    }
+    ///`MapUrlsResponse`
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, Default)]
+    pub struct MapUrlsResponse {
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub error: ::std::option::Option<::std::string::String>,
+    }
+    impl MapUrlsResponse {
+        pub fn builder() -> builder::MapUrlsResponse {
+            Default::default()
+        }
+    }
     ///Shorthand for a parser object with default options. `"pdf"` is the same
     /// as `{ "type": "pdf" }`.
     #[derive(
@@ -6359,6 +6602,430 @@ pub mod types {
                     providers: Ok(value.providers),
                     query: Ok(value.query),
                     urls: Ok(value.urls),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
+        pub struct MapResponse {
+            links: ::std::result::Result<
+                ::std::vec::Vec<super::MapResponseLinksItem>,
+                ::std::string::String,
+            >,
+            success: ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
+        }
+        impl ::std::default::Default for MapResponse {
+            fn default() -> Self {
+                Self {
+                    links: Ok(Default::default()),
+                    success: Ok(Default::default()),
+                }
+            }
+        }
+        impl MapResponse {
+            pub fn links<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::vec::Vec<super::MapResponseLinksItem>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.links = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for links: {e}"));
+                self
+            }
+            pub fn success<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.success = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for success: {e}"));
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<MapResponse> for super::MapResponse {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: MapResponse,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    links: value.links?,
+                    success: value.success?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::MapResponse> for MapResponse {
+            fn from(value: super::MapResponse) -> Self {
+                Self {
+                    links: Ok(value.links),
+                    success: Ok(value.success),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
+        pub struct MapResponseLinksItem {
+            description: ::std::result::Result<
+                ::std::option::Option<::std::string::String>,
+                ::std::string::String,
+            >,
+            title: ::std::result::Result<
+                ::std::option::Option<::std::string::String>,
+                ::std::string::String,
+            >,
+            url: ::std::result::Result<::std::string::String, ::std::string::String>,
+        }
+        impl ::std::default::Default for MapResponseLinksItem {
+            fn default() -> Self {
+                Self {
+                    description: Ok(Default::default()),
+                    title: Ok(Default::default()),
+                    url: Err("no value supplied for url".to_string()),
+                }
+            }
+        }
+        impl MapResponseLinksItem {
+            pub fn description<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::option::Option<::std::string::String>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.description = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for description: {e}"));
+                self
+            }
+            pub fn title<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::option::Option<::std::string::String>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.title = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for title: {e}"));
+                self
+            }
+            pub fn url<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::string::String>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.url = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for url: {e}"));
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<MapResponseLinksItem> for super::MapResponseLinksItem {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: MapResponseLinksItem,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    description: value.description?,
+                    title: value.title?,
+                    url: value.url?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::MapResponseLinksItem> for MapResponseLinksItem {
+            fn from(value: super::MapResponseLinksItem) -> Self {
+                Self {
+                    description: Ok(value.description),
+                    title: Ok(value.title),
+                    url: Ok(value.url),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
+        pub struct MapUrlsBody {
+            audit_metadata: ::std::result::Result<
+                ::std::option::Option<super::AuditMetadata>,
+                ::std::string::String,
+            >,
+            ignore_cache: ::std::result::Result<bool, ::std::string::String>,
+            ignore_query_parameters: ::std::result::Result<bool, ::std::string::String>,
+            include_subdomains: ::std::result::Result<bool, ::std::string::String>,
+            limit: ::std::result::Result<i64, ::std::string::String>,
+            location: ::std::result::Result<
+                ::std::option::Option<super::MapUrlsBodyLocation>,
+                ::std::string::String,
+            >,
+            search: ::std::result::Result<
+                ::std::option::Option<::std::string::String>,
+                ::std::string::String,
+            >,
+            sitemap: ::std::result::Result<super::MapUrlsBodySitemap, ::std::string::String>,
+            threat_protection: ::std::result::Result<
+                ::std::option::Option<super::ThreatProtectionOverride>,
+                ::std::string::String,
+            >,
+            timeout: ::std::result::Result<::std::option::Option<i64>, ::std::string::String>,
+            url: ::std::result::Result<::std::string::String, ::std::string::String>,
+        }
+        impl ::std::default::Default for MapUrlsBody {
+            fn default() -> Self {
+                Self {
+                    audit_metadata: Ok(Default::default()),
+                    ignore_cache: Ok(Default::default()),
+                    ignore_query_parameters: Ok(super::defaults::default_bool::<true>()),
+                    include_subdomains: Ok(super::defaults::default_bool::<true>()),
+                    limit: Ok(super::defaults::default_u64::<i64, 5000>()),
+                    location: Ok(Default::default()),
+                    search: Ok(Default::default()),
+                    sitemap: Ok(super::defaults::map_urls_body_sitemap()),
+                    threat_protection: Ok(Default::default()),
+                    timeout: Ok(Default::default()),
+                    url: Err("no value supplied for url".to_string()),
+                }
+            }
+        }
+        impl MapUrlsBody {
+            pub fn audit_metadata<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::option::Option<super::AuditMetadata>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.audit_metadata = value.try_into().map_err(|e| {
+                    format!("error converting supplied value for audit_metadata: {e}")
+                });
+                self
+            }
+            pub fn ignore_cache<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<bool>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.ignore_cache = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for ignore_cache: {e}"));
+                self
+            }
+            pub fn ignore_query_parameters<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<bool>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.ignore_query_parameters = value.try_into().map_err(|e| {
+                    format!("error converting supplied value for ignore_query_parameters: {e}")
+                });
+                self
+            }
+            pub fn include_subdomains<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<bool>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.include_subdomains = value.try_into().map_err(|e| {
+                    format!("error converting supplied value for include_subdomains: {e}")
+                });
+                self
+            }
+            pub fn limit<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<i64>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.limit = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for limit: {e}"));
+                self
+            }
+            pub fn location<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::option::Option<super::MapUrlsBodyLocation>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.location = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for location: {e}"));
+                self
+            }
+            pub fn search<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::option::Option<::std::string::String>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.search = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for search: {e}"));
+                self
+            }
+            pub fn sitemap<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<super::MapUrlsBodySitemap>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.sitemap = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for sitemap: {e}"));
+                self
+            }
+            pub fn threat_protection<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::option::Option<super::ThreatProtectionOverride>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.threat_protection = value.try_into().map_err(|e| {
+                    format!("error converting supplied value for threat_protection: {e}")
+                });
+                self
+            }
+            pub fn timeout<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::option::Option<i64>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.timeout = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for timeout: {e}"));
+                self
+            }
+            pub fn url<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::string::String>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.url = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for url: {e}"));
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<MapUrlsBody> for super::MapUrlsBody {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: MapUrlsBody,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    audit_metadata: value.audit_metadata?,
+                    ignore_cache: value.ignore_cache?,
+                    ignore_query_parameters: value.ignore_query_parameters?,
+                    include_subdomains: value.include_subdomains?,
+                    limit: value.limit?,
+                    location: value.location?,
+                    search: value.search?,
+                    sitemap: value.sitemap?,
+                    threat_protection: value.threat_protection?,
+                    timeout: value.timeout?,
+                    url: value.url?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::MapUrlsBody> for MapUrlsBody {
+            fn from(value: super::MapUrlsBody) -> Self {
+                Self {
+                    audit_metadata: Ok(value.audit_metadata),
+                    ignore_cache: Ok(value.ignore_cache),
+                    ignore_query_parameters: Ok(value.ignore_query_parameters),
+                    include_subdomains: Ok(value.include_subdomains),
+                    limit: Ok(value.limit),
+                    location: Ok(value.location),
+                    search: Ok(value.search),
+                    sitemap: Ok(value.sitemap),
+                    threat_protection: Ok(value.threat_protection),
+                    timeout: Ok(value.timeout),
+                    url: Ok(value.url),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
+        pub struct MapUrlsBodyLocation {
+            country:
+                ::std::result::Result<super::MapUrlsBodyLocationCountry, ::std::string::String>,
+            languages: ::std::result::Result<
+                ::std::vec::Vec<::std::string::String>,
+                ::std::string::String,
+            >,
+        }
+        impl ::std::default::Default for MapUrlsBodyLocation {
+            fn default() -> Self {
+                Self {
+                    country: Ok(super::defaults::map_urls_body_location_country()),
+                    languages: Ok(Default::default()),
+                }
+            }
+        }
+        impl MapUrlsBodyLocation {
+            pub fn country<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<super::MapUrlsBodyLocationCountry>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.country = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for country: {e}"));
+                self
+            }
+            pub fn languages<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::vec::Vec<::std::string::String>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.languages = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for languages: {e}"));
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<MapUrlsBodyLocation> for super::MapUrlsBodyLocation {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: MapUrlsBodyLocation,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    country: value.country?,
+                    languages: value.languages?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::MapUrlsBodyLocation> for MapUrlsBodyLocation {
+            fn from(value: super::MapUrlsBodyLocation) -> Self {
+                Self {
+                    country: Ok(value.country),
+                    languages: Ok(value.languages),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
+        pub struct MapUrlsResponse {
+            error: ::std::result::Result<
+                ::std::option::Option<::std::string::String>,
+                ::std::string::String,
+            >,
+        }
+        impl ::std::default::Default for MapUrlsResponse {
+            fn default() -> Self {
+                Self {
+                    error: Ok(Default::default()),
+                }
+            }
+        }
+        impl MapUrlsResponse {
+            pub fn error<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::option::Option<::std::string::String>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.error = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for error: {e}"));
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<MapUrlsResponse> for super::MapUrlsResponse {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: MapUrlsResponse,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    error: value.error?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::MapUrlsResponse> for MapUrlsResponse {
+            fn from(value: super::MapUrlsResponse) -> Self {
+                Self {
+                    error: Ok(value.error),
                 }
             }
         }
@@ -12534,6 +13201,12 @@ pub mod types {
                 urls: Default::default(),
             })
         }
+        pub(super) fn map_urls_body_sitemap() -> super::MapUrlsBodySitemap {
+            super::MapUrlsBodySitemap::Include
+        }
+        pub(super) fn map_urls_body_location_country() -> super::MapUrlsBodyLocationCountry {
+            super::MapUrlsBodyLocationCountry("US".to_string())
+        }
         pub(super) fn redact_pii_options_mode() -> super::RedactPiiOptionsMode {
             super::RedactPiiOptionsMode::Accurate
         }
@@ -12692,6 +13365,19 @@ impl Client {
     pub fn scrape_and_extract_from_url(&self) -> builder::ScrapeAndExtractFromUrl<'_> {
         builder::ScrapeAndExtractFromUrl::new(self)
     }
+    ///Map multiple URLs based on options
+    ///
+    ///Sends a `POST` request to `/map`
+    ///
+    ///```ignore
+    /// let response = client.map_urls()
+    ///    .body(body)
+    ///    .send()
+    ///    .await;
+    /// ```
+    pub fn map_urls(&self) -> builder::MapUrls<'_> {
+        builder::MapUrls::new(self)
+    }
 }
 /// Types for composing operation parameters.
 #[allow(clippy::all)]
@@ -12804,6 +13490,89 @@ pub mod builder {
                     ResponseValue::from_response(response).await?,
                 )),
                 503u16 => Err(Error::ErrorResponse(
+                    ResponseValue::from_response(response).await?,
+                )),
+                _ => Err(Error::UnexpectedResponse(response)),
+            }
+        }
+    }
+    ///Builder for [`Client::map_urls`]
+    ///
+    ///[`Client::map_urls`]: super::Client::map_urls
+    #[derive(Debug, Clone)]
+    pub struct MapUrls<'a> {
+        client: &'a super::Client,
+        body: Result<types::builder::MapUrlsBody, String>,
+    }
+    impl<'a> MapUrls<'a> {
+        pub fn new(client: &'a super::Client) -> Self {
+            Self {
+                client,
+                body: Ok(::std::default::Default::default()),
+            }
+        }
+        pub fn body<V>(mut self, value: V) -> Self
+        where
+            V: std::convert::TryInto<types::MapUrlsBody>,
+            <V as std::convert::TryInto<types::MapUrlsBody>>::Error: std::fmt::Display,
+        {
+            self.body = value
+                .try_into()
+                .map(From::from)
+                .map_err(|s| format!("conversion to `MapUrlsBody` for body failed: {}", s));
+            self
+        }
+        pub fn body_map<F>(mut self, f: F) -> Self
+        where
+            F: std::ops::FnOnce(types::builder::MapUrlsBody) -> types::builder::MapUrlsBody,
+        {
+            self.body = self.body.map(f);
+            self
+        }
+        ///Sends a `POST` request to `/map`
+        pub async fn send(
+            self,
+        ) -> Result<ResponseValue<types::MapResponse>, Error<types::MapUrlsResponse>> {
+            let Self { client, body } = self;
+            let body = body
+                .and_then(|v| types::MapUrlsBody::try_from(v).map_err(|e| e.to_string()))
+                .map_err(Error::InvalidRequest)?;
+            let url = format!("{}/map", client.baseurl,);
+            let mut header_map = ::reqwest::header::HeaderMap::with_capacity(1usize);
+            header_map.append(
+                ::reqwest::header::HeaderName::from_static("api-version"),
+                ::reqwest::header::HeaderValue::from_static(super::Client::api_version()),
+            );
+            #[allow(unused_mut)]
+            let mut request = client
+                .client
+                .post(url)
+                .header(
+                    ::reqwest::header::ACCEPT,
+                    ::reqwest::header::HeaderValue::from_static("application/json"),
+                )
+                .json(&body)
+                .headers(header_map)
+                .build()?;
+            let info = OperationInfo {
+                operation_id: "map_urls",
+            };
+            client.pre(&mut request, &info).await?;
+            let result = client.exec(request, &info).await;
+            client.post(&result, &info).await?;
+            let response = result?;
+            match response.status().as_u16() {
+                200u16 => ResponseValue::from_response(response).await,
+                402u16 => Err(Error::ErrorResponse(
+                    ResponseValue::from_response(response).await?,
+                )),
+                408u16 => Err(Error::ErrorResponse(
+                    ResponseValue::from_response(response).await?,
+                )),
+                429u16 => Err(Error::ErrorResponse(
+                    ResponseValue::from_response(response).await?,
+                )),
+                500u16 => Err(Error::ErrorResponse(
                     ResponseValue::from_response(response).await?,
                 )),
                 _ => Err(Error::UnexpectedResponse(response)),

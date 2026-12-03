@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use ctl_core::prelude::*;
+use lookup_core::crawl::{CrawlResult, CrawledPage};
 use lookup_core::credentials::ProviderStatus;
+use lookup_core::map::{MapLink, MapResult};
 use serde::Serialize;
 use url::Url;
 
@@ -18,6 +20,10 @@ use crate::search::{SearchHit, SearchResult};
 pub enum CommandOutput {
     /// Result of `lookup fetch`.
     Fetch(FetchOutput),
+    /// Result of `lookup map`.
+    Map(MapOutput),
+    /// Result of `lookup crawl` or `lookup fetch --subpages`.
+    Crawl(CrawlOutput),
     /// Result of `lookup search`.
     Search(SearchOutput),
     /// Result of `lookup answer`.
@@ -38,6 +44,8 @@ impl Present for CommandOutput {
     fn present(&self) -> Document {
         match self {
             Self::Fetch(out) => out.present(),
+            Self::Map(out) => out.present(),
+            Self::Crawl(out) => out.present(),
             Self::Search(out) => out.present(),
             Self::Answer(out) => out.present(),
             Self::AuthStatus(out) => out.present(),
@@ -282,6 +290,117 @@ impl Present for CachePruneOutput {
                 .row("unused_removed", self.unused_removed.to_string())
                 .row("capacity_removed", self.capacity_removed.to_string()),
         )
+    }
+}
+
+/// Output payload for `lookup map`.
+#[derive(Debug, Serialize)]
+pub struct MapOutput {
+    /// Normalized seed URL.
+    pub url: String,
+    /// Discovery method (`free-map` or `firecrawl-map`).
+    pub method: String,
+    /// Discovered URLs.
+    pub links: Vec<MapLink>,
+    /// Diagnostic notes.
+    pub notes: Vec<String>,
+}
+
+impl From<MapResult> for MapOutput {
+    fn from(result: MapResult) -> Self {
+        Self {
+            url: result.url,
+            method: result.method,
+            links: result.links,
+            notes: result.notes,
+        }
+    }
+}
+
+impl Present for MapOutput {
+    fn present(&self) -> Document {
+        let mut fields = Fields::new()
+            .row("url", self.url.as_str())
+            .row("method", self.method.as_str())
+            .row("links", self.links.len().to_string());
+        if !self.notes.is_empty() {
+            fields = fields.row("notes", self.notes.join("; "));
+        }
+        let mut body = String::new();
+        for (idx, link) in self.links.iter().enumerate() {
+            if idx > 0 {
+                body.push('\n');
+            }
+            match link.title.as_deref() {
+                Some(title) => {
+                    let _ = write!(
+                        body,
+                        "{}. {} ({})",
+                        idx + 1,
+                        format_markdown_link(title, &link.url),
+                        link.source
+                    );
+                }
+                None => {
+                    let _ = write!(body, "{}. {} ({})", idx + 1, link.url, link.source);
+                }
+            }
+        }
+        Document::new().fields(fields).verbatim(body)
+    }
+}
+
+/// Output payload for `lookup crawl` and `lookup fetch --subpages`.
+#[derive(Debug, Serialize)]
+pub struct CrawlOutput {
+    /// Normalized seed URL.
+    pub seed_url: String,
+    /// Pages fetched within bounds.
+    pub pages: Vec<CrawledPage>,
+    /// Count of failed or skipped URLs.
+    pub failed_pages: usize,
+    /// Diagnostic notes.
+    pub notes: Vec<String>,
+}
+
+impl From<CrawlResult> for CrawlOutput {
+    fn from(result: CrawlResult) -> Self {
+        Self {
+            seed_url: result.seed_url,
+            pages: result.pages,
+            failed_pages: result.failed_pages,
+            notes: result.notes,
+        }
+    }
+}
+
+impl Present for CrawlOutput {
+    fn present(&self) -> Document {
+        let mut fields = Fields::new()
+            .row("seed_url", self.seed_url.as_str())
+            .row("pages", self.pages.len().to_string())
+            .row("failed_pages", self.failed_pages.to_string());
+        if !self.notes.is_empty() {
+            fields = fields.row("notes", self.notes.join("; "));
+        }
+        let mut body = String::new();
+        for (idx, page) in self.pages.iter().enumerate() {
+            if idx > 0 {
+                body.push('\n');
+                body.push('\n');
+            }
+            let _ = writeln!(
+                body,
+                "## Page {} (depth {}, {}): {}",
+                idx + 1,
+                page.depth,
+                page.method,
+                page.final_url
+            );
+            body.push('\n');
+            body.push_str(&page.body);
+        }
+        Document::new().fields(fields).verbatim(body)
     }
 }
 

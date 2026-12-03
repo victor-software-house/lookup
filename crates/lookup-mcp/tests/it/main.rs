@@ -7,7 +7,10 @@ use lookup_core::config::Config;
 use lookup_core::fetch::FetchResult;
 use lookup_core::paid_fetch::PaidKeys;
 use lookup_core::search::SearchEndpoints;
-use lookup_mcp::{FetchToolParams, LookupMcpServer, SearchToolParams, SessionPageStore};
+use lookup_mcp::{
+    CrawlToolParams, FetchToolParams, LookupMcpServer, MapToolParams, SearchToolParams,
+    SessionPageStore,
+};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -169,5 +172,77 @@ async fn mcp_server_paginates_fetch_and_runs_search_with_structured_content() {
     assert_eq!(
         search_res.structured_content.unwrap()["method"],
         "duckduckgo"
+    );
+}
+
+#[tokio::test]
+async fn mcp_map_and_crawl_tools_advertise_and_execute() {
+    let server = MockServer::start().await;
+    let body = [
+        "# MCP Crawl Seed",
+        "",
+        "Substantive seed page returned cleanly for bounded MCP map and crawl verification.",
+    ]
+    .join("\n");
+    Mock::given(method("GET"))
+        .and(path("/doc"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_raw(body.as_bytes().to_vec(), "text/markdown"),
+        )
+        .mount(&server)
+        .await;
+
+    let mut cfg = Config::default();
+    cfg.http.allow_private_hosts = true;
+    let client = LookupClient::builder()
+        .config(cfg)
+        .keys(PaidKeys::default())
+        .without_cache()
+        .build()
+        .unwrap();
+    let mcp = LookupMcpServer::new(client);
+
+    let tool_names: Vec<String> = mcp
+        .advertised_tools()
+        .into_iter()
+        .map(|t| t.name.into_owned())
+        .collect();
+    assert!(tool_names.contains(&"map".to_owned()));
+    assert!(tool_names.contains(&"crawl".to_owned()));
+
+    let map_res = mcp
+        .execute_map(MapToolParams {
+            url: format!("{}/doc", server.uri()),
+            search: None,
+            include_paths: Vec::new(),
+            exclude_paths: Vec::new(),
+            include_subdomains: false,
+            keep_query_params: false,
+            limit: Some(10),
+            no_paid: true,
+        })
+        .await;
+    assert_eq!(map_res.is_error, Some(false));
+
+    let crawl_res = mcp
+        .execute_crawl(CrawlToolParams {
+            url: format!("{}/doc", server.uri()),
+            max_pages: Some(2),
+            max_depth: Some(1),
+            concurrency: Some(2),
+            all_paths: false,
+            keep_query_params: false,
+            include_subdomains: false,
+            no_paid: true,
+            refresh: false,
+        })
+        .await;
+    assert_eq!(crawl_res.is_error, Some(false));
+    assert_eq!(
+        crawl_res.structured_content.unwrap()["pages"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
     );
 }

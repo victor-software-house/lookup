@@ -39,6 +39,7 @@ tokio = { workspace = true, features = [
   "net",
   "process",
   "rt-multi-thread",
+  "sync",
   "time",
 ] }
 toml = { version = "1.2.3", default-features = false, features = [

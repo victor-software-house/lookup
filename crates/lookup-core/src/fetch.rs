@@ -3,8 +3,10 @@
 //! raced alternate/`.md` probes, `llms-full.txt` discovery, embedded SPA JSON
 //! extraction, and per-origin negative/capability caching.
 
+pub mod crawl;
 pub mod extract;
 pub mod host_cache;
+pub mod map;
 mod probes;
 pub mod sites;
 
