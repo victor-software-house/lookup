@@ -36,6 +36,12 @@ fn session_page_store_enforces_lru_page_and_byte_caps_and_utf8_pagination() {
     assert!(store.get(&p3.id).is_some());
     assert!(store.total_bytes() <= 500);
 
+    // Oversized page is returned with `retained == false` and does not enter
+    // the store.
+    let huge = store.insert(sample_page("huge", 2_000));
+    assert!(!huge.retained);
+    assert!(store.get(&huge.id).is_none());
+
     // UTF-8 safe pagination across multi-byte characters.
     let slice1 = SessionPageStore::slice_body("αβγδεζηθ", 0, 3);
     assert_eq!(slice1.text, "αβγ");
@@ -46,7 +52,36 @@ fn session_page_store_enforces_lru_page_and_byte_caps_and_utf8_pagination() {
 }
 
 #[tokio::test]
-async fn mcp_server_advertises_filtered_tools_enforces_ssrf_and_paginates_fetch() {
+async fn mcp_server_filters_tools_and_enforces_default_deny_ssrf() {
+    let server = MockServer::start().await;
+    let mut cfg = Config::default();
+    cfg.mcp.tools = vec!["fetch".to_owned()];
+    let client = LookupClient::builder()
+        .config(cfg)
+        .without_cache()
+        .build()
+        .unwrap();
+    let mcp = LookupMcpServer::new(client);
+
+    let advertised: Vec<String> = mcp
+        .advertised_tools()
+        .into_iter()
+        .map(|t| t.name.into_owned())
+        .collect();
+    assert_eq!(advertised, vec!["fetch"]);
+
+    let ssrf_res = mcp
+        .execute_fetch(FetchToolParams {
+            url: Some(format!("{}/doc", server.uri())),
+            ..FetchToolParams::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(ssrf_res.is_error, Some(true));
+}
+
+#[tokio::test]
+async fn mcp_server_paginates_fetch_and_runs_search_with_structured_content() {
     let server = MockServer::start().await;
     let long_body = ["# Guide", "", &"rust ".repeat(60)].join("\n");
     Mock::given(method("GET"))
@@ -70,41 +105,12 @@ async fn mcp_server_advertises_filtered_tools_enforces_ssrf_and_paginates_fetch(
         .mount(&server)
         .await;
 
-    // 1. Default config rejects localhost SSRF and filters tools to
-    //    `[mcp].tools`.
-    let mut strict_cfg = Config::default();
-    strict_cfg.mcp.tools = vec!["fetch".to_owned()];
-    let strict_client = LookupClient::builder()
-        .config(strict_cfg)
-        .without_cache()
-        .build()
-        .unwrap();
-    let strict_mcp = LookupMcpServer::new(strict_client);
-    let advertised: Vec<String> = strict_mcp
-        .advertised_tools()
-        .into_iter()
-        .map(|t| t.name.into_owned())
-        .collect();
-    assert_eq!(advertised, vec!["fetch"]);
-
-    let ssrf_res = strict_mcp
-        .execute_fetch(FetchToolParams {
-            url: Some(format!("{}/doc", server.uri())),
-            ..FetchToolParams::default()
-        })
-        .await
-        .unwrap();
-    assert_eq!(ssrf_res.is_error, Some(true));
-
-    // 2. Opt-in `allow_private_hosts = true` fetches, stores in
-    //    SessionPageStore, paginates via `page_id` + `offset`, and runs
-    //    `search` returning `structuredContent`.
-    let mut local_cfg = Config::default();
-    local_cfg.http.allow_private_hosts = true;
-    local_cfg.mcp.default_read_chars = 60;
-    local_cfg.mcp.max_read_chars = 200;
-    let local_client = LookupClient::builder()
-        .config(local_cfg)
+    let mut cfg = Config::default();
+    cfg.http.allow_private_hosts = true;
+    cfg.mcp.default_read_chars = 60;
+    cfg.mcp.max_read_chars = 200;
+    let client = LookupClient::builder()
+        .config(cfg)
         .keys(PaidKeys::default())
         .without_cache()
         .search_endpoints(SearchEndpoints {
@@ -114,7 +120,7 @@ async fn mcp_server_advertises_filtered_tools_enforces_ssrf_and_paginates_fetch(
         })
         .build()
         .unwrap();
-    let mcp = LookupMcpServer::new(local_client);
+    let mcp = LookupMcpServer::new(client);
 
     let first = mcp
         .execute_fetch(FetchToolParams {
@@ -140,8 +146,7 @@ async fn mcp_server_advertises_filtered_tools_enforces_ssrf_and_paginates_fetch(
         .await
         .unwrap();
     assert_eq!(second.is_error, Some(false));
-    let second_json = second.structured_content.unwrap();
-    assert_eq!(second_json["offset"], next_offset);
+    assert_eq!(second.structured_content.unwrap()["offset"], next_offset);
 
     let search_res = mcp
         .execute_search(SearchToolParams {
