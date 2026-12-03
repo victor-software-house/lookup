@@ -3,8 +3,8 @@
 //!
 //! `lookup-cli` provides both the `lookup` command-line binary and the
 //! underlying library modules for the free-sources-first fetch pipeline,
-//! quality gate, bounded `unixd-cache` disk cache, and optional `unixd` async
-//! Unix-socket daemon.
+//! paid fetch fallbacks, web search, cited answers, bounded `unixd-cache` disk
+//! cache, and optional `unixd` async Unix-socket daemon.
 //!
 //! ## Free fetch order
 //!
@@ -69,10 +69,12 @@
 //!
 //! ## Modules
 //!
+//! - [`answer`]: cited web synthesis across Perplexity Agent (`POST /v1/agent`)
+//!   and Exa `/answer`, cached 1 day fresh / 7 days stale.
 //! - [`cache`]: bounded on-disk `unixd-cache` store, 1-day fresh / 7-day
 //!   stale-if-error policy, and deterministic cache keys.
-//! - [`cli`]: `clap` command tree (`fetch`, `cache`, `daemon`) and `ctl-core`
-//!   application entry point.
+//! - [`cli`]: `clap` command tree (`fetch`, `search`, `answer`, `cache`,
+//!   `daemon`) and `ctl-core` application entry point.
 //! - [`config`]: typed YAML configuration (`serde-saphyr`) and ordered
 //!   provider-walk logic with `--provider` and `--no-paid` enforcement.
 //! - [`daemon`]: optional per-user `unixd` async RPC server with
@@ -83,15 +85,20 @@
 //!   body-only `markdown`).
 //! - [`http`]: anonymous HTTP client, 50 MiB bounded UTF-8 reads, media
 //!   classification, and HTTP 429 `Retry-After` retry.
+//! - [`output`]: `ctl-core` presentation types for every `lookup` command.
 //! - [`paid_fetch`]: paid fetch fallback steps (Exa `/contents`, Perplexity
 //!   Context, optional Firecrawl `/v2/scrape`) over a non-redirecting client.
 //! - [`providers`]: per-command provider identifiers and ordered fallback
 //!   walking.
 //! - [`quality`]: minimum-length, JavaScript-gate, and navigation-heavy body
 //!   checks.
+//! - [`search`]: web search across Exa (`lite`/`auto`/`deep`), Perplexity
+//!   (`fast`/`web`), and `DuckDuckGo` HTML fallback, cached 1 hour fresh / 1
+//!   day stale.
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
+pub mod answer;
 pub mod cache;
 pub mod cli;
 pub mod config;
@@ -99,6 +106,8 @@ pub mod daemon;
 pub mod fetch;
 pub mod format;
 pub mod http;
+pub mod output;
 pub mod paid_fetch;
 pub mod providers;
 pub mod quality;
+pub mod search;
