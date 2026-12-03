@@ -148,8 +148,7 @@ pub async fn get_text(
         .headers()
         .get(CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
-        .map(media_essence)
-        .unwrap_or_default();
+        .map_or_default(media_essence);
     let media_kind = classify_media(&content_type);
     if media_kind == MediaKind::Binary {
         return Err(HttpError::UnsupportedContentType { content_type });

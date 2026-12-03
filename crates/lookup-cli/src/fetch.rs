@@ -294,7 +294,7 @@ pub fn find_alternate_markdown_links(html: &str, base_url: &Url) -> Vec<Url> {
     let document = HtmlDocument::from(html);
     let mut links = Vec::new();
     let mut seen = HashSet::new();
-    for node in document.select("head link[rel]").iter() {
+    for node in &document.select("head link[rel]") {
         let Some(rel) = node.attr("rel") else {
             continue;
         };
