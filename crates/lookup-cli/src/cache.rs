@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use reqwest::Client;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 use tokio::task;
 use unixd::cache::{
     Cache, Error as CacheError, Failure as CacheFailure, Key, Limits as CacheLimits, Lookup,
@@ -174,6 +176,100 @@ pub async fn fetch_cached(
     fetch_cached_with_client(&client, cache, raw_url, options, policy, paid).await
 }
 
+/// Cached command output that can record a stale-fallback diagnostic note.
+pub(crate) trait CacheableResult:
+    Clone + Serialize + DeserializeOwned + Send + 'static
+{
+    fn push_note(&mut self, note: String);
+}
+
+impl CacheableResult for FetchResult {
+    fn push_note(&mut self, note: String) {
+        self.notes.push(note);
+    }
+}
+
+/// Cache store, policy, TTL, and stale-fallback note for one cached call.
+pub(crate) struct CacheSpec<'a> {
+    pub cache: &'a Cache,
+    pub policy: CachePolicy,
+    pub ttl: Policy,
+    pub stale_note: &'static str,
+}
+
+/// Executes `produce` behind `spec.cache` with cross-process per-key locking,
+/// double-checked fresh reads, and optional stale-if-error fallback.
+pub(crate) async fn cached_request<T, E, F, Fut>(
+    spec: CacheSpec<'_>,
+    key: Result<Key, CacheError>,
+    serves_stale: impl Fn(&E) -> bool,
+    produce: F,
+) -> Result<T, E>
+where
+    T: CacheableResult,
+    F: FnOnce() -> Fut,
+    Fut: Future<Output = Result<T, E>>,
+{
+    if spec.policy == CachePolicy::Bypass {
+        return produce().await;
+    }
+
+    let Ok(key) = key else {
+        return produce().await;
+    };
+
+    if spec.policy == CachePolicy::Normal {
+        let lookup_cache = spec.cache.clone();
+        let lookup_key = key.clone();
+        if let Ok(Ok(Lookup::Fresh(cached))) =
+            task::spawn_blocking(move || lookup_cache.lookup::<T>(&lookup_key)).await
+        {
+            return Ok(cached.value);
+        }
+    }
+
+    let lock_cache = spec.cache.clone();
+    let lock_key = key.clone();
+    let Ok(Ok(lock)) = task::spawn_blocking(move || lock_cache.lock(&lock_key)).await else {
+        return produce().await;
+    };
+
+    let Ok((lock, under_lock)) = task::spawn_blocking(move || {
+        let state = lock.lookup::<T>();
+        (lock, state)
+    })
+    .await
+    else {
+        return produce().await;
+    };
+
+    let stale_candidate = match under_lock {
+        Ok(Lookup::Fresh(cached)) if spec.policy == CachePolicy::Normal => return Ok(cached.value),
+        Ok(Lookup::Fresh(cached) | Lookup::Stale(cached)) => Some(cached.value),
+        Ok(Lookup::Miss) | Err(_) => None,
+    };
+
+    match produce().await {
+        Ok(result) => {
+            let to_store = result.clone();
+            let _ = task::spawn_blocking(move || {
+                let _ = lock.store(&to_store, spec.ttl);
+            })
+            .await;
+            Ok(result)
+        }
+        Err(error) => {
+            if serves_stale(&error)
+                && let Some(mut stale) = stale_candidate
+            {
+                stale.push_note(spec.stale_note.to_owned());
+                return Ok(stale);
+            }
+            Err(error)
+        }
+    }
+}
+
 /// Fetches `raw_url` through `cache` using a caller-supplied [`Client`].
 ///
 /// # Errors
@@ -189,70 +285,18 @@ pub async fn fetch_cached_with_client(
     paid: PaidMode,
 ) -> Result<FetchResult, FetchError> {
     let url = normalize_url(raw_url)?;
-    if policy == CachePolicy::Bypass {
-        return fetch_free_with_client(client, url.as_str(), options).await;
-    }
-
-    let Ok(key) = fetch_cache_key(&url, paid) else {
-        return fetch_free_with_client(client, url.as_str(), options).await;
-    };
-
-    // Fast unlocked read for normal policy.
-    if policy == CachePolicy::Normal {
-        let lookup_cache = cache.clone();
-        let lookup_key = key.clone();
-        if let Ok(Ok(Lookup::Fresh(cached))) =
-            task::spawn_blocking(move || lookup_cache.lookup::<FetchResult>(&lookup_key)).await
-        {
-            return Ok(cached.value);
-        }
-    }
-
-    // Acquire per-key cross-process lock off the async executor.
-    let lock_cache = cache.clone();
-    let lock_key = key.clone();
-    let Ok(Ok(lock)) = task::spawn_blocking(move || lock_cache.lock(&lock_key)).await else {
-        return fetch_free_with_client(client, url.as_str(), options).await;
-    };
-
-    // Re-check under the lock and keep any stale entry for transient failures.
-    let Ok((lock, under_lock)) = task::spawn_blocking(move || {
-        let state = lock.lookup::<FetchResult>();
-        (lock, state)
-    })
+    cached_request(
+        CacheSpec {
+            cache,
+            policy,
+            ttl: Policy::new(FETCH_FRESH, FETCH_STALE),
+            stale_note: "served stale cache entry after transient upstream failure",
+        },
+        fetch_cache_key(&url, paid),
+        |error| classify_failure(error).is_some_and(CacheFailure::serves_stale),
+        || fetch_free_with_client(client, url.as_str(), options),
+    )
     .await
-    else {
-        return fetch_free_with_client(client, url.as_str(), options).await;
-    };
-
-    let stale_candidate = match under_lock {
-        Ok(Lookup::Fresh(cached)) if policy == CachePolicy::Normal => return Ok(cached.value),
-        Ok(Lookup::Fresh(cached) | Lookup::Stale(cached)) => Some(cached.value),
-        Ok(Lookup::Miss) | Err(_) => None,
-    };
-
-    match fetch_free_with_client(client, url.as_str(), options).await {
-        Ok(result) => {
-            let to_store = result.clone();
-            let _ = task::spawn_blocking(move || {
-                let _ = lock.store(&to_store, Policy::new(FETCH_FRESH, FETCH_STALE));
-            })
-            .await;
-            Ok(result)
-        }
-        Err(error) => {
-            if let Some(failure) = classify_failure(&error)
-                && failure.serves_stale()
-                && let Some(mut stale) = stale_candidate
-            {
-                stale
-                    .notes
-                    .push("served stale cache entry after transient upstream failure".to_owned());
-                return Ok(stale);
-            }
-            Err(error)
-        }
-    }
 }
 
 /// Fetches `raw_url` through `cache` with paid fallback support (`LKP-004`).
@@ -270,66 +314,16 @@ pub async fn fetch_cached_with_paid(
     paid_opts: &PaidFetchOptions<'_>,
 ) -> Result<FetchResult, FetchError> {
     let url = normalize_url(raw_url)?;
-    if policy == CachePolicy::Bypass {
-        return fetch_with_paid(client, url.as_str(), options, paid_opts).await;
-    }
-
-    let Ok(key) = fetch_cache_key_for_order(&url, paid_opts.paid, paid_opts.only, paid_opts.order)
-    else {
-        return fetch_with_paid(client, url.as_str(), options, paid_opts).await;
-    };
-
-    if policy == CachePolicy::Normal {
-        let lookup_cache = cache.clone();
-        let lookup_key = key.clone();
-        if let Ok(Ok(Lookup::Fresh(cached))) =
-            task::spawn_blocking(move || lookup_cache.lookup::<FetchResult>(&lookup_key)).await
-        {
-            return Ok(cached.value);
-        }
-    }
-
-    let lock_cache = cache.clone();
-    let lock_key = key.clone();
-    let Ok(Ok(lock)) = task::spawn_blocking(move || lock_cache.lock(&lock_key)).await else {
-        return fetch_with_paid(client, url.as_str(), options, paid_opts).await;
-    };
-
-    let Ok((lock, under_lock)) = task::spawn_blocking(move || {
-        let state = lock.lookup::<FetchResult>();
-        (lock, state)
-    })
+    cached_request(
+        CacheSpec {
+            cache,
+            policy,
+            ttl: Policy::new(FETCH_FRESH, FETCH_STALE),
+            stale_note: "served stale cache entry after transient upstream failure",
+        },
+        fetch_cache_key_for_order(&url, paid_opts.paid, paid_opts.only, paid_opts.order),
+        |error| classify_failure(error).is_some_and(CacheFailure::serves_stale),
+        || fetch_with_paid(client, url.as_str(), options, paid_opts),
+    )
     .await
-    else {
-        return fetch_with_paid(client, url.as_str(), options, paid_opts).await;
-    };
-
-    let stale_candidate = match under_lock {
-        Ok(Lookup::Fresh(cached)) if policy == CachePolicy::Normal => return Ok(cached.value),
-        Ok(Lookup::Fresh(cached) | Lookup::Stale(cached)) => Some(cached.value),
-        Ok(Lookup::Miss) | Err(_) => None,
-    };
-
-    match fetch_with_paid(client, url.as_str(), options, paid_opts).await {
-        Ok(result) => {
-            let to_store = result.clone();
-            let _ = task::spawn_blocking(move || {
-                let _ = lock.store(&to_store, Policy::new(FETCH_FRESH, FETCH_STALE));
-            })
-            .await;
-            Ok(result)
-        }
-        Err(error) => {
-            if let Some(failure) = classify_failure(&error)
-                && failure.serves_stale()
-                && let Some(mut stale) = stale_candidate
-            {
-                stale
-                    .notes
-                    .push("served stale cache entry after transient upstream failure".to_owned());
-                return Ok(stale);
-            }
-            Err(error)
-        }
-    }
 }

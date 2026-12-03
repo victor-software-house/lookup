@@ -1,0 +1,299 @@
+//! Presentation types for `lookup` commands (`text`, `json`, `markdown`).
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+
+use ctl_core::prelude::*;
+use serde::Serialize;
+use url::Url;
+
+use crate::answer::{AnswerResult, AnswerSource};
+use crate::fetch::FetchResult;
+use crate::search::{SearchHit, SearchResult};
+
+/// Unified command output rendered by `ctl-core`.
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub enum CommandOutput {
+    /// Result of `lookup fetch`.
+    Fetch(FetchOutput),
+    /// Result of `lookup search`.
+    Search(SearchOutput),
+    /// Result of `lookup answer`.
+    Answer(AnswerOutput),
+    /// Result of `lookup cache path`.
+    CachePath(CachePathOutput),
+    /// Result of `lookup cache prune`.
+    CachePrune(CachePruneOutput),
+    /// Short status reply (`cache clear`, `daemon`).
+    Message(StatusOutput),
+}
+
+impl Present for CommandOutput {
+    fn present(&self) -> Document {
+        match self {
+            Self::Fetch(out) => out.present(),
+            Self::Search(out) => out.present(),
+            Self::Answer(out) => out.present(),
+            Self::CachePath(out) => out.present(),
+            Self::CachePrune(out) => out.present(),
+            Self::Message(out) => out.present(),
+        }
+    }
+}
+
+/// Output payload for `lookup fetch`.
+#[derive(Debug, Serialize)]
+pub struct FetchOutput {
+    /// Normalized requested URL.
+    pub url: String,
+    /// Final URL after redirects or alternate probes.
+    pub final_url: String,
+    /// Resolved media type.
+    pub content_type: String,
+    /// Free or paid fetch method that succeeded.
+    pub method: String,
+    /// Whether the body was truncated.
+    pub truncated: bool,
+    /// Diagnostic notes.
+    pub notes: Vec<String>,
+    /// Extracted body content.
+    pub body: String,
+}
+
+impl From<FetchResult> for FetchOutput {
+    fn from(result: FetchResult) -> Self {
+        Self {
+            url: result.url,
+            final_url: result.final_url,
+            content_type: result.content_type,
+            method: result.method,
+            truncated: result.truncated,
+            notes: result.notes,
+            body: result.body,
+        }
+    }
+}
+
+impl Present for FetchOutput {
+    fn present(&self) -> Document {
+        let mut fields = Fields::new()
+            .row("url", self.url.as_str())
+            .row("final_url", self.final_url.as_str())
+            .row("content_type", self.content_type.as_str())
+            .row("method", self.method.as_str());
+        if self.truncated {
+            fields = fields.row("truncated", "true");
+        }
+        if !self.notes.is_empty() {
+            fields = fields.row("notes", self.notes.join("; "));
+        }
+        Document::new().fields(fields).verbatim(&self.body)
+    }
+}
+
+/// Output payload for `lookup search`.
+#[derive(Debug, Serialize)]
+pub struct SearchOutput {
+    /// Query submitted.
+    pub query: String,
+    /// Provider and mode that answered.
+    pub method: String,
+    /// Ranked hits.
+    pub results: Vec<SearchHit>,
+    /// Exa Decisions answers keyed by question name, when present.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub decisions: BTreeMap<String, String>,
+    /// Diagnostic notes (skipped providers, Exa warnings and notices).
+    pub notes: Vec<String>,
+}
+
+impl From<SearchResult> for SearchOutput {
+    fn from(result: SearchResult) -> Self {
+        Self {
+            query: result.query,
+            method: result.method,
+            results: result.results,
+            decisions: result.decisions,
+            notes: result.notes,
+        }
+    }
+}
+
+impl Present for SearchOutput {
+    fn present(&self) -> Document {
+        let mut fields = Fields::new()
+            .row("query", self.query.as_str())
+            .row("method", self.method.as_str())
+            .row("results", self.results.len().to_string());
+        if !self.notes.is_empty() {
+            fields = fields.row("notes", self.notes.join("; "));
+        }
+        let body = render_search_markdown(&self.results, &self.decisions);
+        Document::new().fields(fields).verbatim(body)
+    }
+}
+
+fn format_markdown_link(title: &str, url: &str) -> String {
+    let collapsed = title.split_whitespace().collect::<Vec<_>>().join(" ");
+    let safe_title = collapsed
+        .replace('\\', "\\\\")
+        .replace('[', "\\[")
+        .replace(']', "\\]");
+    match Url::parse(url.trim()) {
+        Ok(parsed) if matches!(parsed.scheme(), "http" | "https") => {
+            format!("[{safe_title}](<{}>)", parsed.as_str())
+        }
+        Ok(_) | Err(_) => safe_title,
+    }
+}
+
+fn render_search_markdown(results: &[SearchHit], decisions: &BTreeMap<String, String>) -> String {
+    let mut lines = Vec::new();
+    if !decisions.is_empty() {
+        lines.push("## Decisions".to_owned());
+        for (name, verdict) in decisions {
+            lines.push(format!("- {name}: {verdict}"));
+        }
+        lines.push(String::new());
+    }
+    for (idx, hit) in results.iter().enumerate() {
+        let link = format_markdown_link(&hit.title, &hit.url);
+        lines.push(format!("{}. {link}", idx + 1));
+        if let Some(date) = &hit.published_date {
+            lines.push(format!("   Published: {date}"));
+        }
+        if !hit.snippet.trim().is_empty() {
+            lines.push(format!("   {}", hit.snippet.trim()));
+        }
+    }
+    lines.join("\n")
+}
+
+/// Output payload for `lookup answer`.
+#[derive(Debug, Serialize)]
+pub struct AnswerOutput {
+    /// Original question.
+    pub question: String,
+    /// Provider that answered.
+    pub method: String,
+    /// Answer prose.
+    pub answer: String,
+    /// Supporting sources.
+    pub sources: Vec<AnswerSource>,
+    /// Diagnostic notes.
+    pub notes: Vec<String>,
+}
+
+impl From<AnswerResult> for AnswerOutput {
+    fn from(result: AnswerResult) -> Self {
+        Self {
+            question: result.question,
+            method: result.method,
+            answer: result.answer,
+            sources: result.sources,
+            notes: result.notes,
+        }
+    }
+}
+
+impl Present for AnswerOutput {
+    fn present(&self) -> Document {
+        let mut fields = Fields::new()
+            .row("question", self.question.as_str())
+            .row("method", self.method.as_str())
+            .row("sources", self.sources.len().to_string());
+        if !self.notes.is_empty() {
+            fields = fields.row("notes", self.notes.join("; "));
+        }
+        let mut verbatim = self.answer.clone();
+        if !self.sources.is_empty() {
+            verbatim.push('\n');
+            verbatim.push('\n');
+            verbatim.push_str("## Sources");
+            for (idx, src) in self.sources.iter().enumerate() {
+                verbatim.push('\n');
+                let link = format_markdown_link(&src.title, &src.url);
+                let _ = write!(verbatim, "{}. {link}", idx + 1);
+            }
+        }
+        Document::new().fields(fields).verbatim(verbatim)
+    }
+}
+
+/// Output payload for `lookup cache path`.
+#[derive(Debug, Serialize)]
+pub struct CachePathOutput {
+    /// Cache directory path.
+    pub path: String,
+    /// Number of stored entries.
+    pub entries: u64,
+    /// Total bytes on disk.
+    pub bytes: u64,
+}
+
+impl Present for CachePathOutput {
+    fn present(&self) -> Document {
+        Document::new().fields(
+            Fields::new()
+                .row("path", self.path.as_str())
+                .row("entries", self.entries.to_string())
+                .row("bytes", self.bytes.to_string()),
+        )
+    }
+}
+
+/// Output payload for `lookup cache prune`.
+#[derive(Debug, Serialize)]
+pub struct CachePruneOutput {
+    /// Cache directory path.
+    pub path: String,
+    /// Entries before pruning.
+    pub before_entries: u64,
+    /// Entries after pruning.
+    pub after_entries: u64,
+    /// Bytes before pruning.
+    pub before_bytes: u64,
+    /// Bytes after pruning.
+    pub after_bytes: u64,
+    /// Entries removed due to expiry.
+    pub expired_removed: u64,
+    /// Entries removed due to staleness/inactivity.
+    pub unused_removed: u64,
+    /// Entries removed to meet the byte cap.
+    pub capacity_removed: u64,
+}
+
+impl Present for CachePruneOutput {
+    fn present(&self) -> Document {
+        Document::new().fields(
+            Fields::new()
+                .row("path", self.path.as_str())
+                .row("before_entries", self.before_entries.to_string())
+                .row("after_entries", self.after_entries.to_string())
+                .row("expired_removed", self.expired_removed.to_string())
+                .row("unused_removed", self.unused_removed.to_string())
+                .row("capacity_removed", self.capacity_removed.to_string()),
+        )
+    }
+}
+
+/// Output payload for status commands (`cache clear`, `daemon`).
+#[derive(Debug, Serialize)]
+pub struct StatusOutput {
+    /// Status string.
+    pub status: String,
+    /// Optional path associated with the action.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+}
+
+impl Present for StatusOutput {
+    fn present(&self) -> Document {
+        let mut fields = Fields::new().row("status", self.status.as_str());
+        if let Some(path) = &self.path {
+            fields = fields.row("path", path.as_str());
+        }
+        Document::new().fields(fields)
+    }
+}

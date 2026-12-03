@@ -1,0 +1,10 @@
+{
+  "requestId": "req-exa-ans-1",
+  "answer": "Rust workspace lints are inherited by setting lints.workspace = true in each member Cargo.toml.",
+  "citations": [
+    {
+      "title": "Cargo Workspace Lints",
+      "url": "https://doc.rust-lang.org/cargo/reference/workspaces.html"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "id": "resp-agent-1",
+  "object": "response",
+  "created_at": 1764700000,
+  "status": "completed",
+  "model": "openai/gpt-6-luna",
+  "output": [
+    {
+      "type": "search_results",
+      "queries": ["rust workspace lints"],
+      "results": [
+        {
+          "id": 1,
+          "title": "The Cargo Book - Lints",
+          "url": "https://doc.rust-lang.org/cargo/reference/manifest.html#the-lints-section",
+          "snippet": "Configure lints once at the workspace level."
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "id": "msg-1",
+      "role": "assistant",
+      "status": "completed",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "Workspace lints are declared under [workspace.lints] and inherited with lints.workspace = true."
+        }
+      ]
+    }
+  ]
+}

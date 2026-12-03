@@ -1,0 +1,35 @@
+{
+  "requestId": "req-exa-search-1",
+  "results": [
+    {
+      "title": "Rust 1.100 Release Notes",
+      "url": "https://blog.rust-lang.org/2026/rust-1.100/",
+      "publishedDate": "2026-10-01T00:00:00.000Z",
+      "highlights": [
+        "Cargo lints can now be configured in workspace manifests."
+      ]
+    }
+  ],
+  "decisions": {
+    "answers": {
+      "workspace_lints": {
+        "type": "noul",
+        "noul": 0.94
+      }
+    }
+  },
+  "warnings": [
+    {
+      "code": "IGNORED_FIELD",
+      "path": "/startCrawlDate",
+      "message": "startCrawlDate is ignored; use startPublishedDate instead."
+    }
+  ],
+  "notices": [
+    {
+      "code": "FRESHNESS_FALLBACK",
+      "path": "/type",
+      "message": "Served from Exa lite search index."
+    }
+  ]
+}
