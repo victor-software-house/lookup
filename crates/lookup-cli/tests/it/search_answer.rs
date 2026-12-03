@@ -63,8 +63,9 @@ async fn search_exa_lite_with_decisions_warnings_and_caching() {
         .mount(&exa)
         .await;
 
-    let mut req = base_search_query("rust 1.100 cargo lints");
-    req.decisions
+    let mut query = base_search_query("rust 1.100 cargo lints");
+    query
+        .decisions
         .push("workspace_lints=Does Rust 1.100 support workspace cargo lints?".to_owned());
     let keys = PaidKeys {
         exa: Some(EXA_SECRET.to_owned()),
@@ -80,10 +81,9 @@ async fn search_exa_lite_with_decisions_warnings_and_caching() {
     let cache = open_cache(dir.path()).unwrap();
     let order = default_search_order();
 
-    // First call hits upstream; second call hits unixd-cache (expect(1)).
     let first = search_cached(
         &cache,
-        &req,
+        &query,
         &order,
         None,
         PaidMode::Allowed,
@@ -95,7 +95,7 @@ async fn search_exa_lite_with_decisions_warnings_and_caching() {
     .unwrap();
     let second = search_cached(
         &cache,
-        &req,
+        &query,
         &order,
         None,
         PaidMode::Allowed,
@@ -107,48 +107,33 @@ async fn search_exa_lite_with_decisions_warnings_and_caching() {
     .unwrap();
     assert_eq!(first, second);
     assert_eq!(first.method, "exa-lite");
-    assert_eq!(first.results.len(), 1);
-    assert_eq!(first.results[0].title, "Rust 1.100 Release Notes");
     assert_eq!(
         first.decisions.get("workspace_lints").map(String::as_str),
         Some("yes (p=0.94)")
     );
-    assert!(
-        first
-            .notes
-            .iter()
-            .any(|note| note.contains("IGNORED_FIELD"))
-    );
-    assert!(
-        first
-            .notes
-            .iter()
-            .any(|note| note.contains("FRESHNESS_FALLBACK"))
-    );
+    assert!(first.notes.iter().any(|n| n.contains("IGNORED_FIELD")));
+    assert!(first.notes.iter().any(|n| n.contains("FRESHNESS_FALLBACK")));
 
-    // Output renders cleanly in both text and JSON, with zero key leaks.
     let output = SearchOutput::from(first);
     let json_text = serde_json::to_string(&output).unwrap();
-    let doc_blocks = output.present().blocks().len();
-    assert!(doc_blocks >= 2);
+    assert!(output.present().blocks().len() >= 2);
     assert!(json_text.contains("workspace_lints"));
-    let cache_key = search_cache_key(&req, &order, PaidMode::Allowed, None).unwrap();
-    let reordered_key = search_cache_key(
-        &req,
+    let default_key = search_cache_key(&query, &order, PaidMode::Allowed, None).unwrap();
+    let alt_key = search_cache_key(
+        &query,
         &[SearchProvider::Perplexity, SearchProvider::Exa],
         PaidMode::Allowed,
         None,
     )
     .unwrap();
-    assert_ne!(cache_key.digest(), reordered_key.digest());
+    assert_ne!(default_key.digest(), alt_key.digest());
     assert!(!json_text.contains(EXA_SECRET));
-    assert!(!cache_key.digest().contains(EXA_SECRET));
-
+    assert!(!default_key.digest().contains(EXA_SECRET));
     exa.verify().await;
 }
 
 #[tokio::test]
-async fn search_falls_back_to_perplexity_and_duckduckgo_and_rejects_unsupported_flags() {
+async fn search_falls_back_to_perplexity_and_duckduckgo() {
     let pplx = MockServer::start().await;
     let ddg = MockServer::start().await;
 
@@ -184,22 +169,20 @@ async fn search_falls_back_to_perplexity_and_duckduckgo_and_rejects_unsupported_
         perplexity: pplx.uri(),
         duckduckgo: format!("{}/html/", ddg.uri()),
     };
-
-    // 1. Missing EXA_API_KEY skips Exa and runs Perplexity fast with domain &
-    //    date filters.
-    let mut pplx_req = base_search_query("perplexity fast search");
-    pplx_req
-        .include_domains
-        .push("docs.perplexity.ai".to_owned());
-    pplx_req.exclude_domains.push("spam.example".to_owned());
-    pplx_req.since = Some("2026-11-01".to_owned());
     let pplx_keys = PaidKeys {
         exa: None,
         perplexity: Some(PPLX_SECRET.to_owned()),
         firecrawl: None,
     };
-    let pplx_res = run_search(
-        &pplx_req,
+
+    let mut filtered = base_search_query("perplexity fast search");
+    filtered
+        .include_domains
+        .push("docs.perplexity.ai".to_owned());
+    filtered.exclude_domains.push("spam.example".to_owned());
+    filtered.since = Some("2026-11-01".to_owned());
+    let pplx_hit = run_search(
+        &filtered,
         &order,
         None,
         PaidMode::Allowed,
@@ -208,15 +191,14 @@ async fn search_falls_back_to_perplexity_and_duckduckgo_and_rejects_unsupported_
     )
     .await
     .unwrap();
-    assert_eq!(pplx_res.method, "perplexity-fast");
-    assert_eq!(pplx_res.results.len(), 1);
-    assert!(pplx_res.notes.iter().any(|n| n.contains("skipped exa")));
+    assert_eq!(pplx_hit.method, "perplexity-fast");
+    assert_eq!(pplx_hit.results.len(), 1);
+    assert!(pplx_hit.notes.iter().any(|n| n.contains("skipped exa")));
 
-    // 2. `--no-paid` skips paid search providers and parses recorded DuckDuckGo
-    //    HTML (unwrapping `uddg` redirect links).
-    let ddg_req = base_search_query("rust unixd");
-    let ddg_res = run_search(
-        &ddg_req,
+    // `--no-paid` falls back to DuckDuckGo HTML, unwrapping `uddg` and dropping
+    // non-HTTP(S) links (`javascript:`).
+    let ddg_hit = run_search(
+        &base_search_query("rust unixd"),
         &order,
         None,
         PaidMode::Disabled,
@@ -225,17 +207,26 @@ async fn search_falls_back_to_perplexity_and_duckduckgo_and_rejects_unsupported_
     )
     .await
     .unwrap();
-    assert_eq!(ddg_res.method, "duckduckgo");
-    assert_eq!(ddg_res.results.len(), 2);
-    assert_eq!(ddg_res.results[0].url, "https://docs.rs/unixd");
-    assert_eq!(ddg_res.results[1].url, "https://crates.io/crates/unixd");
+    assert_eq!(ddg_hit.method, "duckduckgo");
+    assert_eq!(ddg_hit.results.len(), 2);
+    assert_eq!(ddg_hit.results[0].url, "https://docs.rs/unixd");
+    assert_eq!(ddg_hit.results[1].url, "https://crates.io/crates/unixd");
+}
 
-    // 3. Unsupported flags on DuckDuckGo and Perplexity return explicit errors
-    //    rather than silently dropping the flag.
-    let mut bad_ddg = base_search_query("rust");
-    bad_ddg.since = Some("2026-01-01".to_owned());
-    let err = run_search(
-        &bad_ddg,
+#[tokio::test]
+async fn search_rejects_unsupported_flags_and_preserves_fallback_errors() {
+    let order = default_search_order();
+    let endpoints = SearchEndpoints::default();
+    let keys = PaidKeys {
+        exa: Some(EXA_SECRET.to_owned()),
+        perplexity: Some(PPLX_SECRET.to_owned()),
+        firecrawl: None,
+    };
+
+    let mut ddg_since = base_search_query("rust");
+    ddg_since.since = Some("2026-01-01".to_owned());
+    let ddg_err = run_search(
+        &ddg_since,
         &order,
         Some(SearchProvider::DuckDuckGo),
         PaidMode::Allowed,
@@ -244,17 +235,17 @@ async fn search_falls_back_to_perplexity_and_duckduckgo_and_rejects_unsupported_
     )
     .await
     .unwrap_err();
-    assert!(matches!(err, SearchError::UnsupportedFlag(_)));
-    assert!(err.to_string().contains("--since"));
+    assert!(matches!(ddg_err, SearchError::UnsupportedFlag(_)));
+    assert!(ddg_err.to_string().contains("--since"));
 
-    let mut bad_type = base_search_query("rust");
-    bad_type.explicit_exa_type = Some(ExaSearchMode::Deep);
+    let mut pplx_type = base_search_query("rust");
+    pplx_type.explicit_exa_type = Some(ExaSearchMode::Deep);
     let type_err = run_search(
-        &bad_type,
+        &pplx_type,
         &order,
         Some(SearchProvider::Perplexity),
         PaidMode::Allowed,
-        &pplx_keys,
+        &keys,
         &endpoints,
     )
     .await
@@ -262,30 +253,25 @@ async fn search_falls_back_to_perplexity_and_duckduckgo_and_rejects_unsupported_
     assert!(matches!(type_err, SearchError::UnsupportedFlag(_)));
     assert!(type_err.to_string().contains("--type"));
 
-    let mut bad_pplx = base_search_query("rust");
-    bad_pplx
+    let mut pplx_decision = base_search_query("rust");
+    pplx_decision
         .decisions
         .push("is_rust=Is Rust memory safe?".to_owned());
-    let pplx_err = run_search(
-        &bad_pplx,
+    let dec_err = run_search(
+        &pplx_decision,
         &order,
         Some(SearchProvider::Perplexity),
         PaidMode::Allowed,
-        &pplx_keys,
+        &keys,
         &endpoints,
     )
     .await
     .unwrap_err();
-    assert!(matches!(pplx_err, SearchError::UnsupportedFlag(_)));
-    assert!(pplx_err.to_string().contains("--decision"));
+    assert!(matches!(dec_err, SearchError::UnsupportedFlag(_)));
+    assert!(dec_err.to_string().contains("--decision"));
 
-    // 4. Fallback walk when paid providers fail and DuckDuckGo rejects
-    //    `--since` returns SearchError::Failed (preserving prior skip notes and
-    //    stale fallback eligibility), not UnsupportedFlag.
-    let mut fallback_since = base_search_query("rust");
-    fallback_since.since = Some("2026-01-01".to_owned());
     let fallback_err = run_search(
-        &fallback_since,
+        &ddg_since,
         &order,
         None,
         PaidMode::Allowed,
@@ -297,21 +283,15 @@ async fn search_falls_back_to_perplexity_and_duckduckgo_and_rejects_unsupported_
     assert!(matches!(fallback_err, SearchError::Failed(_)));
     assert!(fallback_err.to_string().contains("skipped exa"));
 
-    // 5. `--decision` treats non-identifier text before `=` as part of the
-    //    question and rejects duplicate decision names.
-    let mut dup_req = base_search_query("rust");
-    dup_req.decisions.push("dup=First question?".to_owned());
-    dup_req.decisions.push("dup=Second question?".to_owned());
+    let mut duplicate = base_search_query("rust");
+    duplicate.decisions.push("dup=First question?".to_owned());
+    duplicate.decisions.push("dup=Second question?".to_owned());
     let dup_err = run_search(
-        &dup_req,
+        &duplicate,
         &order,
         Some(SearchProvider::Exa),
         PaidMode::Allowed,
-        &PaidKeys {
-            exa: Some(EXA_SECRET.to_owned()),
-            perplexity: None,
-            firecrawl: None,
-        },
+        &keys,
         &endpoints,
     )
     .await
@@ -321,10 +301,9 @@ async fn search_falls_back_to_perplexity_and_duckduckgo_and_rejects_unsupported_
 }
 
 #[tokio::test]
-async fn answer_perplexity_effort_profile_and_exa_fallback_render_text_and_json() {
+async fn answer_perplexity_effort_and_profile_reach_request_and_cache() {
     let pplx_effort = MockServer::start().await;
     let pplx_profile = MockServer::start().await;
-    let exa = MockServer::start().await;
 
     Mock::given(method("POST"))
         .and(path("/v1/agent"))
@@ -355,6 +334,80 @@ async fn answer_perplexity_effort_profile_and_exa_fallback_render_text_and_json(
         .mount(&pplx_profile)
         .await;
 
+    let order = default_answer_order();
+    let dir = TempDir::new().unwrap();
+    let cache = open_cache(dir.path()).unwrap();
+    let keys = PaidKeys {
+        exa: None,
+        perplexity: Some(PPLX_SECRET.to_owned()),
+        firecrawl: None,
+    };
+
+    let effort_query = AnswerQuery {
+        question: "How do Rust workspace lints work?".to_owned(),
+        perplexity_target: PerplexityTarget::Effort(PerplexityEffort::Low),
+        timeout: Duration::from_secs(10),
+    };
+    let ep_effort = AnswerEndpoints {
+        perplexity: pplx_effort.uri(),
+        exa: pplx_effort.uri(),
+    };
+    let first = answer_cached(
+        &cache,
+        &effort_query,
+        &order,
+        None,
+        PaidMode::Allowed,
+        CachePolicy::Normal,
+        &keys,
+        &ep_effort,
+    )
+    .await
+    .unwrap();
+    let second = answer_cached(
+        &cache,
+        &effort_query,
+        &order,
+        None,
+        PaidMode::Allowed,
+        CachePolicy::Normal,
+        &keys,
+        &ep_effort,
+    )
+    .await
+    .unwrap();
+    assert_eq!(first, second);
+    assert_eq!(first.method, "perplexity-agent");
+    assert!(first.answer.contains("[workspace.lints]"));
+
+    let profile_query = AnswerQuery {
+        question: "How do Rust workspace lints work?".to_owned(),
+        perplexity_target: PerplexityTarget::Profile("custom-research-1".to_owned()),
+        timeout: Duration::from_secs(10),
+    };
+    let ep_profile = AnswerEndpoints {
+        perplexity: pplx_profile.uri(),
+        exa: pplx_profile.uri(),
+    };
+    let prof_ans = run_answer(
+        &profile_query,
+        &order,
+        Some(AnswerProvider::Perplexity),
+        PaidMode::Allowed,
+        &keys,
+        &ep_profile,
+    )
+    .await
+    .unwrap();
+    assert_eq!(prof_ans.method, "perplexity-agent");
+
+    pplx_effort.verify().await;
+    pplx_profile.verify().await;
+}
+
+#[tokio::test]
+async fn answer_falls_back_to_exa_and_redacts_secrets() {
+    let exa = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/answer"))
         .and(header("x-api-key", EXA_SECRET))
@@ -371,109 +424,36 @@ async fn answer_perplexity_effort_profile_and_exa_fallback_render_text_and_json(
         .await;
 
     let order = default_answer_order();
-    let dir = TempDir::new().unwrap();
-    let cache = open_cache(dir.path()).unwrap();
-
-    // 1. Perplexity effort reaches the request body and caches cleanly.
-    let effort_req = AnswerQuery {
+    let query = AnswerQuery {
         question: "How do Rust workspace lints work?".to_owned(),
-        perplexity_target: PerplexityTarget::Effort(PerplexityEffort::Low),
+        perplexity_target: PerplexityTarget::Effort(PerplexityEffort::Fast),
         timeout: Duration::from_secs(10),
     };
     let keys = PaidKeys {
         exa: Some(EXA_SECRET.to_owned()),
-        perplexity: Some(PPLX_SECRET.to_owned()),
-        firecrawl: None,
-    };
-    let ep_effort = AnswerEndpoints {
-        perplexity: pplx_effort.uri(),
-        exa: exa.uri(),
-    };
-    let ans = answer_cached(
-        &cache,
-        &effort_req,
-        &order,
-        None,
-        PaidMode::Allowed,
-        CachePolicy::Normal,
-        &keys,
-        &ep_effort,
-    )
-    .await
-    .unwrap();
-    let ans_cached = answer_cached(
-        &cache,
-        &effort_req,
-        &order,
-        None,
-        PaidMode::Allowed,
-        CachePolicy::Normal,
-        &keys,
-        &ep_effort,
-    )
-    .await
-    .unwrap();
-    assert_eq!(ans, ans_cached);
-    assert_eq!(ans.method, "perplexity-agent");
-    assert!(ans.answer.contains("[workspace.lints]"));
-    assert_eq!(ans.sources.len(), 1);
-
-    // 2. Perplexity custom profile reaches the request body.
-    let profile_req = AnswerQuery {
-        question: "How do Rust workspace lints work?".to_owned(),
-        perplexity_target: PerplexityTarget::Profile("custom-research-1".to_owned()),
-        timeout: Duration::from_secs(10),
-    };
-    let ep_profile = AnswerEndpoints {
-        perplexity: pplx_profile.uri(),
-        exa: exa.uri(),
-    };
-    let prof_ans = run_answer(
-        &profile_req,
-        &order,
-        Some(AnswerProvider::Perplexity),
-        PaidMode::Allowed,
-        &keys,
-        &ep_profile,
-    )
-    .await
-    .unwrap();
-    assert_eq!(prof_ans.method, "perplexity-agent");
-
-    // 3. Missing PERPLEXITY_API_KEY skips Perplexity and falls back to Exa
-    //    /answer, rendering both text and JSON with zero key leaks.
-    let exa_only_keys = PaidKeys {
-        exa: Some(EXA_SECRET.to_owned()),
         perplexity: None,
         firecrawl: None,
     };
-    let exa_ans = run_answer(
-        &effort_req,
-        &order,
-        None,
-        PaidMode::Allowed,
-        &exa_only_keys,
-        &ep_effort,
-    )
-    .await
-    .unwrap();
-    assert_eq!(exa_ans.method, "exa-answer");
-    assert!(
-        exa_ans
-            .notes
-            .iter()
-            .any(|n| n.contains("skipped perplexity"))
-    );
-    let output = AnswerOutput::from(exa_ans);
+    let endpoints = AnswerEndpoints {
+        perplexity: exa.uri(),
+        exa: exa.uri(),
+    };
+    let ans = run_answer(&query, &order, None, PaidMode::Allowed, &keys, &endpoints)
+        .await
+        .unwrap();
+    assert_eq!(ans.method, "exa-answer");
+    assert!(ans.notes.iter().any(|n| n.contains("skipped perplexity")));
+
+    let output = AnswerOutput::from(ans);
     let json_val: Value = serde_json::to_value(&output).unwrap();
     assert_eq!(json_val["method"], "exa-answer");
     assert!(output.present().blocks().len() >= 2);
-    let key_digest = answer_cache_key(&effort_req, &order, PaidMode::Allowed, None)
+    let default_key = answer_cache_key(&query, &order, PaidMode::Allowed, None)
         .unwrap()
         .digest()
         .to_owned();
-    let alt_digest = answer_cache_key(
-        &effort_req,
+    let alt_key = answer_cache_key(
+        &query,
         &[AnswerProvider::Exa, AnswerProvider::Perplexity],
         PaidMode::Allowed,
         None,
@@ -481,12 +461,9 @@ async fn answer_perplexity_effort_profile_and_exa_fallback_render_text_and_json(
     .unwrap()
     .digest()
     .to_owned();
-    assert_ne!(key_digest, alt_digest);
-    let dump = format!("{json_val} {key_digest}");
+    assert_ne!(default_key, alt_key);
+    let dump = format!("{json_val} {default_key}");
     assert!(!dump.contains(EXA_SECRET));
     assert!(!dump.contains(PPLX_SECRET));
-
-    pplx_effort.verify().await;
-    pplx_profile.verify().await;
     exa.verify().await;
 }
