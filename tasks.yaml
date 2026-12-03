@@ -48,6 +48,7 @@ queue:
       - lookup-core compiles with zero CLI or MCP dependencies and exposes typed async fetch, search, and answer APIs
       - lookup mcp serves search, fetch (with pagination and page resources), and answer over stdio returning clean text and structuredContent
       - lookup-cli delegates all command execution to lookup-core and lookup-mcp with zero duplicated logic
+      - lookup mcp enforces bounded LRU session storage (max_session_pages and max_session_bytes) and rejects non-public hosts by default
     plan: docs/design/lookup.md
 
   - id: LKP-012
@@ -94,6 +95,7 @@ queue:
     acceptance:
       - lookup map discovers and filters URLs from recorded llms.txt, sitemap index, HTML links, and Firecrawl /v2/map fixtures
       - lookup crawl enforces max-pages, depth, child-prefix, concurrency, and query-param dedup limits while reusing the free-first fetch pipeline and cache
+      - lookup map and lookup crawl re-check SSRF host bounds on every redirect hop and crawled link unless http.allow_private_hosts is true
     plan: docs/design/lookup.md
 archive:
   - id: LKP-006

@@ -78,12 +78,13 @@ search = "fast"                    # fast or web
 [http]
 connect_timeout = "3s"
 ttfb_timeout = "5s"
-probe_timeout = "1.5s"
+probe_timeout = "1500ms"
 timeout = "20s"
 max_body_bytes = 52428800          # 50 MiB
 max_redirects = 10
 retry_429_max_wait = "2s"          # fails fast to paid when Retry-After exceeds this; 10s under --no-paid
 host_cache_ttl = "15m"             # 0s disables per-host capability memory
+allow_private_hosts = false        # opt-in for loopback/private/link-local targets
 
 [cache.disk]
 max_entry_bytes = 8388608          # 8 MiB
@@ -134,6 +135,8 @@ max_age = "2h"
 tools = ["fetch", "search", "answer", "map", "crawl"]
 default_read_chars = 20000
 max_read_chars = 40000
+max_session_pages = 64
+max_session_bytes = 33554432       # 32 MiB LRU session store
 ```
 
 Provider ordering rules:
@@ -150,7 +153,7 @@ Each step returns immediately on a passing result or escalates as fast as possib
 
 | # | Step | Fast-path and fall-through rules |
 |--:|:--|:--|
-| 0 | Normalize the URL: repair `https:/`, add `https://` when omitted | rejects non-HTTP(S) schemes |
+| 0 | Normalize the URL: repair `https:/`, add `https://` when omitted | rejects non-HTTP(S) schemes; resolves host and rejects loopback, private, link-local, and metadata IPs (re-checked on every redirect hop and crawled link) unless `http.allow_private_hosts = true` |
 | 1 | Site handlers (next section) | runs before generic HTTP when host and path match |
 | 2 | One GET with `Accept: text/markdown, text/plain;q=0.9, text/html;q=0.8`, `Accept-Encoding: identity`, and conditional `If-None-Match` / `If-Modified-Since` on revalidation | separate `connect_timeout` (3 s) and `ttfb_timeout` (5 s); `304 Not Modified` extends cache freshness with zero body read; `429` with `Retry-After > retry_429_max_wait` fails fast to paid when allowed |
 | 3 | Direct `text/markdown`, `text/plain`, or non-HTML text returns immediately | binary/PDF/Office skips HTML steps and jumps directly to paid steps |
@@ -241,7 +244,7 @@ Cache keys include the command, normalized URL or query, provider selection or o
 `lookup-mcp` builds on the official [`rmcp`](https://crates.io/crates/rmcp) crate (stdio transport, `schemars` input schemas) and embeds into the `lookup` binary as `lookup mcp`.
 It shares `lookup-core`, `config.toml`, the daemon/cache tiers, and `unixd-secrets`, never writes non-protocol bytes to stdout, and serves:
 
-- `fetch` (stores full page in session memory and returns a bounded slice with `offset`/`length` pagination plus a `lookup-page://<id>` resource URI),
+- `fetch` (stores full page in a bounded LRU session store capped by `[mcp].max_session_pages` and `max_session_bytes`, returning a bounded slice with `offset`/`length` pagination plus a `lookup-page://<id>` resource URI),
 - `search`, `answer`, `map`, and `crawl` (filterable via `[mcp].tools`),
 - both clean human/model text and typed `structuredContent`, with explicit provider `method`, `notes`, and degradation warnings.
 
@@ -251,6 +254,8 @@ It shares `lookup-core`, `config.toml`, the daemon/cache tiers, and `unixd-secre
 - `perplexity-api` covers `/search`, `/v1/context`, and `/v1/agent`.
 - `firecrawl-api` covers `/scrape` (and `/map` for `LKP-014`).
 - Each client is generated with [`progenitor`](https://github.com/oxidecomputer/progenitor) `0.17.0` over `reqwest 0.13` with `jiff` timestamps/dates and `redirect::Policy::none()`, verified by `mise run generate:check` on every PR.
+- Each generated client adds only its own key in a pre-request hook.
+  `reqwest` preserves custom headers such as Exa's `x-api-key` on cross-origin redirects, so authenticated clients never follow redirects; free fetch, probe, and crawl steps use a separate redirect-following client carrying zero credentials.
 
 ## Output
 
