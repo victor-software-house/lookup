@@ -20,7 +20,10 @@ use url::Url;
 
 use crate::cache::{PaidMode, classify_failure};
 use crate::config::{PaidFetchProvider, walk_providers};
-use crate::fetch::{FetchError, FetchOptions, FetchResult, fetch_free_with_client, normalize_url};
+use crate::fetch::{
+    FetchError, FetchOptions, FetchResult, FreeFetchOutcome, fetch_free_conditional, normalize_url,
+};
+use crate::http::ConditionalHeaders;
 
 /// Base URLs for paid fetch providers (production defaults or local test
 /// servers).
@@ -147,8 +150,8 @@ pub struct PaidFetchOptions<'a> {
 }
 
 /// Executes `lookup fetch` trying free steps 0 to 7 first, then walking
-/// configured paid providers only on failure or low-quality fallback (or
-/// directly when `paid_opts.only` is set).
+/// configured paid providers only on failure, barrier, or low-quality fallback
+/// (or directly when `paid_opts.only` is set).
 ///
 /// # Errors
 ///
@@ -160,19 +163,50 @@ pub async fn fetch_with_paid(
     options: &FetchOptions,
     paid_opts: &PaidFetchOptions<'_>,
 ) -> Result<FetchResult, FetchError> {
+    match fetch_with_paid_conditional(free_client, raw_url, options, paid_opts, None).await? {
+        FreeFetchOutcome::Fetched(result) => Ok(result),
+        FreeFetchOutcome::NotModified {
+            final_url,
+            validators: _,
+        } => Err(FetchError::Http(crate::http::HttpError::Status {
+            status: reqwest::StatusCode::NOT_MODIFIED,
+            url: final_url,
+        })),
+    }
+}
+
+pub(crate) async fn fetch_with_paid_conditional(
+    free_client: &Client,
+    raw_url: &str,
+    options: &FetchOptions,
+    paid_opts: &PaidFetchOptions<'_>,
+    conditional: Option<&ConditionalHeaders>,
+) -> Result<FreeFetchOutcome, FetchError> {
     let url = normalize_url(raw_url)?;
 
     if let Some(provider) = paid_opts.only {
-        return run_paid_walk(&url, options.timeout, paid_opts, Some(provider), None).await;
+        let result = run_paid_walk(&url, options.timeout, paid_opts, Some(provider), None).await?;
+        return Ok(FreeFetchOutcome::Fetched(result));
     }
 
-    match fetch_free_with_client(free_client, url.as_str(), options).await {
-        Ok(result) if !is_quality_fallback(&result) => Ok(result),
-        Ok(low_quality) => {
+    match fetch_free_conditional(free_client, url.as_str(), options, conditional).await {
+        Ok(FreeFetchOutcome::NotModified {
+            final_url,
+            validators,
+        }) => Ok(FreeFetchOutcome::NotModified {
+            final_url,
+            validators,
+        }),
+        Ok(FreeFetchOutcome::Fetched(result)) if !is_quality_fallback(&result) => {
+            Ok(FreeFetchOutcome::Fetched(result))
+        }
+        Ok(FreeFetchOutcome::Fetched(low_quality)) => {
             if paid_opts.paid == PaidMode::Disabled {
-                return Ok(low_quality);
+                return Ok(FreeFetchOutcome::Fetched(low_quality));
             }
-            run_paid_walk(&url, options.timeout, paid_opts, None, Some(low_quality)).await
+            let result =
+                run_paid_walk(&url, options.timeout, paid_opts, None, Some(low_quality)).await?;
+            Ok(FreeFetchOutcome::Fetched(result))
         }
         Err(free_error) => {
             if paid_opts.paid == PaidMode::Disabled {
@@ -183,7 +217,7 @@ pub async fn fetch_with_paid(
                     paid_result
                         .notes
                         .insert(0, format!("free fetch failed: {free_error}"));
-                    Ok(paid_result)
+                    Ok(FreeFetchOutcome::Fetched(paid_result))
                 }
                 Err(FetchError::PaidFailed(_)) if classify_failure(&free_error).is_some() => {
                     Err(free_error)
@@ -310,6 +344,8 @@ async fn fetch_via_exa(
         truncated: false,
         notes: Vec::new(),
         body,
+        etag: None,
+        last_modified: None,
     })
 }
 
@@ -352,6 +388,8 @@ async fn fetch_via_perplexity(
         truncated: false,
         notes: Vec::new(),
         body,
+        etag: None,
+        last_modified: None,
     })
 }
 
@@ -386,6 +424,8 @@ async fn fetch_via_firecrawl(
         truncated: false,
         notes: Vec::new(),
         body,
+        etag: None,
+        last_modified: None,
     })
 }
 

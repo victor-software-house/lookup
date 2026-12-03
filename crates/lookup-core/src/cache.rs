@@ -1,4 +1,8 @@
-//! Bounded on-disk response cache built on `unixd-cache`.
+//! Bounded on-disk response cache built on `unixd-cache` with conditional
+//! `ETag` / `Last-Modified` 304 revalidation and bounded in-memory hot tier
+//! (`memory`).
+
+pub mod memory;
 
 use std::env;
 use std::path::{Path, PathBuf};
@@ -14,20 +18,26 @@ use unixd::cache::{
 };
 use url::Url;
 
+pub use self::memory::MemoryHotCache;
 use crate::config::{HttpConfig, PaidFetchProvider, default_fetch_paid_order};
-use crate::fetch::{FetchError, FetchOptions, FetchResult, fetch_free_with_client, normalize_url};
+use crate::fetch::{
+    FetchError, FetchOptions, FetchResult, FreeFetchOutcome, fetch_free_conditional, normalize_url,
+};
 use crate::http::{HttpError, build_fetch_client_with};
-use crate::paid_fetch::{PaidFetchOptions, fetch_with_paid};
+use crate::paid_fetch::{PaidFetchOptions, fetch_with_paid_conditional};
 use crate::ssrf::{HostPolicy, check_url_syntax};
 
-/// Schema version for serialized [`FetchResult`] cache entries.
-pub const CACHE_SCHEMA_VERSION: u32 = 1;
+/// Schema version for serialized [`FetchResult`] cache entries (v2 includes
+/// optional `ETag` and `Last-Modified` validators for 304 revalidation).
+pub const CACHE_SCHEMA_VERSION: u32 = 2;
 
 /// Freshness horizon for `lookup fetch` responses (1 day).
 pub const FETCH_FRESH: Duration = Duration::from_hours(24);
 
 /// Stale-if-error horizon for `lookup fetch` responses (7 days).
 pub const FETCH_STALE: Duration = Duration::from_hours(7 * 24);
+
+const STALE_FETCH_NOTE: &str = "served stale cache entry after transient upstream failure";
 
 /// Paid-step policy included in cache keys (`default` vs `free`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -46,8 +56,10 @@ pub enum CachePolicy {
     /// upstream failures.
     #[default]
     Normal,
-    /// Skip reading cached entries, fetch fresh from upstream, and store the
-    /// new result (falling back to stale on transient upstream failure).
+    /// Skip reading cached entries, fetch fresh from upstream (revalidating
+    /// via `If-None-Match` / `If-Modified-Since` when validators exist), and
+    /// store the new result (falling back to stale on transient upstream
+    /// failure).
     Refresh,
     /// Skip both reading and writing the cache.
     Bypass,
@@ -151,7 +163,8 @@ pub fn fetch_cache_key_for(
 
 /// Maps a [`FetchError`] to a [`CacheFailure`] when the upstream failure is
 /// eligible to serve a stale cached entry (timeout, network error, 429, or
-/// 5xx). Returns `None` for non-transient errors such as 404 or invalid URL.
+/// 5xx). Returns `None` for non-transient errors such as 404, anti-bot barrier,
+/// or invalid URL.
 #[must_use]
 pub fn classify_failure(error: &FetchError) -> Option<CacheFailure> {
     match error {
@@ -164,6 +177,11 @@ pub fn classify_failure(error: &FetchError) -> Option<CacheFailure> {
         FetchError::InvalidUrl(_)
         | FetchError::ClientInit(_)
         | FetchError::Http(HttpError::UnsupportedContentType { content_type: _ })
+        | FetchError::Barrier {
+            vendor: _,
+            kind: _,
+            url: _,
+        }
         | FetchError::NoUsableContent
         | FetchError::PaidFailed(_) => None,
     }
@@ -225,12 +243,28 @@ where
     F: FnOnce() -> Fut,
     Fut: Future<Output = Result<T, E>>,
 {
+    cached_request_with_candidate(spec, key, serves_stale, |_candidate| produce()).await
+}
+
+/// Like [`cached_request`], passing any existing stale or refreshable entry
+/// into `produce` so callers can perform conditional HTTP 304 revalidation.
+pub(crate) async fn cached_request_with_candidate<T, E, F, Fut>(
+    spec: CacheSpec<'_>,
+    key: Result<Key, CacheError>,
+    serves_stale: impl Fn(&E) -> bool,
+    produce: F,
+) -> Result<T, E>
+where
+    T: CacheableResult,
+    F: FnOnce(Option<T>) -> Fut,
+    Fut: Future<Output = Result<T, E>>,
+{
     if spec.policy == CachePolicy::Bypass {
-        return produce().await;
+        return produce(None).await;
     }
 
     let Ok(key) = key else {
-        return produce().await;
+        return produce(None).await;
     };
 
     if spec.policy == CachePolicy::Normal {
@@ -246,7 +280,7 @@ where
     let lock_cache = spec.cache.clone();
     let lock_key = key.clone();
     let Ok(Ok(lock)) = task::spawn_blocking(move || lock_cache.lock(&lock_key)).await else {
-        return produce().await;
+        return produce(None).await;
     };
 
     let Ok((lock, under_lock)) = task::spawn_blocking(move || {
@@ -255,7 +289,7 @@ where
     })
     .await
     else {
-        return produce().await;
+        return produce(None).await;
     };
 
     let stale_candidate = match under_lock {
@@ -264,7 +298,7 @@ where
         Ok(Lookup::Miss) | Err(_) => None,
     };
 
-    match produce().await {
+    match produce(stale_candidate.clone()).await {
         Ok(result) => {
             let to_store = result.clone();
             let _ = task::spawn_blocking(move || {
@@ -285,7 +319,9 @@ where
     }
 }
 
-/// Fetches `raw_url` through `cache` using a caller-supplied [`Client`].
+/// Fetches `raw_url` through `cache` using a caller-supplied [`Client`],
+/// revalidating stale or refreshed entries with `If-None-Match` /
+/// `If-Modified-Since` when validators exist.
 ///
 /// # Errors
 ///
@@ -302,16 +338,21 @@ pub async fn fetch_cached_with_client(
     let url = normalize_url(raw_url)?;
     check_url_syntax(&url, options.host_policy)
         .map_err(|err| FetchError::InvalidUrl(err.to_string()))?;
-    cached_request(
+    cached_request_with_candidate(
         CacheSpec {
             cache,
             policy,
             ttl: Policy::new(FETCH_FRESH, FETCH_STALE),
-            stale_note: "served stale cache entry after transient upstream failure",
+            stale_note: STALE_FETCH_NOTE,
         },
         fetch_cache_key(&url, paid),
         |error| classify_failure(error).is_some_and(CacheFailure::serves_stale),
-        || fetch_free_with_client(client, url.as_str(), options),
+        |candidate| async move {
+            let cond = candidate.as_ref().and_then(FetchResult::validators);
+            let outcome =
+                fetch_free_conditional(client, url.as_str(), options, cond.as_ref()).await?;
+            resolve_conditional_outcome(outcome, candidate)
+        },
     )
     .await
 }
@@ -342,8 +383,8 @@ pub async fn fetch_cached_with_paid(
     .await
 }
 
-/// Fetches `raw_url` through `cache` with paid fallback support and explicit
-/// cache freshness/stale `ttl`.
+/// Fetches `raw_url` through `cache` with paid fallback support, conditional
+/// 304 revalidation, and explicit cache freshness/stale `ttl`.
 ///
 /// # Errors
 ///
@@ -361,16 +402,62 @@ pub async fn fetch_cached_with_ttl(
     let url = normalize_url(raw_url)?;
     check_url_syntax(&url, options.host_policy)
         .map_err(|err| FetchError::InvalidUrl(err.to_string()))?;
-    cached_request(
+    cached_request_with_candidate(
         CacheSpec {
             cache,
             policy,
             ttl,
-            stale_note: "served stale cache entry after transient upstream failure",
+            stale_note: STALE_FETCH_NOTE,
         },
         fetch_cache_key_for_order(&url, paid_opts.paid, paid_opts.only, paid_opts.order),
         |error| classify_failure(error).is_some_and(CacheFailure::serves_stale),
-        || fetch_with_paid(client, url.as_str(), options, paid_opts),
+        |candidate| async move {
+            let cond = paid_opts
+                .only
+                .is_none()
+                .then(|| candidate.as_ref().and_then(FetchResult::validators))
+                .flatten();
+            let outcome = fetch_with_paid_conditional(
+                client,
+                url.as_str(),
+                options,
+                paid_opts,
+                cond.as_ref(),
+            )
+            .await?;
+            resolve_conditional_outcome(outcome, candidate)
+        },
     )
     .await
+}
+
+fn resolve_conditional_outcome(
+    outcome: FreeFetchOutcome,
+    candidate: Option<FetchResult>,
+) -> Result<FetchResult, FetchError> {
+    match outcome {
+        FreeFetchOutcome::Fetched(result) => Ok(result),
+        FreeFetchOutcome::NotModified {
+            final_url,
+            validators,
+        } => candidate.map_or_else(
+            || {
+                Err(FetchError::Http(HttpError::Status {
+                    status: reqwest::StatusCode::NOT_MODIFIED,
+                    url: final_url.clone(),
+                }))
+            },
+            |mut cached| {
+                cached.final_url = final_url.to_string();
+                if let Some(etag) = validators.etag {
+                    cached.etag = Some(etag);
+                }
+                if let Some(last_modified) = validators.last_modified {
+                    cached.last_modified = Some(last_modified);
+                }
+                cached.notes.retain(|note| note != STALE_FETCH_NOTE);
+                Ok(cached)
+            },
+        ),
+    }
 }

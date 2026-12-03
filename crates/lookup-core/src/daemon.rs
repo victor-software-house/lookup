@@ -27,11 +27,11 @@ use unixd::tokio::{
 };
 
 use crate::cache::{
-    CachePolicy, PaidMode, fetch_cache_key_for_order, fetch_cached_with_ttl, open_cache,
-    open_cache_with_limits,
+    CachePolicy, MemoryHotCache, PaidMode, fetch_cache_key_for_order, fetch_cached_with_ttl,
+    open_cache, open_cache_with_limits,
 };
 use crate::config::{Config, HttpConfig, PaidFetchProvider, TtlWindow};
-use crate::fetch::{FetchError, FetchOptions, FetchResult, normalize_url};
+use crate::fetch::{FetchError, FetchOptions, FetchResult, HostCapabilityCache, normalize_url};
 use crate::http::{HttpError, build_fetch_client, build_fetch_client_with};
 use crate::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys};
 use crate::ssrf::{HostPolicy, check_url_syntax};
@@ -131,6 +131,11 @@ impl DaemonFetchError {
                 message: err.to_string(),
                 retryable: false,
             },
+            FetchError::Barrier { vendor, kind, url } => Self {
+                code: "barrier_blocked".to_owned(),
+                message: format!("blocked by {vendor} {kind} barrier at {url}"),
+                retryable: false,
+            },
             FetchError::NoUsableContent => Self {
                 code: "no_usable_content".to_owned(),
                 message: FetchError::NoUsableContent.to_string(),
@@ -169,10 +174,13 @@ impl Failure for DaemonFetchError {
 
 /// Async RPC handler coalescing concurrent `lookup fetch` requests for the
 /// same cache key into one upstream fetch via
-/// `unixd::tokio::AsyncSingleFlight`.
+/// `unixd::tokio::AsyncSingleFlight`, backed by a bounded in-memory
+/// [`MemoryHotCache`] and per-origin [`HostCapabilityCache`].
 #[derive(Debug)]
 pub struct LookupRpcHandler {
     cache: Cache,
+    memory: Arc<MemoryHotCache>,
+    host_cache: Arc<HostCapabilityCache>,
     client: Client,
     default_paid_order: Vec<PaidFetchProvider>,
     http: HttpConfig,
@@ -201,12 +209,14 @@ impl LookupRpcHandler {
         Self::with_config(cache, client, &config)
     }
 
-    /// Creates a new handler applying `config`'s paid order, HTTP bounds, and
-    /// fetch cache TTL.
+    /// Creates a new handler applying `config`'s paid order, HTTP bounds,
+    /// memory hot tier, per-host capability cache, and fetch cache TTL.
     #[must_use]
     pub fn with_config(cache: Cache, client: Client, config: &Config) -> Self {
         Self {
             cache,
+            memory: Arc::new(MemoryHotCache::new(config.cache.memory)),
+            host_cache: Arc::new(HostCapabilityCache::new(config.http.host_cache_ttl)),
             client,
             default_paid_order: config.fetch.paid.clone(),
             http: config.http.clone(),
@@ -216,12 +226,22 @@ impl LookupRpcHandler {
     }
 }
 
-impl AsyncRpcHandler for LookupRpcHandler {
-    type Request = DaemonRequest;
-    type Response = FetchResult;
-    type Error = DaemonFetchError;
+struct ResolvedDaemonRequest {
+    paid: PaidMode,
+    only: Option<PaidFetchProvider>,
+    order: Vec<PaidFetchProvider>,
+    url: String,
+    digest: String,
+    refresh: bool,
+    caller_timeout: Duration,
+    options: FetchOptions,
+}
 
-    async fn handle(&self, request: DaemonRequest) -> Result<FetchResult, DaemonFetchError> {
+impl LookupRpcHandler {
+    fn resolve_request(
+        &self,
+        request: DaemonRequest,
+    ) -> Result<ResolvedDaemonRequest, DaemonFetchError> {
         let paid = if request.no_paid {
             PaidMode::Disabled
         } else {
@@ -257,25 +277,59 @@ impl AsyncRpcHandler for LookupRpcHandler {
             |_| normalized.as_str().to_owned(),
             |k| k.digest().to_owned(),
         );
-        let flight_key = format!("{digest}:refresh={}", request.refresh);
-        let policy = if request.refresh {
+        let max_timeout = self.http.timeout.max(Duration::from_secs(45));
+        let caller_timeout = Duration::from_millis(request.timeout_ms.max(1)).min(max_timeout);
+        let mut options =
+            FetchOptions::from_http_config(&self.http, Some(Arc::clone(&self.host_cache)));
+        options.timeout = caller_timeout.max(self.http.timeout);
+        Ok(ResolvedDaemonRequest {
+            paid,
+            only,
+            order,
+            url: normalized.to_string(),
+            digest,
+            refresh: request.refresh,
+            caller_timeout,
+            options,
+        })
+    }
+}
+
+impl AsyncRpcHandler for LookupRpcHandler {
+    type Request = DaemonRequest;
+    type Response = FetchResult;
+    type Error = DaemonFetchError;
+
+    async fn handle(&self, request: DaemonRequest) -> Result<FetchResult, DaemonFetchError> {
+        let resolved = self.resolve_request(request)?;
+        if !resolved.refresh
+            && let Some(hot_hit) = self.memory.get_fresh(&resolved.digest)
+        {
+            return Ok(hot_hit);
+        }
+        let flight_key = format!("{}:refresh={}", resolved.digest, resolved.refresh);
+        let policy = if resolved.refresh {
             CachePolicy::Refresh
         } else {
             CachePolicy::Normal
         };
-        let max_timeout = self.http.timeout.max(Duration::from_secs(45));
-        let caller_timeout = Duration::from_millis(request.timeout_ms.max(1)).min(max_timeout);
-        let upstream_timeout = caller_timeout.max(self.http.timeout);
-        let options = FetchOptions {
-            timeout: upstream_timeout,
-            max_body_bytes: self.http.max_body_bytes,
-            host_policy,
-        };
         let ttl = Policy::new(self.fetch_ttl.fresh, self.fetch_ttl.stale);
-
+        let fresh_ttl = self.fetch_ttl.fresh;
         let client = self.client.clone();
         let cache = self.cache.clone();
-        let url_str = normalized.to_string();
+        let memory = Arc::clone(&self.memory);
+        let caller_timeout = resolved.caller_timeout;
+        let ResolvedDaemonRequest {
+            paid,
+            only,
+            order,
+            url,
+            digest,
+            refresh: _,
+            caller_timeout: _,
+            options,
+        } = resolved;
+
         let Ok(outcome) = time::timeout(
             caller_timeout,
             self.flights.run(flight_key, move || async move {
@@ -288,9 +342,14 @@ impl AsyncRpcHandler for LookupRpcHandler {
                     keys: &keys,
                     endpoints: &endpoints,
                 };
-                fetch_cached_with_ttl(&client, &cache, &url_str, &options, policy, ttl, &paid_opts)
-                    .await
-                    .map_err(|err| DaemonFetchError::from_fetch(&err, paid))
+                let result =
+                    fetch_cached_with_ttl(&client, &cache, &url, &options, policy, ttl, &paid_opts)
+                        .await
+                        .map_err(|err| DaemonFetchError::from_fetch(&err, paid))?;
+                if !is_stale_result(&result) {
+                    memory.insert(digest, result.clone(), fresh_ttl);
+                }
+                Ok(result)
             }),
         )
         .await
@@ -312,6 +371,13 @@ impl AsyncRpcHandler for LookupRpcHandler {
             }),
         }
     }
+}
+
+fn is_stale_result(result: &FetchResult) -> bool {
+    result
+        .notes
+        .iter()
+        .any(|note| note.contains("served stale cache"))
 }
 
 /// How `lookup daemon serve` acquires its listening socket.

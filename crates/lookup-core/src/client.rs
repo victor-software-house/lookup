@@ -22,7 +22,7 @@ use crate::cache::{
 use crate::config::{
     AnswerProvider, Config, ExaSearchMode, PaidFetchProvider, SearchProvider, load_config,
 };
-use crate::fetch::{FetchError, FetchOptions, FetchResult, normalize_url};
+use crate::fetch::{FetchError, FetchOptions, FetchResult, HostCapabilityCache, normalize_url};
 use crate::http::build_fetch_client_with;
 use crate::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys, fetch_with_paid};
 use crate::search::{
@@ -245,12 +245,14 @@ impl LookupClientBuilder {
             None
         };
         let keys = self.keys.unwrap_or_else(PaidKeys::from_env);
+        let host_cache = Arc::new(HostCapabilityCache::new(self.config.http.host_cache_ttl));
         Ok(LookupClient {
             inner: Arc::new(LookupClientInner {
                 config: self.config,
                 keys,
                 free_client,
                 cache,
+                host_cache,
                 paid_endpoints: self.paid_endpoints,
                 search_endpoints: self.search_endpoints,
                 answer_endpoints: self.answer_endpoints,
@@ -265,6 +267,7 @@ struct LookupClientInner {
     keys: PaidKeys,
     free_client: Client,
     cache: Option<Cache>,
+    host_cache: Arc<HostCapabilityCache>,
     paid_endpoints: PaidEndpoints,
     search_endpoints: SearchEndpoints,
     answer_endpoints: AnswerEndpoints,
@@ -318,11 +321,13 @@ impl LookupClient {
         check_url_syntax(&url, host_policy)
             .map_err(|err| FetchError::InvalidUrl(err.to_string()))?;
 
-        let fetch_opts = FetchOptions {
-            timeout: options.timeout.unwrap_or(self.inner.config.http.timeout),
-            max_body_bytes: self.inner.config.http.max_body_bytes,
-            host_policy,
-        };
+        let mut fetch_opts = FetchOptions::from_http_config(
+            &self.inner.config.http,
+            Some(Arc::clone(&self.inner.host_cache)),
+        );
+        if let Some(timeout) = options.timeout {
+            fetch_opts.timeout = timeout;
+        }
         let paid_opts = PaidFetchOptions {
             order: &self.inner.config.fetch.paid,
             only: options.provider,

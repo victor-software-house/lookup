@@ -1,5 +1,7 @@
 //! Anonymous redirect-following HTTP client with `Accept-Encoding: identity`,
-//! 50 MiB bounded streaming reads, and single HTTP 429 `Retry-After` handling.
+//! bounded streaming reads, split connect/TTFB timeouts, configurable HTTP 429
+//! `Retry-After` handling, and conditional `ETag` / `Last-Modified` 304
+//! revalidation.
 
 use std::error::Error;
 use std::sync::Arc;
@@ -9,9 +11,13 @@ use std::{fmt, str};
 use jiff::Timestamp;
 use jiff::fmt::rfc2822::DateTimeParser;
 pub use reqwest::Client as HttpClient;
-use reqwest::header::{ACCEPT, ACCEPT_ENCODING, CONTENT_TYPE, HeaderValue, RETRY_AFTER};
+use reqwest::header::{
+    ACCEPT, ACCEPT_ENCODING, CONTENT_TYPE, ETAG, HeaderMap, HeaderValue, IF_MODIFIED_SINCE,
+    IF_NONE_MATCH, LAST_MODIFIED, RETRY_AFTER,
+};
 use reqwest::redirect::Policy as RedirectPolicy;
 use reqwest::{Client, Response, StatusCode};
+use serde::{Deserialize, Serialize};
 use tokio::time;
 use url::Url;
 
@@ -21,11 +27,17 @@ use crate::ssrf::{HostPolicy, PublicOnlyDnsResolver, check_url_syntax};
 /// Default total timeout for a `lookup fetch` run (20 seconds).
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(20);
 
+/// Default time-to-first-byte timeout before failing over (5 seconds).
+pub const DEFAULT_TTFB_TIMEOUT: Duration = Duration::from_secs(5);
+
 /// Maximum response body size read into memory (50 MiB).
 pub const MAX_BODY_BYTES: usize = 50 * 1024 * 1024;
 
 /// Maximum `Retry-After` delay honoured on an HTTP 429 response (10 seconds).
 pub const MAX_RETRY_AFTER: Duration = Duration::from_secs(10);
+
+/// Maximum stored validator header length (`ETag` or `Last-Modified`).
+const MAX_VALIDATOR_BYTES: usize = 256;
 
 /// `Accept` header sent by `lookup fetch` step 2.
 pub const FETCH_ACCEPT_HEADER: &str = "text/markdown, text/plain;q=0.9, text/html;q=0.8";
@@ -46,7 +58,61 @@ pub enum MediaKind {
     Binary,
 }
 
-/// Completed HTTP response with bounded body bytes and truncation status.
+/// Conditional HTTP revalidation headers (`ETag` and `Last-Modified`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConditionalHeaders {
+    /// Entity tag sent via `If-None-Match`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub etag: Option<String>,
+    /// Modification timestamp sent via `If-Modified-Since`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_modified: Option<String>,
+}
+
+impl ConditionalHeaders {
+    /// Returns `true` when neither `etag` nor `last_modified` is present.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.etag.is_none() && self.last_modified.is_none()
+    }
+}
+
+/// Parameters controlling one [`get_text_with`] HTTP GET request.
+#[derive(Clone, Debug)]
+pub struct HttpRequestOptions<'a> {
+    /// Value sent in the `Accept` request header.
+    pub accept: &'a str,
+    /// Overall deadline covering headers and streaming body reads.
+    pub deadline: Instant,
+    /// Maximum wait for initial response headers (`Duration::ZERO` disables
+    /// the split cap and uses `deadline`).
+    pub ttfb_timeout: Duration,
+    /// Maximum body bytes read into memory.
+    pub max_body_bytes: usize,
+    /// Maximum HTTP 429 `Retry-After` wait before failing fast so paid
+    /// fallback can run immediately (`Duration::ZERO` never retries 429).
+    pub retry_429_max_wait: Duration,
+    /// Optional `ETag` / `Last-Modified` validators for conditional 304 GET.
+    pub conditional: Option<&'a ConditionalHeaders>,
+}
+
+/// Outcome of a conditional-capable HTTP GET request.
+#[derive(Clone, Debug)]
+pub enum HttpOutcome {
+    /// Upstream answered `304 Not Modified`; reuse the cached body and refresh
+    /// validators if updated ones were sent.
+    NotModified {
+        /// Final URL after any redirects.
+        final_url: Url,
+        /// Updated validators from the 304 response headers, if present.
+        validators: ConditionalHeaders,
+    },
+    /// Upstream answered with a full 2xx textual payload.
+    Payload(HttpPayload),
+}
+
+/// Completed HTTP response with bounded body bytes, validators, and truncation
+/// status.
 #[derive(Clone, Debug)]
 pub struct HttpPayload {
     /// Final URL after following any redirects.
@@ -61,6 +127,10 @@ pub struct HttpPayload {
     pub body: String,
     /// Whether the body exceeded the byte cap and was truncated.
     pub truncated: bool,
+    /// Optional `ETag` header returned by the origin.
+    pub etag: Option<String>,
+    /// Optional `Last-Modified` header returned by the origin.
+    pub last_modified: Option<String>,
 }
 
 /// Failure during an HTTP fetch.
@@ -68,7 +138,7 @@ pub struct HttpPayload {
 pub enum HttpError {
     /// Request failed at transport or TLS level.
     Transport(reqwest::Error),
-    /// The overall fetch deadline expired.
+    /// The overall fetch deadline or TTFB cap expired.
     Timeout,
     /// Non-success HTTP status code.
     Status {
@@ -173,9 +243,49 @@ pub async fn get_text(
     deadline: Instant,
     max_body_bytes: usize,
 ) -> Result<HttpPayload, HttpError> {
-    let response = send_with_429_retry(client, url, accept, deadline).await?;
+    let options = HttpRequestOptions {
+        accept,
+        deadline,
+        ttfb_timeout: Duration::ZERO,
+        max_body_bytes,
+        retry_429_max_wait: MAX_RETRY_AFTER,
+        conditional: None,
+    };
+    match get_text_with(client, url, &options).await? {
+        HttpOutcome::Payload(payload) => Ok(payload),
+        HttpOutcome::NotModified {
+            final_url,
+            validators: _,
+        } => Err(HttpError::Status {
+            status: StatusCode::NOT_MODIFIED,
+            url: final_url,
+        }),
+    }
+}
+
+/// Performs a GET request honoring split TTFB timeout, configurable fast-429
+/// failover (`retry_429_max_wait`), and optional conditional `ETag` /
+/// `Last-Modified` 304 revalidation.
+///
+/// # Errors
+///
+/// Returns [`HttpError`] on transport, timeout, non-2xx/304 status, or
+/// unsupported binary content type.
+pub async fn get_text_with(
+    client: &Client,
+    url: &Url,
+    options: &HttpRequestOptions<'_>,
+) -> Result<HttpOutcome, HttpError> {
+    let response = send_with_429_retry(client, url, options).await?;
     let final_url = response.url().clone();
     let status = response.status();
+    let validators = extract_validators(response.headers());
+    if status == StatusCode::NOT_MODIFIED {
+        return Ok(HttpOutcome::NotModified {
+            final_url,
+            validators,
+        });
+    }
     if !status.is_success() {
         return Err(HttpError::Status {
             status,
@@ -191,55 +301,90 @@ pub async fn get_text(
     if media_kind == MediaKind::Binary {
         return Err(HttpError::UnsupportedContentType { content_type });
     }
-    let (body, truncated) = read_bounded_utf8(response, deadline, max_body_bytes).await?;
-    Ok(HttpPayload {
+    let (body, truncated) =
+        read_bounded_utf8(response, options.deadline, options.max_body_bytes).await?;
+    Ok(HttpOutcome::Payload(HttpPayload {
         final_url,
         status,
         content_type,
         media_kind,
         body,
         truncated,
-    })
+        etag: validators.etag,
+        last_modified: validators.last_modified,
+    }))
 }
 
 async fn send_with_429_retry(
     client: &Client,
     url: &Url,
-    accept: &str,
-    deadline: Instant,
+    options: &HttpRequestOptions<'_>,
 ) -> Result<Response, HttpError> {
-    let first = send_once(client, url, accept, deadline).await?;
+    let first = send_once(client, url, options).await?;
     if first.status() != StatusCode::TOO_MANY_REQUESTS {
         return Ok(first);
     }
-    let delay = parse_retry_after(first.headers().get(RETRY_AFTER))
-        .unwrap_or(Duration::from_secs(1))
-        .min(MAX_RETRY_AFTER);
-    let left = remaining(deadline)?;
-    if delay >= left {
+    let max_wait = options.retry_429_max_wait.min(MAX_RETRY_AFTER);
+    if max_wait.is_zero() {
+        return Ok(first);
+    }
+    let raw_delay =
+        parse_retry_after_raw(first.headers().get(RETRY_AFTER)).unwrap_or(Duration::from_secs(1));
+    if raw_delay > max_wait {
+        return Ok(first);
+    }
+    let left = remaining(options.deadline)?;
+    if raw_delay >= left {
         return Err(HttpError::Timeout);
     }
-    time::sleep(delay).await;
-    send_once(client, url, accept, deadline).await
+    time::sleep(raw_delay).await;
+    send_once(client, url, options).await
 }
 
 async fn send_once(
     client: &Client,
     url: &Url,
-    accept: &str,
-    deadline: Instant,
+    options: &HttpRequestOptions<'_>,
 ) -> Result<Response, HttpError> {
-    let left = remaining(deadline)?;
-    let request = client
+    let left = remaining(options.deadline)?;
+    let header_budget = if options.ttfb_timeout.is_zero() {
+        left
+    } else {
+        left.min(options.ttfb_timeout)
+    };
+    let mut request = client
         .get(url.clone())
-        .header(ACCEPT, accept)
+        .header(ACCEPT, options.accept)
         .header(ACCEPT_ENCODING, "identity")
         .timeout(left);
-    match request.send().await {
-        Ok(response) => Ok(response),
+    if let Some(cond) = options.conditional {
+        if let Some(etag) = cond.etag.as_deref() {
+            request = request.header(IF_NONE_MATCH, etag);
+        }
+        if let Some(last_modified) = cond.last_modified.as_deref() {
+            request = request.header(IF_MODIFIED_SINCE, last_modified);
+        }
+    }
+    let response = time::timeout(header_budget, request.send())
+        .await
+        .map_err(|_elapsed| HttpError::Timeout)?;
+    match response {
+        Ok(res) => Ok(res),
         Err(error) if error.is_timeout() => Err(HttpError::Timeout),
         Err(error) => Err(HttpError::Transport(error)),
     }
+}
+
+fn extract_validators(headers: &HeaderMap) -> ConditionalHeaders {
+    ConditionalHeaders {
+        etag: bounded_header(headers, &ETAG),
+        last_modified: bounded_header(headers, &LAST_MODIFIED),
+    }
+}
+
+fn bounded_header(headers: &HeaderMap, name: &reqwest::header::HeaderName) -> Option<String> {
+    let raw = headers.get(name)?.to_str().ok()?.trim();
+    (!raw.is_empty() && raw.len() <= MAX_VALIDATOR_BYTES).then(|| raw.to_owned())
 }
 
 async fn read_bounded_utf8(
@@ -289,12 +434,12 @@ fn remaining(deadline: Instant) -> Result<Duration, HttpError> {
 }
 
 /// Parses an HTTP `Retry-After` header value as either delta seconds or an
-/// RFC 2822 / IMF-fixdate timestamp, capped at [`MAX_RETRY_AFTER`].
+/// RFC 2822 / IMF-fixdate timestamp without capping it.
 #[must_use]
-pub fn parse_retry_after(header: Option<&HeaderValue>) -> Option<Duration> {
+pub fn parse_retry_after_raw(header: Option<&HeaderValue>) -> Option<Duration> {
     let raw = header?.to_str().ok()?.trim();
     if let Ok(seconds) = raw.parse::<u64>() {
-        return Some(Duration::from_secs(seconds).min(MAX_RETRY_AFTER));
+        return Some(Duration::from_secs(seconds));
     }
     let target = DateTimeParser::new().parse_timestamp(raw).ok()?;
     let delta = target.duration_since(Timestamp::now());
@@ -302,7 +447,14 @@ pub fn parse_retry_after(header: Option<&HeaderValue>) -> Option<Duration> {
         return Some(Duration::ZERO);
     }
     let secs = u64::try_from(delta.as_secs()).ok()?;
-    Some(Duration::from_secs(secs).min(MAX_RETRY_AFTER))
+    Some(Duration::from_secs(secs))
+}
+
+/// Parses an HTTP `Retry-After` header value as either delta seconds or an
+/// RFC 2822 / IMF-fixdate timestamp, capped at [`MAX_RETRY_AFTER`].
+#[must_use]
+pub fn parse_retry_after(header: Option<&HeaderValue>) -> Option<Duration> {
+    parse_retry_after_raw(header).map(|delay| delay.min(MAX_RETRY_AFTER))
 }
 
 /// Extracts the lowercase media essence (stripping `; charset=...` parameters).
