@@ -1,48 +1,86 @@
-//! Free fetch pipeline (steps 0 through 7 of `docs/design/lookup.md`).
+//! Free fetch pipeline (steps 0 through 7 of `docs/design/lookup.md`) with
+//! single-parse `yolowhtml` extraction, anti-bot `Barrier` fast failover,
+//! raced alternate/`.md` probes, `llms-full.txt` discovery, embedded SPA JSON
+//! extraction, and per-origin negative/capability caching.
 
-use std::collections::HashSet;
+pub mod extract;
+pub mod host_cache;
+mod probes;
+
 use std::error::Error;
+use std::fmt;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
-use std::{fmt, mem};
 
-use dom_smoothie::Readability;
-use dom_smoothie::dom_query::Document as HtmlDocument;
-use reqwest::Client;
+use reqwest::{Client, StatusCode};
 use serde::{Deserialize, Serialize};
-use tokio::task::JoinSet;
 use url::Url;
 
+pub use self::extract::{BarrierInfo, HtmlInspection, find_alternate_markdown_links, inspect_html};
+pub use self::host_cache::HostCapabilityCache;
+use self::probes::{ProbeContext, probe_llms_txt, race_markdown_probes};
+pub use self::probes::{derive_llms_probe_urls, derive_md_probe_url};
 use crate::config::HttpConfig;
 use crate::http::{
-    DEFAULT_TIMEOUT, FETCH_ACCEPT_HEADER, HttpError, HttpPayload, MAX_BODY_BYTES, MediaKind,
-    build_fetch_client_with, get_text,
+    ConditionalHeaders, DEFAULT_TIMEOUT, DEFAULT_TTFB_TIMEOUT, FETCH_ACCEPT_HEADER, HttpError,
+    HttpOutcome, HttpPayload, HttpRequestOptions, MAX_BODY_BYTES, MAX_RETRY_AFTER, MediaKind,
+    build_fetch_client_with, get_text_with,
 };
 use crate::quality::{has_minimum_length, passes_quality_gate};
 use crate::ssrf::{HostPolicy, check_public_url};
 
-/// Per-probe timeout ceiling for concurrent `llms.txt` / `llms.md` discovery.
-const LLMS_PROBE_TIMEOUT: Duration = Duration::from_secs(5);
-
-/// Maximum parent directories walked upward for `llms.txt` / `llms.md`.
-const MAX_LLMS_PARENT_DIRS: usize = 3;
+/// Default timeout ceiling for racing alternate/`.md` probes (1.5 seconds).
+pub const DEFAULT_PROBE_TIMEOUT: Duration = Duration::from_millis(1_500);
 
 /// Options controlling one `lookup fetch` run.
 #[derive(Clone, Debug)]
 pub struct FetchOptions {
     /// Total deadline covering the fetch pipeline.
     pub timeout: Duration,
+    /// Time-to-first-byte timeout before failing over to paid steps.
+    pub ttfb_timeout: Duration,
+    /// Timeout ceiling for racing alternate/`.md` probes.
+    pub probe_timeout: Duration,
+    /// Maximum HTTP 429 `Retry-After` sleep before failing fast.
+    pub retry_429_max_wait: Duration,
     /// Maximum body bytes read per HTTP response.
     pub max_body_bytes: usize,
     /// Host IP policy (`PublicOnly` by default).
     pub host_policy: HostPolicy,
+    /// Optional shared per-origin capability/negative probe cache.
+    pub host_cache: Option<Arc<HostCapabilityCache>>,
 }
 
 impl Default for FetchOptions {
     fn default() -> Self {
         Self {
             timeout: DEFAULT_TIMEOUT,
+            ttfb_timeout: DEFAULT_TTFB_TIMEOUT,
+            probe_timeout: DEFAULT_PROBE_TIMEOUT,
+            retry_429_max_wait: MAX_RETRY_AFTER,
             max_body_bytes: MAX_BODY_BYTES,
             host_policy: HostPolicy::PublicOnly,
+            host_cache: None,
+        }
+    }
+}
+
+impl FetchOptions {
+    /// Builds [`FetchOptions`] honoring every transport timeout, body bound,
+    /// fast-429 limit, and host policy from [`HttpConfig`].
+    #[must_use]
+    pub fn from_http_config(
+        http: &HttpConfig,
+        host_cache: Option<Arc<HostCapabilityCache>>,
+    ) -> Self {
+        Self {
+            timeout: http.timeout,
+            ttfb_timeout: http.ttfb_timeout,
+            probe_timeout: http.probe_timeout,
+            retry_429_max_wait: http.retry_429_max_wait,
+            max_body_bytes: http.max_body_bytes,
+            host_policy: HostPolicy::from_http(http),
+            host_cache,
         }
     }
 }
@@ -64,6 +102,51 @@ pub struct FetchResult {
     pub truncated: bool,
     /// Diagnostic notes (fallback notices, skipped providers).
     pub notes: Vec<String>,
+    /// Optional `ETag` validator from the primary URL response for conditional
+    /// `304 Not Modified` revalidation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub etag: Option<String>,
+    /// Optional `Last-Modified` validator from the primary URL response for
+    /// conditional `304 Not Modified` revalidation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_modified: Option<String>,
+}
+
+impl FetchResult {
+    /// Returns conditional revalidation headers when this result carries a
+    /// primary-URL `ETag` or `Last-Modified` validator.
+    #[must_use]
+    pub fn validators(&self) -> Option<ConditionalHeaders> {
+        let headers = ConditionalHeaders {
+            etag: self.etag.clone(),
+            last_modified: self.last_modified.clone(),
+        };
+        (!headers.is_empty()).then_some(headers)
+    }
+}
+
+/// Internal outcome of a conditional-capable free fetch.
+pub(crate) enum FreeFetchOutcome {
+    /// Upstream answered `304 Not Modified`.
+    NotModified {
+        final_url: Url,
+        validators: ConditionalHeaders,
+    },
+    /// Free pipeline produced a full [`FetchResult`].
+    Fetched(FetchResult),
+}
+
+/// Details of an anti-bot, captcha, login-wall, or WAF barrier that prevented
+/// free HTML extraction.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BarrierError {
+    /// Classified barrier vendor (`cloudflare`, `datadome`, `generic`, ...).
+    pub vendor: String,
+    /// Barrier kind (`challenge`, `captcha`, `login_wall`, `interstitial`,
+    /// `block`).
+    pub kind: String,
+    /// Final URL that returned the barrier page.
+    pub url: Url,
 }
 
 /// Why a free fetch failed.
@@ -75,6 +158,9 @@ pub enum FetchError {
     ClientInit(reqwest::Error),
     /// The initial GET failed.
     Http(HttpError),
+    /// Anti-bot, captcha, login-wall, or WAF barrier prevented free
+    /// extraction; callers with paid steps enabled fail over immediately.
+    Barrier(Box<BarrierError>),
     /// Every free step failed and no partial output exceeded 100 characters.
     NoUsableContent,
     /// Paid fallback steps were skipped or failed.
@@ -87,6 +173,13 @@ impl fmt::Display for FetchError {
             Self::InvalidUrl(input) => write!(f, "invalid URL: {input}"),
             Self::ClientInit(error) => write!(f, "failed to initialize HTTP client: {error}"),
             Self::Http(error) => write!(f, "{error}"),
+            Self::Barrier(barrier) => {
+                write!(
+                    f,
+                    "blocked by {} {} barrier at {}",
+                    barrier.vendor, barrier.kind, barrier.url
+                )
+            }
             Self::NoUsableContent => {
                 f.write_str("no free fetch step produced usable content over 100 characters")
             }
@@ -100,7 +193,10 @@ impl Error for FetchError {
         match self {
             Self::ClientInit(error) => Some(error),
             Self::Http(error) => Some(error),
-            Self::InvalidUrl(_) | Self::NoUsableContent | Self::PaidFailed(_) => None,
+            Self::InvalidUrl(_)
+            | Self::Barrier(_)
+            | Self::NoUsableContent
+            | Self::PaidFailed(_) => None,
         }
     }
 }
@@ -147,8 +243,8 @@ fn repair_scheme(input: &str) -> String {
 /// # Errors
 ///
 /// Returns [`FetchError`] when URL normalization fails, the primary HTTP GET
-/// fails (including unsupported binary content types), or no step produces
-/// usable text.
+/// fails (including unsupported binary content types), a barrier blocks
+/// extraction, or no step produces usable text.
 pub async fn fetch_free(raw_url: &str, options: &FetchOptions) -> Result<FetchResult, FetchError> {
     let http = HttpConfig {
         allow_private_hosts: options.host_policy == HostPolicy::AllowPrivate,
@@ -162,41 +258,77 @@ pub async fn fetch_free(raw_url: &str, options: &FetchOptions) -> Result<FetchRe
 ///
 /// # Errors
 ///
-/// Returns [`FetchError`] on invalid URL, primary HTTP error, or empty result.
+/// Returns [`FetchError`] on invalid URL, primary HTTP error, barrier block, or
+/// empty result.
 pub async fn fetch_free_with_client(
     client: &Client,
     raw_url: &str,
     options: &FetchOptions,
 ) -> Result<FetchResult, FetchError> {
+    match fetch_free_conditional(client, raw_url, options, None).await? {
+        FreeFetchOutcome::Fetched(result) => Ok(result),
+        FreeFetchOutcome::NotModified {
+            final_url,
+            validators: _,
+        } => Err(FetchError::Http(HttpError::Status {
+            status: StatusCode::NOT_MODIFIED,
+            url: final_url,
+        })),
+    }
+}
+
+pub(crate) async fn fetch_free_conditional(
+    client: &Client,
+    raw_url: &str,
+    options: &FetchOptions,
+    conditional: Option<&ConditionalHeaders>,
+) -> Result<FreeFetchOutcome, FetchError> {
     let url = normalize_url(raw_url)?;
     check_public_url(&url, options.host_policy)
         .await
         .map_err(|err| FetchError::InvalidUrl(err.to_string()))?;
     let deadline = Instant::now() + options.timeout;
 
-    // Step 2: one GET with markdown-preferring Accept header.
-    let primary = get_text(
-        client,
-        &url,
-        FETCH_ACCEPT_HEADER,
+    let req_opts = HttpRequestOptions {
+        accept: FETCH_ACCEPT_HEADER,
         deadline,
-        options.max_body_bytes,
-    )
-    .await
-    .map_err(FetchError::Http)?;
+        ttfb_timeout: options.ttfb_timeout,
+        max_body_bytes: options.max_body_bytes,
+        retry_429_max_wait: options.retry_429_max_wait,
+        conditional,
+    };
+    let primary = match get_text_with(client, &url, &req_opts)
+        .await
+        .map_err(FetchError::Http)?
+    {
+        HttpOutcome::NotModified {
+            final_url,
+            validators,
+        } => {
+            return Ok(FreeFetchOutcome::NotModified {
+                final_url,
+                validators,
+            });
+        }
+        HttpOutcome::Payload(payload) => payload,
+    };
 
-    // Step 3: direct markdown, plain text, or other non-HTML text.
     match primary.media_kind {
         MediaKind::Markdown => {
-            return Ok(result_from_payload(
+            return Ok(FreeFetchOutcome::Fetched(result_from_primary_payload(
                 &url,
                 primary,
                 "direct-markdown",
                 vec![],
-            ));
+            )));
         }
         MediaKind::PlainText | MediaKind::OtherText => {
-            return Ok(result_from_payload(&url, primary, "direct-text", vec![]));
+            return Ok(FreeFetchOutcome::Fetched(result_from_primary_payload(
+                &url,
+                primary,
+                "direct-text",
+                vec![],
+            )));
         }
         MediaKind::Binary => {
             return Err(FetchError::Http(HttpError::UnsupportedContentType {
@@ -206,40 +338,76 @@ pub async fn fetch_free_with_client(
         MediaKind::Html => {}
     }
 
+    fetch_html_steps(client, &url, primary, deadline, options)
+        .await
+        .map(FreeFetchOutcome::Fetched)
+}
+
+async fn fetch_html_steps(
+    client: &Client,
+    url: &Url,
+    primary: HttpPayload,
+    deadline: Instant,
+    options: &FetchOptions,
+) -> Result<FetchResult, FetchError> {
+    let inspection = inspect_html(&primary.body, &primary.final_url, primary.status.as_u16());
+    let readability_passes = inspection
+        .markdown
+        .as_deref()
+        .is_some_and(passes_quality_gate);
+
+    if let Some(barrier) = inspection.barrier
+        && !readability_passes
+    {
+        return Err(FetchError::Barrier(Box::new(BarrierError {
+            vendor: barrier.vendor,
+            kind: barrier.kind,
+            url: primary.final_url,
+        })));
+    }
+
     let ctx = ProbeContext {
         client,
-        requested: &url,
+        requested: url,
         deadline,
+        ttfb_timeout: options.ttfb_timeout,
+        probe_timeout: options.probe_timeout,
         max_body_bytes: options.max_body_bytes,
+        host_cache: options.host_cache.as_deref(),
     };
     let mut fallback: Option<FetchResult> = None;
 
-    // Step 4: <link rel="alternate"> markdown link in <head>.
-    for alt_url in find_alternate_markdown_links(&primary.body, &primary.final_url) {
-        if let Some(hit) = probe_markdown_url(&ctx, &alt_url, "alternate-link", &mut fallback).await
-        {
-            return Ok(hit);
-        }
-    }
-
-    // Step 5: `.md` probe (/a/ -> /a/index.html.md, /a.html -> /a.html.md).
-    if let Some(md_url) = derive_md_probe_url(&primary.final_url)
-        && let Some(hit) = probe_markdown_url(&ctx, &md_url, "md-probe", &mut fallback).await
+    if let Some(hit) = race_markdown_probes(
+        &ctx,
+        &primary.final_url,
+        inspection.alternate_markdown_links,
+        &mut fallback,
+    )
+    .await
     {
         return Ok(hit);
     }
 
-    // Step 6: dom_smoothie main-content extraction + htmd Markdown conversion.
-    if let Some(hit) = extract_readability(&url, &primary, &mut fallback) {
-        return Ok(hit);
+    if let Some(markdown) = inspection.markdown {
+        let candidate = primary_extracted_result(url, &primary, "readability", markdown);
+        if readability_passes {
+            return Ok(candidate);
+        }
+        record_fallback(&mut fallback, candidate);
     }
 
-    // Step 7: concurrent deepest-first llms.txt / llms.md probe.
+    if let Some(spa_md) = inspection.spa_markdown {
+        let candidate = primary_extracted_result(url, &primary, "spa-json", spa_md);
+        if passes_quality_gate(&candidate.body) {
+            return Ok(candidate);
+        }
+        record_fallback(&mut fallback, candidate);
+    }
+
     if let Some(hit) = probe_llms_txt(&ctx, &primary.final_url, &mut fallback).await {
         return Ok(hit);
     }
 
-    // Fallback: return first output longer than 100 chars with a note.
     if let Some(mut best) = fallback {
         best.notes
             .push("no step passed the quality gate; returned best partial output".to_owned());
@@ -249,37 +417,26 @@ pub async fn fetch_free_with_client(
     Err(FetchError::NoUsableContent)
 }
 
-struct ProbeContext<'a> {
-    client: &'a Client,
-    requested: &'a Url,
-    deadline: Instant,
-    max_body_bytes: usize,
-}
-
-fn extract_readability(
+fn primary_extracted_result(
     requested: &Url,
     primary: &HttpPayload,
-    fallback: &mut Option<FetchResult>,
-) -> Option<FetchResult> {
-    let markdown = extract_html_markdown(&primary.body, &primary.final_url)?;
-    let candidate = FetchResult {
+    method: &str,
+    body: String,
+) -> FetchResult {
+    FetchResult {
         url: requested.to_string(),
         final_url: primary.final_url.to_string(),
         content_type: primary.content_type.clone(),
-        method: "readability".to_owned(),
-        body: markdown,
+        method: method.to_owned(),
+        body,
         truncated: primary.truncated,
         notes: Vec::new(),
-    };
-    if passes_quality_gate(&candidate.body) {
-        Some(candidate)
-    } else {
-        record_fallback(fallback, candidate);
-        None
+        etag: primary.etag.clone(),
+        last_modified: primary.last_modified.clone(),
     }
 }
 
-fn result_from_payload(
+fn result_from_primary_payload(
     requested: &Url,
     payload: HttpPayload,
     method: &str,
@@ -293,259 +450,32 @@ fn result_from_payload(
         body: payload.body,
         truncated: payload.truncated,
         notes,
+        etag: payload.etag,
+        last_modified: payload.last_modified,
     }
 }
 
-fn record_fallback(slot: &mut Option<FetchResult>, candidate: FetchResult) {
+pub(super) fn result_from_probe_payload(
+    requested: &Url,
+    payload: HttpPayload,
+    method: &str,
+    notes: Vec<String>,
+) -> FetchResult {
+    FetchResult {
+        url: requested.to_string(),
+        final_url: payload.final_url.to_string(),
+        content_type: payload.content_type,
+        method: method.to_owned(),
+        body: payload.body,
+        truncated: payload.truncated,
+        notes,
+        etag: None,
+        last_modified: None,
+    }
+}
+
+pub(super) fn record_fallback(slot: &mut Option<FetchResult>, candidate: FetchResult) {
     if slot.is_none() && has_minimum_length(&candidate.body) {
         *slot = Some(candidate);
     }
-}
-
-/// Extracts candidate Markdown URLs from `<head> <link rel="alternate">` tags
-/// whose `type` mentions `markdown` or whose `href` path ends in `.md`.
-#[must_use]
-pub fn find_alternate_markdown_links(html: &str, base_url: &Url) -> Vec<Url> {
-    let document = HtmlDocument::from(html);
-    let mut links = Vec::new();
-    let mut seen = HashSet::new();
-    for node in &document.select("head link[rel]") {
-        let Some(rel) = node.attr("rel") else {
-            continue;
-        };
-        let is_alternate = rel
-            .split_ascii_whitespace()
-            .any(|token| token.eq_ignore_ascii_case("alternate"));
-        if !is_alternate {
-            continue;
-        }
-        let Some(href) = node.attr("href") else {
-            continue;
-        };
-        let type_matches = node
-            .attr("type")
-            .is_some_and(|mime| mime.to_ascii_lowercase().contains("markdown"));
-        let Ok(resolved) = base_url.join(href.trim()) else {
-            continue;
-        };
-        let href_matches = resolved.path().to_ascii_lowercase().ends_with(".md");
-        if (type_matches || href_matches)
-            && matches!(resolved.scheme(), "http" | "https")
-            && resolved.origin() == base_url.origin()
-            && seen.insert(resolved.clone())
-        {
-            links.push(resolved);
-        }
-    }
-    links
-}
-
-/// Derives the `.md` mirror URL for step 5: `/a/` becomes `/a/index.html.md`,
-/// and `/a.html` becomes `/a.html.md`.
-#[must_use]
-pub fn derive_md_probe_url(final_url: &Url) -> Option<Url> {
-    let path = final_url.path();
-    if path.to_ascii_lowercase().ends_with(".md") {
-        return None;
-    }
-    let next_path = if path.ends_with('/') {
-        format!("{path}index.html.md")
-    } else {
-        format!("{path}.md")
-    };
-    let mut candidate = final_url.clone();
-    candidate.set_path(&next_path);
-    candidate.set_query(None);
-    candidate.set_fragment(None);
-    Some(candidate)
-}
-
-/// Builds the ordered `llms.txt` / `llms.md` candidate URLs (at most 9,
-/// deepest parent directory first, then root set).
-#[must_use]
-pub fn derive_llms_probe_urls(final_url: &Url) -> Vec<Url> {
-    let mut urls = Vec::new();
-    let mut seen = HashSet::new();
-
-    let mut dirs = parent_directories(final_url.path());
-    dirs.truncate(MAX_LLMS_PARENT_DIRS);
-    for dir in dirs {
-        for file in ["llms.txt", "llms.md"] {
-            let candidate = url_with_path(final_url, &format!("{dir}{file}"));
-            if seen.insert(candidate.clone()) {
-                urls.push(candidate);
-            }
-        }
-    }
-
-    for root_path in ["/.well-known/llms.txt", "/llms.txt", "/llms.md"] {
-        let candidate = url_with_path(final_url, root_path);
-        if seen.insert(candidate.clone()) {
-            urls.push(candidate);
-        }
-    }
-    urls
-}
-
-fn parent_directories(path: &str) -> Vec<String> {
-    let trimmed = path.trim_start_matches('/');
-    if trimmed.is_empty() {
-        return Vec::new();
-    }
-    let segments: Vec<&str> = trimmed
-        .split('/')
-        .filter(|segment| !segment.is_empty())
-        .collect();
-    if segments.is_empty() {
-        return Vec::new();
-    }
-    let dir_depth = if path.ends_with('/') {
-        segments.len()
-    } else {
-        segments.len().saturating_sub(1)
-    };
-    let mut dirs = Vec::new();
-    for depth in (1..=dir_depth).rev() {
-        dirs.push(format!("/{}/", segments[..depth].join("/")));
-    }
-    dirs
-}
-
-fn url_with_path(base: &Url, path: &str) -> Url {
-    let mut next = base.clone();
-    next.set_path(path);
-    next.set_query(None);
-    next.set_fragment(None);
-    next
-}
-
-async fn probe_markdown_url(
-    ctx: &ProbeContext<'_>,
-    candidate_url: &Url,
-    method: &str,
-    fallback: &mut Option<FetchResult>,
-) -> Option<FetchResult> {
-    let payload = get_text(
-        ctx.client,
-        candidate_url,
-        "text/markdown, text/plain;q=0.9",
-        ctx.deadline,
-        ctx.max_body_bytes,
-    )
-    .await
-    .ok()?;
-    if !matches!(
-        payload.media_kind,
-        MediaKind::Markdown | MediaKind::PlainText
-    ) {
-        return None;
-    }
-    let result = result_from_payload(ctx.requested, payload, method, Vec::new());
-    if passes_quality_gate(&result.body) {
-        Some(result)
-    } else {
-        record_fallback(fallback, result);
-        None
-    }
-}
-
-fn extract_html_markdown(html: &str, final_url: &Url) -> Option<String> {
-    let mut reader = Readability::new(html, Some(final_url.as_str()), None).ok()?;
-    let article = reader.parse().ok()?;
-    let markdown = htmd::convert(article.content.as_ref()).ok()?;
-    let trimmed = markdown.trim();
-    if trimmed.is_empty() {
-        return None;
-    }
-    Some(trimmed.to_owned())
-}
-
-enum ProbeSlot {
-    Pending,
-    Failed(Option<FetchResult>),
-    Passed(FetchResult),
-}
-
-async fn probe_llms_txt(
-    ctx: &ProbeContext<'_>,
-    final_url: &Url,
-    fallback: &mut Option<FetchResult>,
-) -> Option<FetchResult> {
-    let candidates = derive_llms_probe_urls(final_url);
-    if candidates.is_empty() {
-        return None;
-    }
-    let left = ctx.deadline.checked_duration_since(Instant::now())?;
-    let probe_budget = left.min(LLMS_PROBE_TIMEOUT);
-    if probe_budget.is_zero() {
-        return None;
-    }
-    let probe_deadline = Instant::now() + probe_budget;
-
-    let mut set = JoinSet::new();
-    let mut slots: Vec<ProbeSlot> = (0..candidates.len()).map(|_| ProbeSlot::Pending).collect();
-
-    for (index, candidate_url) in candidates.into_iter().enumerate() {
-        let client = ctx.client.clone();
-        let requested = ctx.requested.clone();
-        let max_body_bytes = ctx.max_body_bytes;
-        set.spawn(async move {
-            let outcome = get_text(
-                &client,
-                &candidate_url,
-                "text/markdown, text/plain;q=0.9",
-                probe_deadline,
-                max_body_bytes,
-            )
-            .await
-            .ok()
-            .filter(|payload| {
-                matches!(
-                    payload.media_kind,
-                    MediaKind::Markdown | MediaKind::PlainText
-                )
-            })
-            .map(|payload| result_from_payload(&requested, payload, "llms-txt", Vec::new()));
-            (index, outcome)
-        });
-    }
-
-    while let Some(joined) = set.join_next().await {
-        let Ok((index, outcome)) = joined else {
-            continue;
-        };
-        slots[index] = match outcome {
-            Some(result) if passes_quality_gate(&result.body) => ProbeSlot::Passed(result),
-            other => ProbeSlot::Failed(other),
-        };
-        if let Some(winner_index) = first_ready_winner(&slots) {
-            set.abort_all();
-            if let ProbeSlot::Passed(winner) =
-                mem::replace(&mut slots[winner_index], ProbeSlot::Failed(None))
-            {
-                return Some(winner);
-            }
-        }
-    }
-
-    let mut winner = None;
-    for slot in slots {
-        match slot {
-            ProbeSlot::Passed(result) if winner.is_none() => winner = Some(result),
-            ProbeSlot::Failed(Some(candidate)) => record_fallback(fallback, candidate),
-            ProbeSlot::Pending | ProbeSlot::Failed(None) | ProbeSlot::Passed(_) => {}
-        }
-    }
-    winner
-}
-
-fn first_ready_winner(slots: &[ProbeSlot]) -> Option<usize> {
-    for (index, slot) in slots.iter().enumerate() {
-        match slot {
-            ProbeSlot::Pending => return None,
-            ProbeSlot::Failed(_) => {}
-            ProbeSlot::Passed(_) => return Some(index),
-        }
-    }
-    None
 }

@@ -69,21 +69,25 @@ fn md_and_llms_probe_urls_follow_design_contract() {
     let already_md = Url::parse("https://example.com/readme.md").unwrap();
     assert!(derive_md_probe_url(&already_md).is_none());
 
-    // Deep path probes at most 3 parent directories (6 files) + 3 root files =
-    // 9.
+    // Deep path probes at most 3 parent directories (9 files) + 4 root files =
+    // 13.
     let deep = Url::parse("https://example.com/a/b/c/d/page.html").unwrap();
     let probes = derive_llms_probe_urls(&deep);
     let paths: Vec<&str> = probes.iter().map(Url::path).collect();
     assert_eq!(
         paths,
         vec![
+            "/a/b/c/d/llms-full.txt",
             "/a/b/c/d/llms.txt",
             "/a/b/c/d/llms.md",
+            "/a/b/c/llms-full.txt",
             "/a/b/c/llms.txt",
             "/a/b/c/llms.md",
+            "/a/b/llms-full.txt",
             "/a/b/llms.txt",
             "/a/b/llms.md",
             "/.well-known/llms.txt",
+            "/llms-full.txt",
             "/llms.txt",
             "/llms.md",
         ]
@@ -94,7 +98,12 @@ fn md_and_llms_probe_urls_follow_design_contract() {
     let root_paths: Vec<&str> = root_probes.iter().map(Url::path).collect();
     assert_eq!(
         root_paths,
-        vec!["/.well-known/llms.txt", "/llms.txt", "/llms.md"]
+        vec![
+            "/.well-known/llms.txt",
+            "/llms-full.txt",
+            "/llms.txt",
+            "/llms.md",
+        ]
     );
 }
 

@@ -1,20 +1,21 @@
 # yaml-language-server: $schema=https://github.com/victor-software-house/qctl/releases/download/v0.7.0/tasks.schema.json
 schema_version: 6
 prefix: LKP
-active: LKP-010
+active: LKP-012
 queue:
-  - id: LKP-010
-    title: TOML configuration and full resource customization
-    scope: crates/lookup-cli
+  - id: LKP-012
+    title: Fast-fallback fetch engine, yolowhtml, conditional 304, and daemon memory cache
+    scope: crates/lookup-core
     outcome: >-
-      Switch configuration to ~/.config/lookup/config.toml (TOML 1.1,
-      deny_unknown_fields) with full opt-in customization of disk cache, daemon memory cache, TTLs,
-      HTTP/fallback timeouts, daemon limits, secrets, crawl, and MCP settings
+      Replace dom_smoothie+htmd with yolowhtml single-parse extraction and barrier
+      detection, add split connect/TTFB/probe timeouts, raced free probes, fast 429 paid
+      failover, ETag/Last-Modified 304 revalidation, daemon quick_cache hot tier,
+      per-host capability cache, llms-full.txt, and SPA JSON extraction
     blocked_by: []
     acceptance:
-      - With no config.toml file, all commands use compiled defaults matching docs/design/lookup.md
-      - Valid config.toml overrides disk cache bounds, memory cache size, per-command TTLs, HTTP timeouts, and provider orders
-      - Unknown keys, invalid durations, or invalid providers fail at load naming the key
+      - Tarpitted or WAF-blocked origins fail over to paid steps under the short connect/TTFB or barrier path without stalling for the full timeout
+      - Conditional ETag/Last-Modified 304 extends cache freshness without re-downloading or re-parsing bodies
+      - Daemon serves hot hits from bounded in-memory quick_cache and skips doomed per-host probes on subsequent requests
     plan: docs/design/lookup.md
 
   - id: LKP-003
@@ -36,37 +37,6 @@ queue:
       - The published archive runs lookup --version on both platforms
     plan: docs/design/lookup.md
 
-  - id: LKP-011
-    title: Layered lookup-core SDK crate and embedded lookup mcp server
-    scope: crates/lookup-core, crates/lookup-mcp, crates/lookup-cli
-    outcome: >-
-      Extract pure Rust SDK crate lookup-core (no clap, ctl-core, or rmcp) with
-      LookupClient builder, and add lookup-mcp (rmcp) embedded as lookup mcp over stdio
-    blocked_by:
-      - LKP-010
-    acceptance:
-      - lookup-core compiles with zero CLI or MCP dependencies and exposes typed async fetch, search, and answer APIs
-      - lookup mcp serves search, fetch (with pagination and page resources), and answer over stdio returning clean text and structuredContent
-      - lookup-cli delegates all command execution to lookup-core and lookup-mcp with zero duplicated logic
-      - lookup mcp enforces bounded LRU session storage (max_session_pages and max_session_bytes) and rejects non-public hosts by default
-    plan: docs/design/lookup.md
-
-  - id: LKP-012
-    title: Fast-fallback fetch engine, yolowhtml, conditional 304, and daemon memory cache
-    scope: crates/lookup-core
-    outcome: >-
-      Replace dom_smoothie+htmd with yolowhtml single-parse extraction and barrier
-      detection, add split connect/TTFB/probe timeouts, raced free probes, fast 429 paid
-      failover, ETag/Last-Modified 304 revalidation, daemon quick_cache hot tier,
-      per-host capability cache, llms-full.txt, and SPA JSON extraction
-    blocked_by:
-      - LKP-011
-    acceptance:
-      - Tarpitted or WAF-blocked origins fail over to paid steps under the short connect/TTFB or barrier path without stalling for the full timeout
-      - Conditional ETag/Last-Modified 304 extends cache freshness without re-downloading or re-parsing bodies
-      - Daemon serves hot hits from bounded in-memory quick_cache and skips doomed per-host probes on subsequent requests
-    plan: docs/design/lookup.md
-
   - id: LKP-013
     title: Native OS credentials, secret command broker, and unixd-secrets daemon store
     scope: crates/lookup-core, crates/lookup-cli
@@ -75,8 +45,7 @@ queue:
       (macOS Data Protection / Login Keychain; Linux CREDENTIALS_DIRECTORY, pure-Rust
       Secret Service, keyutils) backed by unixd-secrets in the daemon, with lookup auth
       set/status/delete
-    blocked_by:
-      - LKP-011
+    blocked_by: []
     acceptance:
       - Daemon resolves keys without inheriting interactive shell env via secrets.command or native OS keystore and holds them only in zeroized unixd-secrets memory
       - lookup auth set, status, and delete manage provider keys without leaking any secret to stdout, stderr, logs, or cache keys
@@ -98,6 +67,31 @@ queue:
       - lookup map and lookup crawl re-check SSRF host bounds on every redirect hop and crawled link unless http.allow_private_hosts is true
     plan: docs/design/lookup.md
 archive:
+  - id: LKP-011
+    title: Layered lookup-core SDK crate and embedded lookup mcp server
+    scope: crates/lookup-core, crates/lookup-mcp, crates/lookup-cli
+    outcome: >-
+      Extract pure Rust SDK crate lookup-core (no clap, ctl-core, or rmcp) with
+      LookupClient builder, and add lookup-mcp (rmcp) embedded as lookup mcp over stdio
+    plan: docs/design/lookup.md
+    completed: 2026-12-03T12:19:10
+    evidence:
+      - 'Merged via PR #14 (f259bd7) on Stack #13 green merge_group run 47103594302; lookup-core SDK, SSRF default-deny DNS/redirect guard, lookup-mcp bounded LRU server, and CLI delegation tests pass.'
+    disposition: completed
+
+  - id: LKP-010
+    title: TOML configuration and full resource customization
+    scope: crates/lookup-cli
+    outcome: >-
+      Switch configuration to ~/.config/lookup/config.toml (TOML 1.1,
+      deny_unknown_fields) with full opt-in customization of disk cache, daemon memory cache, TTLs,
+      HTTP/fallback timeouts, daemon limits, secrets, crawl, and MCP settings
+    plan: docs/design/lookup.md
+    completed: 2026-12-03T12:19:10
+    evidence:
+      - 'Merged via PR #12 (53b8e37) on Stack #13 green merge_group run 47103594302; TOML config loader, resource limit tables, and CLI/daemon wiring tests pass.'
+    disposition: completed
+
   - id: LKP-006
     title: Perplexity client and lookup answer
     scope: crates/lookup-cli

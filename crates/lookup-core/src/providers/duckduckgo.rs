@@ -3,11 +3,11 @@
 
 use std::collections::BTreeMap;
 
-use dom_smoothie::dom_query::Document as HtmlDocument;
 use reqwest::Client;
 use reqwest::header::CONTENT_TYPE;
 use url::Url;
 use url::form_urlencoded::Serializer as FormSerializer;
+use yolowhtml::yolowhtml_dom::Html;
 
 use super::search::{SearchHit, SearchQuery, SearchResult};
 
@@ -83,24 +83,42 @@ pub(crate) async fn search_duckduckgo(
 /// dropping any result whose resolved URL is not `http` or `https`.
 #[must_use]
 pub fn parse_duckduckgo_html(html: &str, limit: usize) -> Vec<SearchHit> {
-    let document = HtmlDocument::from(html);
+    let document = Html::parse(html);
     let mut hits = Vec::new();
-    for card in &document.select(".result") {
+    for card in document.root().descendants() {
         if hits.len() >= limit {
             break;
         }
-        let link = card.select("a.result__a");
-        let Some(href) = link.attr("href") else {
+        let Some(card_el) = card.as_element() else {
             continue;
         };
-        let title = link.text().trim().to_owned();
-        let Some(url) = resolve_ddg_href(href.as_ref()) else {
+        if !has_class(card_el.attr("class"), "result") {
+            continue;
+        }
+        let Some(link_node) = card.descendants().find(|node| {
+            node.as_element().is_some_and(|el| {
+                el.name().eq_ignore_ascii_case("a") && has_class(el.attr("class"), "result__a")
+            })
+        }) else {
+            continue;
+        };
+        let Some(href) = link_node.as_element().and_then(|el| el.attr("href")) else {
+            continue;
+        };
+        let title = link_node.text().trim().to_owned();
+        let Some(url) = resolve_ddg_href(href) else {
             continue;
         };
         if title.is_empty() {
             continue;
         }
-        let snippet = card.select(".result__snippet").text().trim().to_owned();
+        let snippet = card
+            .descendants()
+            .find(|node| {
+                node.as_element()
+                    .is_some_and(|el| has_class(el.attr("class"), "result__snippet"))
+            })
+            .map_or_else(String::new, |node| node.text().trim().to_owned());
         hits.push(SearchHit {
             title,
             url,
@@ -109,6 +127,10 @@ pub fn parse_duckduckgo_html(html: &str, limit: usize) -> Vec<SearchHit> {
         });
     }
     hits
+}
+
+fn has_class(class_attr: Option<&str>, target: &str) -> bool {
+    class_attr.is_some_and(|classes| classes.split_ascii_whitespace().any(|c| c == target))
 }
 
 fn resolve_ddg_href(raw: &str) -> Option<String> {

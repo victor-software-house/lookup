@@ -20,6 +20,8 @@ fn sample_page(label: &str, body_len: usize) -> FetchResult {
         body: "a".repeat(body_len),
         truncated: false,
         notes: Vec::new(),
+        etag: None,
+        last_modified: None,
     }
 }
 
