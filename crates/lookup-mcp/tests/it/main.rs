@@ -230,9 +230,9 @@ async fn mcp_map_and_crawl_tools_advertise_and_execute() {
             max_pages: Some(2),
             max_depth: Some(1),
             concurrency: Some(2),
-            all_paths: false,
-            keep_query_params: false,
-            include_subdomains: false,
+            child_prefix_only: Some(true),
+            ignore_query_params: Some(true),
+            include_subdomains: Some(false),
             no_paid: true,
             refresh: false,
         })

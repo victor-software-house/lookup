@@ -58,15 +58,17 @@ pub struct CrawlToolParams {
     /// Maximum concurrent fetches (defaults to `[crawl].concurrency`).
     #[serde(default)]
     pub concurrency: Option<usize>,
-    /// Allow links outside the seed URL's child path prefix (default `false`).
+    /// Restrict discovered links to child paths beneath the seed URL (defaults
+    /// to `[crawl].child_prefix_only`).
     #[serde(default)]
-    pub all_paths: bool,
-    /// Preserve query parameters instead of collapsing them (default `false`).
+    pub child_prefix_only: Option<bool>,
+    /// Collapse query parameters when deduplicating URLs (defaults to
+    /// `[crawl].ignore_query_params`).
     #[serde(default)]
-    pub keep_query_params: bool,
+    pub ignore_query_params: Option<bool>,
     /// Include subdomains of the seed host (default `false`).
     #[serde(default)]
-    pub include_subdomains: bool,
+    pub include_subdomains: Option<bool>,
     /// Disable paid fallback steps.
     #[serde(default)]
     pub no_paid: bool,
@@ -127,9 +129,9 @@ pub(crate) async fn run_crawl_tool(
         max_pages: params.max_pages,
         max_depth: params.max_depth,
         concurrency: params.concurrency,
-        child_prefix_only: params.all_paths.then_some(false),
-        ignore_query_params: params.keep_query_params.then_some(false),
-        include_subdomains: params.include_subdomains,
+        child_prefix_only: params.child_prefix_only,
+        ignore_query_params: params.ignore_query_params,
+        include_subdomains: params.include_subdomains.unwrap_or(false),
         provider: None,
         timeout: None,
         paid: if params.no_paid {
