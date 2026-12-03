@@ -72,6 +72,8 @@ pub enum FetchError {
     Http(HttpError),
     /// Every free step failed and no partial output exceeded 100 characters.
     NoUsableContent,
+    /// Paid fallback steps were skipped or failed.
+    PaidFailed(String),
 }
 
 impl fmt::Display for FetchError {
@@ -83,6 +85,7 @@ impl fmt::Display for FetchError {
             Self::NoUsableContent => {
                 f.write_str("no free fetch step produced usable content over 100 characters")
             }
+            Self::PaidFailed(reason) => f.write_str(reason),
         }
     }
 }
@@ -92,7 +95,7 @@ impl Error for FetchError {
         match self {
             Self::ClientInit(error) => Some(error),
             Self::Http(error) => Some(error),
-            Self::InvalidUrl(_) | Self::NoUsableContent => None,
+            Self::InvalidUrl(_) | Self::NoUsableContent | Self::PaidFailed(_) => None,
         }
     }
 }

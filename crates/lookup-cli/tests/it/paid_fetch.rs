@@ -1,0 +1,239 @@
+//! Integration tests for `LKP-004`: paid fetch fallback steps (Exa `/contents`,
+//! Perplexity Context, optional Firecrawl `/scrape`), `--no-paid`, missing
+//! keys, `--provider`, and API-key redaction across outputs, errors, and cache
+//! keys.
+
+use lookup_cli::cache::{PaidMode, fetch_cache_key_for};
+use lookup_cli::config::PaidFetchProvider;
+use lookup_cli::fetch::FetchOptions;
+use lookup_cli::http::build_fetch_client;
+use lookup_cli::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys, fetch_with_paid};
+use url::Url;
+use wiremock::matchers::{header, method, path};
+use wiremock::{Mock, MockServer, ResponseTemplate};
+
+const EXA_SECRET: &str = "exa-secret-fetch-test-111";
+const PPLX_SECRET: &str = "pplx-secret-fetch-test-222";
+const FC_SECRET: &str = "fc-secret-fetch-test-333";
+
+#[tokio::test]
+async fn paid_steps_do_not_run_when_free_step_succeeds_or_no_paid_is_set() {
+    let origin = MockServer::start().await;
+    let paid_server = MockServer::start().await;
+    let good_md = [
+        "# Free Markdown",
+        "",
+        "Complete technical content served anonymously without hitting any paid provider at all.",
+    ]
+    .join("\n");
+
+    Mock::given(method("GET"))
+        .and(path("/free"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_raw(good_md.as_bytes().to_vec(), "text/markdown"),
+        )
+        .mount(&origin)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/paper.pdf"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_raw(b"%PDF-1.7".to_vec(), "application/pdf"),
+        )
+        .mount(&origin)
+        .await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(0)
+        .mount(&paid_server)
+        .await;
+
+    let free_client = build_fetch_client().unwrap();
+    let keys = PaidKeys {
+        exa: Some(EXA_SECRET.to_owned()),
+        perplexity: Some(PPLX_SECRET.to_owned()),
+        firecrawl: Some(FC_SECRET.to_owned()),
+    };
+    let endpoints = PaidEndpoints {
+        exa: paid_server.uri(),
+        perplexity: paid_server.uri(),
+        firecrawl: paid_server.uri(),
+    };
+    let order = [PaidFetchProvider::Exa, PaidFetchProvider::Perplexity];
+
+    // 1. Free step passes -> zero paid requests.
+    let opts = PaidFetchOptions {
+        order: &order,
+        only: None,
+        paid: PaidMode::Allowed,
+        keys: &keys,
+        endpoints: &endpoints,
+    };
+    let res = fetch_with_paid(
+        &free_client,
+        &format!("{}/free", origin.uri()),
+        &FetchOptions::default(),
+        &opts,
+    )
+    .await
+    .unwrap();
+    assert_eq!(res.method, "direct-markdown");
+
+    // 2. Binary PDF with `--no-paid` -> fails naming content-type, zero paid
+    //    requests.
+    let no_paid_opts = PaidFetchOptions {
+        order: &order,
+        only: None,
+        paid: PaidMode::Disabled,
+        keys: &keys,
+        endpoints: &endpoints,
+    };
+    let err = fetch_with_paid(
+        &free_client,
+        &format!("{}/paper.pdf", origin.uri()),
+        &FetchOptions::default(),
+        &no_paid_opts,
+    )
+    .await
+    .unwrap_err();
+    assert!(err.to_string().contains("application/pdf"));
+
+    // 3. Binary PDF with missing keys -> fails naming skipped steps, zero paid
+    //    requests.
+    let empty_keys = PaidKeys::default();
+    let no_key_opts = PaidFetchOptions {
+        order: &order,
+        only: None,
+        paid: PaidMode::Allowed,
+        keys: &empty_keys,
+        endpoints: &endpoints,
+    };
+    let no_key_err = fetch_with_paid(
+        &free_client,
+        &format!("{}/paper.pdf", origin.uri()),
+        &FetchOptions::default(),
+        &no_key_opts,
+    )
+    .await
+    .unwrap_err();
+    let msg = no_key_err.to_string();
+    assert!(msg.contains("EXA_API_KEY") && msg.contains("PERPLEXITY_API_KEY"));
+
+    paid_server.verify().await;
+}
+
+#[tokio::test]
+async fn falls_through_from_exa_to_perplexity_context_and_supports_optional_firecrawl() {
+    let origin = MockServer::start().await;
+    let exa_server = MockServer::start().await;
+    let pplx_server = MockServer::start().await;
+    let fc_server = MockServer::start().await;
+
+    Mock::given(method("GET"))
+        .and(path("/blocked"))
+        .respond_with(ResponseTemplate::new(403))
+        .mount(&origin)
+        .await;
+
+    // Exa fails with 401; Perplexity Context succeeds.
+    Mock::given(method("POST"))
+        .and(path("/contents"))
+        .and(header("x-api-key", EXA_SECRET))
+        .respond_with(ResponseTemplate::new(401).set_body_raw(
+            r#"{"requestId":"r1","error":"Invalid API key","tag":"INVALID_API_KEY"}"#,
+            "application/json",
+        ))
+        .mount(&exa_server)
+        .await;
+
+    Mock::given(method("POST"))
+        .and(path("/v1/context"))
+        .and(header("authorization", format!("Bearer {PPLX_SECRET}")))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_raw(include_str!("fixtures/context.json"), "application/json"),
+        )
+        .mount(&pplx_server)
+        .await;
+
+    Mock::given(method("POST"))
+        .and(path("/scrape"))
+        .and(header("authorization", format!("Bearer {FC_SECRET}")))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(
+            include_str!("fixtures/firecrawl-scrape.json"),
+            "application/json",
+        ))
+        .mount(&fc_server)
+        .await;
+
+    let free_client = build_fetch_client().unwrap();
+    let keys = PaidKeys {
+        exa: Some(EXA_SECRET.to_owned()),
+        perplexity: Some(PPLX_SECRET.to_owned()),
+        firecrawl: Some(FC_SECRET.to_owned()),
+    };
+    let endpoints = PaidEndpoints {
+        exa: exa_server.uri(),
+        perplexity: pplx_server.uri(),
+        firecrawl: fc_server.uri(),
+    };
+    let order = [PaidFetchProvider::Exa, PaidFetchProvider::Perplexity];
+
+    // 1. Default walk: origin 403 -> Exa 401 -> Perplexity Context succeeds.
+    let opts = PaidFetchOptions {
+        order: &order,
+        only: None,
+        paid: PaidMode::Allowed,
+        keys: &keys,
+        endpoints: &endpoints,
+    };
+    let result = fetch_with_paid(
+        &free_client,
+        &format!("{}/blocked", origin.uri()),
+        &FetchOptions::default(),
+        &opts,
+    )
+    .await
+    .unwrap();
+    assert_eq!(result.method, "perplexity-context");
+    assert!(result.body.contains("Context Result"));
+    assert!(result.notes.iter().any(|note| note.contains("skipped exa")));
+
+    // 2. Explicit `--provider firecrawl` bypasses free steps and runs Firecrawl
+    //    directly.
+    let fc_opts = PaidFetchOptions {
+        order: &order,
+        only: Some(PaidFetchProvider::Firecrawl),
+        paid: PaidMode::Allowed,
+        keys: &keys,
+        endpoints: &endpoints,
+    };
+    let fc_result = fetch_with_paid(
+        &free_client,
+        &format!("{}/blocked", origin.uri()),
+        &FetchOptions::default(),
+        &fc_opts,
+    )
+    .await
+    .unwrap();
+    assert_eq!(fc_result.method, "firecrawl-scrape");
+    assert!(fc_result.body.contains("Firecrawl Result"));
+
+    // 3. Key redaction: zero secrets in results, notes, debug output, or cache
+    //    keys.
+    let cache_key = fetch_cache_key_for(
+        &Url::parse("https://example.com/blocked").unwrap(),
+        PaidMode::Allowed,
+        Some(PaidFetchProvider::Firecrawl),
+    )
+    .unwrap();
+    let combined = format!(
+        "{:?} {:?} {:?} {}",
+        keys,
+        result,
+        fc_result,
+        cache_key.digest()
+    );
+    for secret in [EXA_SECRET, PPLX_SECRET, FC_SECRET] {
+        assert!(!combined.contains(secret), "secret leaked: {secret}");
+    }
+}

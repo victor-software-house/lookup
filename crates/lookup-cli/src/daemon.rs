@@ -26,9 +26,13 @@ use unixd::tokio::{
     AsyncSingleFlight,
 };
 
-use crate::cache::{CachePolicy, PaidMode, fetch_cache_key, fetch_cached_with_client, open_cache};
+use crate::cache::{
+    CachePolicy, PaidMode, fetch_cache_key_for, fetch_cached_with_paid, open_cache,
+};
+use crate::config::{Config, PaidFetchProvider, load_config};
 use crate::fetch::{FetchError, FetchOptions, FetchResult, normalize_url};
 use crate::http::{HttpError, build_fetch_client};
+use crate::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys};
 
 /// Wire protocol version spoken between `lookup` CLI and `lookup daemon`.
 pub const LOOKUP_PROTOCOL: Protocol = Protocol::new(1);
@@ -61,6 +65,10 @@ pub struct DaemonRequest {
     pub no_paid: bool,
     /// Whether to bypass fresh cache reads and refresh from upstream.
     pub refresh: bool,
+    /// Optional explicit paid provider override (`exa`, `perplexity`,
+    /// `firecrawl`).
+    #[serde(default)]
+    pub provider: Option<String>,
 }
 
 /// Wire error returned by [`LookupRpcHandler`] across `unixd`.
@@ -122,6 +130,11 @@ impl DaemonFetchError {
                 message: FetchError::NoUsableContent.to_string(),
                 retryable: false,
             },
+            FetchError::PaidFailed(reason) => Self {
+                code: "paid_step_failed".to_owned(),
+                message: reason.clone(),
+                retryable: false,
+            },
         }
     }
 
@@ -179,9 +192,22 @@ impl AsyncRpcHandler for LookupRpcHandler {
         } else {
             PaidMode::Allowed
         };
+        let only = match request.provider.as_deref() {
+            Some(raw) => {
+                Some(
+                    raw.parse::<PaidFetchProvider>()
+                        .map_err(|err| DaemonFetchError {
+                            code: "invalid_provider".to_owned(),
+                            message: err.to_string(),
+                            retryable: false,
+                        })?,
+                )
+            }
+            None => None,
+        };
         let normalized =
             normalize_url(&request.url).map_err(|err| DaemonFetchError::from_fetch(&err, paid))?;
-        let digest = fetch_cache_key(&normalized, paid).map_or_else(
+        let digest = fetch_cache_key_for(&normalized, paid, only).map_or_else(
             |_| normalized.as_str().to_owned(),
             |k| k.digest().to_owned(),
         );
@@ -201,10 +227,23 @@ impl AsyncRpcHandler for LookupRpcHandler {
         let client = self.client.clone();
         let cache = self.cache.clone();
         let url_str = normalized.to_string();
+        let order = load_config(None)
+            .unwrap_or_else(|_| Config::default())
+            .fetch
+            .paid;
         let Ok(outcome) = time::timeout(
             caller_timeout,
             self.flights.run(flight_key, move || async move {
-                fetch_cached_with_client(&client, &cache, &url_str, &options, policy, paid)
+                let keys = PaidKeys::from_env();
+                let endpoints = PaidEndpoints::default();
+                let paid_opts = PaidFetchOptions {
+                    order: &order,
+                    only,
+                    paid,
+                    keys: &keys,
+                    endpoints: &endpoints,
+                };
+                fetch_cached_with_paid(&client, &cache, &url_str, &options, policy, &paid_opts)
                     .await
                     .map_err(|err| DaemonFetchError::from_fetch(&err, paid))
             }),

@@ -1,0 +1,20 @@
+{
+  "request_id": "ctx-1",
+  "results": [
+    {
+      "url": "https://example.com/blocked",
+      "status": {
+        "type": "ok",
+        "status_code": 200
+      },
+      "markdown": "# Context Result\n\nRecovered cleanly via Perplexity Context API."
+    }
+  ],
+  "usage": {
+    "fetched_urls": 1,
+    "cost": {
+      "currency": "USD",
+      "total_cost": 0.001
+    }
+  }
+}

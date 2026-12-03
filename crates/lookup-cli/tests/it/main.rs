@@ -9,3 +9,4 @@ mod cache_daemon;
 mod cli;
 mod config;
 mod fetch;
+mod paid_fetch;
