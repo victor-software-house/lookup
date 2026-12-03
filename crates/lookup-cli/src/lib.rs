@@ -73,6 +73,8 @@
 //!   stale-if-error policy, and deterministic cache keys.
 //! - [`cli`]: `clap` command tree (`fetch`, `cache`, `daemon`) and `ctl-core`
 //!   application entry point.
+//! - [`config`]: typed YAML configuration (`serde-saphyr`) and ordered
+//!   provider-walk logic with `--provider` and `--no-paid` enforcement.
 //! - [`daemon`]: optional per-user `unixd` async RPC server with
 //!   `AsyncSingleFlight` request coalescing and `launchd` / `systemd --user`
 //!   socket activation.
@@ -88,6 +90,7 @@
 
 pub mod cache;
 pub mod cli;
+pub mod config;
 pub mod daemon;
 pub mod fetch;
 pub mod format;

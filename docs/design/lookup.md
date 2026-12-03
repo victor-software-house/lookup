@@ -1,7 +1,7 @@
 # Design: lookup, a web CLI that tries free sources first
 
 - **Status:** Proposed, 2026-09-24.
-  Providers selected 2026-10-02; refreshed for Exa `lite`/`decisions`, `jiff`, and `unixd` 2026-12-02.
+  Providers selected 2026-10-02; refreshed for Exa `lite`/`decisions`, Perplexity Context/`fast` Search, `jiff`, and `unixd` 2026-12-03.
 - **Scope:** every crate in this workspace
 - **Platforms:** macOS on Apple Silicon and Linux
 
@@ -11,16 +11,16 @@
 |:--|:--|
 | `lookup-cli` | The `lookup` command: fetch order, site handlers, search, provider choice, cache and daemon use, output |
 | `exa-api` | The [Exa](https://exa.ai/docs) client, generated from Exa's OpenAPI description |
-| `firecrawl-api` | The [Firecrawl](https://docs.firecrawl.dev) client, generated from Firecrawl's v2 OpenAPI description |
-| `perplexity-api` | The [Perplexity](https://docs.perplexity.ai) Agent API client, generated from Perplexity's OpenAPI description |
+| `firecrawl-api` | The optional [Firecrawl](https://docs.firecrawl.dev) client, generated from Firecrawl's v2 OpenAPI description |
+| `perplexity-api` | The [Perplexity](https://docs.perplexity.ai) Search, Context, and Agent API client, generated from Perplexity's OpenAPI description |
 | `codegen` | The program that generates those clients; it is not shipped |
 
 `lookup` answers three kinds of request:
 
 | # | Command | Free path | Paid path |
 |--:|:--|:--|:--|
-| 1 | `lookup fetch URL` | the fetch order below | [Exa contents](https://exa.ai/docs/contents/quickstart), then [Firecrawl scrape](https://docs.firecrawl.dev/features/scrape) |
-| 2 | `lookup search QUERY` | [DuckDuckGo](https://html.duckduckgo.com/html/), only as the last resort | [Exa search](https://exa.ai/docs/search/quickstart) |
+| 1 | `lookup fetch URL` | the fetch order below | [Exa contents](https://exa.ai/docs/contents/quickstart), then [Perplexity Context](https://docs.perplexity.ai/docs/context/quickstart.md) ([Firecrawl scrape](https://docs.firecrawl.dev/features/scrape) optional) |
+| 2 | `lookup search QUERY` | [DuckDuckGo](https://html.duckduckgo.com/html/), only as the last resort | [Exa search](https://exa.ai/docs/search/quickstart) (`lite` default), then [Perplexity Search](https://docs.perplexity.ai/docs/search/fast-search.md) (`fast` default) |
 | 3 | `lookup answer QUESTION` | none | [Perplexity Agent](https://docs.perplexity.ai/docs/agent-api/quickstart.md), then [Exa answer](https://exa.ai/docs/reference/answer.md) |
 
 Search and answer have no free source of comparable quality, so they are paid by name.
@@ -44,8 +44,8 @@ The compiled defaults come from side-by-side provider benchmarks across document
 
 | Command | Default order |
 |:--|:--|
-| `lookup fetch`, paid steps | `exa`, `firecrawl` |
-| `lookup search` | `exa`, `duckduckgo` |
+| `lookup fetch`, paid steps | `exa`, `perplexity` (`firecrawl` optional) |
+| `lookup search` | `exa`, `perplexity`, `duckduckgo` |
 | `lookup answer` | `perplexity`, `exa` |
 
 1. A provider is skipped when its key is missing, when `--no-paid` applies, or when it fails: a timeout, a network error, any HTTP error, or an empty result.
@@ -66,13 +66,14 @@ The compiled defaults come from side-by-side provider benchmarks across document
    answer:
      order: [perplexity, exa]
    search:
-     order: [exa, duckduckgo]
+     order: [exa, perplexity, duckduckgo]
    fetch:
-     paid: [exa, firecrawl]
+     paid: [exa, perplexity]  # `firecrawl` is also supported
    perplexity:
-     preset: fast   # low, medium, or high; or `profile: ID` instead
+     effort: fast   # fast, low, medium, or high (`preset:` alias accepted); or `profile: ID` instead
+     search: fast   # fast or web
    exa:
-     search: auto   # auto or lite
+     search: lite   # lite, auto, or deep
    ```
 
 5. The file is read with [`serde-saphyr`](https://crates.io/crates/serde-saphyr) into typed structs that reject unknown keys.
@@ -98,7 +99,7 @@ Each step either returns a result or falls through to the next.
 | 6 | Main content with [`dom_smoothie`](https://crates.io/crates/dom_smoothie), then markdown with [`htmd`](https://crates.io/crates/htmd) | output fails the quality gate |
 | 7 | The [`llms.txt`](https://llmstxt.org) probe (below) | nothing found |
 | 8 | [Exa `/contents`](https://exa.ai/docs/contents/quickstart) for the URL | no key, `--no-paid`, or failure |
-| 9 | [Firecrawl scrape](https://docs.firecrawl.dev/features/scrape) for the URL | no key, `--no-paid`, or failure |
+| 9 | [Perplexity Context](https://docs.perplexity.ai/docs/context/quickstart.md) (`POST /v1/context`) for the URL (or configured `firecrawl`) | no key, `--no-paid`, or failure |
 
 Step 2 fetches markdown in one request instead of fetching HTML first and markdown second.
 `Accept-Encoding: identity` is kept because compression breaks [Cloudflare's markdown responses](https://developers.cloudflare.com/fundamentals/reference/markdown-for-agents/).
@@ -165,9 +166,11 @@ More handlers are added one per change, each with a recorded fixture.
 
 `lookup search` returns a list of results: title, URL, snippet, and the published date when the provider gives one, plus any warnings, notices, or decision outputs Exa returns.
 
-1. [Exa search](https://exa.ai/docs/search/quickstart) runs when `EXA_API_KEY` is set.
-   Default mode is `auto`, with `lite` and structured `decisions` criteria supported by the generated client.
-2. [DuckDuckGo's HTML page](https://html.duckduckgo.com/html/) is scraped only when no key is set, or with `--provider duckduckgo`.
+1. [Exa search](https://exa.ai/docs/search/quickstart) runs first when `EXA_API_KEY` is set.
+   Default mode is `lite`, with `--type auto` / `--type deep` and structured `decisions` criteria supported by the generated client.
+2. [Perplexity Search](https://docs.perplexity.ai/docs/search/fast-search.md) runs next when `PERPLEXITY_API_KEY` is set.
+   Default search type is `fast`, with `web` selectable through configuration or flags.
+3. [DuckDuckGo's HTML page](https://html.duckduckgo.com/html/) is scraped only when no paid provider answers, or with `--provider duckduckgo`.
    The page has no API contract and can refuse automated requests, so a failure there names the provider and suggests setting a key.
 
 Search flags map to both providers where both support them: `--limit`, `--include-domain`, `--exclude-domain`, `--since`.
@@ -188,8 +191,8 @@ An operator who needs a fixed configuration saves one as a Perplexity [profile](
 ## The generated clients
 
 `exa-api` covers `/search`, `/contents`, and `/answer`.
-`firecrawl-api` covers scrape.
-`perplexity-api` covers `POST /v1/agent`.
+`perplexity-api` covers `/search`, `/v1/context`, and `/v1/agent`.
+`firecrawl-api` covers `/scrape` as an optional configured fetch provider.
 Other endpoints stay out until a command needs them.
 
 1. Each description is vendored in its crate under `openapi/`, with the upstream URL and retrieval date in a comment at its head.
