@@ -1,0 +1,64 @@
+{
+  "requestId": "fa8383e7a48db273323666d82f3c0373",
+  "resolvedSearchType": "",
+  "results": [
+    {
+      "id": "https://crates.io/crates/serde-saphyr",
+      "title": "serde-saphyr - crates.io: Rust Package Registry",
+      "url": "https://crates.io/crates/serde-saphyr"
+    },
+    {
+      "id": "https://docs.rs/serde-saphyr/latest/serde_saphyr/index.html",
+      "title": "serde_saphyr - Rust",
+      "url": "https://docs.rs/serde-saphyr/latest/serde_saphyr/index.html"
+    },
+    {
+      "id": "https://github.com/bourumir-wyngs/serde-saphyr",
+      "title": "bourumir-wyngs/serde-saphyr",
+      "url": "https://github.com/bourumir-wyngs/serde-saphyr",
+      "publishedDate": "2025-09-27T00:00:00.000Z"
+    },
+    {
+      "id": "https://crates.io/crates/serde-saphyr/1.3.0",
+      "title": "serde-saphyr",
+      "url": "https://crates.io/crates/serde-saphyr/1.3.0"
+    },
+    {
+      "id": "https://docs.rs/serde-saphyr/latest/serde_saphyr/",
+      "title": "serde_saphyr - Rust",
+      "url": "https://docs.rs/serde-saphyr/latest/serde_saphyr/"
+    },
+    {
+      "id": "https://docs.rs/crate/serde-saphyr/latest/source/",
+      "title": "serde-saphyr 1.1.0 - Docs.rs",
+      "url": "https://docs.rs/crate/serde-saphyr/latest/source/"
+    },
+    {
+      "id": "https://docs.rs/crate/serde-saphyr/latest/source/README.md",
+      "title": "serde-saphyr 0.0.28 - Docs.rs",
+      "url": "https://docs.rs/crate/serde-saphyr/latest/source/README.md"
+    },
+    {
+      "id": "https://crates.io/crates/serde-saphyr/0.0.28",
+      "title": "serde-saphyr",
+      "url": "https://crates.io/crates/serde-saphyr/0.0.28"
+    },
+    {
+      "id": "https://docs.rs/serde-saphyr/latest/serde_saphyr/struct.Deserializer.html",
+      "title": "Deserializer in serde_saphyr - Rust",
+      "url": "https://docs.rs/serde-saphyr/latest/serde_saphyr/struct.Deserializer.html"
+    },
+    {
+      "id": "https://crates.io/crates/serde-saphyr/code",
+      "title": "serde-saphyr - crates.io: Rust Package Registry",
+      "url": "https://crates.io/crates/serde-saphyr/code"
+    }
+  ],
+  "searchTime": 456.8,
+  "costDollars": {
+    "total": 0.007,
+    "search": {
+      "neural": 0.007
+    }
+  }
+}

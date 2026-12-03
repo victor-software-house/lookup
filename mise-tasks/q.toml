@@ -1,0 +1,1 @@
+"q" = { description = "Run the repository work queue (qctl)", raw = true, run = "qctl" }

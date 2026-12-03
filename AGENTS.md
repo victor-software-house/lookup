@@ -49,7 +49,7 @@ mise run verify
 ```
 
 `mise run verify` is the offline verification gate.
-`mise run generate` regenerates `crates/exa-api`, and `mise run generate:check` joins `check:repo` to fail on any drift between committed generated code and the pinned OpenAPI description.
+`mise run generate` regenerates `crates/exa-api`, and `mise run generate:check` joins `verify:lint` and `verify` to fail on any drift between committed generated code and the pinned OpenAPI description.
 
 ## Changes
 

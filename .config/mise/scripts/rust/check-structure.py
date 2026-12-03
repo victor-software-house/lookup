@@ -1,0 +1,447 @@
+#!/usr/bin/env python3
+"""Check Rust source file limits, directory counts, and integration test layout."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+WARN_LIMIT = 500
+FAIL_LIMIT = 800
+MAX_DIR_FILES = 12
+SINGLE_INTEGRATION_BINARY = True
+GENERATED_PATHS = ["crates/exa-api/src/generated.rs"]
+BASELINE_FILE = Path("structure-baseline.toml")
+
+INLINE_TEST_MOD_RULE = r"""
+id: inline-test-mod
+language: rust
+rule:
+  all:
+    - kind: mod_item
+    - has:
+        field: body
+        kind: declaration_list
+    - follows:
+        all:
+          - kind: attribute_item
+          - regex: |
+              (?x)^\#\[cfg\((?:(?:[^]"]|"[^"]*")*[(,\s])?
+              test(?:[,\s)](?:[^]"]|"[^"]*")*)?\)\]$
+          - not:
+              regex: '\bnot\s*\((?:(?:[^)"]|"[^"]*")*[(,\s])?test[),\s]'
+        stopBy:
+          not:
+            any:
+              - kind: attribute_item
+              - kind: line_comment
+              - kind: block_comment
+"""
+
+OUTLINE_TEST_MOD_RULE = r"""
+id: outline-test-mod
+language: rust
+rule:
+  all:
+    - kind: mod_item
+    - not:
+        has:
+          field: body
+          kind: declaration_list
+    - follows:
+        all:
+          - kind: attribute_item
+          - regex: |
+              (?x)^\#\[cfg\((?:(?:[^]"]|"[^"]*")*[(,\s])?
+              test(?:[,\s)](?:[^]"]|"[^"]*")*)?\)\]$
+          - not:
+              regex: '\bnot\s*\((?:(?:[^)"]|"[^"]*")*[(,\s])?test[),\s]'
+        stopBy:
+          not:
+            any:
+              - kind: attribute_item
+              - kind: line_comment
+              - kind: block_comment
+"""
+
+MOD_NAME_RE = re.compile(r"\bmod\s+([A-Za-z_][A-Za-z0-9_]*)\s*;")
+PATH_ATTR_RE = re.compile(r'#\[\s*path\s*=\s*"([^"]+)"\s*\]')
+BRACE_RE = re.compile(r"\{([^{}]+)\}")
+
+
+def expand_braces(pattern: str) -> list[str]:
+    match = BRACE_RE.search(pattern)
+    if match is None:
+        return [pattern]
+    prefix = pattern[: match.start()]
+    suffix = pattern[match.end() :]
+    expanded: list[str] = []
+    for option in match.group(1).split(","):
+        expanded.extend(expand_braces(f"{prefix}{option}{suffix}"))
+    return expanded
+
+
+def glob_to_regex(pattern: str, *, literal_separator: bool) -> re.Pattern[str]:
+    star = "[^/]*" if literal_separator else ".*"
+    question = "[^/]" if literal_separator else "."
+    parts: list[str] = ["^"]
+    idx = 0
+    length = len(pattern)
+    while idx < length:
+        if pattern.startswith("**/", idx):
+            parts.append("(?:.*/)?")
+            idx += 3
+        elif pattern.startswith("**", idx):
+            parts.append(".*")
+            idx += 2
+        else:
+            ch = pattern[idx]
+            parts.append(star if ch == "*" else question if ch == "?" else re.escape(ch))
+            idx += 1
+    parts.append("$")
+    return re.compile("".join(parts))
+
+
+def strip_dot_slash(raw: str) -> str:
+    cleaned = raw
+    while cleaned.startswith("./"):
+        cleaned = cleaned[2:]
+    return cleaned.lstrip("/").rstrip("/")
+
+
+def compile_globs(patterns: list[str], *, literal_separator: bool) -> list[re.Pattern[str]]:
+    compiled: list[re.Pattern[str]] = []
+    for raw in patterns:
+        cleaned = strip_dot_slash(raw)
+        for item in expand_braces(cleaned):
+            compiled.append(glob_to_regex(item, literal_separator=literal_separator))
+    return compiled
+
+
+GENERATED_REGEXES = compile_globs(GENERATED_PATHS, literal_separator=False)
+
+
+def is_generated(path: Path) -> bool:
+    posix = path.as_posix()
+    return any(rx.match(posix) is not None for rx in GENERATED_REGEXES)
+
+
+def git_ls_files(*patterns: str) -> list[Path]:
+    result = subprocess.run(
+        ["git", "ls-files", "-z", "--", *patterns],
+        check=True,
+        capture_output=True,
+    )
+    paths: list[Path] = []
+    for raw in result.stdout.split(b"\0"):
+        if not raw:
+            continue
+        path = Path(raw.decode("utf-8"))
+        if path.is_file():
+            paths.append(path)
+    return sorted(paths)
+
+
+def run_ast_grep(rule: str, files: list[Path]) -> list[dict]:
+    if not files:
+        return []
+    cmd = ["ast-grep", "scan", "--inline-rules", rule, "--json=stream"]
+    cmd.extend(str(p) for p in files)
+    result = subprocess.run(cmd, check=False, capture_output=True, text=True)
+    if result.returncode not in (0, 1):
+        sys.stderr.write(result.stderr)
+        sys.exit(result.returncode)
+    return [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
+
+
+def inline_test_lines(files: list[Path]) -> dict[Path, int]:
+    counts: dict[Path, int] = {}
+    for match in run_ast_grep(INLINE_TEST_MOD_RULE, files):
+        resolved = Path(match["file"]).resolve()
+        start = match["range"]["start"]["line"]
+        end = match["range"]["end"]["line"]
+        lines = resolved.read_text(encoding="utf-8").splitlines()
+        while start > 0 and lines[start - 1].strip().startswith("#["):
+            start -= 1
+        counts[resolved] = counts.get(resolved, 0) + (end - start + 1)
+    return counts
+
+
+def resolved_module_candidates(owner: Path, mod_name: str, explicit: str | None) -> list[Path]:
+    parent = owner.parent
+    if explicit is not None:
+        return [(parent / explicit).resolve()]
+    base = parent if owner.name in ("lib.rs", "main.rs", "mod.rs") else parent / owner.stem
+    return [(base / f"{mod_name}.rs").resolve(), (base / mod_name / "mod.rs").resolve()]
+
+
+def explicit_path_attr(owner: Path, mod_line: int) -> str | None:
+    lines = owner.read_text(encoding="utf-8").splitlines()
+    idx = mod_line - 1
+    while idx >= 0:
+        stripped = lines[idx].strip()
+        if not stripped or stripped.startswith("//"):
+            idx -= 1
+            continue
+        if stripped.startswith("#["):
+            found = PATH_ATTR_RE.search(stripped)
+            if found:
+                return found.group(1)
+            idx -= 1
+            continue
+        break
+    return None
+
+
+def moved_test_files(files: list[Path]) -> set[Path]:
+    skipped: set[Path] = set()
+    for match in run_ast_grep(OUTLINE_TEST_MOD_RULE, files):
+        owner = Path(match["file"])
+        found = MOD_NAME_RE.search(match["text"])
+        if not found:
+            continue
+        explicit = explicit_path_attr(owner, match["range"]["start"]["line"])
+        for candidate in resolved_module_candidates(owner, found.group(1), explicit):
+            skipped.add(candidate)
+    return skipped
+
+
+def measure_files(files: list[Path]) -> dict[str, int]:
+    skipped = moved_test_files(files)
+    test_lines = inline_test_lines(files)
+    measured: dict[str, int] = {}
+    for path in files:
+        resolved = path.resolve()
+        if resolved in skipped:
+            continue
+        key = path.as_posix()
+        total = len(path.read_text(encoding="utf-8").splitlines())
+        measured[key] = max(0, total - test_lines.get(resolved, 0))
+    return measured
+
+
+def count_dir_files(measured: dict[str, int]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for name in measured:
+        parent = Path(name).parent.as_posix()
+        counts[parent] = counts.get(parent, 0) + 1
+    return counts
+
+
+def load_toml(path: Path) -> dict | None:
+    if not path.is_file():
+        return None
+    try:
+        with path.open("rb") as fh:
+            return tomllib.load(fh)
+    except tomllib.TOMLDecodeError:
+        return None
+
+
+def load_baseline(path: Path) -> tuple[dict[str, int], dict[str, int]]:
+    if not path.is_file():
+        return {}, {}
+    with path.open("rb") as fh:
+        data = tomllib.load(fh)
+    files = {str(k): int(v) for k, v in data.get("files", {}).items()}
+    dirs = {str(k): int(v) for k, v in data.get("directories", {}).items()}
+    return files, dirs
+
+
+def write_baseline(path: Path, measured: dict[str, int], dir_counts: dict[str, int]) -> None:
+    lines = [
+        f"# Tracked Rust source files over {FAIL_LIMIT} non-test lines at adoption.",
+        "# Entries may only shrink and must be removed once they drop within limits.",
+        "# Regenerate once at adoption with",
+        "# `mise run check:structure -- --write-baseline`.",
+        "",
+        "[files]",
+    ]
+    for name, count in sorted(measured.items()):
+        if count > FAIL_LIMIT:
+            lines.append(f'"{name}" = {count}')
+    if MAX_DIR_FILES > 0:
+        over_dirs = [
+            (name, count) for name, count in sorted(dir_counts.items()) if count > MAX_DIR_FILES
+        ]
+        if over_dirs:
+            lines.extend(["", "[directories]"])
+            for name, count in over_dirs:
+                lines.append(f'"{name}" = {count}')
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def evaluate_files(
+    measured: dict[str, int], baseline: dict[str, int]
+) -> tuple[list[str], list[str]]:
+    warnings: list[str] = []
+    errors: list[str] = []
+    for name, count in sorted(measured.items()):
+        if count > FAIL_LIMIT:
+            limit = baseline.get(name)
+            if limit is None:
+                errors.append(f"✘ {name}: {count} lines exceeds limit {FAIL_LIMIT}")
+            elif count > limit:
+                errors.append(f"✘ {name}: {count} lines grew past baseline {limit}")
+        elif count > WARN_LIMIT:
+            warnings.append(
+                f"▲ {name}: {count} lines (warns over {WARN_LIMIT}, fails over {FAIL_LIMIT})"
+            )
+    for name, limit in sorted(baseline.items()):
+        actual = measured.get(name)
+        if actual is None:
+            errors.append(
+                f"✘ {BASELINE_FILE}: stale entry {name} (file no longer measured); remove it"
+            )
+        elif actual <= FAIL_LIMIT:
+            errors.append(
+                f"✘ {BASELINE_FILE}: stale entry {name} "
+                f"({actual} <= {FAIL_LIMIT}, was {limit}); remove it"
+            )
+    return warnings, errors
+
+
+def evaluate_directories(dir_counts: dict[str, int], baseline: dict[str, int]) -> list[str]:
+    if MAX_DIR_FILES <= 0:
+        return []
+    errors: list[str] = []
+    for name, count in sorted(dir_counts.items()):
+        if count <= MAX_DIR_FILES:
+            continue
+        limit = baseline.get(name)
+        if limit is None:
+            errors.append(f"✘ {name}: {count} source files exceeds limit {MAX_DIR_FILES}")
+        elif count > limit:
+            errors.append(f"✘ {name}: {count} source files grew past baseline {limit}")
+    for name, limit in sorted(baseline.items()):
+        actual = dir_counts.get(name)
+        if actual is None:
+            errors.append(
+                f"✘ {BASELINE_FILE}: stale directory entry {name} "
+                "(directory no longer measured); remove it"
+            )
+        elif actual <= MAX_DIR_FILES:
+            errors.append(
+                f"✘ {BASELINE_FILE}: stale directory entry {name} "
+                f"({actual} <= {MAX_DIR_FILES}, was {limit}); remove it"
+            )
+    return errors
+
+
+def workspace_manifests() -> list[Path]:
+    root = Path("Cargo.toml")
+    root_data = load_toml(root)
+    if root_data is None:
+        return []
+    manifests: list[Path] = [root] if isinstance(root_data.get("package"), dict) else []
+    workspace = root_data.get("workspace")
+    if not isinstance(workspace, dict):
+        return manifests
+    member_rxs = compile_globs(
+        [str(m) for m in workspace.get("members", [])], literal_separator=True
+    )
+    exclude_rxs = compile_globs(
+        [str(e) for e in workspace.get("exclude", [])], literal_separator=True
+    )
+    for candidate in git_ls_files("*/Cargo.toml"):
+        parent = candidate.parent.as_posix()
+        included = any(rx.match(parent) is not None for rx in member_rxs)
+        excluded = any(rx.match(parent) is not None for rx in exclude_rxs)
+        if included and not excluded:
+            manifests.append(candidate)
+    return sorted(set(manifests))
+
+
+def nearest_manifest_dir(path: Path, crate_dirs: set[Path]) -> Path | None:
+    current = path.parent
+    while True:
+        if current in crate_dirs:
+            return current
+        if current == current.parent:
+            return None
+        current = current.parent
+
+
+def check_crate_integration(manifest: Path, crate_tests: list[Path]) -> list[str]:
+    data = load_toml(manifest)
+    if data is None or not crate_tests:
+        return []
+    package = data.get("package")
+    if not isinstance(package, dict):
+        return []
+    errors: list[str] = []
+    label = manifest.as_posix()
+    if package.get("autotests") is not False:
+        errors.append(f"✘ {label}: missing autotests = false while tests/ has Rust files")
+    declared = data.get("test", [])
+    valid = (
+        isinstance(declared, list)
+        and len(declared) == 1
+        and isinstance(declared[0], dict)
+        and declared[0].get("name") == "it"
+        and declared[0].get("path") == "tests/it/main.rs"
+    )
+    if not valid:
+        errors.append(
+            f'✘ {label}: declare one [[test]] with name = "it" and path = "tests/it/main.rs"'
+        )
+    entry = manifest.parent / "tests" / "it" / "main.rs"
+    if entry not in crate_tests:
+        errors.append(f"✘ {label}: integration entry {entry.as_posix()} is missing")
+    return errors
+
+
+def evaluate_integration_binaries(all_rs: list[Path]) -> list[str]:
+    if not SINGLE_INTEGRATION_BINARY:
+        return []
+    manifests = workspace_manifests()
+    crate_dirs = {m.parent for m in manifests}
+    tests_by_crate: dict[Path, list[Path]] = {d: [] for d in crate_dirs}
+    for rs_file in all_rs:
+        owner = nearest_manifest_dir(rs_file, crate_dirs)
+        if owner is None:
+            continue
+        rel = rs_file.relative_to(owner)
+        if rel.parts and rel.parts[0] == "tests":
+            tests_by_crate[owner].append(rs_file)
+    errors: list[str] = []
+    for manifest in manifests:
+        errors.extend(check_crate_integration(manifest, tests_by_crate[manifest.parent]))
+    return errors
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Check Rust structural limits.")
+    parser.add_argument(
+        "--write-baseline",
+        action="store_true",
+        help="Write structure-baseline.toml from files and directories over limits.",
+    )
+    args = parser.parse_args()
+
+    all_rs = [p for p in git_ls_files("*.rs") if not is_generated(p)]
+    src_files = [p for p in all_rs if "src" in p.parts]
+    measured = measure_files(src_files)
+    dir_counts = count_dir_files(measured)
+    if args.write_baseline:
+        write_baseline(BASELINE_FILE, measured, dir_counts)
+        return 0
+
+    file_baseline, dir_baseline = load_baseline(BASELINE_FILE)
+    warnings, errors = evaluate_files(measured, file_baseline)
+    errors.extend(evaluate_directories(dir_counts, dir_baseline))
+    errors.extend(evaluate_integration_binaries(all_rs))
+    for line in warnings:
+        print(line, file=sys.stderr)
+    for line in errors:
+        print(line, file=sys.stderr)
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
