@@ -12,7 +12,7 @@ use unixd::cache::{
 };
 use url::Url;
 
-use crate::config::PaidFetchProvider;
+use crate::config::{PaidFetchProvider, default_fetch_paid_order};
 use crate::fetch::{FetchError, FetchOptions, FetchResult, fetch_free_with_client, normalize_url};
 use crate::http::{HttpError, build_fetch_client};
 use crate::paid_fetch::{PaidFetchOptions, fetch_with_paid};
@@ -98,7 +98,7 @@ pub fn fetch_cache_key_for_order(
     provider: Option<PaidFetchProvider>,
     order: &[PaidFetchProvider],
 ) -> Result<Key, CacheError> {
-    let default_order = crate::config::default_fetch_paid_order();
+    let default_order = default_fetch_paid_order();
     let mode = match (paid, provider) {
         (PaidMode::Disabled, _) => "free".to_owned(),
         (PaidMode::Allowed, Some(p)) => p.as_str().to_owned(),
