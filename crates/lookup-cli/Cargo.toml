@@ -51,10 +51,15 @@ reqwest = { workspace = true, features = [
 ] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
-serde-saphyr = "2.2.0"
 tokio = { workspace = true, features = ["net", "rt-multi-thread", "time"] }
+toml = { version = "1.2.3+spec-1.1.0", default-features = false, features = [
+  "parse",
+  "serde",
+  "std",
+] }
 unixd = { version = "0.0.7", default-features = false, features = [
   "cache",
+  "secrets",
   "service",
   "tokio",
 ] }

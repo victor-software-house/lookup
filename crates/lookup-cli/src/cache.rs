@@ -64,14 +64,24 @@ pub fn resolve_cache_root() -> Option<PathBuf> {
     default_root("lookup")
 }
 
-/// Opens the `lookup` disk cache at `root` with the design's bounds (256 MiB,
-/// 10,000 entries, 8 MiB per entry).
+/// Opens the `lookup` disk cache at `root` with the compiled default bounds
+/// (256 MiB, 10,000 entries, 8 MiB per entry).
 ///
 /// # Errors
 ///
 /// Returns [`CacheError`] if `root` is not a private user-owned directory.
 pub fn open_cache(root: &Path) -> Result<Cache, CacheError> {
-    Cache::open(root, CACHE_SCHEMA_VERSION, CacheLimits::default())
+    open_cache_with_limits(root, CacheLimits::default())
+}
+
+/// Opens the `lookup` disk cache at `root` with explicit [`CacheLimits`] from
+/// configuration.
+///
+/// # Errors
+///
+/// Returns [`CacheError`] if `root` is not a private user-owned directory.
+pub fn open_cache_with_limits(root: &Path, limits: CacheLimits) -> Result<Cache, CacheError> {
+    Cache::open(root, CACHE_SCHEMA_VERSION, limits)
 }
 
 /// Builds the deterministic cache key for a `fetch` request.

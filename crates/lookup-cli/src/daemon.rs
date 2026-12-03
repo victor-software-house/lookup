@@ -28,6 +28,7 @@ use unixd::tokio::{
 
 use crate::cache::{
     CachePolicy, PaidMode, fetch_cache_key_for_order, fetch_cached_with_paid, open_cache,
+    open_cache_with_limits,
 };
 use crate::config::{Config, PaidFetchProvider};
 use crate::fetch::{FetchError, FetchOptions, FetchResult, normalize_url};
@@ -381,7 +382,34 @@ pub async fn serve_daemon_with_order(
     let cache = open_cache(cache_root).map_err(DaemonError::Cache)?;
     let client = build_fetch_client().map_err(DaemonError::Http)?;
     let handler = LookupRpcHandler::with_paid_order(cache, client, default_paid_order);
-    serve_with_handler(bind, handler, lifecycle, shutdown).await
+    serve_with_handler_limits(bind, handler, lifecycle, Limits::default(), shutdown).await
+}
+
+/// Runs the async `unixd` RPC daemon applying every cache, paid-order,
+/// lifecycle, and RPC limit from `config`.
+///
+/// # Errors
+///
+/// Returns [`DaemonError`] if socket acquisition, cache opening, or serving
+/// fails.
+pub async fn serve_daemon_with_config(
+    bind: DaemonBind,
+    cache_root: &Path,
+    config: &Config,
+    shutdown: &Shutdown,
+) -> Result<(), DaemonError> {
+    let cache =
+        open_cache_with_limits(cache_root, config.cache.disk).map_err(DaemonError::Cache)?;
+    let client = build_fetch_client().map_err(DaemonError::Http)?;
+    let handler = LookupRpcHandler::with_paid_order(cache, client, config.fetch.paid.clone());
+    serve_with_handler_limits(
+        bind,
+        handler,
+        config.daemon.lifecycle(),
+        config.daemon.limits(),
+        shutdown,
+    )
+    .await
 }
 
 /// Serves an already-constructed [`LookupRpcHandler`] (used by tests with
@@ -396,8 +424,18 @@ pub async fn serve_with_handler(
     lifecycle: Lifecycle,
     shutdown: &Shutdown,
 ) -> Result<(), DaemonError> {
+    serve_with_handler_limits(bind, handler, lifecycle, Limits::default(), shutdown).await
+}
+
+async fn serve_with_handler_limits(
+    bind: DaemonBind,
+    handler: LookupRpcHandler,
+    lifecycle: Lifecycle,
+    limits: Limits,
+    shutdown: &Shutdown,
+) -> Result<(), DaemonError> {
     let (listener, _guard) = acquire_listener(bind)?;
-    let server = AsyncRpcServer::new(handler, LOOKUP_PROTOCOL, Limits::default());
+    let server = AsyncRpcServer::new(handler, LOOKUP_PROTOCOL, limits);
     server
         .serve_std(listener, lifecycle, shutdown)
         .await
