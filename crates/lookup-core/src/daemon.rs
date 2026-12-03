@@ -31,6 +31,7 @@ use crate::cache::{
     open_cache, open_cache_with_limits,
 };
 use crate::config::{Config, HttpConfig, PaidFetchProvider, TtlWindow};
+use crate::credentials::SecretBroker;
 use crate::fetch::{FetchError, FetchOptions, FetchResult, HostCapabilityCache, normalize_url};
 use crate::http::{HttpError, build_fetch_client, build_fetch_client_with};
 use crate::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys};
@@ -184,6 +185,8 @@ pub struct LookupRpcHandler {
     cache: Cache,
     memory: Arc<MemoryHotCache>,
     host_cache: Arc<HostCapabilityCache>,
+    secrets: Arc<SecretBroker>,
+    endpoints: PaidEndpoints,
     client: Client,
     default_paid_order: Vec<PaidFetchProvider>,
     http: HttpConfig,
@@ -213,13 +216,35 @@ impl LookupRpcHandler {
     }
 
     /// Creates a new handler applying `config`'s paid order, HTTP bounds,
-    /// memory hot tier, per-host capability cache, and fetch cache TTL.
+    /// memory hot tier, per-host capability cache, secret broker, and fetch
+    /// cache TTL.
     #[must_use]
     pub fn with_config(cache: Cache, client: Client, config: &Config) -> Self {
+        Self::with_secrets_and_endpoints(
+            cache,
+            client,
+            config,
+            Arc::new(SecretBroker::new(&config.secrets)),
+            PaidEndpoints::default(),
+        )
+    }
+
+    /// Creates a new handler with an explicit [`SecretBroker`] and
+    /// [`PaidEndpoints`] (for tests and custom host embedding).
+    #[must_use]
+    pub fn with_secrets_and_endpoints(
+        cache: Cache,
+        client: Client,
+        config: &Config,
+        secrets: Arc<SecretBroker>,
+        endpoints: PaidEndpoints,
+    ) -> Self {
         Self {
             cache,
             memory: Arc::new(MemoryHotCache::new(config.cache.memory)),
             host_cache: Arc::new(HostCapabilityCache::new(config.http.host_cache_ttl)),
+            secrets,
+            endpoints,
             client,
             default_paid_order: config.fetch.paid.clone(),
             http: config.http.clone(),
@@ -320,6 +345,8 @@ impl AsyncRpcHandler for LookupRpcHandler {
         let client = self.client.clone();
         let cache = self.cache.clone();
         let memory = Arc::clone(&self.memory);
+        let secrets = Arc::clone(&self.secrets);
+        let endpoints = self.endpoints.clone();
         let caller_timeout = resolved.caller_timeout;
         let ResolvedDaemonRequest {
             paid,
@@ -335,8 +362,11 @@ impl AsyncRpcHandler for LookupRpcHandler {
         let Ok(outcome) = time::timeout(
             caller_timeout,
             self.flights.run(flight_key, move || async move {
-                let keys = PaidKeys::from_env();
-                let endpoints = PaidEndpoints::default();
+                let keys = if paid == PaidMode::Disabled {
+                    PaidKeys::default()
+                } else {
+                    secrets.resolve_paid_keys().await
+                };
                 let paid_opts = PaidFetchOptions {
                     order: &order,
                     only,

@@ -141,3 +141,38 @@ fn parse_error_with_clicolor_force_and_json_has_no_ansi_and_rejects_bad_timeout(
         "JSON parse error must never contain ANSI escapes"
     );
 }
+
+#[test]
+fn auth_status_json_has_no_ansi_and_never_leaks_secret_values() {
+    let canary = "sk-canary-never-print-this-secret";
+    let out = lookup_cmd()
+        .env("CLICOLOR_FORCE", "1")
+        .env("FORCE_COLOR", "3")
+        .env("EXA_API_KEY", canary)
+        .args(["auth", "status", "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        !out.stdout.contains(&0x1b),
+        "JSON auth status must never contain ANSI escapes"
+    );
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        !stdout.contains(canary),
+        "auth status must never leak any secret material"
+    );
+    let parsed: Value = serde_json::from_str(&stdout).unwrap();
+    let providers = parsed["providers"].as_array().unwrap();
+    assert_eq!(providers.len(), 3);
+    let exa = providers
+        .iter()
+        .find(|row| row["provider"] == "exa")
+        .unwrap();
+    assert_eq!(exa["configured"], Value::Bool(true));
+    assert_eq!(exa["source"], "env");
+}

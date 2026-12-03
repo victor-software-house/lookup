@@ -1,21 +1,21 @@
 # yaml-language-server: $schema=https://github.com/victor-software-house/qctl/releases/download/v0.7.0/tasks.schema.json
 schema_version: 6
 prefix: LKP
-active: LKP-012
+active: LKP-013
 queue:
-  - id: LKP-012
-    title: Fast-fallback fetch engine, yolowhtml, conditional 304, and daemon memory cache
-    scope: crates/lookup-core
+  - id: LKP-013
+    title: Native OS credentials, secret command broker, and unixd-secrets daemon store
+    scope: crates/lookup-core, crates/lookup-cli
     outcome: >-
-      Replace dom_smoothie+htmd with yolowhtml single-parse extraction and barrier
-      detection, add split connect/TTFB/probe timeouts, raced free probes, fast 429 paid
-      failover, ETag/Last-Modified 304 revalidation, daemon quick_cache hot tier,
-      per-host capability cache, llms-full.txt, and SPA JSON extraction
+      Resolve keys via env, single-flighted secrets.command, and native OS keystores
+      (macOS Data Protection / Login Keychain; Linux CREDENTIALS_DIRECTORY, pure-Rust
+      Secret Service, keyutils) backed by unixd-secrets in the daemon, with lookup auth
+      set/status/delete
     blocked_by: []
     acceptance:
-      - Tarpitted or WAF-blocked origins fail over to paid steps under the short connect/TTFB or barrier path without stalling for the full timeout
-      - Conditional ETag/Last-Modified 304 extends cache freshness without re-downloading or re-parsing bodies
-      - Daemon serves hot hits from bounded in-memory quick_cache and skips doomed per-host probes on subsequent requests
+      - Daemon resolves keys without inheriting interactive shell env via secrets.command or native OS keystore and holds them only in zeroized unixd-secrets memory
+      - lookup auth set, status, and delete manage provider keys without leaking any secret to stdout, stderr, logs, or cache keys
+      - OS credential module stays isolated behind a clean trait ready for shared extraction across crates
     plan: docs/design/lookup.md
 
   - id: LKP-003
@@ -37,21 +37,6 @@ queue:
       - The published archive runs lookup --version on both platforms
     plan: docs/design/lookup.md
 
-  - id: LKP-013
-    title: Native OS credentials, secret command broker, and unixd-secrets daemon store
-    scope: crates/lookup-core, crates/lookup-cli
-    outcome: >-
-      Resolve keys via env, single-flighted secrets.command, and native OS keystores
-      (macOS Data Protection / Login Keychain; Linux CREDENTIALS_DIRECTORY, pure-Rust
-      Secret Service, keyutils) backed by unixd-secrets in the daemon, with lookup auth
-      set/status/delete
-    blocked_by: []
-    acceptance:
-      - Daemon resolves keys without inheriting interactive shell env via secrets.command or native OS keystore and holds them only in zeroized unixd-secrets memory
-      - lookup auth set, status, and delete manage provider keys without leaking any secret to stdout, stderr, logs, or cache keys
-      - OS credential module stays isolated behind a clean trait ready for shared extraction across crates
-    plan: docs/design/lookup.md
-
   - id: LKP-014
     title: Bounded lookup map and lookup crawl
     scope: crates/lookup-core, crates/lookup-mcp, crates/lookup-cli
@@ -59,14 +44,27 @@ queue:
       Add free-first lookup map (llms.txt, sitemap.xml, optional 1-hop links,
       Firecrawl /v2/map fallback) and strictly bounded lookup crawl / fetch --subpages with
       depth, page, prefix, concurrency, and query-param dedup budgets
-    blocked_by:
-      - LKP-012
+    blocked_by: []
     acceptance:
       - lookup map discovers and filters URLs from recorded llms.txt, sitemap index, HTML links, and Firecrawl /v2/map fixtures
       - lookup crawl enforces max-pages, depth, child-prefix, concurrency, and query-param dedup limits while reusing the free-first fetch pipeline and cache
       - lookup map and lookup crawl re-check SSRF host bounds on every redirect hop and crawled link unless http.allow_private_hosts is true
     plan: docs/design/lookup.md
 archive:
+  - id: LKP-012
+    title: Fast-fallback fetch engine, yolowhtml, conditional 304, and daemon memory cache
+    scope: crates/lookup-core
+    outcome: >-
+      Replace dom_smoothie+htmd with yolowhtml single-parse extraction and barrier
+      detection, add split connect/TTFB/probe timeouts, raced free probes, fast 429 paid
+      failover, ETag/Last-Modified 304 revalidation, daemon quick_cache hot tier,
+      per-host capability cache, llms-full.txt, and SPA JSON extraction
+    plan: docs/design/lookup.md
+    completed: 2026-12-03T12:56:44
+    evidence:
+      - 'Merged via PR #15 (7062446); yolowhtml single-parse extraction, Barrier failover, split TTFB and probe timeouts, fast 429 failover, 304 revalidation, daemon memory hot tier, and host capability cache tests pass.'
+    disposition: completed
+
   - id: LKP-011
     title: Layered lookup-core SDK crate and embedded lookup mcp server
     scope: crates/lookup-core, crates/lookup-mcp, crates/lookup-cli

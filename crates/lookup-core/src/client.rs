@@ -22,6 +22,7 @@ use crate::cache::{
 use crate::config::{
     AnswerProvider, Config, ExaSearchMode, PaidFetchProvider, SearchProvider, load_config,
 };
+use crate::credentials::SecretBroker;
 use crate::fetch::{FetchError, FetchOptions, FetchResult, HostCapabilityCache, normalize_url};
 use crate::http::build_fetch_client_with;
 use crate::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys, fetch_with_paid};
@@ -151,6 +152,7 @@ impl AnswerCallOptions {
 pub struct LookupClientBuilder {
     config: Config,
     keys: Option<PaidKeys>,
+    secrets: Option<Arc<SecretBroker>>,
     cache_root: Option<PathBuf>,
     use_default_cache: bool,
     paid_endpoints: PaidEndpoints,
@@ -163,6 +165,7 @@ impl Default for LookupClientBuilder {
         Self {
             config: Config::default(),
             keys: None,
+            secrets: None,
             cache_root: None,
             use_default_cache: true,
             paid_endpoints: PaidEndpoints::default(),
@@ -180,10 +183,17 @@ impl LookupClientBuilder {
         self
     }
 
-    /// Sets explicit [`PaidKeys`] instead of reading the process environment.
+    /// Sets explicit [`PaidKeys`] instead of using [`SecretBroker`].
     #[must_use]
     pub fn keys(mut self, keys: PaidKeys) -> Self {
         self.keys = Some(keys);
+        self
+    }
+
+    /// Injects a custom [`SecretBroker`] for layered credential resolution.
+    #[must_use]
+    pub fn secret_broker(mut self, broker: Arc<SecretBroker>) -> Self {
+        self.secrets = Some(broker);
         self
     }
 
@@ -244,12 +254,15 @@ impl LookupClientBuilder {
         } else {
             None
         };
-        let keys = self.keys.unwrap_or_else(PaidKeys::from_env);
+        let secrets = self
+            .secrets
+            .unwrap_or_else(|| Arc::new(SecretBroker::new(&self.config.secrets)));
         let host_cache = Arc::new(HostCapabilityCache::new(self.config.http.host_cache_ttl));
         Ok(LookupClient {
             inner: Arc::new(LookupClientInner {
                 config: self.config,
-                keys,
+                explicit_keys: self.keys,
+                secrets,
                 free_client,
                 cache,
                 host_cache,
@@ -264,7 +277,8 @@ impl LookupClientBuilder {
 #[derive(Debug)]
 struct LookupClientInner {
     config: Config,
-    keys: PaidKeys,
+    explicit_keys: Option<PaidKeys>,
+    secrets: Arc<SecretBroker>,
     free_client: Client,
     cache: Option<Cache>,
     host_cache: Arc<HostCapabilityCache>,
@@ -328,11 +342,12 @@ impl LookupClient {
         if let Some(timeout) = options.timeout {
             fetch_opts.timeout = timeout;
         }
+        let keys = self.resolve_paid_keys(options.paid).await;
         let paid_opts = PaidFetchOptions {
             order: &self.inner.config.fetch.paid,
             only: options.provider,
             paid: options.paid,
-            keys: &self.inner.keys,
+            keys: &keys,
             endpoints: &self.inner.paid_endpoints,
         };
         let ttl = Policy::new(
@@ -387,6 +402,7 @@ impl LookupClient {
             self.inner.config.cache.ttl.search.fresh,
             self.inner.config.cache.ttl.search.stale,
         );
+        let keys = self.resolve_paid_keys(options.paid).await;
         if options.cache_policy != CachePolicy::Bypass
             && let Some(cache) = &self.inner.cache
         {
@@ -398,7 +414,7 @@ impl LookupClient {
                 options.paid,
                 options.cache_policy,
                 ttl,
-                &self.inner.keys,
+                &keys,
                 &self.inner.search_endpoints,
             )
             .await;
@@ -408,7 +424,7 @@ impl LookupClient {
             &self.inner.config.search.order,
             options.provider,
             options.paid,
-            &self.inner.keys,
+            &keys,
             &self.inner.search_endpoints,
         )
         .await
@@ -431,6 +447,7 @@ impl LookupClient {
             self.inner.config.cache.ttl.answer.fresh,
             self.inner.config.cache.ttl.answer.stale,
         );
+        let keys = self.resolve_paid_keys(options.paid).await;
         if options.cache_policy != CachePolicy::Bypass
             && let Some(cache) = &self.inner.cache
         {
@@ -442,7 +459,7 @@ impl LookupClient {
                 options.paid,
                 options.cache_policy,
                 ttl,
-                &self.inner.keys,
+                &keys,
                 &self.inner.answer_endpoints,
             )
             .await;
@@ -452,9 +469,19 @@ impl LookupClient {
             &self.inner.config.answer.order,
             options.provider,
             options.paid,
-            &self.inner.keys,
+            &keys,
             &self.inner.answer_endpoints,
         )
         .await
+    }
+
+    async fn resolve_paid_keys(&self, paid: PaidMode) -> PaidKeys {
+        if paid == PaidMode::Disabled {
+            return PaidKeys::default();
+        }
+        if let Some(explicit) = &self.inner.explicit_keys {
+            return explicit.clone();
+        }
+        self.inner.secrets.resolve_paid_keys().await
     }
 }
