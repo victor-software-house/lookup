@@ -83,6 +83,8 @@
 //!   body-only `markdown`).
 //! - [`http`]: anonymous HTTP client, 50 MiB bounded UTF-8 reads, media
 //!   classification, and HTTP 429 `Retry-After` retry.
+//! - [`providers`]: per-command provider identifiers and ordered fallback
+//!   walking.
 //! - [`quality`]: minimum-length, JavaScript-gate, and navigation-heavy body
 //!   checks.
 
@@ -95,4 +97,5 @@ pub mod daemon;
 pub mod fetch;
 pub mod format;
 pub mod http;
+pub mod providers;
 pub mod quality;
