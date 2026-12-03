@@ -1,9 +1,11 @@
 //! Strictly bounded breadth-first site crawler (`lookup crawl` and
 //! `lookup fetch --subpages`, `LKP-014`).
 //!
-//! Enforces `max_pages`, `max_depth`, `concurrency`, `child_prefix_only`,
-//! `ignore_query_params`, and SSRF [`HostPolicy`] checks on every discovered
-//! link while reusing the free-first fetch pipeline and `unixd-cache`.
+//! Enforces `max_pages` (capped at 100), `max_depth` (capped at 5),
+//! `concurrency` (capped at 32), total fetch attempt budgets,
+//! `child_prefix_only`, `ignore_query_params`, and SSRF [`HostPolicy`] checks
+//! on every discovered link while reusing the free-first fetch pipeline and
+//! `unixd-cache`.
 
 use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
@@ -18,18 +20,30 @@ use url::Url;
 use super::map::{SubdomainScope, extract_markdown_links, host_matches};
 use crate::cache::{CachePolicy, PaidMode};
 use crate::client::{FetchCallOptions, LookupClient};
-use crate::config::CrawlConfig;
+use crate::config::{CrawlConfig, PaidFetchProvider};
 use crate::fetch::normalize_url;
 use crate::ssrf::{HostPolicy, check_public_url, check_url_syntax};
+
+/// Hard ceiling on total crawl fetch attempts across every entry point (CLI,
+/// SDK, and MCP).
+pub const MAX_CRAWL_PAGES: usize = 100;
+
+/// Hard ceiling on BFS crawl depth across every entry point.
+pub const MAX_CRAWL_DEPTH: usize = 5;
+
+/// Hard ceiling on concurrent crawl fetches.
+pub const MAX_CRAWL_CONCURRENCY: usize = 32;
 
 /// Options controlling one bounded `lookup crawl` (or `fetch --subpages`) run.
 #[derive(Clone, Debug)]
 pub struct CrawlOptions {
-    /// Maximum pages fetched including the seed URL (default 10).
+    /// Maximum fetch attempts including the seed URL (clamped to `1..=100`;
+    /// default 10).
     pub max_pages: usize,
-    /// Maximum BFS discovery depth from the seed URL (default 2).
+    /// Maximum BFS discovery depth from the seed URL (clamped to `0..=5`;
+    /// default 2).
     pub max_depth: usize,
-    /// Maximum concurrent page fetches (default 8).
+    /// Maximum concurrent page fetches (clamped to `1..=32`; default 8).
     pub concurrency: usize,
     /// Restrict discovered links to paths under the seed URL's directory
     /// prefix (default `true`).
@@ -38,6 +52,8 @@ pub struct CrawlOptions {
     pub ignore_query_params: bool,
     /// Allow subdomains of the seed host (default `false`).
     pub include_subdomains: bool,
+    /// Optional explicit paid fetch provider override forwarded to each fetch.
+    pub provider: Option<PaidFetchProvider>,
     /// Optional per-page timeout override (defaults to `[http].timeout`).
     pub timeout: Option<Duration>,
     /// Paid step policy (`Allowed` or `Disabled`).
@@ -63,6 +79,7 @@ impl CrawlOptions {
             child_prefix_only: cfg.child_prefix_only,
             ignore_query_params: cfg.ignore_query_params,
             include_subdomains: false,
+            provider: None,
             timeout: None,
             paid: PaidMode::Allowed,
             cache_policy: CachePolicy::Normal,
@@ -137,6 +154,15 @@ struct CrawlScope<'a> {
     child_prefix_only: bool,
 }
 
+struct CrawlState {
+    visited: HashSet<String>,
+    frontier: VecDeque<(Url, usize)>,
+    pages: Vec<CrawledPage>,
+    failed_pages: usize,
+    attempts: usize,
+    notes: Vec<String>,
+}
+
 /// Executes a strictly bounded BFS crawl starting from `raw_url` through
 /// `client`, reusing `client`'s free-first fetch pipeline, tiered cache, and
 /// SSRF [`HostPolicy`].
@@ -156,8 +182,9 @@ pub async fn crawl_site(
         .await
         .map_err(|err| CrawlError::InvalidUrl(err.to_string()))?;
 
-    let max_pages = options.max_pages.max(1);
-    let concurrency = options.concurrency.clamp(1, 32);
+    let max_pages = options.max_pages.clamp(1, MAX_CRAWL_PAGES);
+    let max_depth = options.max_depth.min(MAX_CRAWL_DEPTH);
+    let concurrency = options.concurrency.clamp(1, MAX_CRAWL_CONCURRENCY);
     let seed_host = seed.host_str().unwrap_or_default().to_ascii_lowercase();
     let seed_prefix = child_path_prefix(seed.path());
     let scope = CrawlScope {
@@ -177,91 +204,33 @@ pub async fn crawl_site(
         child_prefix_only: options.child_prefix_only,
     };
 
-    let mut seen: HashSet<String> = HashSet::new();
-    let mut frontier: VecDeque<(Url, usize)> = VecDeque::new();
-    seen.insert(canonical_dedup_key(&seed, scope.query_policy));
-    frontier.push_back((seed.clone(), 0));
-
-    let mut pages: Vec<CrawledPage> = Vec::new();
-    let mut failed_pages: usize = 0;
-    let mut notes: Vec<String> = Vec::new();
+    let mut state = CrawlState {
+        visited: HashSet::new(),
+        frontier: VecDeque::new(),
+        pages: Vec::new(),
+        failed_pages: 0,
+        attempts: 0,
+        notes: Vec::new(),
+    };
+    state
+        .visited
+        .insert(canonical_dedup_key(&seed, scope.query_policy));
+    state.frontier.push_back((seed.clone(), 0));
     let semaphore = Arc::new(Semaphore::new(concurrency));
 
-    while !frontier.is_empty() && pages.len() < max_pages {
-        let remaining_slots = max_pages.saturating_sub(pages.len());
-        let batch_size = frontier.len().min(remaining_slots).min(concurrency);
-        let mut set = JoinSet::new();
-
-        for _ in 0..batch_size {
-            let Some((url, depth)) = frontier.pop_front() else {
-                break;
-            };
-            let sem = Arc::clone(&semaphore);
-            let sdk = client.clone();
-            let call_opts = FetchCallOptions {
-                timeout: options.timeout,
-                provider: None,
-                paid: options.paid,
-                cache_policy: options.cache_policy,
-            };
-            set.spawn(async move {
-                let Ok(_permit) = sem.acquire_owned().await else {
-                    return (url, depth, Err("crawl worker cancelled".to_owned()));
-                };
-                let outcome = sdk
-                    .fetch(url.as_str(), call_opts)
-                    .await
-                    .map_err(|err| err.to_string());
-                (url, depth, outcome)
-            });
-        }
-
-        let mut batch_pages = Vec::new();
-        while let Some(joined) = set.join_next().await {
-            let Ok((url, depth, outcome)) = joined else {
-                failed_pages += 1;
-                continue;
-            };
-            match outcome {
-                Ok(result) => {
-                    let final_parsed = Url::parse(&result.final_url).unwrap_or(url);
-                    if depth < options.max_depth {
-                        enqueue_discovered_links(
-                            &result.body,
-                            &final_parsed,
-                            depth + 1,
-                            &scope,
-                            &mut seen,
-                            &mut frontier,
-                        );
-                    }
-                    batch_pages.push(CrawledPage {
-                        url: result.url,
-                        final_url: result.final_url,
-                        depth,
-                        method: result.method,
-                        body: result.body,
-                        truncated: result.truncated,
-                        notes: result.notes,
-                    });
-                }
-                Err(err) => {
-                    failed_pages += 1;
-                    notes.push(format!("failed {url}: {err}"));
-                }
-            }
-        }
-
-        batch_pages.sort_by(|a, b| a.depth.cmp(&b.depth).then_with(|| a.url.cmp(&b.url)));
-        for page in batch_pages {
-            if pages.len() < max_pages {
-                pages.push(page);
-            }
-        }
+    while !state.frontier.is_empty() && state.attempts < max_pages {
+        let remaining_budget = max_pages.saturating_sub(state.attempts);
+        let batch_size = state.frontier.len().min(remaining_budget).min(concurrency);
+        state.attempts += batch_size;
+        run_crawl_batch(
+            client, options, &scope, max_depth, batch_size, &semaphore, &mut state,
+        )
+        .await;
     }
 
-    if pages.is_empty() {
-        let detail = notes
+    if state.pages.is_empty() {
+        let detail = state
+            .notes
             .first()
             .cloned()
             .unwrap_or_else(|| "crawl fetched no usable pages".to_owned());
@@ -270,10 +239,84 @@ pub async fn crawl_site(
 
     Ok(CrawlResult {
         seed_url: seed.to_string(),
-        pages,
-        failed_pages,
-        notes,
+        pages: state.pages,
+        failed_pages: state.failed_pages,
+        notes: state.notes,
     })
+}
+
+async fn run_crawl_batch(
+    client: &LookupClient,
+    options: &CrawlOptions,
+    scope: &CrawlScope<'_>,
+    max_depth: usize,
+    batch_size: usize,
+    semaphore: &Arc<Semaphore>,
+    state: &mut CrawlState,
+) {
+    let mut set = JoinSet::new();
+    for _ in 0..batch_size {
+        let Some((url, depth)) = state.frontier.pop_front() else {
+            break;
+        };
+        let sem = Arc::clone(semaphore);
+        let sdk = client.clone();
+        let call_opts = FetchCallOptions {
+            timeout: options.timeout,
+            provider: options.provider,
+            paid: options.paid,
+            cache_policy: options.cache_policy,
+        };
+        set.spawn(async move {
+            let Ok(_permit) = sem.acquire_owned().await else {
+                return (url, depth, Err("crawl worker cancelled".to_owned()));
+            };
+            let outcome = sdk
+                .fetch(url.as_str(), call_opts)
+                .await
+                .map_err(|err| err.to_string());
+            (url, depth, outcome)
+        });
+    }
+
+    let mut batch_pages = Vec::new();
+    while let Some(joined) = set.join_next().await {
+        let Ok((url, depth, outcome)) = joined else {
+            state.failed_pages += 1;
+            continue;
+        };
+        match outcome {
+            Ok(result) => {
+                let final_parsed = Url::parse(&result.final_url).unwrap_or(url);
+                if depth < max_depth {
+                    enqueue_discovered_links(
+                        &result.body,
+                        &final_parsed,
+                        depth + 1,
+                        scope,
+                        &mut state.visited,
+                        &mut state.frontier,
+                    );
+                }
+                batch_pages.push(CrawledPage {
+                    url: result.url,
+                    final_url: result.final_url,
+                    depth,
+                    method: result.method,
+                    body: result.body,
+                    truncated: result.truncated,
+                    notes: result.notes,
+                });
+            }
+            Err(err) => {
+                state.failed_pages += 1;
+                state.notes.push(format!("failed {url}: {err}"));
+            }
+        }
+    }
+
+    batch_pages.sort_by(|a, b| a.depth.cmp(&b.depth).then_with(|| a.url.cmp(&b.url)));
+    state.pages.extend(batch_pages);
 }
 
 fn enqueue_discovered_links(
@@ -281,7 +324,7 @@ fn enqueue_discovered_links(
     base_url: &Url,
     next_depth: usize,
     scope: &CrawlScope<'_>,
-    seen: &mut HashSet<String>,
+    visited: &mut HashSet<String>,
     frontier: &mut VecDeque<(Url, usize)>,
 ) {
     for (raw_link, _title) in extract_markdown_links(body, base_url) {
@@ -306,7 +349,7 @@ fn enqueue_discovered_links(
             continue;
         }
         let key = canonical_dedup_key(&cand, scope.query_policy);
-        if seen.insert(key) {
+        if visited.insert(key) {
             frontier.push_back((cand, next_depth));
         }
     }

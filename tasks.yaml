@@ -17,16 +17,6 @@ queue:
       - lookup map and lookup crawl re-check SSRF host bounds on every redirect hop and crawled link unless http.allow_private_hosts is true
     plan: docs/design/lookup.md
 
-  - id: LKP-003
-    title: First nine site handlers
-    scope: crates/lookup-cli
-    outcome: github, docs-rs, crates-io, npm, pypi, stackoverflow, wikipedia, arxiv, and rfc handlers
-    blocked_by: []
-    acceptance:
-      - One recorded fixture per handler passes
-      - A non-matching URL returns None from every handler
-    plan: docs/design/lookup.md
-
   - id: LKP-007
     title: Release binaries
     scope: repository
@@ -36,6 +26,16 @@ queue:
       - The published archive runs lookup --version on both platforms
     plan: docs/design/lookup.md
 archive:
+  - id: LKP-003
+    title: First nine site handlers
+    scope: crates/lookup-cli
+    outcome: github, docs-rs, crates-io, npm, pypi, stackoverflow, wikipedia, arxiv, and rfc handlers
+    plan: docs/design/lookup.md
+    completed: 2026-12-03T13:55:25
+    evidence:
+      - 'Merged via PR #17 (commit 969c0f3); fixture-backed integration tests for github, docs-rs, crates-io, npm, pypi, stackoverflow, wikipedia, arxiv, and rfc handlers plus non-matching URL checks pass.'
+    disposition: completed
+
   - id: LKP-013
     title: Native OS credentials, secret command broker, and unixd-secrets daemon store
     scope: crates/lookup-core, crates/lookup-cli

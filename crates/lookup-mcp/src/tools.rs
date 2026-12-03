@@ -130,6 +130,7 @@ pub(crate) async fn run_crawl_tool(
         child_prefix_only: params.all_paths.then_some(false),
         ignore_query_params: params.keep_query_params.then_some(false),
         include_subdomains: params.include_subdomains,
+        provider: None,
         timeout: None,
         paid: if params.no_paid {
             PaidMode::Disabled

@@ -207,6 +207,8 @@ pub struct CrawlCallOptions {
     pub ignore_query_params: Option<bool>,
     /// Include subdomains of the seed host (default `false`).
     pub include_subdomains: bool,
+    /// Optional explicit paid fetch provider override forwarded to each page.
+    pub provider: Option<PaidFetchProvider>,
     /// Optional per-page timeout override.
     pub timeout: Option<Duration>,
     /// Paid step policy.
@@ -651,6 +653,7 @@ impl LookupClient {
                 .ignore_query_params
                 .unwrap_or(defaults.ignore_query_params),
             include_subdomains: options.include_subdomains,
+            provider: options.provider,
             timeout: options.timeout,
             paid: options.paid,
             cache_policy: options.cache_policy,

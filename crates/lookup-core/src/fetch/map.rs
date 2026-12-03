@@ -545,14 +545,12 @@ pub(crate) fn extract_markdown_links(body: &str, base_url: &Url) -> Vec<(String,
     while let Some(open_bracket) = cursor.find('[') {
         let after_open = &cursor[open_bracket + 1..];
         let Some(close_bracket) = after_open.find("](") else {
-            cursor = after_open;
-            continue;
+            break;
         };
         let label = after_open[..close_bracket].trim();
         let after_paren = &after_open[close_bracket + 2..];
         let Some(close_paren) = after_paren.find(')') else {
-            cursor = after_paren;
-            continue;
+            break;
         };
         let raw_href = after_paren[..close_paren]
             .split_whitespace()

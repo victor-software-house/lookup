@@ -23,7 +23,6 @@ use lookup_core::daemon::{
     serve_daemon_with_config, try_daemon_fetch, uninstall_service,
 };
 use lookup_core::fetch::FetchError;
-use lookup_core::map::DEFAULT_MAP_LIMIT;
 use lookup_core::search::SearchError;
 use tokio::runtime::Builder;
 use unixd::os::shutdown::Shutdown;
@@ -141,8 +140,8 @@ pub struct FetchArgs {
     pub provider: Option<PaidFetchProvider>,
     /// Also fetch up to N bounded child subpages under the seed URL's path
     /// prefix (depth 1).
-    #[arg(long, value_parser = clap::value_parser!(usize).range(1..=50))]
-    pub subpages: Option<usize>,
+    #[arg(long, value_parser = clap::value_parser!(u64).range(1..=50))]
+    pub subpages: Option<u64>,
     /// Shared paid-mode and cache flags.
     #[command(flatten)]
     pub exec: ExecutionArgs,
@@ -169,8 +168,8 @@ pub struct MapArgs {
     #[arg(long)]
     pub keep_query_params: bool,
     /// Maximum number of URLs to return (1 to 500).
-    #[arg(long, default_value_t = DEFAULT_MAP_LIMIT, value_parser = clap::value_parser!(usize).range(1..=500))]
-    pub limit: usize,
+    #[arg(long, default_value_t = 100, value_parser = clap::value_parser!(u64).range(1..=500))]
+    pub limit: u64,
     /// Disable paid Firecrawl `/v2/map` fallback.
     #[arg(long)]
     pub no_paid: bool,
@@ -182,14 +181,14 @@ pub struct CrawlArgs {
     /// Seed URL to crawl.
     pub url: String,
     /// Maximum total pages fetched including the seed URL.
-    #[arg(long, value_parser = clap::value_parser!(usize).range(1..=100))]
-    pub max_pages: Option<usize>,
+    #[arg(long, value_parser = clap::value_parser!(u64).range(1..=100))]
+    pub max_pages: Option<u64>,
     /// Maximum BFS discovery depth from the seed URL.
-    #[arg(long, value_parser = clap::value_parser!(usize).range(0..=5))]
-    pub max_depth: Option<usize>,
+    #[arg(long, value_parser = clap::value_parser!(u64).range(0..=5))]
+    pub max_depth: Option<u64>,
     /// Maximum concurrent page fetches.
-    #[arg(long, value_parser = clap::value_parser!(usize).range(1..=32))]
-    pub concurrency: Option<usize>,
+    #[arg(long, value_parser = clap::value_parser!(u64).range(1..=32))]
+    pub concurrency: Option<u64>,
     /// Allow links outside the seed URL's child path prefix.
     #[arg(long)]
     pub all_paths: bool,
@@ -404,14 +403,16 @@ fn run_fetch_cmd(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
     Ok(FetchOutput::from(result))
 }
 
-fn run_subpages_cmd(args: &FetchArgs, subpages: usize, config: &Config) -> Result<CrawlOutput> {
+fn run_subpages_cmd(args: &FetchArgs, subpages: u64, config: &Config) -> Result<CrawlOutput> {
+    let subpage_count = usize::try_from(subpages).unwrap_or(50);
     let opts = CrawlCallOptions {
-        max_pages: Some(subpages.saturating_add(1)),
+        max_pages: Some(subpage_count.saturating_add(1)),
         max_depth: Some(1),
         concurrency: None,
         child_prefix_only: Some(true),
         ignore_query_params: None,
         include_subdomains: false,
+        provider: args.provider,
         timeout: args.timeout.map(Duration::from_secs),
         paid: args.exec.paid_mode(),
         cache_policy: args.exec.cache_policy(),
@@ -433,7 +434,7 @@ fn run_map_cmd(args: &MapArgs, config: &Config) -> Result<MapOutput> {
         exclude_paths: args.exclude_paths.clone(),
         include_subdomains: args.include_subdomains,
         ignore_query_params: !args.keep_query_params,
-        limit: args.limit,
+        limit: usize::try_from(args.limit).unwrap_or(100),
         timeout: None,
         paid: if args.no_paid {
             PaidMode::Disabled
@@ -453,12 +454,13 @@ fn run_map_cmd(args: &MapArgs, config: &Config) -> Result<MapOutput> {
 
 fn run_crawl_cmd(args: &CrawlArgs, config: &Config) -> Result<CrawlOutput> {
     let opts = CrawlCallOptions {
-        max_pages: args.max_pages,
-        max_depth: args.max_depth,
-        concurrency: args.concurrency,
+        max_pages: args.max_pages.map(|v| usize::try_from(v).unwrap_or(100)),
+        max_depth: args.max_depth.map(|v| usize::try_from(v).unwrap_or(5)),
+        concurrency: args.concurrency.map(|v| usize::try_from(v).unwrap_or(32)),
         child_prefix_only: args.all_paths.then_some(false),
         ignore_query_params: args.keep_query_params.then_some(false),
         include_subdomains: args.include_subdomains,
+        provider: None,
         timeout: None,
         paid: args.exec.paid_mode(),
         cache_policy: args.exec.cache_policy(),
