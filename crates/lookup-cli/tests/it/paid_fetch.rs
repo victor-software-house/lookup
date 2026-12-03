@@ -3,8 +3,8 @@
 //! keys, `--provider`, and API-key redaction across outputs, errors, and cache
 //! keys.
 
-use lookup_cli::cache::{PaidMode, fetch_cache_key_for};
-use lookup_cli::config::PaidFetchProvider;
+use lookup_cli::cache::{PaidMode, classify_failure, fetch_cache_key_for};
+use lookup_cli::config::{PaidFetchProvider, default_fetch_paid_order};
 use lookup_cli::fetch::FetchOptions;
 use lookup_cli::http::build_fetch_client;
 use lookup_cli::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys, fetch_with_paid};
@@ -271,7 +271,7 @@ async fn paid_fetch_preserves_transient_error_for_stale_fallback() {
     .await
     .unwrap_err();
     assert!(
-        lookup_cli::cache::classify_failure(&error).is_some(),
+        classify_failure(&error).is_some(),
         "expected transient free error to remain stale-eligible, got: {error}"
     );
 }
