@@ -10,33 +10,35 @@ note: >-
   enum or a nested struct instead.
 ignores:
   - "crates/exa-api/src/generated.rs"
+utils:
+  attr-stop:
+    not:
+      any:
+        - kind: attribute_item
+        - kind: line_comment
+        - kind: block_comment
 rule:
   all:
     - follows:
+        pattern: $DERIVE_ATTR
         kind: attribute_item
         regex: '^#\[derive\([^]]*\bDeserialize\b[^]]*\)\]$'
         stopBy:
-          not:
-            any:
-              - kind: attribute_item
-              - kind: line_comment
-              - kind: block_comment
+          matches: attr-stop
     - any:
         - all:
             - kind: enum_item
             - any:
                 - follows:
+                    pattern: $SERDE_ATTR
                     kind: attribute_item
                     regex: '^#\[serde\([^]]*\b(?:untagged|tag\s*=)[^]]*\)\]$'
                     stopBy:
-                      not:
-                        any:
-                          - kind: attribute_item
-                          - kind: line_comment
-                          - kind: block_comment
+                      matches: attr-stop
                 - has:
                     field: body
                     has:
+                      pattern: $SERDE_ATTR
                       kind: attribute_item
                       regex: '^#\[serde\([^]]*\b(?:untagged|flatten)\b[^]]*\)\]$'
                       stopBy: end
@@ -45,6 +47,14 @@ rule:
             - has:
                 field: body
                 has:
+                  pattern: $SERDE_ATTR
                   kind: attribute_item
                   regex: '^#\[serde\([^]]*\bflatten\b[^]]*\)\]$'
                   stopBy: end
+labels:
+  SERDE_ATTR:
+    style: primary
+    message: this serde attribute forces buffering through Content
+  DERIVE_ATTR:
+    style: secondary
+    message: Deserialize is derived here

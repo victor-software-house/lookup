@@ -12,6 +12,12 @@ files:
   - "mise-tasks/**"
 ignores:
   - "mise-tasks/lib/**"
+utils:
+  top-level:
+    not:
+      inside:
+        kind: function_definition
+        stopBy: end
 rule:
   any:
     - all:
@@ -21,20 +27,14 @@ rule:
         - has:
             kind: variable_name
             regex: '^[1-9][0-9]*$'
-        - not:
-            inside:
-              kind: function_definition
-              stopBy: end
+        - matches: top-level
     - all:
         - kind: command
         - has:
             field: name
             kind: command_name
             regex: '^(shift|getopts)$'
-        - not:
-            inside:
-              kind: function_definition
-              stopBy: end
+        - matches: top-level
     - all:
         - any:
             - all:
@@ -45,10 +45,7 @@ rule:
             - all:
                 - kind: expansion
                 - regex: '^\$\{#\}$'
-        - not:
-            inside:
-              kind: function_definition
-              stopBy: end
+        - matches: top-level
     - all:
         - kind: string
         - regex: '(?i)\busage:\s*\$\{?0\}?'

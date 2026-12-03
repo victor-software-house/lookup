@@ -6,7 +6,7 @@ exclude = ["target/**"]
 
 [format.rules]
 indent-width = 2
-line-width = 80
+line-width = 100
 
 [lint.rules]
 dotted-keys-out-of-order = "error"

@@ -48,6 +48,21 @@ RUST_NIGHTLY = "nightly-2026-11-01"
 CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE = "3 days"
 # The crates.io logins whose crates `mise run update:own` takes past the cooldown.
 CARGO_TRUSTED_OWNERS = "any-victor"
+# The mbx remote cache.
+# A URL a CI step exported for this repository wins.
+# Elsewhere it is the machine's bucket joined with this repository's id.
+# Where the machine has no key, the URL renders empty, which mbx reads as no remote.
+#
+# A URL inherited from another repository's environment, or an empty one,
+# does not end with this id, so it never names another prefix.
+# The line-ending backslashes join the parts into one value.
+MBX_REMOTE_URL = """\
+  {% set url = env.MBX_REMOTE_URL | default(value="") %}\
+  {% set bucket = env.MBX_CACHE_BUCKET_URL | default(value="") | trim_end(pat="/") %}\
+  {% if url | split(pat="/") | last == "1481379593" %}{{ url }}\
+  {% elif bucket %}{{ bucket }}/1481379593\
+  {% endif %}"""
+MBX_REMOTE_NAMESPACE = "{{ env.MBX_REMOTE_NAMESPACE | default(value='v1') }}"
 # specs:budget reads the word budget of each file kind from here.
 OPENSPEC_BUDGETS = "proposal=600 design=2500 tasks=1500 note=60 spec=1200 research=2500"
 
