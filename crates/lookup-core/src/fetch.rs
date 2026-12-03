@@ -18,7 +18,7 @@ use crate::http::{
     build_fetch_client_with, get_text,
 };
 use crate::quality::{has_minimum_length, passes_quality_gate};
-use crate::ssrf::HostPolicy;
+use crate::ssrf::{HostPolicy, check_public_url};
 
 /// Per-probe timeout ceiling for concurrent `llms.txt` / `llms.md` discovery.
 const LLMS_PROBE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -169,6 +169,9 @@ pub async fn fetch_free_with_client(
     options: &FetchOptions,
 ) -> Result<FetchResult, FetchError> {
     let url = normalize_url(raw_url)?;
+    check_public_url(&url, options.host_policy)
+        .await
+        .map_err(|err| FetchError::InvalidUrl(err.to_string()))?;
     let deadline = Instant::now() + options.timeout;
 
     // Step 2: one GET with markdown-preferring Accept header.

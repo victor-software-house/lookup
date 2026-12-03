@@ -213,13 +213,16 @@ impl Resolve for PublicOnlyDnsResolver {
     fn resolve(&self, name: Name) -> Resolving {
         let host = name.as_str().to_owned();
         Box::pin(async move {
-            let addrs = lookup_host((host.as_str(), 0)).await.map_err(|err| {
-                Box::new(SsrfError::DnsFailed {
-                    host: host.clone(),
-                    reason: err.to_string(),
-                }) as Box<dyn error::Error + Send + Sync>
-            })?;
-            let mut public = Vec::new();
+            let addrs: Vec<_> = lookup_host((host.as_str(), 0))
+                .await
+                .map_err(|err| {
+                    Box::new(SsrfError::DnsFailed {
+                        host: host.clone(),
+                        reason: err.to_string(),
+                    }) as Box<dyn error::Error + Send + Sync>
+                })?
+                .collect();
+            let mut public = Vec::with_capacity(addrs.len());
             for addr in addrs {
                 if is_non_public_ip(addr.ip()) {
                     return Err(Box::new(SsrfError::BlockedHost { host })

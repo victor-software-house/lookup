@@ -17,7 +17,7 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 fn local_fetch_options() -> FetchOptions {
     FetchOptions {
         host_policy: HostPolicy::AllowPrivate,
-        ..local_fetch_options()
+        ..FetchOptions::default()
     }
 }
 
