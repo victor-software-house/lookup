@@ -12,8 +12,10 @@ use unixd::cache::{
 };
 use url::Url;
 
+use crate::config::PaidFetchProvider;
 use crate::fetch::{FetchError, FetchOptions, FetchResult, fetch_free_with_client, normalize_url};
 use crate::http::{HttpError, build_fetch_client};
+use crate::paid_fetch::{PaidFetchOptions, fetch_with_paid};
 
 /// Schema version for serialized [`FetchResult`] cache entries.
 pub const CACHE_SCHEMA_VERSION: u32 = 1;
@@ -79,9 +81,26 @@ pub fn open_cache(root: &Path) -> Result<Cache, CacheError> {
 ///
 /// Returns [`CacheError`] only if a duplicate part name were ever added.
 pub fn fetch_cache_key(normalized_url: &Url, paid: PaidMode) -> Result<Key, CacheError> {
-    let mode = match paid {
-        PaidMode::Disabled => "free",
-        PaidMode::Allowed => "default",
+    fetch_cache_key_for(normalized_url, paid, None)
+}
+
+/// Builds the deterministic cache key for a `fetch` request including an
+/// optional explicit `--provider` override.
+///
+/// Keys never include API keys or output formats.
+///
+/// # Errors
+///
+/// Returns [`CacheError`] only if a duplicate part name were ever added.
+pub fn fetch_cache_key_for(
+    normalized_url: &Url,
+    paid: PaidMode,
+    provider: Option<PaidFetchProvider>,
+) -> Result<Key, CacheError> {
+    let mode = match (paid, provider) {
+        (PaidMode::Disabled, _) => "free",
+        (PaidMode::Allowed, None) => "default",
+        (PaidMode::Allowed, Some(p)) => p.as_str(),
     };
     Ok(Key::builder("fetch")
         .part("url", normalized_url.as_str())?
@@ -104,7 +123,8 @@ pub fn classify_failure(error: &FetchError) -> Option<CacheFailure> {
         FetchError::InvalidUrl(_)
         | FetchError::ClientInit(_)
         | FetchError::Http(HttpError::UnsupportedContentType { content_type: _ })
-        | FetchError::NoUsableContent => None,
+        | FetchError::NoUsableContent
+        | FetchError::PaidFailed(_) => None,
     }
 }
 
@@ -184,6 +204,84 @@ pub async fn fetch_cached_with_client(
     };
 
     match fetch_free_with_client(client, url.as_str(), options).await {
+        Ok(result) => {
+            let to_store = result.clone();
+            let _ = task::spawn_blocking(move || {
+                let _ = lock.store(&to_store, Policy::new(FETCH_FRESH, FETCH_STALE));
+            })
+            .await;
+            Ok(result)
+        }
+        Err(error) => {
+            if let Some(failure) = classify_failure(&error)
+                && failure.serves_stale()
+                && let Some(mut stale) = stale_candidate
+            {
+                stale
+                    .notes
+                    .push("served stale cache entry after transient upstream failure".to_owned());
+                return Ok(stale);
+            }
+            Err(error)
+        }
+    }
+}
+
+/// Fetches `raw_url` through `cache` with paid fallback support (`LKP-004`).
+///
+/// # Errors
+///
+/// Returns [`FetchError`] when URL normalization, free fetch, or paid steps
+/// fail with no usable stale entry.
+pub async fn fetch_cached_with_paid(
+    client: &Client,
+    cache: &Cache,
+    raw_url: &str,
+    options: &FetchOptions,
+    policy: CachePolicy,
+    paid_opts: &PaidFetchOptions<'_>,
+) -> Result<FetchResult, FetchError> {
+    let url = normalize_url(raw_url)?;
+    if policy == CachePolicy::Bypass {
+        return fetch_with_paid(client, url.as_str(), options, paid_opts).await;
+    }
+
+    let Ok(key) = fetch_cache_key_for(&url, paid_opts.paid, paid_opts.only) else {
+        return fetch_with_paid(client, url.as_str(), options, paid_opts).await;
+    };
+
+    if policy == CachePolicy::Normal {
+        let lookup_cache = cache.clone();
+        let lookup_key = key.clone();
+        if let Ok(Ok(Lookup::Fresh(cached))) =
+            task::spawn_blocking(move || lookup_cache.lookup::<FetchResult>(&lookup_key)).await
+        {
+            return Ok(cached.value);
+        }
+    }
+
+    let lock_cache = cache.clone();
+    let lock_key = key.clone();
+    let Ok(Ok(lock)) = task::spawn_blocking(move || lock_cache.lock(&lock_key)).await else {
+        return fetch_with_paid(client, url.as_str(), options, paid_opts).await;
+    };
+
+    let Ok((lock, under_lock)) = task::spawn_blocking(move || {
+        let state = lock.lookup::<FetchResult>();
+        (lock, state)
+    })
+    .await
+    else {
+        return fetch_with_paid(client, url.as_str(), options, paid_opts).await;
+    };
+
+    let stale_candidate = match under_lock {
+        Ok(Lookup::Fresh(cached)) if policy == CachePolicy::Normal => return Ok(cached.value),
+        Ok(Lookup::Fresh(cached) | Lookup::Stale(cached)) => Some(cached.value),
+        Ok(Lookup::Miss) | Err(_) => None,
+    };
+
+    match fetch_with_paid(client, url.as_str(), options, paid_opts).await {
         Ok(result) => {
             let to_store = result.clone();
             let _ = task::spawn_blocking(move || {

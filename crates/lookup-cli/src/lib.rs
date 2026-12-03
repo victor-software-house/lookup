@@ -83,6 +83,8 @@
 //!   body-only `markdown`).
 //! - [`http`]: anonymous HTTP client, 50 MiB bounded UTF-8 reads, media
 //!   classification, and HTTP 429 `Retry-After` retry.
+//! - [`paid_fetch`]: paid fetch fallback steps (Exa `/contents`, Perplexity
+//!   Context, optional Firecrawl `/v2/scrape`) over a non-redirecting client.
 //! - [`providers`]: per-command provider identifiers and ordered fallback
 //!   walking.
 //! - [`quality`]: minimum-length, JavaScript-gate, and navigation-heavy body
@@ -97,5 +99,6 @@ pub mod daemon;
 pub mod fetch;
 pub mod format;
 pub mod http;
+pub mod paid_fetch;
 pub mod providers;
 pub mod quality;

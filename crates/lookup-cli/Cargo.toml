@@ -38,8 +38,11 @@ clap = { version = "4.6.10", default-features = false, features = [
 ] }
 ctl-core = "0.8.0-rc.5"
 dom_smoothie = "0.20.0"
+exa-api = { path = "../exa-api" }
+firecrawl-api = { path = "../firecrawl-api" }
 htmd = "0.7.0"
 jiff.workspace = true
+perplexity-api = { path = "../perplexity-api" }
 reqwest = { workspace = true, features = [
   "charset",
   "http2",
