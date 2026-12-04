@@ -520,8 +520,8 @@ async fn synthesize_exa_deep_decodes_grounding_and_rejects_lite() {
     assert_eq!(syn.grounding[0].citations.len(), 2);
 
     let output = SearchOutput::from(result);
-    let rendered = output
-        .present()
+    let doc = output.present();
+    let rendered = doc
         .blocks()
         .iter()
         .find_map(

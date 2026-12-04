@@ -357,8 +357,8 @@ async fn perplexity_context_highlights_returns_passages_and_full_markdown() {
     );
 
     let output = FetchOutput::from(result);
-    let rendered = output
-        .present()
+    let doc = output.present();
+    let rendered = doc
         .blocks()
         .iter()
         .find_map(
