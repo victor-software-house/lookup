@@ -250,12 +250,12 @@ async fn execute_single_probe(spec: SingleProbe) -> (Option<FetchResult>, bool) 
                 true,
             )
         }
-        Ok(HttpOutcome::Payload(_)) => (None, true),
+        Ok(HttpOutcome::Payload(_))
+        | Err(HttpError::UnsupportedContentType { content_type: _ }) => (None, true),
         Err(HttpError::Status { status, url: _ }) => {
             let is_definitive = matches!(status.as_u16(), 400 | 404 | 405 | 406 | 410);
             (None, is_definitive)
         }
-        Err(HttpError::UnsupportedContentType { content_type: _ }) => (None, true),
         Ok(HttpOutcome::NotModified {
             final_url: _,
             validators: _,
