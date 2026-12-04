@@ -24,6 +24,8 @@ use openapiv3::OpenAPI;
 use progenitor_impl::{GenerationSettings, Generator, HooksMode, InterfaceStyle, TypeImpl};
 use quote::{ToTokens, quote};
 use schemars::schema::{InstanceType, SchemaObject};
+use syn::visit::{self, Visit};
+use syn::{Ident, ImplItem, Item, Path, Type};
 
 /// Written before the generated items. Each allowance is an `expect`, so a
 /// lint that stops firing after a regeneration fails the build.
@@ -117,28 +119,64 @@ fn run() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// Reports whether any generated `impl` method body constructs or names its
-/// concrete `Self` type (`Type::Variant`, `Type { .. }`, `Type(..)`), which
-/// triggers `clippy::use_self`.
-fn has_non_self_impl(items: &[syn::Item]) -> bool {
+struct SelfPathFinder<'a> {
+    leading_colon: bool,
+    segments: &'a [&'a Ident],
+    found: bool,
+}
+
+impl<'ast> Visit<'ast> for SelfPathFinder<'_> {
+    fn visit_path(&mut self, path: &'ast Path) {
+        if self.found {
+            return;
+        }
+        if path_names_self(path, self.leading_colon, self.segments) {
+            self.found = true;
+            return;
+        }
+        visit::visit_path(self, path);
+    }
+}
+
+fn path_names_self(path: &Path, leading_colon: bool, self_segments: &[&Ident]) -> bool {
+    if path.leading_colon.is_some() != leading_colon {
+        return false;
+    }
+    let len = path.segments.len();
+    if len != self_segments.len() && len != self_segments.len() + 1 {
+        return false;
+    }
+    path.segments
+        .iter()
+        .zip(self_segments.iter())
+        .all(|(seg, expected)| seg.ident == **expected)
+}
+
+/// Reports whether any generated `impl` method signature or body names its
+/// concrete `Self` type (ignoring generics), which triggers `clippy::use_self`.
+fn has_non_self_impl(items: &[Item]) -> bool {
     for item in items {
-        if let syn::Item::Mod(module) = item {
+        if let Item::Mod(module) = item {
             if let Some((_, inner)) = &module.content
                 && has_non_self_impl(inner)
             {
                 return true;
             }
-        } else if let syn::Item::Impl(block) = item {
-            let self_ty = block.self_ty.to_token_stream().to_string();
-            let prefixes = [
-                format!("{self_ty} ::"),
-                format!("{self_ty} {{"),
-                format!("{self_ty} ("),
-            ];
+        } else if let Item::Impl(block) = item
+            && let Type::Path(self_ty) = &*block.self_ty
+            && self_ty.qself.is_none()
+        {
+            let segments: Vec<&Ident> = self_ty.path.segments.iter().map(|s| &s.ident).collect();
+            let mut finder = SelfPathFinder {
+                leading_colon: self_ty.path.leading_colon.is_some(),
+                segments: &segments,
+                found: false,
+            };
             for member in &block.items {
-                if let syn::ImplItem::Fn(func) = member {
-                    let tokens = func.block.to_token_stream().to_string();
-                    if prefixes.iter().any(|prefix| tokens.contains(prefix)) {
+                if let ImplItem::Fn(func) = member {
+                    finder.visit_signature(&func.sig);
+                    finder.visit_block(&func.block);
+                    if finder.found {
                         return true;
                     }
                 }
@@ -180,5 +218,37 @@ fn remove_client_new(file: &mut syn::File) -> Result<(), Box<dyn Error>> {
         Ok(())
     } else {
         Err(format!("expected one generated Client::new, found {removed}").into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::has_non_self_impl;
+
+    fn detects(src: &str) -> bool {
+        let file: syn::File = syn::parse_str(src).unwrap();
+        has_non_self_impl(&file.items)
+    }
+
+    #[test]
+    fn detects_concrete_self_and_ignores_lookalikes() {
+        assert!(!detects(
+            "impl Default for Foo { fn default() -> Self { Self::A } }"
+        ));
+        assert!(!detects(
+            "impl Default for Foo { fn default() -> Self { BarFoo::A } }"
+        ));
+        assert!(!detects(
+            "impl TryFrom<Asset> for super::Asset { fn try_from(v: Asset) -> Result<Self, ()> { Ok(Self { v }) } }"
+        ));
+        assert!(detects(
+            "impl Default for Foo { fn default() -> Self { Foo::A } }"
+        ));
+        assert!(detects(
+            "impl Default for Foo { fn default() -> Self { Foo(1) } }"
+        ));
+        assert!(detects(
+            "impl<T> Foo<T> { fn mk(&self) -> Foo<T> { todo!() } }"
+        ));
     }
 }

@@ -18,4 +18,4 @@ progenitor-impl = "0.17.0"
 quote = "1.0.47"
 schemars = "0.8.22"
 serde_json.workspace = true
-syn = { version = "3.0.10", features = ["full"] }
+syn = { version = "3.0.10", features = ["full", "visit"] }

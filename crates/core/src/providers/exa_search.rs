@@ -16,7 +16,7 @@ use super::search::{
 };
 use crate::config::ExaSearchMode;
 use crate::decisions::{
-    DecisionAnswer, DecisionCalibration, DecisionQuestion, parse_decision_specs,
+    DecisionAnswer, DecisionCalibration, DecisionQuestion, NoulCriteria, parse_decision_specs,
 };
 use crate::paid_fetch::redact_secret;
 
@@ -237,7 +237,7 @@ fn to_exa_decision_question(
 fn to_exa_noul_question(
     name: &str,
     instructions: Option<String>,
-    criteria: Option<crate::decisions::NoulCriteria>,
+    criteria: Option<NoulCriteria>,
 ) -> Result<exa_types::DecisionQuestion, String> {
     let prompt = instructions.ok_or_else(|| {
         format!("Exa noul `--decision` `{name}` requires non-empty `instructions`")
