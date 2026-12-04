@@ -49,6 +49,28 @@ fn base_search_query(query: &str) -> SearchQuery {
     }
 }
 
+async fn assert_exa_lite_wire_body(exa: &MockServer) {
+    let recorded = exa.received_requests().await.unwrap();
+    assert_eq!(
+        recorded.len(),
+        1,
+        "expected one recorded Exa search request"
+    );
+    let wire_body: Value = serde_json::from_slice(&recorded[0].body).unwrap();
+    for field in ["stream", "moderation"] {
+        assert!(
+            wire_body.get(field).is_none(),
+            "unexpected {field}: {wire_body}"
+        );
+    }
+    for field in ["livecrawlTimeout", "subpages"] {
+        assert!(
+            wire_body["contents"].get(field).is_none(),
+            "unexpected contents.{field}: {wire_body}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn search_exa_lite_with_decisions_warnings_and_caching() {
     let exa = MockServer::start().await;
@@ -138,6 +160,7 @@ async fn search_exa_lite_with_decisions_warnings_and_caching() {
     assert_ne!(default_key.digest(), alt_key.digest());
     assert!(!json_text.contains(EXA_SECRET));
     assert!(!default_key.digest().contains(EXA_SECRET));
+    assert_exa_lite_wire_body(&exa).await;
     exa.verify().await;
 }
 

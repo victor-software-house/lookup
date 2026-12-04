@@ -22,10 +22,6 @@
     reason = "progenitor unwraps constant patterns and defaults"
 )]
 #![expect(
-    clippy::use_self,
-    reason = "progenitor names the enum type in generated Default impls"
-)]
-#![expect(
     clippy::option_if_let_else,
     reason = "progenitor emits if let Ok(..) else chains in FromStr"
 )]
@@ -368,8 +364,8 @@ pub mod types {
     #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
     pub struct AnswerRequest {
         ///The model used to generate the answer.
-        #[serde(default = "defaults::answer_request_model")]
-        pub model: AnswerRequestModel,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub model: ::std::option::Option<AnswerRequestModel>,
         #[serde(
             rename = "outputSchema",
             skip_serializing_if = "::std::option::Option::is_none"
@@ -379,8 +375,8 @@ pub mod types {
         pub query: AnswerRequestQuery,
         ///If true, the response is returned as a server-sent events (SSE)
         /// stream.
-        #[serde(default)]
-        pub stream: bool,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub stream: ::std::option::Option<bool>,
         ///Additional instructions that guide generated output or agent
         /// behavior. Use this for source preferences, novelty constraints,
         /// duplication constraints, or other behavior guidance.
@@ -391,8 +387,8 @@ pub mod types {
         pub system_prompt: ::std::option::Option<::std::string::String>,
         ///If true, returns full page text with default settings. If false,
         /// disables text return.
-        #[serde(default)]
-        pub text: bool,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub text: ::std::option::Option<bool>,
         ///An opaque ID your platform assigns to the end user this request is
         /// made for, such as a UUID. Lets Exa attribute usage to that end user
         /// rather than your whole team. Must not contain personal information
@@ -482,17 +478,15 @@ pub mod types {
             value.parse()
         }
     }
-    impl ::std::default::Default for AnswerRequestModel {
-        fn default() -> Self {
-            AnswerRequestModel::Exa
-        }
-    }
     ///A [JSON Schema Draft 7](https://json-schema.org/draft-07) specification for the desired answer structure. When provided, the answer is returned as a structured object matching the schema instead of a plain string.
     #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
     pub struct AnswerRequestOutputSchema {
         ///Whether to allow properties not listed in `properties`.
-        #[serde(rename = "additionalProperties", default)]
-        pub additional_properties: bool,
+        #[serde(
+            rename = "additionalProperties",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub additional_properties: ::std::option::Option<bool>,
         ///A description of the schema.
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub description: ::std::option::Option<::std::string::String>,
@@ -734,7 +728,7 @@ pub mod types {
         }
     }
     ///`ContentsOptions`
-    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, Default)]
     pub struct ContentsOptions {
         ///Deprecated. Use `highlights` or `text` instead. Returns page
         /// contents as a combined context string.
@@ -760,7 +754,7 @@ pub mod types {
         ///The timeout for livecrawling in milliseconds.
         #[serde(
             rename = "livecrawlTimeout",
-            default = "defaults::contents_options_livecrawl_timeout"
+            skip_serializing_if = "::std::option::Option::is_none"
         )]
         pub livecrawl_timeout: ::std::option::Option<::std::num::NonZeroU64>,
         ///Maximum age of cached content, in hours, up to 720. Cached content
@@ -796,7 +790,7 @@ pub mod types {
         ///Deprecated. The number of subpages to crawl for each result. The
         /// actual number crawled may be limited by system constraints. To crawl
         /// subpages, send the result URLs to `/contents` with `subpages`.
-        #[serde(default = "defaults::contents_options_subpages")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub subpages: ::std::option::Option<i64>,
         ///Summary of the webpage.
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
@@ -804,24 +798,6 @@ pub mod types {
         ///Text extraction options for each result.
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub text: ::std::option::Option<ContentsOptionsText>,
-    }
-    impl ::std::default::Default for ContentsOptions {
-        fn default() -> Self {
-            Self {
-                context: Default::default(),
-                crawled_before_date: Default::default(),
-                extras: Default::default(),
-                highlights: Default::default(),
-                livecrawl: Default::default(),
-                livecrawl_timeout: defaults::contents_options_livecrawl_timeout(),
-                max_age_hours: Default::default(),
-                snapshot_as_of: Default::default(),
-                subpage_target: Default::default(),
-                subpages: defaults::contents_options_subpages(),
-                summary: Default::default(),
-                text: Default::default(),
-            }
-        }
     }
     impl ContentsOptions {
         pub fn builder() -> builder::ContentsOptions {
@@ -848,46 +824,35 @@ pub mod types {
         }
     }
     ///Extra parameters to pass.
-    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, Default)]
     pub struct ContentsOptionsExtras {
         ///Deprecated. Number of code blocks to return for each result.
         #[serde(
             rename = "codeBlocks",
-            default = "defaults::contents_options_extras_code_blocks"
+            skip_serializing_if = "::std::option::Option::is_none"
         )]
         pub code_blocks: ::std::option::Option<i64>,
         ///Number of images to return for each result.
         #[serde(
             rename = "imageLinks",
-            default = "defaults::contents_options_extras_image_links"
+            skip_serializing_if = "::std::option::Option::is_none"
         )]
         pub image_links: ::std::option::Option<i64>,
         ///Number of URLs to return from each webpage.
-        #[serde(default = "defaults::contents_options_extras_links")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub links: ::std::option::Option<i64>,
         ///Number of rich image links to return for each result.
         #[serde(
             rename = "richImageLinks",
-            default = "defaults::contents_options_extras_rich_image_links"
+            skip_serializing_if = "::std::option::Option::is_none"
         )]
         pub rich_image_links: ::std::option::Option<i64>,
         ///Deprecated. Number of rich links to return for each result.
         #[serde(
             rename = "richLinks",
-            default = "defaults::contents_options_extras_rich_links"
+            skip_serializing_if = "::std::option::Option::is_none"
         )]
         pub rich_links: ::std::option::Option<i64>,
-    }
-    impl ::std::default::Default for ContentsOptionsExtras {
-        fn default() -> Self {
-            Self {
-                code_blocks: defaults::contents_options_extras_code_blocks(),
-                image_links: defaults::contents_options_extras_image_links(),
-                links: defaults::contents_options_extras_links(),
-                rich_image_links: defaults::contents_options_extras_rich_image_links(),
-                rich_links: defaults::contents_options_extras_rich_links(),
-            }
-        }
     }
     impl ContentsOptionsExtras {
         pub fn builder() -> builder::ContentsOptionsExtras {
@@ -1221,7 +1186,7 @@ pub mod types {
             /// of plain markdown-style text.
             #[serde(
                 rename = "includeHtmlTags",
-                default = "defaults::contents_options_text_advanced_text_options_include_html_tags"
+                skip_serializing_if = "::std::option::Option::is_none"
             )]
             include_html_tags: ::std::option::Option<bool>,
             ///Best-effort. Only include content classified into these semantic
@@ -1257,7 +1222,7 @@ pub mod types {
             /// content, standard includes more surrounding page context, and
             /// full requests the most complete rendered text. Some pages may
             /// produce identical standard and full output.
-            #[serde(default = "defaults::contents_options_text_advanced_text_options_verbosity")]
+            #[serde(skip_serializing_if = "::std::option::Option::is_none")]
             verbosity: ::std::option::Option<AdvancedTextOptionsVerbosity>,
         },
     }
@@ -1267,7 +1232,7 @@ pub mod types {
         }
     }
     ///Provide either `ids` or `urls`, but not both.
-    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, Default)]
     pub struct ContentsRequest {
         ///Enterprise-only compliance mode. Set to `hipaa` for HIPAA mode.
         /// Requires cache-only retrieval with supported parameters. See the
@@ -1301,7 +1266,7 @@ pub mod types {
         ///The timeout for livecrawling in milliseconds.
         #[serde(
             rename = "livecrawlTimeout",
-            default = "defaults::contents_request_livecrawl_timeout"
+            skip_serializing_if = "::std::option::Option::is_none"
         )]
         pub livecrawl_timeout: ::std::option::Option<::std::num::NonZeroU64>,
         ///Maximum age of cached content, in hours, up to 720. Cached content
@@ -1335,7 +1300,7 @@ pub mod types {
         pub subpage_target: ::std::option::Option<ContentsRequestSubpageTarget>,
         ///The number of subpages to crawl. The actual number crawled may be
         /// limited by system constraints.
-        #[serde(default = "defaults::contents_request_subpages")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub subpages: ::std::option::Option<i64>,
         ///Summary of the webpage.
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
@@ -1358,28 +1323,6 @@ pub mod types {
             skip_serializing_if = "::std::option::Option::is_none"
         )]
         pub user_identifier: ::std::option::Option<ContentsRequestUserIdentifier>,
-    }
-    impl ::std::default::Default for ContentsRequest {
-        fn default() -> Self {
-            Self {
-                compliance: Default::default(),
-                context: Default::default(),
-                crawled_before_date: Default::default(),
-                extras: Default::default(),
-                highlights: Default::default(),
-                ids: Default::default(),
-                livecrawl: Default::default(),
-                livecrawl_timeout: defaults::contents_request_livecrawl_timeout(),
-                max_age_hours: Default::default(),
-                snapshot_as_of: Default::default(),
-                subpage_target: Default::default(),
-                subpages: defaults::contents_request_subpages(),
-                summary: Default::default(),
-                text: Default::default(),
-                urls: Default::default(),
-                user_identifier: Default::default(),
-            }
-        }
     }
     impl ContentsRequest {
         pub fn builder() -> builder::ContentsRequest {
@@ -1455,46 +1398,35 @@ pub mod types {
         }
     }
     ///Extra parameters to pass.
-    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, Default)]
     pub struct ContentsRequestExtras {
         ///Number of code blocks to return for each result.
         #[serde(
             rename = "codeBlocks",
-            default = "defaults::contents_request_extras_code_blocks"
+            skip_serializing_if = "::std::option::Option::is_none"
         )]
         pub code_blocks: ::std::option::Option<i64>,
         ///Number of images to return for each result.
         #[serde(
             rename = "imageLinks",
-            default = "defaults::contents_request_extras_image_links"
+            skip_serializing_if = "::std::option::Option::is_none"
         )]
         pub image_links: ::std::option::Option<i64>,
         ///Number of URLs to return from each webpage.
-        #[serde(default = "defaults::contents_request_extras_links")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub links: ::std::option::Option<i64>,
         ///Number of rich image links to return for each result.
         #[serde(
             rename = "richImageLinks",
-            default = "defaults::contents_request_extras_rich_image_links"
+            skip_serializing_if = "::std::option::Option::is_none"
         )]
         pub rich_image_links: ::std::option::Option<i64>,
         ///Number of rich links to return for each result.
         #[serde(
             rename = "richLinks",
-            default = "defaults::contents_request_extras_rich_links"
+            skip_serializing_if = "::std::option::Option::is_none"
         )]
         pub rich_links: ::std::option::Option<i64>,
-    }
-    impl ::std::default::Default for ContentsRequestExtras {
-        fn default() -> Self {
-            Self {
-                code_blocks: defaults::contents_request_extras_code_blocks(),
-                image_links: defaults::contents_request_extras_image_links(),
-                links: defaults::contents_request_extras_links(),
-                rich_image_links: defaults::contents_request_extras_rich_image_links(),
-                rich_links: defaults::contents_request_extras_rich_links(),
-            }
-        }
     }
     impl ContentsRequestExtras {
         pub fn builder() -> builder::ContentsRequestExtras {
@@ -1880,7 +1812,7 @@ pub mod types {
             /// of plain markdown-style text.
             #[serde(
                 rename = "includeHtmlTags",
-                default = "defaults::contents_request_text_advanced_text_options_include_html_tags"
+                skip_serializing_if = "::std::option::Option::is_none"
             )]
             include_html_tags: ::std::option::Option<bool>,
             ///Best-effort. Only include content classified into these semantic
@@ -1916,7 +1848,7 @@ pub mod types {
             /// content, standard includes more surrounding page context, and
             /// full requests the most complete rendered text. Some pages may
             /// produce identical standard and full output.
-            #[serde(default = "defaults::contents_request_text_advanced_text_options_verbosity")]
+            #[serde(skip_serializing_if = "::std::option::Option::is_none")]
             verbosity: ::std::option::Option<AdvancedTextOptionsVerbosity>,
         },
     }
@@ -4498,14 +4430,14 @@ pub mod types {
         pub include_text: ::std::option::Option<::std::vec::Vec<SearchRequestIncludeTextItem>>,
         ///Enable content moderation to filter unsafe content from search
         /// results.
-        #[serde(default = "defaults::search_request_moderation")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub moderation: ::std::option::Option<bool>,
         ///Number of results to return. Limits vary by search type. The maximum
         /// public limit is 100 results. Contact support@exa.ai to discuss
         /// higher limits.
         #[serde(
             rename = "numResults",
-            default = "defaults::search_request_num_results"
+            skip_serializing_if = "::std::option::Option::is_none"
         )]
         pub num_results: ::std::option::Option<::std::num::NonZeroU64>,
         ///The broader goal this search serves: the task the caller is working
@@ -4547,7 +4479,7 @@ pub mod types {
         ///Requests server-sent events for synthesized output streaming.
         /// Streaming is currently used only when outputSchema is provided;
         /// otherwise the endpoint returns the normal JSON search response.
-        #[serde(default = "defaults::search_request_stream")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub stream: ::std::option::Option<bool>,
         ///Additional instructions that guide generated output or agent
         /// behavior. Use this for source preferences, novelty constraints,
@@ -4587,7 +4519,10 @@ pub mod types {
         ///   stronger reasoning at each step, for complex analysis and
         ///   decision-making tasks. For agentic, multi-step research, use the
         ///   Agent API.
-        #[serde(rename = "type", default = "defaults::search_request_type")]
+        #[serde(
+            rename = "type",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
         pub type_: ::std::option::Option<SearchRequestType>,
         ///An opaque ID your platform assigns to the end user this request is
         /// made for, such as a UUID. Lets Exa attribute usage to that end user
@@ -5624,18 +5559,21 @@ pub mod types {
     pub mod builder {
         #[derive(Clone, Debug)]
         pub struct AnswerRequest {
-            model: ::std::result::Result<super::AnswerRequestModel, ::std::string::String>,
+            model: ::std::result::Result<
+                ::std::option::Option<super::AnswerRequestModel>,
+                ::std::string::String,
+            >,
             output_schema: ::std::result::Result<
                 ::std::option::Option<super::AnswerRequestOutputSchema>,
                 ::std::string::String,
             >,
             query: ::std::result::Result<super::AnswerRequestQuery, ::std::string::String>,
-            stream: ::std::result::Result<bool, ::std::string::String>,
+            stream: ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
             system_prompt: ::std::result::Result<
                 ::std::option::Option<::std::string::String>,
                 ::std::string::String,
             >,
-            text: ::std::result::Result<bool, ::std::string::String>,
+            text: ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
             user_identifier: ::std::result::Result<
                 ::std::option::Option<super::AnswerRequestUserIdentifier>,
                 ::std::string::String,
@@ -5648,7 +5586,7 @@ pub mod types {
         impl ::std::default::Default for AnswerRequest {
             fn default() -> Self {
                 Self {
-                    model: Ok(super::defaults::answer_request_model()),
+                    model: Ok(Default::default()),
                     output_schema: Ok(Default::default()),
                     query: Err("no value supplied for query".to_string()),
                     stream: Ok(Default::default()),
@@ -5662,7 +5600,7 @@ pub mod types {
         impl AnswerRequest {
             pub fn model<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<super::AnswerRequestModel>,
+                T: ::std::convert::TryInto<::std::option::Option<super::AnswerRequestModel>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.model = value
@@ -5692,7 +5630,7 @@ pub mod types {
             }
             pub fn stream<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.stream = value
@@ -5712,7 +5650,7 @@ pub mod types {
             }
             pub fn text<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.text = value
@@ -5776,7 +5714,8 @@ pub mod types {
         }
         #[derive(Clone, Debug)]
         pub struct AnswerRequestOutputSchema {
-            additional_properties: ::std::result::Result<bool, ::std::string::String>,
+            additional_properties:
+                ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
             description: ::std::result::Result<
                 ::std::option::Option<::std::string::String>,
                 ::std::string::String,
@@ -5813,7 +5752,7 @@ pub mod types {
         impl AnswerRequestOutputSchema {
             pub fn additional_properties<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.additional_properties = value.try_into().map_err(|e| {
@@ -6203,11 +6142,11 @@ pub mod types {
                     extras: Ok(Default::default()),
                     highlights: Ok(Default::default()),
                     livecrawl: Ok(Default::default()),
-                    livecrawl_timeout: Ok(super::defaults::contents_options_livecrawl_timeout()),
+                    livecrawl_timeout: Ok(Default::default()),
                     max_age_hours: Ok(Default::default()),
                     snapshot_as_of: Ok(Default::default()),
                     subpage_target: Ok(Default::default()),
-                    subpages: Ok(super::defaults::contents_options_subpages()),
+                    subpages: Ok(Default::default()),
                     summary: Ok(Default::default()),
                     text: Ok(Default::default()),
                 }
@@ -6390,13 +6329,11 @@ pub mod types {
         impl ::std::default::Default for ContentsOptionsExtras {
             fn default() -> Self {
                 Self {
-                    code_blocks: Ok(super::defaults::contents_options_extras_code_blocks()),
-                    image_links: Ok(super::defaults::contents_options_extras_image_links()),
-                    links: Ok(super::defaults::contents_options_extras_links()),
-                    rich_image_links: Ok(
-                        super::defaults::contents_options_extras_rich_image_links(),
-                    ),
-                    rich_links: Ok(super::defaults::contents_options_extras_rich_links()),
+                    code_blocks: Ok(Default::default()),
+                    image_links: Ok(Default::default()),
+                    links: Ok(Default::default()),
+                    rich_image_links: Ok(Default::default()),
+                    rich_links: Ok(Default::default()),
                 }
             }
         }
@@ -6614,11 +6551,11 @@ pub mod types {
                     highlights: Ok(Default::default()),
                     ids: Ok(Default::default()),
                     livecrawl: Ok(Default::default()),
-                    livecrawl_timeout: Ok(super::defaults::contents_request_livecrawl_timeout()),
+                    livecrawl_timeout: Ok(Default::default()),
                     max_age_hours: Ok(Default::default()),
                     snapshot_as_of: Ok(Default::default()),
                     subpage_target: Ok(Default::default()),
-                    subpages: Ok(super::defaults::contents_request_subpages()),
+                    subpages: Ok(Default::default()),
                     summary: Ok(Default::default()),
                     text: Ok(Default::default()),
                     urls: Ok(Default::default()),
@@ -6853,13 +6790,11 @@ pub mod types {
         impl ::std::default::Default for ContentsRequestExtras {
             fn default() -> Self {
                 Self {
-                    code_blocks: Ok(super::defaults::contents_request_extras_code_blocks()),
-                    image_links: Ok(super::defaults::contents_request_extras_image_links()),
-                    links: Ok(super::defaults::contents_request_extras_links()),
-                    rich_image_links: Ok(
-                        super::defaults::contents_request_extras_rich_image_links(),
-                    ),
-                    rich_links: Ok(super::defaults::contents_request_extras_rich_links()),
+                    code_blocks: Ok(Default::default()),
+                    image_links: Ok(Default::default()),
+                    links: Ok(Default::default()),
+                    rich_image_links: Ok(Default::default()),
+                    rich_links: Ok(Default::default()),
                 }
             }
         }
@@ -11149,16 +11084,16 @@ pub mod types {
                     exclude_text: Ok(Default::default()),
                     include_domains: Ok(Default::default()),
                     include_text: Ok(Default::default()),
-                    moderation: Ok(super::defaults::search_request_moderation()),
-                    num_results: Ok(super::defaults::search_request_num_results()),
+                    moderation: Ok(Default::default()),
+                    num_results: Ok(Default::default()),
                     objective: Ok(Default::default()),
                     output_schema: Ok(Default::default()),
                     query: Err("no value supplied for query".to_string()),
                     start_crawl_date: Ok(Default::default()),
                     start_published_date: Ok(Default::default()),
-                    stream: Ok(super::defaults::search_request_stream()),
+                    stream: Ok(Default::default()),
                     system_prompt: Ok(Default::default()),
-                    type_: Ok(super::defaults::search_request_type()),
+                    type_: Ok(Default::default()),
                     user_identifier: Ok(Default::default()),
                     user_location: Ok(Default::default()),
                 }
@@ -12800,85 +12735,6 @@ pub mod types {
                     path: Ok(value.path),
                 }
             }
-        }
-    }
-    /// Generation of default values for serde.
-    pub mod defaults {
-        pub(super) fn answer_request_model() -> super::AnswerRequestModel {
-            super::AnswerRequestModel::Exa
-        }
-        pub(super) fn contents_options_livecrawl_timeout()
-        -> ::std::option::Option<::std::num::NonZeroU64> {
-            ::std::option::Option::Some(::std::num::NonZeroU64::new(10000).unwrap())
-        }
-        pub(super) fn contents_options_subpages() -> ::std::option::Option<i64> {
-            ::std::option::Option::Some(0_i64)
-        }
-        pub(super) fn contents_options_extras_code_blocks() -> ::std::option::Option<i64> {
-            ::std::option::Option::Some(0_i64)
-        }
-        pub(super) fn contents_options_extras_image_links() -> ::std::option::Option<i64> {
-            ::std::option::Option::Some(0_i64)
-        }
-        pub(super) fn contents_options_extras_links() -> ::std::option::Option<i64> {
-            ::std::option::Option::Some(0_i64)
-        }
-        pub(super) fn contents_options_extras_rich_image_links() -> ::std::option::Option<i64> {
-            ::std::option::Option::Some(0_i64)
-        }
-        pub(super) fn contents_options_extras_rich_links() -> ::std::option::Option<i64> {
-            ::std::option::Option::Some(0_i64)
-        }
-        pub(super) fn contents_options_text_advanced_text_options_include_html_tags()
-        -> ::std::option::Option<bool> {
-            ::std::option::Option::Some(false)
-        }
-        pub(super) fn contents_options_text_advanced_text_options_verbosity()
-        -> ::std::option::Option<super::AdvancedTextOptionsVerbosity> {
-            ::std::option::Option::Some(super::AdvancedTextOptionsVerbosity::Compact)
-        }
-        pub(super) fn contents_request_livecrawl_timeout()
-        -> ::std::option::Option<::std::num::NonZeroU64> {
-            ::std::option::Option::Some(::std::num::NonZeroU64::new(10000).unwrap())
-        }
-        pub(super) fn contents_request_subpages() -> ::std::option::Option<i64> {
-            ::std::option::Option::Some(0_i64)
-        }
-        pub(super) fn contents_request_extras_code_blocks() -> ::std::option::Option<i64> {
-            ::std::option::Option::Some(0_i64)
-        }
-        pub(super) fn contents_request_extras_image_links() -> ::std::option::Option<i64> {
-            ::std::option::Option::Some(0_i64)
-        }
-        pub(super) fn contents_request_extras_links() -> ::std::option::Option<i64> {
-            ::std::option::Option::Some(0_i64)
-        }
-        pub(super) fn contents_request_extras_rich_image_links() -> ::std::option::Option<i64> {
-            ::std::option::Option::Some(0_i64)
-        }
-        pub(super) fn contents_request_extras_rich_links() -> ::std::option::Option<i64> {
-            ::std::option::Option::Some(0_i64)
-        }
-        pub(super) fn contents_request_text_advanced_text_options_include_html_tags()
-        -> ::std::option::Option<bool> {
-            ::std::option::Option::Some(false)
-        }
-        pub(super) fn contents_request_text_advanced_text_options_verbosity()
-        -> ::std::option::Option<super::AdvancedTextOptionsVerbosity> {
-            ::std::option::Option::Some(super::AdvancedTextOptionsVerbosity::Compact)
-        }
-        pub(super) fn search_request_moderation() -> ::std::option::Option<bool> {
-            ::std::option::Option::Some(false)
-        }
-        pub(super) fn search_request_num_results() -> ::std::option::Option<::std::num::NonZeroU64>
-        {
-            ::std::option::Option::Some(::std::num::NonZeroU64::new(10).unwrap())
-        }
-        pub(super) fn search_request_stream() -> ::std::option::Option<bool> {
-            ::std::option::Option::Some(false)
-        }
-        pub(super) fn search_request_type() -> ::std::option::Option<super::SearchRequestType> {
-            ::std::option::Option::Some(super::SearchRequestType::Auto)
         }
     }
     /// Error types.

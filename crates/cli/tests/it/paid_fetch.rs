@@ -144,6 +144,45 @@ async fn paid_steps_do_not_run_when_free_step_succeeds_or_no_paid_is_set() {
     paid_server.verify().await;
 }
 
+async fn assert_single_request_omits(server: &MockServer, fields: &[&str]) {
+    let reqs = server.received_requests().await.unwrap();
+    assert_eq!(reqs.len(), 1, "expected one recorded provider request");
+    let body: serde_json::Value = serde_json::from_slice(&reqs[0].body).unwrap();
+    for field in fields {
+        assert!(body.get(*field).is_none(), "unexpected {field}: {body}");
+    }
+}
+
+async fn assert_paid_fetch_wire_omits_defaults(
+    exa: &MockServer,
+    pplx: &MockServer,
+    firecrawl: &MockServer,
+) {
+    assert_single_request_omits(exa, &["livecrawlTimeout", "subpages"]).await;
+    assert_single_request_omits(
+        pplx,
+        &["formats", "max_age_seconds", "cache_only", "timeout_ms"],
+    )
+    .await;
+    assert_single_request_omits(
+        firecrawl,
+        &[
+            "onlyMainContent",
+            "timeout",
+            "mobile",
+            "removeBase64Images",
+            "blockAds",
+            "skipTlsVerification",
+            "fastMode",
+            "zeroDataRetention",
+            "storeInCache",
+            "parsers",
+            "formats",
+        ],
+    )
+    .await;
+}
+
 #[tokio::test]
 async fn falls_through_from_exa_to_perplexity_context_and_supports_optional_firecrawl() {
     let origin = MockServer::start().await;
@@ -241,6 +280,7 @@ async fn falls_through_from_exa_to_perplexity_context_and_supports_optional_fire
     .unwrap();
     assert_eq!(fc_result.method, "firecrawl-scrape");
     assert!(fc_result.body.contains("Firecrawl Result"));
+    assert_paid_fetch_wire_omits_defaults(&exa_server, &pplx_server, &fc_server).await;
 
     // 3. Key redaction: zero secrets in results, notes, debug output, or cache
     //    keys.
@@ -250,13 +290,7 @@ async fn falls_through_from_exa_to_perplexity_context_and_supports_optional_fire
         Some(PaidFetchProvider::Firecrawl),
     )
     .unwrap();
-    let combined = format!(
-        "{:?} {:?} {:?} {}",
-        keys,
-        result,
-        fc_result,
-        cache_key.digest()
-    );
+    let combined = format!("{keys:?} {result:?} {fc_result:?} {}", cache_key.digest());
     for secret in [EXA_SECRET, PPLX_SECRET, FC_SECRET] {
         assert!(!combined.contains(secret), "secret leaked: {secret}");
     }

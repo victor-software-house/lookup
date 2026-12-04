@@ -531,10 +531,10 @@ async fn fetch_via_perplexity(
             body = body.urls(vec![url.to_string()]);
             if let Some(cfg) = highlights_cfg {
                 body = body
-                    .formats(vec![
+                    .formats(Some(vec![
                         pplx_types::ContextRequestFormatsItem::Markdown,
                         pplx_types::ContextRequestFormatsItem::Highlights,
-                    ])
+                    ]))
                     .highlights(Some(cfg));
             }
             body

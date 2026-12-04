@@ -21,10 +21,6 @@
     clippy::unwrap_used,
     reason = "progenitor unwraps constant patterns and defaults"
 )]
-#![expect(
-    clippy::use_self,
-    reason = "progenitor names the enum type in generated Default impls"
-)]
 #![cfg_attr(
     doc,
     expect(
@@ -53,8 +49,8 @@ pub mod types {
         ///Capability-specific options passed through to the provider tool. For
         /// Find Tools (`provider: firecrawl`, `capability: find-tools`), use
         /// `FindToolsOptions`.
-        #[serde(default = "defaults::alexandria_call_options")]
-        pub options: AlexandriaCallOptions,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub options: ::std::option::Option<AlexandriaCallOptions>,
         ///The catalogued provider to call, e.g. `fred`.
         pub provider: AlexandriaCallProvider,
     }
@@ -123,22 +119,6 @@ pub mod types {
     pub enum AlexandriaCallOptions {
         FindToolsOptions(FindToolsOptions),
         CapabilityOptions(::serde_json::Map<::std::string::String, ::serde_json::Value>),
-    }
-    impl ::std::default::Default for AlexandriaCallOptions {
-        fn default() -> Self {
-            AlexandriaCallOptions::FindToolsOptions(FindToolsOptions {
-                capabilities: Default::default(),
-                categories: Default::default(),
-                expand: Default::default(),
-                groups: Default::default(),
-                level: Default::default(),
-                limit: Default::default(),
-                offset: Default::default(),
-                providers: Default::default(),
-                query: Default::default(),
-                urls: Default::default(),
-            })
-        }
     }
     impl ::std::convert::From<FindToolsOptions> for AlexandriaCallOptions {
         fn from(value: FindToolsOptions) -> Self {
@@ -989,8 +969,11 @@ pub mod types {
         Screenshot {
             ///Whether to capture a full-page screenshot (ignores
             /// viewport.height) or limit to the current viewport.
-            #[serde(rename = "fullPage", default)]
-            full_page: bool,
+            #[serde(
+                rename = "fullPage",
+                skip_serializing_if = "::std::option::Option::is_none"
+            )]
+            full_page: ::std::option::Option<bool>,
             ///The quality of the screenshot, from 1 to 100. 100 is the highest
             /// quality.
             #[serde(skip_serializing_if = "::std::option::Option::is_none")]
@@ -1003,8 +986,11 @@ pub mod types {
         Json {
             ///Deprecated: use the top-level `checkPromptInjection` scrape
             /// option, which this value is merged into. Defaults to false.
-            #[serde(rename = "checkPromptInjection", default)]
-            check_prompt_injection: bool,
+            #[serde(
+                rename = "checkPromptInjection",
+                skip_serializing_if = "::std::option::Option::is_none"
+            )]
+            check_prompt_injection: ::std::option::Option<bool>,
             ///The prompt to use for the JSON output
             #[serde(skip_serializing_if = "::std::option::Option::is_none")]
             prompt: ::std::option::Option<::std::string::String>,
@@ -1158,11 +1144,6 @@ pub mod types {
             value: ::std::string::String,
         ) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
-        }
-    }
-    impl ::std::default::Default for GeneratePdfFormat {
-        fn default() -> Self {
-            GeneratePdfFormat::Letter
         }
     }
     ///Generate a PDF of the current page. The PDF will be returned in the
@@ -1350,23 +1331,26 @@ pub mod types {
         ///Bypass the sitemap cache to retrieve fresh URLs. Sitemap data is
         /// cached for up to 7 days; use this parameter when your sitemap has
         /// been recently updated.
-        #[serde(rename = "ignoreCache", default)]
-        pub ignore_cache: bool,
+        #[serde(
+            rename = "ignoreCache",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub ignore_cache: ::std::option::Option<bool>,
         ///Do not return URLs with query parameters
         #[serde(
             rename = "ignoreQueryParameters",
-            default = "defaults::default_bool::<true>"
+            skip_serializing_if = "::std::option::Option::is_none"
         )]
-        pub ignore_query_parameters: bool,
+        pub ignore_query_parameters: ::std::option::Option<bool>,
         ///Include subdomains of the website
         #[serde(
             rename = "includeSubdomains",
-            default = "defaults::default_bool::<true>"
+            skip_serializing_if = "::std::option::Option::is_none"
         )]
-        pub include_subdomains: bool,
+        pub include_subdomains: ::std::option::Option<bool>,
         ///Maximum number of links to return
-        #[serde(default = "defaults::default_u64::<i64, 5000>")]
-        pub limit: i64,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub limit: ::std::option::Option<i64>,
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub location: ::std::option::Option<MapUrlsBodyLocation>,
         ///Specify a search query to order the results by relevance. Example:
@@ -1378,8 +1362,8 @@ pub mod types {
         /// won't be used to find URLs. If you set it to `only`, only URLs that
         /// are in the sitemap will be returned. By default (`include`), the
         /// sitemap and other methods will be used together to find URLs.
-        #[serde(default = "defaults::map_urls_body_sitemap")]
-        pub sitemap: MapUrlsBodySitemap,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub sitemap: ::std::option::Option<MapUrlsBodySitemap>,
         #[serde(
             rename = "threatProtection",
             skip_serializing_if = "::std::option::Option::is_none"
@@ -1399,22 +1383,14 @@ pub mod types {
     ///Location settings for the request. When specified, this will use an
     /// appropriate proxy if available and emulate the corresponding language
     /// and timezone settings. Defaults to 'US' if not specified.
-    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, Default)]
     pub struct MapUrlsBodyLocation {
         ///ISO 3166-1 alpha-2 country code (e.g., 'US', 'AU', 'DE', 'JP')
-        #[serde(default = "defaults::map_urls_body_location_country")]
-        pub country: MapUrlsBodyLocationCountry,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub country: ::std::option::Option<MapUrlsBodyLocationCountry>,
         ///Preferred languages and locales for the request in order of priority. Defaults to the language of the specified location. See https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Accept-Language
         #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
         pub languages: ::std::vec::Vec<::std::string::String>,
-    }
-    impl ::std::default::Default for MapUrlsBodyLocation {
-        fn default() -> Self {
-            Self {
-                country: defaults::map_urls_body_location_country(),
-                languages: Default::default(),
-            }
-        }
     }
     impl MapUrlsBodyLocation {
         pub fn builder() -> builder::MapUrlsBodyLocation {
@@ -1474,11 +1450,6 @@ pub mod types {
                 })
         }
     }
-    impl ::std::default::Default for MapUrlsBodyLocationCountry {
-        fn default() -> Self {
-            MapUrlsBodyLocationCountry("US".to_string())
-        }
-    }
     ///Sitemap mode when mapping. If you set it to `skip`, the sitemap won't be
     /// used to find URLs. If you set it to `only`, only URLs that are in the
     /// sitemap will be returned. By default (`include`), the sitemap and other
@@ -1535,11 +1506,6 @@ pub mod types {
             value: ::std::string::String,
         ) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
-        }
-    }
-    impl ::std::default::Default for MapUrlsBodySitemap {
-        fn default() -> Self {
-            MapUrlsBodySitemap::Include
         }
     }
     ///Shorthand for a parser object with default options. `"pdf"` is the same
@@ -1649,11 +1615,6 @@ pub mod types {
             value: ::std::string::String,
         ) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
-        }
-    }
-    impl ::std::default::Default for PdfMode {
-        fn default() -> Self {
-            PdfMode::Auto
         }
     }
     ///`PdfType`
@@ -1867,7 +1828,7 @@ pub mod types {
         }
     }
     ///Tuning options for PII redaction.
-    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, Default)]
     pub struct RedactPiiOptions {
         ///Restrict redaction to these entity buckets. If omitted, all
         /// supported entities are redacted.
@@ -1876,24 +1837,15 @@ pub mod types {
         ///Redaction strategy. `accurate` is model-only and optimized for
         /// precision, `aggressive` increases recall with additional heuristics,
         /// and `fast` uses heuristics without the model call.
-        #[serde(default = "defaults::redact_pii_options_mode")]
-        pub mode: RedactPiiOptionsMode,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub mode: ::std::option::Option<RedactPiiOptionsMode>,
         ///`tag` replaces spans with placeholders like `<EMAIL>`, `mask`
         /// replaces characters with `*`, and `remove` deletes the span text.
         #[serde(
             rename = "replaceStyle",
-            default = "defaults::redact_pii_options_replace_style"
+            skip_serializing_if = "::std::option::Option::is_none"
         )]
-        pub replace_style: RedactPiiOptionsReplaceStyle,
-    }
-    impl ::std::default::Default for RedactPiiOptions {
-        fn default() -> Self {
-            Self {
-                entities: Default::default(),
-                mode: defaults::redact_pii_options_mode(),
-                replace_style: defaults::redact_pii_options_replace_style(),
-            }
-        }
+        pub replace_style: ::std::option::Option<RedactPiiOptionsReplaceStyle>,
     }
     impl RedactPiiOptions {
         pub fn builder() -> builder::RedactPiiOptions {
@@ -1957,11 +1909,6 @@ pub mod types {
             value.parse()
         }
     }
-    impl ::std::default::Default for RedactPiiOptionsMode {
-        fn default() -> Self {
-            RedactPiiOptionsMode::Accurate
-        }
-    }
     ///`tag` replaces spans with placeholders like `<EMAIL>`, `mask` replaces
     /// characters with `*`, and `remove` deletes the span text.
     #[derive(
@@ -2018,11 +1965,6 @@ pub mod types {
             value.parse()
         }
     }
-    impl ::std::default::Default for RedactPiiOptionsReplaceStyle {
-        fn default() -> Self {
-            RedactPiiOptionsReplaceStyle::Tag
-        }
-    }
     ///`ScrapeAndExtractFromUrlBody`
     #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
     pub struct ScrapeAndExtractFromUrlBody {
@@ -2049,8 +1991,11 @@ pub mod types {
         )]
         pub audit_metadata: ::std::option::Option<AuditMetadata>,
         ///Enables ad-blocking and cookie popup blocking.
-        #[serde(rename = "blockAds", default = "defaults::default_bool::<true>")]
-        pub block_ads: bool,
+        #[serde(
+            rename = "blockAds",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub block_ads: ::std::option::Option<bool>,
         ///When enabled, scans the page content for prompt injection attempts
         /// before any LLM-backed format (such as json, summary or question)
         /// runs. Works with any format except rawBase64. If an injection is
@@ -2058,15 +2003,21 @@ pub mod types {
         /// SCRAPE_PROMPT_INJECTION_DETECTED. Adds 4 credits when the check
         /// runs. If the check cannot scan all of the content, the scrape
         /// continues with a warning and the check is not billed.
-        #[serde(rename = "checkPromptInjection", default)]
-        pub check_prompt_injection: bool,
+        #[serde(
+            rename = "checkPromptInjection",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub check_prompt_injection: ::std::option::Option<bool>,
         ///When true on an ordinary URL scrape, `data.tools` lists tool
         /// contracts matched to the scraped page's domain (same
         /// `DiscoveredTool` shape as search). Requires the team's Alexandria
         /// access to be enabled and no zero data retention (403 otherwise).
         /// Free.
-        #[serde(rename = "domainTools", default)]
-        pub domain_tools: bool,
+        #[serde(
+            rename = "domainTools",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub domain_tools: ::std::option::Option<bool>,
         ///Tags to exclude from the output.
         #[serde(
             rename = "excludeTags",
@@ -2099,16 +2050,19 @@ pub mod types {
         /// requests are exempt from the 7-day maxAge soft cap so existing
         /// cached pages remain eligible. Billed at 5 credits on hit, 1 credit
         /// on cache miss.
-        #[serde(default)]
-        pub lockdown: bool,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub lockdown: ::std::option::Option<bool>,
         ///Returns a cached version of the page if it is younger than this age
         /// in milliseconds. If a cached version of the page is older than this
         /// value, the page will be scraped. If you do not need extremely fresh
         /// data, enabling this can speed up your scrapes by 500%. Defaults to 2
         /// days. Values above 7 days (604800000 ms) are silently capped at 7
         /// days (soft maximum), except in lockdown mode.
-        #[serde(rename = "maxAge", default = "defaults::default_u64::<i64, 172800000>")]
-        pub max_age: i64,
+        #[serde(
+            rename = "maxAge",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub max_age: ::std::option::Option<i64>,
         ///When set, the request only checks the cache and never triggers a
         /// fresh scrape. The value is in milliseconds and specifies the minimum
         /// age the cached data must be. If matching cached data exists, it is
@@ -2122,8 +2076,8 @@ pub mod types {
         pub min_age: ::std::option::Option<i64>,
         ///Set to true if you want to emulate scraping from a mobile device.
         /// Useful for testing responsive pages and taking mobile screenshots.
-        #[serde(default)]
-        pub mobile: bool,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub mobile: ::std::option::Option<bool>,
         ///Beta. Run an additional LLM-based pass over the generated markdown
         /// to remove residual boilerplate that `onlyMainContent` can miss
         /// (cookie banners, ad blocks, social share widgets, breadcrumbs,
@@ -2134,13 +2088,19 @@ pub mod types {
         /// the markdown exceeds the cleaning model's output token limit (the
         /// original markdown is preserved). Not supported on
         /// zero-data-retention requests.
-        #[serde(rename = "onlyCleanContent", default)]
-        pub only_clean_content: bool,
+        #[serde(
+            rename = "onlyCleanContent",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub only_clean_content: ::std::option::Option<bool>,
         ///Only return the main content of the page excluding headers, navs,
         /// footers, etc. This is a deterministic HTML-level filter applied
         /// before markdown is generated; no LLM is involved.
-        #[serde(rename = "onlyMainContent", default = "defaults::default_bool::<true>")]
-        pub only_main_content: bool,
+        #[serde(
+            rename = "onlyMainContent",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub only_main_content: ::std::option::Option<bool>,
         ///Controls how files are processed during scraping. Each item is a
         /// parser name (`"pdf"` or `"image"`) or a parser object. Both parsers
         /// are on by default.
@@ -2157,8 +2117,8 @@ pub mod types {
         /// unsupported files. When an empty array is passed, the PDF file is
         /// returned in base64 encoding with a flat rate of 1 credit for the
         /// entire PDF.
-        #[serde(default = "defaults::scrape_and_extract_from_url_body_parsers")]
-        pub parsers: ::std::vec::Vec<ScrapeAndExtractFromUrlBodyParsersItem>,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub parsers: ::std::option::Option<::std::vec::Vec<ScrapeAndExtractFromUrlBodyParsersItem>>,
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub profile: ::std::option::Option<ScrapeAndExtractFromUrlBodyProfile>,
         ///Specifies the type of proxy to use.
@@ -2172,35 +2132,41 @@ pub mod types {
         ///   enhanced proxies if the basic proxy fails. Enhanced proxies carry
         ///   no credit surcharge, so either way only the regular cost is
         ///   billed.
-        #[serde(default = "defaults::scrape_and_extract_from_url_body_proxy")]
-        pub proxy: ScrapeAndExtractFromUrlBodyProxy,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub proxy: ::std::option::Option<ScrapeAndExtractFromUrlBodyProxy>,
         ///Redact personally identifiable information from returned markdown.
         /// Pass `true` to use defaults, or an object to tune mode, entities,
         /// and replacement style.
         #[serde(
             rename = "redactPII",
-            default = "defaults::scrape_and_extract_from_url_body_redact_pii"
+            skip_serializing_if = "::std::option::Option::is_none"
         )]
-        pub redact_pii: ScrapeAndExtractFromUrlBodyRedactPii,
+        pub redact_pii: ::std::option::Option<ScrapeAndExtractFromUrlBodyRedactPii>,
         ///Removes all base 64 images from the markdown output, which may be
         /// overwhelmingly long. This does not affect html or rawHtml formats.
         /// The image's alt text remains in the output, but the URL is replaced
         /// with a placeholder.
         #[serde(
             rename = "removeBase64Images",
-            default = "defaults::default_bool::<true>"
+            skip_serializing_if = "::std::option::Option::is_none"
         )]
-        pub remove_base64_images: bool,
+        pub remove_base64_images: ::std::option::Option<bool>,
         ///Skip TLS certificate verification when making requests.
-        #[serde(rename = "skipTlsVerification", default)]
-        pub skip_tls_verification: bool,
+        #[serde(
+            rename = "skipTlsVerification",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub skip_tls_verification: ::std::option::Option<bool>,
         ///If true, the page will be stored in the Firecrawl index and cache.
         /// Setting this to false is useful if your scraping activity may have
         /// data protection concerns. Using some parameters associated with
         /// sensitive scraping (e.g. actions, headers) will force this parameter
         /// to be false.
-        #[serde(rename = "storeInCache", default = "defaults::default_bool::<true>")]
-        pub store_in_cache: bool,
+        #[serde(
+            rename = "storeInCache",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub store_in_cache: ::std::option::Option<bool>,
         #[serde(
             rename = "threatProtection",
             skip_serializing_if = "::std::option::Option::is_none"
@@ -2208,8 +2174,8 @@ pub mod types {
         pub threat_protection: ::std::option::Option<ThreatProtectionOverride>,
         ///Timeout in milliseconds for the request. Minimum is 1000 (1 second).
         /// Default is 60000 (60 seconds). Maximum is 300000 (300 seconds).
-        #[serde(default = "defaults::default_u64::<i64, 60000>")]
-        pub timeout: i64,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub timeout: ::std::option::Option<i64>,
         ///How much of each tool contract to return in `data.tools` when
         /// `domainTools` is true. `compact` returns only `provider`,
         /// `capability`, and `description`. `summary` returns the full tool
@@ -2226,12 +2192,18 @@ pub mod types {
         ///Specify a delay in milliseconds before fetching the content,
         /// allowing the page sufficient time to load. This waiting time is in
         /// addition to Firecrawl's smart wait feature.
-        #[serde(rename = "waitFor", default)]
-        pub wait_for: i64,
+        #[serde(
+            rename = "waitFor",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub wait_for: ::std::option::Option<i64>,
         ///If true, this will enable zero data retention for this scrape. To
         /// enable this feature, please contact help@firecrawl.dev
-        #[serde(rename = "zeroDataRetention", default)]
-        pub zero_data_retention: bool,
+        #[serde(
+            rename = "zeroDataRetention",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub zero_data_retention: ::std::option::Option<bool>,
     }
     impl ScrapeAndExtractFromUrlBody {
         pub fn builder() -> builder::ScrapeAndExtractFromUrlBody {
@@ -2246,8 +2218,11 @@ pub mod types {
         Screenshot {
             ///Whether to capture a full-page screenshot (ignores
             /// viewport.height) or limit to the current viewport.
-            #[serde(rename = "fullPage", default)]
-            full_page: bool,
+            #[serde(
+                rename = "fullPage",
+                skip_serializing_if = "::std::option::Option::is_none"
+            )]
+            full_page: ::std::option::Option<bool>,
             ///The quality of the screenshot, from 1 to 100. 100 is the highest
             /// quality.
             #[serde(skip_serializing_if = "::std::option::Option::is_none")]
@@ -2262,8 +2237,8 @@ pub mod types {
         Click {
             ///Clicks all elements matched by the selector, not just the first
             /// one. Does not throw an error if no elements match the selector.
-            #[serde(default)]
-            all: bool,
+            #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+            all: ::std::option::Option<bool>,
             ///Query selector to find the element by
             selector: ::std::string::String,
             ///Click on an element
@@ -2289,10 +2264,8 @@ pub mod types {
         },
         Scroll {
             ///Direction to scroll
-            #[serde(
-                default = "defaults::scrape_and_extract_from_url_body_actions_item_scroll_direction"
-            )]
-            direction: ScrollDirection,
+            #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+            direction: ::std::option::Option<ScrollDirection>,
             ///Query selector for the element to scroll
             #[serde(skip_serializing_if = "::std::option::Option::is_none")]
             selector: ::std::option::Option<::std::string::String>,
@@ -2314,18 +2287,14 @@ pub mod types {
         },
         GeneratePdf {
             ///The page size of the resulting PDF
-            #[serde(
-                default = "defaults::scrape_and_extract_from_url_body_actions_item_generate_pdf_format"
-            )]
-            format: GeneratePdfFormat,
+            #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+            format: ::std::option::Option<GeneratePdfFormat>,
             ///Whether to generate the PDF in landscape orientation
-            #[serde(default)]
-            landscape: bool,
+            #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+            landscape: ::std::option::Option<bool>,
             ///The scale multiplier of the resulting PDF
-            #[serde(
-                default = "defaults::scrape_and_extract_from_url_body_actions_item_generate_pdf_scale"
-            )]
-            scale: f64,
+            #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+            scale: ::std::option::Option<f64>,
             ///Generate a PDF of the current page. The PDF will be returned in
             /// the `actions.pdfs` array of the response.
             #[serde(rename = "type")]
@@ -2369,22 +2338,14 @@ pub mod types {
     ///Location settings for the request. When specified, this will use an
     /// appropriate proxy if available and emulate the corresponding language
     /// and timezone settings. Defaults to 'US' if not specified.
-    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, Default)]
     pub struct ScrapeAndExtractFromUrlBodyLocation {
         ///ISO 3166-1 alpha-2 country code (e.g., 'US', 'AU', 'DE', 'JP')
-        #[serde(default = "defaults::scrape_and_extract_from_url_body_location_country")]
-        pub country: ScrapeAndExtractFromUrlBodyLocationCountry,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub country: ::std::option::Option<ScrapeAndExtractFromUrlBodyLocationCountry>,
         ///Preferred languages and locales for the request in order of priority. Defaults to the language of the specified location. See https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Accept-Language
         #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
         pub languages: ::std::vec::Vec<::std::string::String>,
-    }
-    impl ::std::default::Default for ScrapeAndExtractFromUrlBodyLocation {
-        fn default() -> Self {
-            Self {
-                country: defaults::scrape_and_extract_from_url_body_location_country(),
-                languages: Default::default(),
-            }
-        }
     }
     impl ScrapeAndExtractFromUrlBodyLocation {
         pub fn builder() -> builder::ScrapeAndExtractFromUrlBodyLocation {
@@ -2444,11 +2405,6 @@ pub mod types {
                 })
         }
     }
-    impl ::std::default::Default for ScrapeAndExtractFromUrlBodyLocationCountry {
-        fn default() -> Self {
-            ScrapeAndExtractFromUrlBodyLocationCountry("US".to_string())
-        }
-    }
     ///`ScrapeAndExtractFromUrlBodyParsersItem`
     #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
     #[serde(untagged)]
@@ -2461,8 +2417,8 @@ pub mod types {
             /// caption, ...) with normalized bounding boxes, reading order,
             /// character-span links into the markdown, and per-block
             /// confidence. No additional cost.
-            #[serde(default)]
-            blocks: bool,
+            #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+            blocks: ::std::option::Option<bool>,
             ///Maximum number of pages to parse from the PDF. Must be a
             /// positive integer up to 10000.
             #[serde(
@@ -2474,8 +2430,8 @@ pub mod types {
             /// text, fastest). "auto" (default): attempts fast extraction
             /// first, falls back to OCR if needed. "ocr": forces OCR parsing on
             /// every page.
-            #[serde(default = "defaults::scrape_and_extract_from_url_body_parsers_item_pdf_mode")]
-            mode: PdfMode,
+            #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+            mode: ::std::option::Option<PdfMode>,
             ///Annotate page breaks in the document markdown: pages are joined
             /// with `\n\n---\n\n<!-- page N -->\n\n`, where N is the 1-based
             /// physical page of the content that follows. Markers appear
@@ -2483,13 +2439,16 @@ pub mod types {
             /// may skip pages merged across a page break — use `pages: true`
             /// when every physical page is needed. No new response field; no
             /// additional cost.
-            #[serde(rename = "pageMarkers", default)]
-            page_markers: bool,
+            #[serde(
+                rename = "pageMarkers",
+                skip_serializing_if = "::std::option::Option::is_none"
+            )]
+            page_markers: ::std::option::Option<bool>,
             ///Include physical per-page markdown alongside the document
             /// markdown. Populates the `pages` field on the document as an
             /// array of { pageNumber, markdown }. No additional cost.
-            #[serde(default)]
-            pages: bool,
+            #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+            pages: ::std::option::Option<bool>,
             #[serde(rename = "type")]
             type_: PdfType,
         },
@@ -2514,8 +2473,11 @@ pub mod types {
         ///When true, browser state is saved back to the profile when the
         /// interact session stops. Set to false to load existing data without
         /// writing. Only one saving session is allowed at a time.
-        #[serde(rename = "saveChanges", default = "defaults::default_bool::<true>")]
-        pub save_changes: bool,
+        #[serde(
+            rename = "saveChanges",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub save_changes: ::std::option::Option<bool>,
     }
     impl ScrapeAndExtractFromUrlBodyProfile {
         pub fn builder() -> builder::ScrapeAndExtractFromUrlBodyProfile {
@@ -2639,11 +2601,6 @@ pub mod types {
             value.parse()
         }
     }
-    impl ::std::default::Default for ScrapeAndExtractFromUrlBodyProxy {
-        fn default() -> Self {
-            ScrapeAndExtractFromUrlBodyProxy::Auto
-        }
-    }
     ///Redact personally identifiable information from returned markdown. Pass
     /// `true` to use defaults, or an object to tune mode, entities, and
     /// replacement style.
@@ -2652,11 +2609,6 @@ pub mod types {
     pub enum ScrapeAndExtractFromUrlBodyRedactPii {
         Boolean(bool),
         RedactPiiOptions(RedactPiiOptions),
-    }
-    impl ::std::default::Default for ScrapeAndExtractFromUrlBodyRedactPii {
-        fn default() -> Self {
-            ScrapeAndExtractFromUrlBodyRedactPii::Boolean(false)
-        }
     }
     impl ::std::convert::From<bool> for ScrapeAndExtractFromUrlBodyRedactPii {
         fn from(value: bool) -> Self {
@@ -2770,7 +2722,7 @@ pub mod types {
         }
     }
     ///`ScrapeOptions`
-    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, Default)]
     pub struct ScrapeOptions {
         ///Actions to perform on the page before grabbing the content
         #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
@@ -2781,8 +2733,11 @@ pub mod types {
         )]
         pub audit_metadata: ::std::option::Option<AuditMetadata>,
         ///Enables ad-blocking and cookie popup blocking.
-        #[serde(rename = "blockAds", default = "defaults::default_bool::<true>")]
-        pub block_ads: bool,
+        #[serde(
+            rename = "blockAds",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub block_ads: ::std::option::Option<bool>,
         ///When enabled, scans the page content for prompt injection attempts
         /// before any LLM-backed format (such as json, summary or question)
         /// runs. Works with any format except rawBase64. If an injection is
@@ -2790,8 +2745,11 @@ pub mod types {
         /// SCRAPE_PROMPT_INJECTION_DETECTED. Adds 4 credits when the check
         /// runs. If the check cannot scan all of the content, the scrape
         /// continues with a warning and the check is not billed.
-        #[serde(rename = "checkPromptInjection", default)]
-        pub check_prompt_injection: bool,
+        #[serde(
+            rename = "checkPromptInjection",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub check_prompt_injection: ::std::option::Option<bool>,
         ///Tags to exclude from the output.
         #[serde(
             rename = "excludeTags",
@@ -2824,16 +2782,19 @@ pub mod types {
         /// requests are exempt from the 7-day maxAge soft cap so existing
         /// cached pages remain eligible. Billed at 5 credits on hit, 1 credit
         /// on cache miss.
-        #[serde(default)]
-        pub lockdown: bool,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub lockdown: ::std::option::Option<bool>,
         ///Returns a cached version of the page if it is younger than this age
         /// in milliseconds. If a cached version of the page is older than this
         /// value, the page will be scraped. If you do not need extremely fresh
         /// data, enabling this can speed up your scrapes by 500%. Defaults to 2
         /// days. Values above 7 days (604800000 ms) are silently capped at 7
         /// days (soft maximum), except in lockdown mode.
-        #[serde(rename = "maxAge", default = "defaults::default_u64::<i64, 172800000>")]
-        pub max_age: i64,
+        #[serde(
+            rename = "maxAge",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub max_age: ::std::option::Option<i64>,
         ///When set, the request only checks the cache and never triggers a
         /// fresh scrape. The value is in milliseconds and specifies the minimum
         /// age the cached data must be. If matching cached data exists, it is
@@ -2847,8 +2808,8 @@ pub mod types {
         pub min_age: ::std::option::Option<i64>,
         ///Set to true if you want to emulate scraping from a mobile device.
         /// Useful for testing responsive pages and taking mobile screenshots.
-        #[serde(default)]
-        pub mobile: bool,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub mobile: ::std::option::Option<bool>,
         ///Beta. Run an additional LLM-based pass over the generated markdown
         /// to remove residual boilerplate that `onlyMainContent` can miss
         /// (cookie banners, ad blocks, social share widgets, breadcrumbs,
@@ -2859,13 +2820,19 @@ pub mod types {
         /// the markdown exceeds the cleaning model's output token limit (the
         /// original markdown is preserved). Not supported on
         /// zero-data-retention requests.
-        #[serde(rename = "onlyCleanContent", default)]
-        pub only_clean_content: bool,
+        #[serde(
+            rename = "onlyCleanContent",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub only_clean_content: ::std::option::Option<bool>,
         ///Only return the main content of the page excluding headers, navs,
         /// footers, etc. This is a deterministic HTML-level filter applied
         /// before markdown is generated; no LLM is involved.
-        #[serde(rename = "onlyMainContent", default = "defaults::default_bool::<true>")]
-        pub only_main_content: bool,
+        #[serde(
+            rename = "onlyMainContent",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub only_main_content: ::std::option::Option<bool>,
         ///Controls how files are processed during scraping. Each item is a
         /// parser name (`"pdf"` or `"image"`) or a parser object. Both parsers
         /// are on by default.
@@ -2882,8 +2849,8 @@ pub mod types {
         /// unsupported files. When an empty array is passed, the PDF file is
         /// returned in base64 encoding with a flat rate of 1 credit for the
         /// entire PDF.
-        #[serde(default = "defaults::scrape_options_parsers")]
-        pub parsers: ::std::vec::Vec<ScrapeOptionsParsersItem>,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub parsers: ::std::option::Option<::std::vec::Vec<ScrapeOptionsParsersItem>>,
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub profile: ::std::option::Option<ScrapeOptionsProfile>,
         ///Specifies the type of proxy to use.
@@ -2897,32 +2864,41 @@ pub mod types {
         ///   enhanced proxies if the basic proxy fails. Enhanced proxies carry
         ///   no credit surcharge, so either way only the regular cost is
         ///   billed.
-        #[serde(default = "defaults::scrape_options_proxy")]
-        pub proxy: ScrapeOptionsProxy,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub proxy: ::std::option::Option<ScrapeOptionsProxy>,
         ///Redact personally identifiable information from returned markdown.
         /// Pass `true` to use defaults, or an object to tune mode, entities,
         /// and replacement style.
-        #[serde(rename = "redactPII", default = "defaults::scrape_options_redact_pii")]
-        pub redact_pii: ScrapeOptionsRedactPii,
+        #[serde(
+            rename = "redactPII",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub redact_pii: ::std::option::Option<ScrapeOptionsRedactPii>,
         ///Removes all base 64 images from the markdown output, which may be
         /// overwhelmingly long. This does not affect html or rawHtml formats.
         /// The image's alt text remains in the output, but the URL is replaced
         /// with a placeholder.
         #[serde(
             rename = "removeBase64Images",
-            default = "defaults::default_bool::<true>"
+            skip_serializing_if = "::std::option::Option::is_none"
         )]
-        pub remove_base64_images: bool,
+        pub remove_base64_images: ::std::option::Option<bool>,
         ///Skip TLS certificate verification when making requests.
-        #[serde(rename = "skipTlsVerification", default)]
-        pub skip_tls_verification: bool,
+        #[serde(
+            rename = "skipTlsVerification",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub skip_tls_verification: ::std::option::Option<bool>,
         ///If true, the page will be stored in the Firecrawl index and cache.
         /// Setting this to false is useful if your scraping activity may have
         /// data protection concerns. Using some parameters associated with
         /// sensitive scraping (e.g. actions, headers) will force this parameter
         /// to be false.
-        #[serde(rename = "storeInCache", default = "defaults::default_bool::<true>")]
-        pub store_in_cache: bool,
+        #[serde(
+            rename = "storeInCache",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub store_in_cache: ::std::option::Option<bool>,
         #[serde(
             rename = "threatProtection",
             skip_serializing_if = "::std::option::Option::is_none"
@@ -2930,44 +2906,16 @@ pub mod types {
         pub threat_protection: ::std::option::Option<ThreatProtectionOverride>,
         ///Timeout in milliseconds for the request. Minimum is 1000 (1 second).
         /// Default is 60000 (60 seconds). Maximum is 300000 (300 seconds).
-        #[serde(default = "defaults::default_u64::<i64, 60000>")]
-        pub timeout: i64,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub timeout: ::std::option::Option<i64>,
         ///Specify a delay in milliseconds before fetching the content,
         /// allowing the page sufficient time to load. This waiting time is in
         /// addition to Firecrawl's smart wait feature.
-        #[serde(rename = "waitFor", default)]
-        pub wait_for: i64,
-    }
-    impl ::std::default::Default for ScrapeOptions {
-        fn default() -> Self {
-            Self {
-                actions: Default::default(),
-                audit_metadata: Default::default(),
-                block_ads: defaults::default_bool::<true>(),
-                check_prompt_injection: Default::default(),
-                exclude_tags: Default::default(),
-                formats: Default::default(),
-                headers: Default::default(),
-                include_tags: Default::default(),
-                location: Default::default(),
-                lockdown: Default::default(),
-                max_age: defaults::default_u64::<i64, 172800000>(),
-                min_age: Default::default(),
-                mobile: Default::default(),
-                only_clean_content: Default::default(),
-                only_main_content: defaults::default_bool::<true>(),
-                parsers: defaults::scrape_options_parsers(),
-                profile: Default::default(),
-                proxy: defaults::scrape_options_proxy(),
-                redact_pii: defaults::scrape_options_redact_pii(),
-                remove_base64_images: defaults::default_bool::<true>(),
-                skip_tls_verification: Default::default(),
-                store_in_cache: defaults::default_bool::<true>(),
-                threat_protection: Default::default(),
-                timeout: defaults::default_u64::<i64, 60000>(),
-                wait_for: Default::default(),
-            }
-        }
+        #[serde(
+            rename = "waitFor",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub wait_for: ::std::option::Option<i64>,
     }
     impl ScrapeOptions {
         pub fn builder() -> builder::ScrapeOptions {
@@ -2982,8 +2930,11 @@ pub mod types {
         Screenshot {
             ///Whether to capture a full-page screenshot (ignores
             /// viewport.height) or limit to the current viewport.
-            #[serde(rename = "fullPage", default)]
-            full_page: bool,
+            #[serde(
+                rename = "fullPage",
+                skip_serializing_if = "::std::option::Option::is_none"
+            )]
+            full_page: ::std::option::Option<bool>,
             ///The quality of the screenshot, from 1 to 100. 100 is the highest
             /// quality.
             #[serde(skip_serializing_if = "::std::option::Option::is_none")]
@@ -2998,8 +2949,8 @@ pub mod types {
         Click {
             ///Clicks all elements matched by the selector, not just the first
             /// one. Does not throw an error if no elements match the selector.
-            #[serde(default)]
-            all: bool,
+            #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+            all: ::std::option::Option<bool>,
             ///Query selector to find the element by
             selector: ::std::string::String,
             ///Click on an element
@@ -3025,8 +2976,8 @@ pub mod types {
         },
         Scroll {
             ///Direction to scroll
-            #[serde(default = "defaults::scrape_options_actions_item_scroll_direction")]
-            direction: ScrollDirection,
+            #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+            direction: ::std::option::Option<ScrollDirection>,
             ///Query selector for the element to scroll
             #[serde(skip_serializing_if = "::std::option::Option::is_none")]
             selector: ::std::option::Option<::std::string::String>,
@@ -3048,14 +2999,14 @@ pub mod types {
         },
         GeneratePdf {
             ///The page size of the resulting PDF
-            #[serde(default = "defaults::scrape_options_actions_item_generate_pdf_format")]
-            format: GeneratePdfFormat,
+            #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+            format: ::std::option::Option<GeneratePdfFormat>,
             ///Whether to generate the PDF in landscape orientation
-            #[serde(default)]
-            landscape: bool,
+            #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+            landscape: ::std::option::Option<bool>,
             ///The scale multiplier of the resulting PDF
-            #[serde(default = "defaults::scrape_options_actions_item_generate_pdf_scale")]
-            scale: f64,
+            #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+            scale: ::std::option::Option<f64>,
             ///Generate a PDF of the current page. The PDF will be returned in
             /// the `actions.pdfs` array of the response.
             #[serde(rename = "type")]
@@ -3070,22 +3021,14 @@ pub mod types {
     ///Location settings for the request. When specified, this will use an
     /// appropriate proxy if available and emulate the corresponding language
     /// and timezone settings. Defaults to 'US' if not specified.
-    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, Default)]
     pub struct ScrapeOptionsLocation {
         ///ISO 3166-1 alpha-2 country code (e.g., 'US', 'AU', 'DE', 'JP')
-        #[serde(default = "defaults::scrape_options_location_country")]
-        pub country: ScrapeOptionsLocationCountry,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub country: ::std::option::Option<ScrapeOptionsLocationCountry>,
         ///Preferred languages and locales for the request in order of priority. Defaults to the language of the specified location. See https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Accept-Language
         #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
         pub languages: ::std::vec::Vec<::std::string::String>,
-    }
-    impl ::std::default::Default for ScrapeOptionsLocation {
-        fn default() -> Self {
-            Self {
-                country: defaults::scrape_options_location_country(),
-                languages: Default::default(),
-            }
-        }
     }
     impl ScrapeOptionsLocation {
         pub fn builder() -> builder::ScrapeOptionsLocation {
@@ -3145,11 +3088,6 @@ pub mod types {
                 })
         }
     }
-    impl ::std::default::Default for ScrapeOptionsLocationCountry {
-        fn default() -> Self {
-            ScrapeOptionsLocationCountry("US".to_string())
-        }
-    }
     ///`ScrapeOptionsParsersItem`
     #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
     #[serde(untagged)]
@@ -3162,8 +3100,8 @@ pub mod types {
             /// caption, ...) with normalized bounding boxes, reading order,
             /// character-span links into the markdown, and per-block
             /// confidence. No additional cost.
-            #[serde(default)]
-            blocks: bool,
+            #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+            blocks: ::std::option::Option<bool>,
             ///Maximum number of pages to parse from the PDF. Must be a
             /// positive integer up to 10000.
             #[serde(
@@ -3175,8 +3113,8 @@ pub mod types {
             /// text, fastest). "auto" (default): attempts fast extraction
             /// first, falls back to OCR if needed. "ocr": forces OCR parsing on
             /// every page.
-            #[serde(default = "defaults::scrape_options_parsers_item_pdf_mode")]
-            mode: PdfMode,
+            #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+            mode: ::std::option::Option<PdfMode>,
             ///Annotate page breaks in the document markdown: pages are joined
             /// with `\n\n---\n\n<!-- page N -->\n\n`, where N is the 1-based
             /// physical page of the content that follows. Markers appear
@@ -3184,13 +3122,16 @@ pub mod types {
             /// may skip pages merged across a page break — use `pages: true`
             /// when every physical page is needed. No new response field; no
             /// additional cost.
-            #[serde(rename = "pageMarkers", default)]
-            page_markers: bool,
+            #[serde(
+                rename = "pageMarkers",
+                skip_serializing_if = "::std::option::Option::is_none"
+            )]
+            page_markers: ::std::option::Option<bool>,
             ///Include physical per-page markdown alongside the document
             /// markdown. Populates the `pages` field on the document as an
             /// array of { pageNumber, markdown }. No additional cost.
-            #[serde(default)]
-            pages: bool,
+            #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+            pages: ::std::option::Option<bool>,
             #[serde(rename = "type")]
             type_: PdfType,
         },
@@ -3215,8 +3156,11 @@ pub mod types {
         ///When true, browser state is saved back to the profile when the
         /// interact session stops. Set to false to load existing data without
         /// writing. Only one saving session is allowed at a time.
-        #[serde(rename = "saveChanges", default = "defaults::default_bool::<true>")]
-        pub save_changes: bool,
+        #[serde(
+            rename = "saveChanges",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub save_changes: ::std::option::Option<bool>,
     }
     impl ScrapeOptionsProfile {
         pub fn builder() -> builder::ScrapeOptionsProfile {
@@ -3340,11 +3284,6 @@ pub mod types {
             value.parse()
         }
     }
-    impl ::std::default::Default for ScrapeOptionsProxy {
-        fn default() -> Self {
-            ScrapeOptionsProxy::Auto
-        }
-    }
     ///Redact personally identifiable information from returned markdown. Pass
     /// `true` to use defaults, or an object to tune mode, entities, and
     /// replacement style.
@@ -3353,11 +3292,6 @@ pub mod types {
     pub enum ScrapeOptionsRedactPii {
         Boolean(bool),
         RedactPiiOptions(RedactPiiOptions),
-    }
-    impl ::std::default::Default for ScrapeOptionsRedactPii {
-        fn default() -> Self {
-            ScrapeOptionsRedactPii::Boolean(false)
-        }
     }
     impl ::std::convert::From<bool> for ScrapeOptionsRedactPii {
         fn from(value: bool) -> Self {
@@ -5017,11 +4951,6 @@ pub mod types {
             value.parse()
         }
     }
-    impl ::std::default::Default for ScrollDirection {
-        fn default() -> Self {
-            ScrollDirection::Down
-        }
-    }
     ///Scroll the page or a specific element
     #[derive(
         :: serde :: Deserialize,
@@ -5480,14 +5409,17 @@ pub mod types {
         pub struct AlexandriaCall {
             capability:
                 ::std::result::Result<super::AlexandriaCallCapability, ::std::string::String>,
-            options: ::std::result::Result<super::AlexandriaCallOptions, ::std::string::String>,
+            options: ::std::result::Result<
+                ::std::option::Option<super::AlexandriaCallOptions>,
+                ::std::string::String,
+            >,
             provider: ::std::result::Result<super::AlexandriaCallProvider, ::std::string::String>,
         }
         impl ::std::default::Default for AlexandriaCall {
             fn default() -> Self {
                 Self {
                     capability: Err("no value supplied for capability".to_string()),
-                    options: Ok(super::defaults::alexandria_call_options()),
+                    options: Ok(Default::default()),
                     provider: Err("no value supplied for provider".to_string()),
                 }
             }
@@ -5505,7 +5437,7 @@ pub mod types {
             }
             pub fn options<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<super::AlexandriaCallOptions>,
+                T: ::std::convert::TryInto<::std::option::Option<super::AlexandriaCallOptions>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.options = value
@@ -6735,10 +6667,12 @@ pub mod types {
                 ::std::option::Option<super::AuditMetadata>,
                 ::std::string::String,
             >,
-            ignore_cache: ::std::result::Result<bool, ::std::string::String>,
-            ignore_query_parameters: ::std::result::Result<bool, ::std::string::String>,
-            include_subdomains: ::std::result::Result<bool, ::std::string::String>,
-            limit: ::std::result::Result<i64, ::std::string::String>,
+            ignore_cache: ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
+            ignore_query_parameters:
+                ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
+            include_subdomains:
+                ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
+            limit: ::std::result::Result<::std::option::Option<i64>, ::std::string::String>,
             location: ::std::result::Result<
                 ::std::option::Option<super::MapUrlsBodyLocation>,
                 ::std::string::String,
@@ -6747,7 +6681,10 @@ pub mod types {
                 ::std::option::Option<::std::string::String>,
                 ::std::string::String,
             >,
-            sitemap: ::std::result::Result<super::MapUrlsBodySitemap, ::std::string::String>,
+            sitemap: ::std::result::Result<
+                ::std::option::Option<super::MapUrlsBodySitemap>,
+                ::std::string::String,
+            >,
             threat_protection: ::std::result::Result<
                 ::std::option::Option<super::ThreatProtectionOverride>,
                 ::std::string::String,
@@ -6760,12 +6697,12 @@ pub mod types {
                 Self {
                     audit_metadata: Ok(Default::default()),
                     ignore_cache: Ok(Default::default()),
-                    ignore_query_parameters: Ok(super::defaults::default_bool::<true>()),
-                    include_subdomains: Ok(super::defaults::default_bool::<true>()),
-                    limit: Ok(super::defaults::default_u64::<i64, 5000>()),
+                    ignore_query_parameters: Ok(Default::default()),
+                    include_subdomains: Ok(Default::default()),
+                    limit: Ok(Default::default()),
                     location: Ok(Default::default()),
                     search: Ok(Default::default()),
-                    sitemap: Ok(super::defaults::map_urls_body_sitemap()),
+                    sitemap: Ok(Default::default()),
                     threat_protection: Ok(Default::default()),
                     timeout: Ok(Default::default()),
                     url: Err("no value supplied for url".to_string()),
@@ -6785,7 +6722,7 @@ pub mod types {
             }
             pub fn ignore_cache<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.ignore_cache = value
@@ -6795,7 +6732,7 @@ pub mod types {
             }
             pub fn ignore_query_parameters<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.ignore_query_parameters = value.try_into().map_err(|e| {
@@ -6805,7 +6742,7 @@ pub mod types {
             }
             pub fn include_subdomains<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.include_subdomains = value.try_into().map_err(|e| {
@@ -6815,7 +6752,7 @@ pub mod types {
             }
             pub fn limit<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<i64>,
+                T: ::std::convert::TryInto<::std::option::Option<i64>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.limit = value
@@ -6845,7 +6782,7 @@ pub mod types {
             }
             pub fn sitemap<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<super::MapUrlsBodySitemap>,
+                T: ::std::convert::TryInto<::std::option::Option<super::MapUrlsBodySitemap>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.sitemap = value
@@ -6923,8 +6860,10 @@ pub mod types {
         }
         #[derive(Clone, Debug)]
         pub struct MapUrlsBodyLocation {
-            country:
-                ::std::result::Result<super::MapUrlsBodyLocationCountry, ::std::string::String>,
+            country: ::std::result::Result<
+                ::std::option::Option<super::MapUrlsBodyLocationCountry>,
+                ::std::string::String,
+            >,
             languages: ::std::result::Result<
                 ::std::vec::Vec<::std::string::String>,
                 ::std::string::String,
@@ -6933,7 +6872,7 @@ pub mod types {
         impl ::std::default::Default for MapUrlsBodyLocation {
             fn default() -> Self {
                 Self {
-                    country: Ok(super::defaults::map_urls_body_location_country()),
+                    country: Ok(Default::default()),
                     languages: Ok(Default::default()),
                 }
             }
@@ -6941,7 +6880,9 @@ pub mod types {
         impl MapUrlsBodyLocation {
             pub fn country<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<super::MapUrlsBodyLocationCountry>,
+                T: ::std::convert::TryInto<
+                        ::std::option::Option<super::MapUrlsBodyLocationCountry>,
+                    >,
                 T::Error: ::std::fmt::Display,
             {
                 self.country = value
@@ -6985,16 +6926,21 @@ pub mod types {
                 ::std::vec::Vec<super::RedactPiiEntity>,
                 ::std::string::String,
             >,
-            mode: ::std::result::Result<super::RedactPiiOptionsMode, ::std::string::String>,
-            replace_style:
-                ::std::result::Result<super::RedactPiiOptionsReplaceStyle, ::std::string::String>,
+            mode: ::std::result::Result<
+                ::std::option::Option<super::RedactPiiOptionsMode>,
+                ::std::string::String,
+            >,
+            replace_style: ::std::result::Result<
+                ::std::option::Option<super::RedactPiiOptionsReplaceStyle>,
+                ::std::string::String,
+            >,
         }
         impl ::std::default::Default for RedactPiiOptions {
             fn default() -> Self {
                 Self {
                     entities: Ok(Default::default()),
-                    mode: Ok(super::defaults::redact_pii_options_mode()),
-                    replace_style: Ok(super::defaults::redact_pii_options_replace_style()),
+                    mode: Ok(Default::default()),
+                    replace_style: Ok(Default::default()),
                 }
             }
         }
@@ -7011,7 +6957,7 @@ pub mod types {
             }
             pub fn mode<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<super::RedactPiiOptionsMode>,
+                T: ::std::convert::TryInto<::std::option::Option<super::RedactPiiOptionsMode>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.mode = value
@@ -7021,7 +6967,9 @@ pub mod types {
             }
             pub fn replace_style<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<super::RedactPiiOptionsReplaceStyle>,
+                T: ::std::convert::TryInto<
+                        ::std::option::Option<super::RedactPiiOptionsReplaceStyle>,
+                    >,
                 T::Error: ::std::fmt::Display,
             {
                 self.replace_style = value
@@ -7065,9 +7013,10 @@ pub mod types {
                 ::std::option::Option<super::AuditMetadata>,
                 ::std::string::String,
             >,
-            block_ads: ::std::result::Result<bool, ::std::string::String>,
-            check_prompt_injection: ::std::result::Result<bool, ::std::string::String>,
-            domain_tools: ::std::result::Result<bool, ::std::string::String>,
+            block_ads: ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
+            check_prompt_injection:
+                ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
+            domain_tools: ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
             exclude_tags: ::std::result::Result<
                 ::std::vec::Vec<::std::string::String>,
                 ::std::string::String,
@@ -7086,14 +7035,18 @@ pub mod types {
                 ::std::option::Option<super::ScrapeAndExtractFromUrlBodyLocation>,
                 ::std::string::String,
             >,
-            lockdown: ::std::result::Result<bool, ::std::string::String>,
-            max_age: ::std::result::Result<i64, ::std::string::String>,
+            lockdown: ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
+            max_age: ::std::result::Result<::std::option::Option<i64>, ::std::string::String>,
             min_age: ::std::result::Result<::std::option::Option<i64>, ::std::string::String>,
-            mobile: ::std::result::Result<bool, ::std::string::String>,
-            only_clean_content: ::std::result::Result<bool, ::std::string::String>,
-            only_main_content: ::std::result::Result<bool, ::std::string::String>,
+            mobile: ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
+            only_clean_content:
+                ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
+            only_main_content:
+                ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
             parsers: ::std::result::Result<
-                ::std::vec::Vec<super::ScrapeAndExtractFromUrlBodyParsersItem>,
+                ::std::option::Option<
+                    ::std::vec::Vec<super::ScrapeAndExtractFromUrlBodyParsersItem>,
+                >,
                 ::std::string::String,
             >,
             profile: ::std::result::Result<
@@ -7101,28 +7054,32 @@ pub mod types {
                 ::std::string::String,
             >,
             proxy: ::std::result::Result<
-                super::ScrapeAndExtractFromUrlBodyProxy,
+                ::std::option::Option<super::ScrapeAndExtractFromUrlBodyProxy>,
                 ::std::string::String,
             >,
             redact_pii: ::std::result::Result<
-                super::ScrapeAndExtractFromUrlBodyRedactPii,
+                ::std::option::Option<super::ScrapeAndExtractFromUrlBodyRedactPii>,
                 ::std::string::String,
             >,
-            remove_base64_images: ::std::result::Result<bool, ::std::string::String>,
-            skip_tls_verification: ::std::result::Result<bool, ::std::string::String>,
-            store_in_cache: ::std::result::Result<bool, ::std::string::String>,
+            remove_base64_images:
+                ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
+            skip_tls_verification:
+                ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
+            store_in_cache:
+                ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
             threat_protection: ::std::result::Result<
                 ::std::option::Option<super::ThreatProtectionOverride>,
                 ::std::string::String,
             >,
-            timeout: ::std::result::Result<i64, ::std::string::String>,
+            timeout: ::std::result::Result<::std::option::Option<i64>, ::std::string::String>,
             tool_detail: ::std::result::Result<
                 ::std::option::Option<super::ScrapeAndExtractFromUrlBodyToolDetail>,
                 ::std::string::String,
             >,
             url: ::std::result::Result<::std::string::String, ::std::string::String>,
-            wait_for: ::std::result::Result<i64, ::std::string::String>,
-            zero_data_retention: ::std::result::Result<bool, ::std::string::String>,
+            wait_for: ::std::result::Result<::std::option::Option<i64>, ::std::string::String>,
+            zero_data_retention:
+                ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
         }
         impl ::std::default::Default for ScrapeAndExtractFromUrlBody {
             fn default() -> Self {
@@ -7130,7 +7087,7 @@ pub mod types {
                     actions: Ok(Default::default()),
                     alexandria: Ok(Default::default()),
                     audit_metadata: Ok(Default::default()),
-                    block_ads: Ok(super::defaults::default_bool::<true>()),
+                    block_ads: Ok(Default::default()),
                     check_prompt_injection: Ok(Default::default()),
                     domain_tools: Ok(Default::default()),
                     exclude_tags: Ok(Default::default()),
@@ -7139,20 +7096,20 @@ pub mod types {
                     include_tags: Ok(Default::default()),
                     location: Ok(Default::default()),
                     lockdown: Ok(Default::default()),
-                    max_age: Ok(super::defaults::default_u64::<i64, 172800000>()),
+                    max_age: Ok(Default::default()),
                     min_age: Ok(Default::default()),
                     mobile: Ok(Default::default()),
                     only_clean_content: Ok(Default::default()),
-                    only_main_content: Ok(super::defaults::default_bool::<true>()),
-                    parsers: Ok(super::defaults::scrape_and_extract_from_url_body_parsers()),
+                    only_main_content: Ok(Default::default()),
+                    parsers: Ok(Default::default()),
                     profile: Ok(Default::default()),
-                    proxy: Ok(super::defaults::scrape_and_extract_from_url_body_proxy()),
-                    redact_pii: Ok(super::defaults::scrape_and_extract_from_url_body_redact_pii()),
-                    remove_base64_images: Ok(super::defaults::default_bool::<true>()),
+                    proxy: Ok(Default::default()),
+                    redact_pii: Ok(Default::default()),
+                    remove_base64_images: Ok(Default::default()),
                     skip_tls_verification: Ok(Default::default()),
-                    store_in_cache: Ok(super::defaults::default_bool::<true>()),
+                    store_in_cache: Ok(Default::default()),
                     threat_protection: Ok(Default::default()),
-                    timeout: Ok(super::defaults::default_u64::<i64, 60000>()),
+                    timeout: Ok(Default::default()),
                     tool_detail: Ok(Default::default()),
                     url: Err("no value supplied for url".to_string()),
                     wait_for: Ok(Default::default()),
@@ -7197,7 +7154,7 @@ pub mod types {
             }
             pub fn block_ads<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.block_ads = value
@@ -7207,7 +7164,7 @@ pub mod types {
             }
             pub fn check_prompt_injection<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.check_prompt_injection = value.try_into().map_err(|e| {
@@ -7217,7 +7174,7 @@ pub mod types {
             }
             pub fn domain_tools<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.domain_tools = value
@@ -7281,7 +7238,7 @@ pub mod types {
             }
             pub fn lockdown<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.lockdown = value
@@ -7291,7 +7248,7 @@ pub mod types {
             }
             pub fn max_age<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<i64>,
+                T: ::std::convert::TryInto<::std::option::Option<i64>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.max_age = value
@@ -7311,7 +7268,7 @@ pub mod types {
             }
             pub fn mobile<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.mobile = value
@@ -7321,7 +7278,7 @@ pub mod types {
             }
             pub fn only_clean_content<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.only_clean_content = value.try_into().map_err(|e| {
@@ -7331,7 +7288,7 @@ pub mod types {
             }
             pub fn only_main_content<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.only_main_content = value.try_into().map_err(|e| {
@@ -7342,7 +7299,9 @@ pub mod types {
             pub fn parsers<T>(mut self, value: T) -> Self
             where
                 T: ::std::convert::TryInto<
-                        ::std::vec::Vec<super::ScrapeAndExtractFromUrlBodyParsersItem>,
+                        ::std::option::Option<
+                            ::std::vec::Vec<super::ScrapeAndExtractFromUrlBodyParsersItem>,
+                        >,
                     >,
                 T::Error: ::std::fmt::Display,
             {
@@ -7365,7 +7324,9 @@ pub mod types {
             }
             pub fn proxy<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<super::ScrapeAndExtractFromUrlBodyProxy>,
+                T: ::std::convert::TryInto<
+                        ::std::option::Option<super::ScrapeAndExtractFromUrlBodyProxy>,
+                    >,
                 T::Error: ::std::fmt::Display,
             {
                 self.proxy = value
@@ -7375,7 +7336,9 @@ pub mod types {
             }
             pub fn redact_pii<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<super::ScrapeAndExtractFromUrlBodyRedactPii>,
+                T: ::std::convert::TryInto<
+                        ::std::option::Option<super::ScrapeAndExtractFromUrlBodyRedactPii>,
+                    >,
                 T::Error: ::std::fmt::Display,
             {
                 self.redact_pii = value
@@ -7385,7 +7348,7 @@ pub mod types {
             }
             pub fn remove_base64_images<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.remove_base64_images = value.try_into().map_err(|e| {
@@ -7395,7 +7358,7 @@ pub mod types {
             }
             pub fn skip_tls_verification<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.skip_tls_verification = value.try_into().map_err(|e| {
@@ -7405,7 +7368,7 @@ pub mod types {
             }
             pub fn store_in_cache<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.store_in_cache = value.try_into().map_err(|e| {
@@ -7425,7 +7388,7 @@ pub mod types {
             }
             pub fn timeout<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<i64>,
+                T: ::std::convert::TryInto<::std::option::Option<i64>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.timeout = value
@@ -7457,7 +7420,7 @@ pub mod types {
             }
             pub fn wait_for<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<i64>,
+                T: ::std::convert::TryInto<::std::option::Option<i64>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.wait_for = value
@@ -7467,7 +7430,7 @@ pub mod types {
             }
             pub fn zero_data_retention<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.zero_data_retention = value.try_into().map_err(|e| {
@@ -7554,7 +7517,7 @@ pub mod types {
         #[derive(Clone, Debug)]
         pub struct ScrapeAndExtractFromUrlBodyLocation {
             country: ::std::result::Result<
-                super::ScrapeAndExtractFromUrlBodyLocationCountry,
+                ::std::option::Option<super::ScrapeAndExtractFromUrlBodyLocationCountry>,
                 ::std::string::String,
             >,
             languages: ::std::result::Result<
@@ -7565,9 +7528,7 @@ pub mod types {
         impl ::std::default::Default for ScrapeAndExtractFromUrlBodyLocation {
             fn default() -> Self {
                 Self {
-                    country: Ok(
-                        super::defaults::scrape_and_extract_from_url_body_location_country(),
-                    ),
+                    country: Ok(Default::default()),
                     languages: Ok(Default::default()),
                 }
             }
@@ -7575,7 +7536,9 @@ pub mod types {
         impl ScrapeAndExtractFromUrlBodyLocation {
             pub fn country<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<super::ScrapeAndExtractFromUrlBodyLocationCountry>,
+                T: ::std::convert::TryInto<
+                        ::std::option::Option<super::ScrapeAndExtractFromUrlBodyLocationCountry>,
+                    >,
                 T::Error: ::std::fmt::Display,
             {
                 self.country = value
@@ -7623,13 +7586,13 @@ pub mod types {
                 super::ScrapeAndExtractFromUrlBodyProfileName,
                 ::std::string::String,
             >,
-            save_changes: ::std::result::Result<bool, ::std::string::String>,
+            save_changes: ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
         }
         impl ::std::default::Default for ScrapeAndExtractFromUrlBodyProfile {
             fn default() -> Self {
                 Self {
                     name: Err("no value supplied for name".to_string()),
-                    save_changes: Ok(super::defaults::default_bool::<true>()),
+                    save_changes: Ok(Default::default()),
                 }
             }
         }
@@ -7646,7 +7609,7 @@ pub mod types {
             }
             pub fn save_changes<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.save_changes = value
@@ -7796,8 +7759,9 @@ pub mod types {
                 ::std::option::Option<super::AuditMetadata>,
                 ::std::string::String,
             >,
-            block_ads: ::std::result::Result<bool, ::std::string::String>,
-            check_prompt_injection: ::std::result::Result<bool, ::std::string::String>,
+            block_ads: ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
+            check_prompt_injection:
+                ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
             exclude_tags: ::std::result::Result<
                 ::std::vec::Vec<::std::string::String>,
                 ::std::string::String,
@@ -7816,38 +7780,49 @@ pub mod types {
                 ::std::option::Option<super::ScrapeOptionsLocation>,
                 ::std::string::String,
             >,
-            lockdown: ::std::result::Result<bool, ::std::string::String>,
-            max_age: ::std::result::Result<i64, ::std::string::String>,
+            lockdown: ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
+            max_age: ::std::result::Result<::std::option::Option<i64>, ::std::string::String>,
             min_age: ::std::result::Result<::std::option::Option<i64>, ::std::string::String>,
-            mobile: ::std::result::Result<bool, ::std::string::String>,
-            only_clean_content: ::std::result::Result<bool, ::std::string::String>,
-            only_main_content: ::std::result::Result<bool, ::std::string::String>,
+            mobile: ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
+            only_clean_content:
+                ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
+            only_main_content:
+                ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
             parsers: ::std::result::Result<
-                ::std::vec::Vec<super::ScrapeOptionsParsersItem>,
+                ::std::option::Option<::std::vec::Vec<super::ScrapeOptionsParsersItem>>,
                 ::std::string::String,
             >,
             profile: ::std::result::Result<
                 ::std::option::Option<super::ScrapeOptionsProfile>,
                 ::std::string::String,
             >,
-            proxy: ::std::result::Result<super::ScrapeOptionsProxy, ::std::string::String>,
-            redact_pii: ::std::result::Result<super::ScrapeOptionsRedactPii, ::std::string::String>,
-            remove_base64_images: ::std::result::Result<bool, ::std::string::String>,
-            skip_tls_verification: ::std::result::Result<bool, ::std::string::String>,
-            store_in_cache: ::std::result::Result<bool, ::std::string::String>,
+            proxy: ::std::result::Result<
+                ::std::option::Option<super::ScrapeOptionsProxy>,
+                ::std::string::String,
+            >,
+            redact_pii: ::std::result::Result<
+                ::std::option::Option<super::ScrapeOptionsRedactPii>,
+                ::std::string::String,
+            >,
+            remove_base64_images:
+                ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
+            skip_tls_verification:
+                ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
+            store_in_cache:
+                ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
             threat_protection: ::std::result::Result<
                 ::std::option::Option<super::ThreatProtectionOverride>,
                 ::std::string::String,
             >,
-            timeout: ::std::result::Result<i64, ::std::string::String>,
-            wait_for: ::std::result::Result<i64, ::std::string::String>,
+            timeout: ::std::result::Result<::std::option::Option<i64>, ::std::string::String>,
+            wait_for: ::std::result::Result<::std::option::Option<i64>, ::std::string::String>,
         }
         impl ::std::default::Default for ScrapeOptions {
             fn default() -> Self {
                 Self {
                     actions: Ok(Default::default()),
                     audit_metadata: Ok(Default::default()),
-                    block_ads: Ok(super::defaults::default_bool::<true>()),
+                    block_ads: Ok(Default::default()),
                     check_prompt_injection: Ok(Default::default()),
                     exclude_tags: Ok(Default::default()),
                     formats: Ok(Default::default()),
@@ -7855,20 +7830,20 @@ pub mod types {
                     include_tags: Ok(Default::default()),
                     location: Ok(Default::default()),
                     lockdown: Ok(Default::default()),
-                    max_age: Ok(super::defaults::default_u64::<i64, 172800000>()),
+                    max_age: Ok(Default::default()),
                     min_age: Ok(Default::default()),
                     mobile: Ok(Default::default()),
                     only_clean_content: Ok(Default::default()),
-                    only_main_content: Ok(super::defaults::default_bool::<true>()),
-                    parsers: Ok(super::defaults::scrape_options_parsers()),
+                    only_main_content: Ok(Default::default()),
+                    parsers: Ok(Default::default()),
                     profile: Ok(Default::default()),
-                    proxy: Ok(super::defaults::scrape_options_proxy()),
-                    redact_pii: Ok(super::defaults::scrape_options_redact_pii()),
-                    remove_base64_images: Ok(super::defaults::default_bool::<true>()),
+                    proxy: Ok(Default::default()),
+                    redact_pii: Ok(Default::default()),
+                    remove_base64_images: Ok(Default::default()),
                     skip_tls_verification: Ok(Default::default()),
-                    store_in_cache: Ok(super::defaults::default_bool::<true>()),
+                    store_in_cache: Ok(Default::default()),
                     threat_protection: Ok(Default::default()),
-                    timeout: Ok(super::defaults::default_u64::<i64, 60000>()),
+                    timeout: Ok(Default::default()),
                     wait_for: Ok(Default::default()),
                 }
             }
@@ -7896,7 +7871,7 @@ pub mod types {
             }
             pub fn block_ads<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.block_ads = value
@@ -7906,7 +7881,7 @@ pub mod types {
             }
             pub fn check_prompt_injection<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.check_prompt_injection = value.try_into().map_err(|e| {
@@ -7968,7 +7943,7 @@ pub mod types {
             }
             pub fn lockdown<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.lockdown = value
@@ -7978,7 +7953,7 @@ pub mod types {
             }
             pub fn max_age<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<i64>,
+                T: ::std::convert::TryInto<::std::option::Option<i64>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.max_age = value
@@ -7998,7 +7973,7 @@ pub mod types {
             }
             pub fn mobile<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.mobile = value
@@ -8008,7 +7983,7 @@ pub mod types {
             }
             pub fn only_clean_content<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.only_clean_content = value.try_into().map_err(|e| {
@@ -8018,7 +7993,7 @@ pub mod types {
             }
             pub fn only_main_content<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.only_main_content = value.try_into().map_err(|e| {
@@ -8028,7 +8003,9 @@ pub mod types {
             }
             pub fn parsers<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<::std::vec::Vec<super::ScrapeOptionsParsersItem>>,
+                T: ::std::convert::TryInto<
+                        ::std::option::Option<::std::vec::Vec<super::ScrapeOptionsParsersItem>>,
+                    >,
                 T::Error: ::std::fmt::Display,
             {
                 self.parsers = value
@@ -8048,7 +8025,7 @@ pub mod types {
             }
             pub fn proxy<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<super::ScrapeOptionsProxy>,
+                T: ::std::convert::TryInto<::std::option::Option<super::ScrapeOptionsProxy>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.proxy = value
@@ -8058,7 +8035,7 @@ pub mod types {
             }
             pub fn redact_pii<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<super::ScrapeOptionsRedactPii>,
+                T: ::std::convert::TryInto<::std::option::Option<super::ScrapeOptionsRedactPii>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.redact_pii = value
@@ -8068,7 +8045,7 @@ pub mod types {
             }
             pub fn remove_base64_images<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.remove_base64_images = value.try_into().map_err(|e| {
@@ -8078,7 +8055,7 @@ pub mod types {
             }
             pub fn skip_tls_verification<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.skip_tls_verification = value.try_into().map_err(|e| {
@@ -8088,7 +8065,7 @@ pub mod types {
             }
             pub fn store_in_cache<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.store_in_cache = value.try_into().map_err(|e| {
@@ -8108,7 +8085,7 @@ pub mod types {
             }
             pub fn timeout<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<i64>,
+                T: ::std::convert::TryInto<::std::option::Option<i64>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.timeout = value
@@ -8118,7 +8095,7 @@ pub mod types {
             }
             pub fn wait_for<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<i64>,
+                T: ::std::convert::TryInto<::std::option::Option<i64>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.wait_for = value
@@ -8194,8 +8171,10 @@ pub mod types {
         }
         #[derive(Clone, Debug)]
         pub struct ScrapeOptionsLocation {
-            country:
-                ::std::result::Result<super::ScrapeOptionsLocationCountry, ::std::string::String>,
+            country: ::std::result::Result<
+                ::std::option::Option<super::ScrapeOptionsLocationCountry>,
+                ::std::string::String,
+            >,
             languages: ::std::result::Result<
                 ::std::vec::Vec<::std::string::String>,
                 ::std::string::String,
@@ -8204,7 +8183,7 @@ pub mod types {
         impl ::std::default::Default for ScrapeOptionsLocation {
             fn default() -> Self {
                 Self {
-                    country: Ok(super::defaults::scrape_options_location_country()),
+                    country: Ok(Default::default()),
                     languages: Ok(Default::default()),
                 }
             }
@@ -8212,7 +8191,9 @@ pub mod types {
         impl ScrapeOptionsLocation {
             pub fn country<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<super::ScrapeOptionsLocationCountry>,
+                T: ::std::convert::TryInto<
+                        ::std::option::Option<super::ScrapeOptionsLocationCountry>,
+                    >,
                 T::Error: ::std::fmt::Display,
             {
                 self.country = value
@@ -8253,13 +8234,13 @@ pub mod types {
         #[derive(Clone, Debug)]
         pub struct ScrapeOptionsProfile {
             name: ::std::result::Result<super::ScrapeOptionsProfileName, ::std::string::String>,
-            save_changes: ::std::result::Result<bool, ::std::string::String>,
+            save_changes: ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
         }
         impl ::std::default::Default for ScrapeOptionsProfile {
             fn default() -> Self {
                 Self {
                     name: Err("no value supplied for name".to_string()),
-                    save_changes: Ok(super::defaults::default_bool::<true>()),
+                    save_changes: Ok(Default::default()),
                 }
             }
         }
@@ -8276,7 +8257,7 @@ pub mod types {
             }
             pub fn save_changes<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.save_changes = value
@@ -13123,106 +13104,6 @@ pub mod types {
                     whitelist: Ok(value.whitelist),
                 }
             }
-        }
-    }
-    /// Generation of default values for serde.
-    pub mod defaults {
-        pub(super) fn default_bool<const V: bool>() -> bool {
-            V
-        }
-        pub(super) fn default_u64<T, const V: u64>() -> T
-        where
-            T: ::std::convert::TryFrom<u64>,
-            <T as ::std::convert::TryFrom<u64>>::Error: ::std::fmt::Debug,
-        {
-            T::try_from(V).unwrap()
-        }
-        pub(super) fn alexandria_call_options() -> super::AlexandriaCallOptions {
-            super::AlexandriaCallOptions::FindToolsOptions(super::FindToolsOptions {
-                capabilities: Default::default(),
-                categories: Default::default(),
-                expand: Default::default(),
-                groups: Default::default(),
-                level: Default::default(),
-                limit: Default::default(),
-                offset: Default::default(),
-                providers: Default::default(),
-                query: Default::default(),
-                urls: Default::default(),
-            })
-        }
-        pub(super) fn map_urls_body_sitemap() -> super::MapUrlsBodySitemap {
-            super::MapUrlsBodySitemap::Include
-        }
-        pub(super) fn map_urls_body_location_country() -> super::MapUrlsBodyLocationCountry {
-            super::MapUrlsBodyLocationCountry("US".to_string())
-        }
-        pub(super) fn redact_pii_options_mode() -> super::RedactPiiOptionsMode {
-            super::RedactPiiOptionsMode::Accurate
-        }
-        pub(super) fn redact_pii_options_replace_style() -> super::RedactPiiOptionsReplaceStyle {
-            super::RedactPiiOptionsReplaceStyle::Tag
-        }
-        pub(super) fn scrape_and_extract_from_url_body_parsers()
-        -> ::std::vec::Vec<super::ScrapeAndExtractFromUrlBodyParsersItem> {
-            vec![
-                super::ScrapeAndExtractFromUrlBodyParsersItem::ParserName(super::ParserName::Pdf),
-                super::ScrapeAndExtractFromUrlBodyParsersItem::ParserName(super::ParserName::Image),
-            ]
-        }
-        pub(super) fn scrape_and_extract_from_url_body_proxy()
-        -> super::ScrapeAndExtractFromUrlBodyProxy {
-            super::ScrapeAndExtractFromUrlBodyProxy::Auto
-        }
-        pub(super) fn scrape_and_extract_from_url_body_redact_pii()
-        -> super::ScrapeAndExtractFromUrlBodyRedactPii {
-            super::ScrapeAndExtractFromUrlBodyRedactPii::Boolean(false)
-        }
-        pub(super) fn scrape_and_extract_from_url_body_actions_item_generate_pdf_format()
-        -> super::GeneratePdfFormat {
-            super::GeneratePdfFormat::Letter
-        }
-        pub(super) fn scrape_and_extract_from_url_body_actions_item_generate_pdf_scale() -> f64 {
-            1_f64
-        }
-        pub(super) fn scrape_and_extract_from_url_body_actions_item_scroll_direction()
-        -> super::ScrollDirection {
-            super::ScrollDirection::Down
-        }
-        pub(super) fn scrape_and_extract_from_url_body_location_country()
-        -> super::ScrapeAndExtractFromUrlBodyLocationCountry {
-            super::ScrapeAndExtractFromUrlBodyLocationCountry("US".to_string())
-        }
-        pub(super) fn scrape_and_extract_from_url_body_parsers_item_pdf_mode() -> super::PdfMode {
-            super::PdfMode::Auto
-        }
-        pub(super) fn scrape_options_parsers() -> ::std::vec::Vec<super::ScrapeOptionsParsersItem> {
-            vec![
-                super::ScrapeOptionsParsersItem::ParserName(super::ParserName::Pdf),
-                super::ScrapeOptionsParsersItem::ParserName(super::ParserName::Image),
-            ]
-        }
-        pub(super) fn scrape_options_proxy() -> super::ScrapeOptionsProxy {
-            super::ScrapeOptionsProxy::Auto
-        }
-        pub(super) fn scrape_options_redact_pii() -> super::ScrapeOptionsRedactPii {
-            super::ScrapeOptionsRedactPii::Boolean(false)
-        }
-        pub(super) fn scrape_options_actions_item_generate_pdf_format() -> super::GeneratePdfFormat
-        {
-            super::GeneratePdfFormat::Letter
-        }
-        pub(super) fn scrape_options_actions_item_generate_pdf_scale() -> f64 {
-            1_f64
-        }
-        pub(super) fn scrape_options_actions_item_scroll_direction() -> super::ScrollDirection {
-            super::ScrollDirection::Down
-        }
-        pub(super) fn scrape_options_location_country() -> super::ScrapeOptionsLocationCountry {
-            super::ScrapeOptionsLocationCountry("US".to_string())
-        }
-        pub(super) fn scrape_options_parsers_item_pdf_mode() -> super::PdfMode {
-            super::PdfMode::Auto
         }
     }
     /// Error types.
