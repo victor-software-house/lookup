@@ -700,7 +700,11 @@ impl LookupClient {
         options: &FetchCallOptions,
         timeout: Duration,
     ) -> Result<Option<FetchResult>, FetchError> {
-        if options.cache_policy == CachePolicy::Bypass {
+        if options.cache_policy == CachePolicy::Bypass
+            || self.inner.explicit_keys.is_some()
+            || self.inner.cache.is_none()
+            || self.inner.paid_endpoints != PaidEndpoints::default()
+        {
             return Ok(None);
         }
         let Some(socket) = &self.inner.daemon_socket else {
@@ -715,17 +719,17 @@ impl LookupClient {
             provider: options.provider.map(|p| p.as_str().to_owned()),
             paid_order: self.inner.config.fetch.paid.clone(),
         };
-        let outcome = try_daemon_fetch(socket, &req).await;
-        if let Ok(Some(hit)) = outcome {
-            return Ok(Some(hit));
-        }
-        if let Err(AsyncRpcError::Remote(fault)) = outcome {
-            return Err(FetchError::Daemon {
+        match try_daemon_fetch(socket, &req).await {
+            Ok(hit) => Ok(hit),
+            Err(AsyncRpcError::Remote(fault)) => Err(FetchError::Daemon {
                 code: fault.code,
                 message: fault.message,
-            });
+            }),
+            Err(other) => Err(FetchError::Daemon {
+                code: "daemon_transport".to_owned(),
+                message: other.to_string(),
+            }),
         }
-        Ok(None)
     }
 
     async fn resolve_paid_keys(&self, paid: PaidMode) -> PaidKeys {

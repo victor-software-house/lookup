@@ -1,6 +1,7 @@
 //! Knowledge, research, and standards site handlers (`stackoverflow`,
 //! `wikipedia`, `arxiv`, and `rfc`).
 
+use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
@@ -180,7 +181,7 @@ pub(super) async fn fetch_stackoverflow(
     )
     .await;
     truncated |= q_comments_trunc;
-    q_comments.sort_by(|a, b| b.score.unwrap_or(0).cmp(&a.score.unwrap_or(0)));
+    q_comments.sort_by_key(|a| Reverse(a.score.unwrap_or(0)));
     if let Some(rendered) = format_stack_comments(&q_comments, &q_url) {
         push_paragraph(&mut out, &rendered);
     }
@@ -257,7 +258,7 @@ async fn fetch_answer_comments_map(
         }
     }
     for list in by_answer.values_mut() {
-        list.sort_by(|a, b| b.score.unwrap_or(0).cmp(&a.score.unwrap_or(0)));
+        list.sort_by_key(|a| Reverse(a.score.unwrap_or(0)));
     }
     (by_answer, truncated)
 }

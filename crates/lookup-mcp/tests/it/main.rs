@@ -274,7 +274,7 @@ async fn mcp_fetch_routes_through_daemon_and_falls_back_when_unavailable() {
                 .set_body_raw(daemon_body.as_bytes().to_vec(), "text/markdown")
                 .set_delay(Duration::from_millis(60)),
         )
-        .expect(1)
+        .expect(2)
         .mount(&server)
         .await;
 
@@ -332,11 +332,11 @@ async fn mcp_fetch_routes_through_daemon_and_falls_back_when_unavailable() {
     }
     assert!(socket_path.exists(), "daemon socket failed to appear");
 
+    let client_cache_dir = tmp.path().join("client-cache");
     let make_mcp = |sock: PathBuf| {
         let client = LookupClient::builder()
             .config(cfg.clone())
-            .keys(PaidKeys::default())
-            .without_cache()
+            .cache_root(client_cache_dir.clone())
             .daemon_socket(sock)
             .build()
             .unwrap();
@@ -370,17 +370,35 @@ async fn mcp_fetch_routes_through_daemon_and_falls_back_when_unavailable() {
     );
 
     // Subsequent call after completion also serves from daemon cache without
-    // hitting upstream again (`expect(1)` enforces this).
+    // hitting upstream again (total upstream hits so far: 1).
     let res_c = mcp_a
         .execute_fetch(FetchToolParams {
-            url: Some(target_url),
+            url: Some(target_url.clone()),
             ..FetchToolParams::default()
         })
         .await
         .unwrap();
     assert_eq!(res_c.is_error, Some(false));
 
-    shutdown.trigger();
+    // A client explicitly configured with `.without_cache()` bypasses the
+    // running daemon and hits upstream directly (total upstream hits: 2).
+    let no_cache_client = LookupClient::builder()
+        .config(cfg.clone())
+        .without_cache()
+        .daemon_socket(socket_path.clone())
+        .build()
+        .unwrap();
+    let no_cache_mcp = LookupMcpServer::new(no_cache_client);
+    let direct = no_cache_mcp
+        .execute_fetch(FetchToolParams {
+            url: Some(target_url),
+            ..FetchToolParams::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(direct.is_error, Some(false));
+
+    shutdown.request();
     daemon_task.await.unwrap();
 
     // With no daemon listening, MCP falls back cleanly to direct in-process
