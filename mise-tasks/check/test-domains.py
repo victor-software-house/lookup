@@ -86,7 +86,7 @@ RESERVED_NETS: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...] = (
 )
 
 URL_RE = re.compile(
-    r"""(?i)\b(?:https?|wss?|ftp)://(?:\[[0-9a-f:]+\]|[^\s"'<>`\\)\]}]+)[^\s"'<>`\\)\]}]*""",
+    r"""(?i)\b(?:https?|wss?|ftp)://(?:\[[0-9a-f:.]+\]|[^\s"'<>`\\)\]}]+)[^\s"'<>`\\)\]}]*""",
 )
 PROTO_REL_RE = re.compile(
     r"""(?i)(?<=["'=])//([a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)/""",
@@ -199,12 +199,20 @@ def extract_hosts(line: str) -> list[str]:
     hosts: list[str] = []
     for match in URL_RE.finditer(line):
         raw_url = match.group(0).rstrip(TRAILING_PUNCT)
-        # Skip template/format-string URLs such as `https://{input}` or `{server}/path`.
-        if "{" in raw_url or "}" in raw_url:
+        authority = raw_url.split("://", 1)[1].split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
+        host_port = authority.rsplit("@", 1)[-1]
+        if host_port.startswith("["):
+            host_part = host_port.split("]", 1)[0]
+        else:
+            host_part = host_port.split(":", 1)[0]
+        # Skip template URLs only when the host itself is a placeholder (e.g. `https://{host}/path`).
+        if "{" in host_part or "}" in host_part:
             continue
+        sanitized = re.sub(r"\{[^}]*\}?", "0", raw_url)
         try:
-            parsed = urlsplit(raw_url)
+            parsed = urlsplit(sanitized)
         except ValueError:
+            hosts.append(raw_url)
             continue
         if parsed.hostname:
             hosts.append(normalize_host(parsed.hostname))
