@@ -332,20 +332,15 @@ async fn npm_and_pypi_handlers_cover_recorded_fixtures() {
 }
 
 #[tokio::test]
-async fn knowledge_handlers_cover_stackoverflow_wikipedia_arxiv_and_rfc() {
+async fn stackoverflow_handler_renders_question_answers_and_sorted_comments() {
     let server = MockServer::start().await;
     let client = local_client().unwrap();
     let opts = local_options();
     let endpoints = SiteEndpoints {
         stackexchange: server.uri(),
-        wikipedia: Some(server.uri()),
-        arxiv: server.uri(),
-        rfc_editor: server.uri(),
         ..SiteEndpoints::default()
     };
 
-    // 1. Stack Overflow (question + question comments + answers + answer
-    //    comments)
     Mock::given(method("GET"))
         .and(path("/2.3/questions/12345"))
         .and(query_param("site", "stackoverflow"))
@@ -431,8 +426,18 @@ async fn knowledge_handlers_cover_stackoverflow_wikipedia_arxiv_and_rfc() {
     let a_high = so_hit.body.find("**top_commenter** (score 27)").unwrap();
     let a_low = so_hit.body.find("**second_commenter** (score 4)").unwrap();
     assert!(a_high < a_low, "answer comments must sort by score desc");
+}
 
-    // 2. Wikipedia
+#[tokio::test]
+async fn wikipedia_handler_renders_summary_and_article() {
+    let server = MockServer::start().await;
+    let client = local_client().unwrap();
+    let opts = local_options();
+    let endpoints = SiteEndpoints {
+        wikipedia: Some(server.uri()),
+        ..SiteEndpoints::default()
+    };
+
     Mock::given(method("GET"))
         .and(path("/api/rest_v1/page/summary/HTTP"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({

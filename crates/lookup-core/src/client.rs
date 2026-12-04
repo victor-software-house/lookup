@@ -8,7 +8,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
-use std::{error, fmt};
+use std::{env, error, fmt};
 
 use reqwest::{Client, StatusCode};
 use unixd::cache::{Cache, Error as CacheError, Policy};
@@ -402,10 +402,11 @@ impl LookupClient {
     /// Returns [`ClientBuildError`] if HTTP client initialization fails.
     pub fn from_env() -> Result<Self, ClientBuildError> {
         let config = load_config(None).unwrap_or_default();
-        Self::builder()
-            .config(config)
-            .daemon_socket(default_socket_path())
-            .build()
+        let mut builder = Self::builder().config(config);
+        if env::var_os("LOOKUP_CONFIG").is_none_or(|val| val.is_empty()) {
+            builder = builder.daemon_socket(default_socket_path());
+        }
+        builder.build()
     }
 
     /// Returns the active [`Config`].

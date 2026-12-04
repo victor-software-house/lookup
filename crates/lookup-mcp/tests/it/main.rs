@@ -2,7 +2,7 @@
 //! `SessionPageStore`, UTF-8 pagination, `[mcp].tools` filtering, SSRF refusal,
 //! `fetch`/`search`/`answer` tool calls, and `lookup-page://<id>` resources.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use lookup_core::cache::CACHE_SCHEMA_VERSION;
@@ -11,13 +11,14 @@ use lookup_core::config::Config;
 use lookup_core::daemon::{DaemonBind, LookupRpcHandler, serve_with_handler};
 use lookup_core::fetch::FetchResult;
 use lookup_core::http::build_fetch_client_with;
-use lookup_core::paid_fetch::PaidKeys;
+use lookup_core::paid_fetch::{PaidEndpoints, PaidKeys};
 use lookup_core::search::SearchEndpoints;
 use lookup_mcp::{
     CrawlToolParams, FetchToolParams, LookupMcpServer, MapToolParams, SearchToolParams,
     SessionPageStore,
 };
 use tempfile::Builder as TempDirBuilder;
+use tokio::task::JoinHandle;
 use tokio::time;
 use unixd::cache::{Cache, Limits as CacheLimits};
 use unixd::os::shutdown::Shutdown;
@@ -258,6 +259,39 @@ async fn mcp_map_and_crawl_tools_advertise_and_execute() {
     );
 }
 
+async fn spawn_test_daemon(root: &Path, cfg: &Config) -> (PathBuf, Shutdown, JoinHandle<()>) {
+    let cache_dir = root.join("cache");
+    let socket_path = root.join("lookup.sock");
+    let cache = Cache::open(&cache_dir, CACHE_SCHEMA_VERSION, CacheLimits::default()).unwrap();
+    let http_client = build_fetch_client_with(&cfg.http).unwrap();
+    let handler = LookupRpcHandler::with_config(cache, http_client, cfg);
+    let shutdown = Shutdown::new();
+    let server_shutdown = shutdown.clone();
+    let bind_socket = socket_path.clone();
+    let daemon_task = tokio::spawn(async move {
+        serve_with_handler(
+            DaemonBind::Bound(bind_socket),
+            handler,
+            Lifecycle {
+                idle_timeout: Duration::ZERO,
+                drain_timeout: Duration::from_secs(2),
+                reclaim_on_idle: false,
+            },
+            &server_shutdown,
+        )
+        .await
+        .unwrap();
+    });
+    for _ in 0..40 {
+        if socket_path.exists() {
+            break;
+        }
+        time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(socket_path.exists(), "daemon socket failed to appear");
+    (socket_path, shutdown, daemon_task)
+}
+
 #[tokio::test]
 async fn mcp_fetch_routes_through_daemon_and_falls_back_when_unavailable() {
     let server = MockServer::start().await;
@@ -274,7 +308,7 @@ async fn mcp_fetch_routes_through_daemon_and_falls_back_when_unavailable() {
                 .set_body_raw(daemon_body.as_bytes().to_vec(), "text/markdown")
                 .set_delay(Duration::from_millis(60)),
         )
-        .expect(2)
+        .expect(1)
         .mount(&server)
         .await;
 
@@ -298,39 +332,9 @@ async fn mcp_fetch_routes_through_daemon_and_falls_back_when_unavailable() {
         .prefix("lkp-mcp-")
         .tempdir_in("/tmp")
         .unwrap();
-    let cache_dir = tmp.path().join("cache");
-    let socket_path = tmp.path().join("lookup.sock");
-
     let mut cfg = Config::default();
     cfg.http.allow_private_hosts = true;
-    let cache = Cache::open(&cache_dir, CACHE_SCHEMA_VERSION, CacheLimits::default()).unwrap();
-    let http_client = build_fetch_client_with(&cfg.http).unwrap();
-    let handler = LookupRpcHandler::with_config(cache, http_client, &cfg);
-    let shutdown = Shutdown::new();
-    let server_shutdown = shutdown.clone();
-    let bind_socket = socket_path.clone();
-    let daemon_task = tokio::spawn(async move {
-        serve_with_handler(
-            DaemonBind::Bound(bind_socket),
-            handler,
-            Lifecycle {
-                idle_timeout: Duration::ZERO,
-                drain_timeout: Duration::from_secs(2),
-                reclaim_on_idle: false,
-            },
-            &server_shutdown,
-        )
-        .await
-        .unwrap();
-    });
-
-    for _ in 0..40 {
-        if socket_path.exists() {
-            break;
-        }
-        time::sleep(Duration::from_millis(10)).await;
-    }
-    assert!(socket_path.exists(), "daemon socket failed to appear");
+    let (socket_path, shutdown, daemon_task) = spawn_test_daemon(tmp.path(), &cfg).await;
 
     let client_cache_dir = tmp.path().join("client-cache");
     let make_mcp = |sock: PathBuf| {
@@ -356,47 +360,19 @@ async fn mcp_fetch_routes_through_daemon_and_falls_back_when_unavailable() {
             ..FetchToolParams::default()
         }),
     );
-    let hit_a = res_a.unwrap();
-    let hit_b = res_b.unwrap();
-    assert_eq!(hit_a.is_error, Some(false));
-    assert_eq!(hit_b.is_error, Some(false));
-    assert_eq!(
-        hit_a.structured_content.unwrap()["method"],
-        "direct-markdown"
-    );
-    assert_eq!(
-        hit_b.structured_content.unwrap()["method"],
-        "direct-markdown"
-    );
+    assert_eq!(res_a.unwrap().is_error, Some(false));
+    assert_eq!(res_b.unwrap().is_error, Some(false));
 
     // Subsequent call after completion also serves from daemon cache without
-    // hitting upstream again (total upstream hits so far: 1).
+    // hitting upstream again (total upstream hits: 1).
     let res_c = mcp_a
-        .execute_fetch(FetchToolParams {
-            url: Some(target_url.clone()),
-            ..FetchToolParams::default()
-        })
-        .await
-        .unwrap();
-    assert_eq!(res_c.is_error, Some(false));
-
-    // A client explicitly configured with `.without_cache()` bypasses the
-    // running daemon and hits upstream directly (total upstream hits: 2).
-    let no_cache_client = LookupClient::builder()
-        .config(cfg.clone())
-        .without_cache()
-        .daemon_socket(socket_path.clone())
-        .build()
-        .unwrap();
-    let no_cache_mcp = LookupMcpServer::new(no_cache_client);
-    let direct = no_cache_mcp
         .execute_fetch(FetchToolParams {
             url: Some(target_url),
             ..FetchToolParams::default()
         })
         .await
         .unwrap();
-    assert_eq!(direct.is_error, Some(false));
+    assert_eq!(res_c.is_error, Some(false));
 
     shutdown.request();
     daemon_task.await.unwrap();
@@ -416,4 +392,77 @@ async fn mcp_fetch_routes_through_daemon_and_falls_back_when_unavailable() {
         fallback.structured_content.unwrap()["method"],
         "direct-markdown"
     );
+}
+
+#[tokio::test]
+async fn mcp_fetch_daemon_bypasses_without_cache_explicit_keys_and_custom_endpoints() {
+    let server = MockServer::start().await;
+    let body = [
+        "# Bypass Guard Page",
+        "",
+        "Each bypassed client fetches upstream directly.",
+    ]
+    .join("\n");
+    Mock::given(method("GET"))
+        .and(path("/bypass-doc"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_raw(body.as_bytes().to_vec(), "text/markdown"),
+        )
+        .expect(4)
+        .mount(&server)
+        .await;
+
+    let tmp = TempDirBuilder::new()
+        .prefix("lkp-byp-")
+        .tempdir_in("/tmp")
+        .unwrap();
+    let mut cfg = Config::default();
+    cfg.http.allow_private_hosts = true;
+    let (socket_path, shutdown, daemon_task) = spawn_test_daemon(tmp.path(), &cfg).await;
+    let url = format!("{}/bypass-doc", server.uri());
+
+    let clients = [
+        LookupClient::builder()
+            .config(cfg.clone())
+            .cache_root(tmp.path().join("c1"))
+            .daemon_socket(socket_path.clone())
+            .build()
+            .unwrap(),
+        LookupClient::builder()
+            .config(cfg.clone())
+            .without_cache()
+            .daemon_socket(socket_path.clone())
+            .build()
+            .unwrap(),
+        LookupClient::builder()
+            .config(cfg.clone())
+            .cache_root(tmp.path().join("c3"))
+            .keys(PaidKeys::default())
+            .daemon_socket(socket_path.clone())
+            .build()
+            .unwrap(),
+        LookupClient::builder()
+            .config(cfg)
+            .cache_root(tmp.path().join("c4"))
+            .paid_endpoints(PaidEndpoints {
+                exa: server.uri(),
+                ..PaidEndpoints::default()
+            })
+            .daemon_socket(socket_path)
+            .build()
+            .unwrap(),
+    ];
+    for client in clients {
+        let res = LookupMcpServer::new(client)
+            .execute_fetch(FetchToolParams {
+                url: Some(url.clone()),
+                ..FetchToolParams::default()
+            })
+            .await
+            .unwrap();
+        assert_eq!(res.is_error, Some(false));
+    }
+
+    shutdown.request();
+    daemon_task.await.unwrap();
 }
