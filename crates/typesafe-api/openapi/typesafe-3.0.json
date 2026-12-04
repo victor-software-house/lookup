@@ -312,17 +312,11 @@
           },
           {
             "$ref": "#/components/schemas/BoxAnswer"
+          },
+          {
+            "$ref": "#/components/schemas/JsonValue"
           }
         ],
-        "discriminator": {
-          "propertyName": "type",
-          "mapping": {
-            "noul": "#/components/schemas/NoulAnswer",
-            "choice": "#/components/schemas/ChoiceAnswer",
-            "score": "#/components/schemas/ScoreAnswer",
-            "box": "#/components/schemas/BoxAnswer"
-          }
-        },
         "description": "An answer whose type matches the corresponding question."
       },
       "Asset": {

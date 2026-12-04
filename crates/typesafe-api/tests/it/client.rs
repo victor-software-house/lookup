@@ -148,3 +148,53 @@ async fn max_tokens_exceeded_400_exposes_typed_detail_and_redacts_key() {
         assert!(!text.contains(KEY), "the key leaked into {text}");
     }
 }
+
+#[tokio::test]
+async fn systemone_preserves_batch_when_unknown_answer_variant_appears() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/systemone"))
+        .and(header("authorization", format!("Bearer {KEY}")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "model": "jev-1.14.0",
+            "usage": { "input_tokens": 64, "output_tokens": 12 },
+            "answers": {
+                "billing": { "type": "noul", "noul": 0.97 },
+                "future": { "type": "future_widget", "payload": [1, 2, 3] }
+            }
+        })))
+        .mount(&server)
+        .await;
+
+    let mut questions = HashMap::new();
+    questions.insert(
+        "billing".to_owned(),
+        types::Question::NoulQuestion(types::NoulQuestion {
+            criteria: None,
+            instructions: Some(json!("Billing?")),
+            type_: types::NoulQuestionType::Noul,
+        }),
+    );
+
+    let response = client(&server)
+        .unwrap()
+        .systemone_v1_systemone_post()
+        .body_map(|body| {
+            body.model("jev-latest")
+                .state(json!("Charged twice."))
+                .questions(questions)
+        })
+        .send()
+        .await
+        .unwrap()
+        .into_inner();
+
+    assert!(matches!(
+        response.answers.get("billing"),
+        Some(types::Answer::NoulAnswer(n)) if (n.noul - 0.97).abs() < 1e-6
+    ));
+    assert!(matches!(
+        response.answers.get("future"),
+        Some(types::Answer::JsonValue(raw)) if raw["type"] == "future_widget"
+    ));
+}

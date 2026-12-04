@@ -50,25 +50,32 @@ pub struct DecideToolParams {
     pub refresh: bool,
 }
 
+enum StateSource<'a> {
+    Inline(String),
+    Page(&'a str),
+}
+
 pub(crate) async fn run_decide_tool(
     client: &LookupClient,
     pages: &SessionPageStore,
     params: DecideToolParams,
 ) -> Result<CallToolResult, McpError> {
-    let has_state = params
-        .state
-        .as_deref()
-        .is_some_and(|text| !text.trim().is_empty());
-    let has_page = params
+    let inline_state = params.state.filter(|text| !text.trim().is_empty());
+    let page_id = params
         .page_id
         .as_deref()
-        .is_some_and(|id| !id.trim().is_empty());
-    if usize::from(has_state) + usize::from(has_page) != 1 {
-        return Err(McpError::invalid_params(
-            "provide exactly one of `state` or `page_id`",
-            None,
-        ));
-    }
+        .map(str::trim)
+        .filter(|id| !id.is_empty());
+    let source = match (inline_state, page_id) {
+        (Some(text), None) => StateSource::Inline(text),
+        (None, Some(id)) => StateSource::Page(id),
+        (Some(_), Some(_)) | (None, None) => {
+            return Err(McpError::invalid_params(
+                "provide exactly one of `state` or `page_id`",
+                None,
+            ));
+        }
+    };
 
     let provider = match params.provider.as_deref() {
         Some(raw) => Some(
@@ -80,16 +87,17 @@ pub(crate) async fn run_decide_tool(
     let questions = decode_questions_value(&params.questions)
         .map_err(|msg| McpError::invalid_params(msg, None))?;
 
-    let state = if let Some(page_id) = params.page_id.as_deref() {
-        let Some(found) = pages.get(page_id) else {
-            return Ok(tool_error(
-                "page_not_found",
-                &format!("page `{page_id}` is no longer in the session store; fetch the URL again"),
-            ));
-        };
-        found.result.body
-    } else {
-        params.state.unwrap_or_default()
+    let state = match source {
+        StateSource::Inline(text) => text,
+        StateSource::Page(id) => {
+            let Some(found) = pages.get(id) else {
+                return Ok(tool_error(
+                    "page_not_found",
+                    &format!("page `{id}` is no longer in the session store; fetch the URL again"),
+                ));
+            };
+            found.result.body
+        }
     };
 
     let opts = DecideCallOptions {

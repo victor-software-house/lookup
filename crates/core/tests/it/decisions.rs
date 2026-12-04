@@ -261,6 +261,26 @@ async fn decide_routes_short_to_typesafe_long_to_perplexity_and_caches_secret_fr
     .unwrap_err();
     assert!(matches!(no_paid, DecideError::Failed(_)));
 
+    // `--model` without explicit `--provider` rejects up front so auto-routed
+    // failover never sends one provider's model name to another provider.
+    let model_without_provider = run_decide(
+        &DecideQuery {
+            model: Some("jev-latest".to_owned()),
+            ..short_query.clone()
+        },
+        &cfg,
+        None,
+        PaidMode::Allowed,
+        &keys,
+        &endpoints,
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(
+        model_without_provider,
+        DecideError::InvalidInput(_)
+    ));
+
     ts_server.verify().await;
     pplx_server.verify().await;
 }
@@ -577,7 +597,96 @@ async fn client_fetch_and_search_compose_decide_and_exa_emits_typed_decisions_an
         })
     ));
 
-    // 3. `[decide]` TOML config parsing and `ProviderKey::Typesafe`.
+    // 3. Explicit duplicate decision keys across inline `decisions` and
+    //    post-search `decide` fail fast before any provider call.
+    let mut dup_opts = SearchCallOptions::new("service changelog");
+    dup_opts.decisions = vec!["dup=Is v2 active?".to_owned()];
+    dup_opts.decide = vec!["dup=Does v2 require auth?".to_owned()];
+    let dup_err = client.search(dup_opts).await.unwrap_err();
+    assert!(
+        dup_err
+            .to_string()
+            .contains("duplicate decision name `dup`"),
+        "unexpected error: {dup_err}"
+    );
+
+    // 4. Unnamed specs in both inline `decisions` and post-search `decide`
+    //    auto-prefix post-search keys as `decide_q1` so they never overwrite.
+    let unnamed_ts = MockServer::start().await;
+    let unnamed_exa = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/search"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "results": [{ "title": "Docs", "url": "https://docs.example/v2", "text": "OAuth." }],
+            "decisions": {
+                "q1": { "type": "noul", "noul": 0.94 }
+            }
+        })))
+        .expect(1)
+        .mount(&unnamed_exa)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/v1/systemone"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "model": "jev-1.14.0",
+            "usage": { "input_tokens": 50, "output_tokens": 10 },
+            "answers": {
+                "decide_q1": { "type": "noul", "noul": 0.08 },
+                "future": { "type": "future_widget", "raw": true }
+            }
+        })))
+        .expect(1)
+        .mount(&unnamed_ts)
+        .await;
+    let unnamed_client = LookupClient::builder()
+        .keys(PaidKeys {
+            exa: Some(EXA_SECRET.to_owned()),
+            typesafe: Some(TS_SECRET.to_owned()),
+            ..PaidKeys::default()
+        })
+        .search_endpoints(SearchEndpoints {
+            exa: unnamed_exa.uri(),
+            perplexity: unnamed_exa.uri(),
+            duckduckgo: unnamed_exa.uri(),
+        })
+        .decide_endpoints(DecideEndpoints {
+            typesafe: unnamed_ts.uri(),
+            perplexity: unnamed_ts.uri(),
+        })
+        .without_cache()
+        .build()
+        .unwrap();
+    let mut unnamed_opts = SearchCallOptions::new("oauth docs");
+    unnamed_opts.decisions = vec!["Is OAuth required?".to_owned()];
+    unnamed_opts.decide = vec!["Is it deprecated?".to_owned()];
+    let unnamed_res = unnamed_client.search(unnamed_opts).await.unwrap();
+    assert!(matches!(
+        unnamed_res.decisions.get("q1"),
+        Some(DecisionAnswer::Noul {
+            probability: _,
+            verdict: NoulVerdict::Yes,
+            unsettled: _,
+        })
+    ));
+    assert!(matches!(
+        unnamed_res.decisions.get("decide_q1"),
+        Some(DecisionAnswer::Noul {
+            probability: _,
+            verdict: NoulVerdict::No,
+            unsettled: _,
+        })
+    ));
+    assert!(matches!(
+        unnamed_res.decisions.get("future"),
+        Some(DecisionAnswer::Refusal {
+            reason: _,
+            unsettled: true,
+        })
+    ));
+    unnamed_exa.verify().await;
+    unnamed_ts.verify().await;
+
+    // 5. `[decide]` TOML config parsing and `ProviderKey::Typesafe`.
     let parsed = parse_config(indoc! {r#"
         [decide]
         short_order = ["perplexity", "typesafe"]

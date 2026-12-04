@@ -44,6 +44,7 @@ pub mod types {
         ChoiceAnswer(ChoiceAnswer),
         ScoreAnswer(ScoreAnswer),
         BoxAnswer(BoxAnswer),
+        JsonValue(::serde_json::Value),
     }
     impl ::std::convert::From<NoulAnswer> for Answer {
         fn from(value: NoulAnswer) -> Self {
@@ -63,6 +64,11 @@ pub mod types {
     impl ::std::convert::From<BoxAnswer> for Answer {
         fn from(value: BoxAnswer) -> Self {
             Self::BoxAnswer(value)
+        }
+    }
+    impl ::std::convert::From<::serde_json::Value> for Answer {
+        fn from(value: ::serde_json::Value) -> Self {
+            Self::JsonValue(value)
         }
     }
     ///An image that replaces its placeholder: its bytes in data_base64 with

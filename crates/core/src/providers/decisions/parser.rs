@@ -108,6 +108,14 @@ pub fn validate_question(name: &str, question: &DecisionQuestion) -> Result<(), 
 /// Returns a descriptive error on malformed JSON, empty prompts, invalid
 /// criteria, or invalid names.
 pub fn parse_decision_spec(raw: &str, index: usize) -> Result<(String, DecisionQuestion), String> {
+    parse_decision_spec_with_prefix(raw, index, "q")
+}
+
+fn parse_decision_spec_with_prefix(
+    raw: &str,
+    index: usize,
+    default_prefix: &str,
+) -> Result<(String, DecisionQuestion), String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return Err(format!(
@@ -116,7 +124,7 @@ pub fn parse_decision_spec(raw: &str, index: usize) -> Result<(String, DecisionQ
         ));
     }
 
-    let (name, body) = split_optional_name(trimmed, index);
+    let (name, body) = split_optional_name(trimmed, index, default_prefix);
     let question = if body.starts_with('{') {
         serde_json::from_str::<DecisionQuestion>(body)
             .map_err(|err| format!("invalid JSON decision `{name}`: {err}"))?
@@ -145,9 +153,23 @@ pub fn parse_decision_spec(raw: &str, index: usize) -> Result<(String, DecisionQ
 ///
 /// Returns a descriptive error on invalid specs or duplicate question names.
 pub fn parse_decision_specs(raw: &[String]) -> Result<BTreeMap<String, DecisionQuestion>, String> {
+    parse_decision_specs_with_prefix(raw, "q")
+}
+
+/// Parses a slice of decision spec strings using `default_prefix` for unnamed
+/// specs (for example `"decide_q"` to avoid collisions with inline search
+/// decisions), rejecting duplicate question names.
+///
+/// # Errors
+///
+/// Returns a descriptive error on invalid specs or duplicate question names.
+pub fn parse_decision_specs_with_prefix(
+    raw: &[String],
+    default_prefix: &str,
+) -> Result<BTreeMap<String, DecisionQuestion>, String> {
     let mut questions = BTreeMap::new();
     for (idx, item) in raw.iter().enumerate() {
-        let (name, question) = parse_decision_spec(item, idx)?;
+        let (name, question) = parse_decision_spec_with_prefix(item, idx, default_prefix)?;
         if questions.insert(name.clone(), question).is_some() {
             return Err(format!("duplicate decision name `{name}`"));
         }
@@ -177,9 +199,13 @@ pub fn parse_questions_json(raw: &str) -> Result<BTreeMap<String, DecisionQuesti
     Ok(out)
 }
 
-fn split_optional_name(trimmed: &str, index: usize) -> (String, &str) {
+fn split_optional_name<'a>(
+    trimmed: &'a str,
+    index: usize,
+    default_prefix: &str,
+) -> (String, &'a str) {
     if trimmed.starts_with('{') {
-        return (format!("q{}", index + 1), trimmed);
+        return (format!("{default_prefix}{}", index + 1), trimmed);
     }
     if let Some((lhs, rhs)) = trimmed.split_once('=') {
         let candidate = lhs.trim();
@@ -188,7 +214,7 @@ fn split_optional_name(trimmed: &str, index: usize) -> (String, &str) {
             return (candidate.to_owned(), rest);
         }
     }
-    (format!("q{}", index + 1), trimmed)
+    (format!("{default_prefix}{}", index + 1), trimmed)
 }
 
 fn parse_noul_shorthand(name: &str, body: &str) -> Result<DecisionQuestion, String> {

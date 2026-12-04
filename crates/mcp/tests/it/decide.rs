@@ -50,7 +50,7 @@ async fn mcp_decide_and_composed_fetch_and_search_return_markdown_and_typed_stru
                 }
             }
         })))
-        .expect(3)
+        .expect(4)
         .mount(&ts_server)
         .await;
 
@@ -149,7 +149,27 @@ async fn mcp_decide_and_composed_fetch_and_search_return_markdown_and_typed_stru
         "yes"
     );
 
-    // 4. Rejects missing/conflicting `state` + `page_id`.
+    // 4. Blank `page_id` does not shadow valid inline `state`.
+    let blank_page_id = mcp
+        .execute_decide(DecideToolParams {
+            state: Some("Migration guide requires OAuth.".to_owned()),
+            page_id: Some("   ".to_owned()),
+            questions: json!(["oauth=Requires OAuth?"]),
+            provider: None,
+            model: None,
+            timeout_secs: None,
+            no_paid: false,
+            refresh: false,
+        })
+        .await
+        .unwrap();
+    assert_eq!(blank_page_id.is_error, Some(false));
+    assert_eq!(
+        blank_page_id.structured_content.unwrap()["answers"]["oauth"]["verdict"],
+        "yes"
+    );
+
+    // 5. Rejects missing/conflicting `state` + `page_id`.
     let invalid = mcp
         .execute_decide(DecideToolParams {
             state: None,

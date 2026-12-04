@@ -16,8 +16,8 @@ All generated `progenitor` crates (`exa-api`, `firecrawl-api`, `perplexity-api`,
 
 One domain layer serves Exa inline Decisions, TypeSafe System One, and Perplexity Decisions:
 
-- `DecisionQuestion`: tagged enum (`Noul`, `Choice`, `Score`) with a human-friendly shorthand and JSON parser (`parse_decision_specs`) that stays backward-compatible with plain `QUESTION` and `NAME=QUESTION` prompts while supporting `noul:`, `choice:NAME=PROMPT|k1:d1|k2:d2`, `score:NAME=PROMPT|l0|l1|l2`, and JSON objects.
-- `DecisionCalibration`: empirically calibrated defaults (`noul_low = 0.15`, `noul_high = 0.85`, `min_confidence = 0.75`), validated on config load (`0.0 < noul_low < noul_high < 1.0`, `0.0 < min_confidence <= 1.0`).
+- `DecisionQuestion`: tagged enum (`Noul`, `Choice`, `Score`) with a human-friendly shorthand and JSON parser (`parse_decision_specs`) that stays backward-compatible with plain `QUESTION` and `NAME=QUESTION` prompts while supporting `noul:PROMPT`, `[NAME=]choice:k1:d1,k2:d2|PROMPT`, `[NAME=]score:l0,l1,l2|PROMPT`, and JSON objects.
+- `DecisionCalibration`: empirically calibrated defaults (`noul_low = 0.15`, `noul_high = 0.85`, `min_confidence = 0.75`), validated on config load (`0.0 <= noul_low < noul_high <= 1.0`, `0.0 <= min_confidence <= 1.0`).
 - `DecisionAnswer`: tagged enum (`Noul`, `Choice`, `Score`, `Refusal`) carrying raw numeric probabilities/confidence alongside calibrated `verdict` and `unsettled: bool`.
 - `DecideProvider`: `Typesafe` (`TYPESAFE_API_KEY`) and `Perplexity` (`PERPLEXITY_API_KEY`), implementing `ProviderSpec` for `walk_providers`.
 

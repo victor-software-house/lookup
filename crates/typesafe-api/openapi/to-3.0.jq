@@ -10,8 +10,10 @@
 #   into `nullable: true`.
 # - Replaces `examples` arrays with nothing (`openapiv3` only supports singular `example`).
 # - Maps freeform JSON payloads (`string | object | array`) cleanly via `JsonValue`
-#   where appropriate, and unifies 400/422 error responses onto `TypeSafeErrorResponse`
-#   so progenitor emits one typed error body per operation.
+#   where appropriate, appends a `JsonValue` catch-all variant to `Answer` so an
+#   unknown future answer type never fails deserialization of an entire batch,
+#   and unifies 400/422 error responses onto `TypeSafeErrorResponse` so progenitor
+#   emits one typed error body per operation.
 # - Drops `x-*` vendor extensions and `additionalProperties: false` for forward
 #   compatibility.
 
@@ -106,6 +108,10 @@ def unify_errors:
 | .paths["/v1/models"].get.responses |= unify_errors
 | .paths["/v1/systemone"].post.responses |= unify_errors
 | .components.schemas.JsonValue = {}
+| .components.schemas.Answer |= (
+    del(.discriminator)
+    | .oneOf += [{"$ref": "#/components/schemas/JsonValue"}]
+  )
 | .components.schemas.TypeSafeErrorResponse = {
     "type": "object",
     "required": ["detail"],

@@ -171,7 +171,8 @@ fn auth_status_json_has_no_ansi_and_never_leaks_secret_values() {
     );
     let parsed: Value = serde_json::from_str(&stdout).unwrap();
     let providers = parsed["providers"].as_array().unwrap();
-    assert_eq!(providers.len(), 3);
+    assert_eq!(providers.len(), 4);
+    assert!(providers.iter().any(|row| row["provider"] == "typesafe"));
     let exa = providers
         .iter()
         .find(|row| row["provider"] == "exa")

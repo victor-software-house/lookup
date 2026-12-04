@@ -6,6 +6,7 @@
 //! future language bindings share one cohesive entry point.
 
 mod options;
+pub mod render;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -33,7 +34,7 @@ use crate::credentials::SecretBroker;
 use crate::daemon::{DaemonRequest, default_socket_path, try_daemon_fetch};
 use crate::decisions::{
     DecideEndpoints, DecideError, DecideQuery, DecideResult, DecisionCalibration, decide_cache_key,
-    parse_decision_specs, run_decide,
+    parse_decision_specs, parse_decision_specs_with_prefix, run_decide,
 };
 use crate::fetch::crawl::{CrawlError, CrawlOptions, CrawlResult, crawl_site};
 use crate::fetch::map::{MapError, MapOptions, MapResult, map_urls_lazy};
@@ -405,8 +406,21 @@ impl LookupClient {
     pub async fn search(&self, options: SearchCallOptions) -> Result<SearchResult, SearchError> {
         let post_decide = if options.decide.is_empty() {
             None
-        } else {
+        } else if options.decisions.is_empty() {
             Some(parse_decision_specs(&options.decide).map_err(SearchError::UnsupportedFlag)?)
+        } else {
+            let inline =
+                parse_decision_specs(&options.decisions).map_err(SearchError::UnsupportedFlag)?;
+            let post = parse_decision_specs_with_prefix(&options.decide, "decide_q")
+                .map_err(SearchError::UnsupportedFlag)?;
+            for name in post.keys() {
+                if inline.contains_key(name) {
+                    return Err(SearchError::UnsupportedFlag(format!(
+                        "duplicate decision name `{name}` across inline search decisions and post-search decide; give them distinct `NAME=` keys"
+                    )));
+                }
+            }
+            Some(post)
         };
         let query = SearchQuery {
             query: options.query,
@@ -532,6 +546,12 @@ impl LookupClient {
     /// Returns [`DecideError`] on empty state, invalid questions, `--no-paid`,
     /// or provider failure.
     pub async fn decide(&self, options: DecideCallOptions) -> Result<DecideResult, DecideError> {
+        if options.model.is_some() && options.provider.is_none() {
+            return Err(DecideError::InvalidInput(
+                "`--model` requires an explicit `--provider` (`typesafe` or `perplexity`)"
+                    .to_owned(),
+            ));
+        }
         let query = DecideQuery {
             state: options.state,
             questions: options.questions,

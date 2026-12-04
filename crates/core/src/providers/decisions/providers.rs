@@ -61,6 +61,11 @@ pub async fn run_decide(
     endpoints: &DecideEndpoints,
 ) -> Result<DecideResult, DecideError> {
     validate_query(request)?;
+    if request.model.is_some() && only.is_none() {
+        return Err(DecideError::InvalidInput(
+            "`--model` requires an explicit `--provider` (`typesafe` or `perplexity`)".to_owned(),
+        ));
+    }
     let http = build_paid_client(request.timeout)
         .map_err(|err| DecideError::Failed(format!("HTTP client init failed: {err}")))?;
     let ctx = ProviderCallContext {
@@ -443,6 +448,9 @@ fn decode_typesafe_answer(
         ts_types::Answer::BoxAnswer(_) => DecisionAnswer::refusal(Some(
             "box answers are not supported in text mode".to_owned(),
         )),
+        ts_types::Answer::JsonValue(_) => {
+            DecisionAnswer::refusal(Some("unsupported TypeSafe answer type".to_owned()))
+        }
     }
 }
 

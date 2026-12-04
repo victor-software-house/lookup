@@ -15,8 +15,8 @@ use serde::{Deserialize, Serialize};
 use unixd::cache::{Cache, Error as CacheError, Key, Policy};
 
 pub use self::parser::{
-    is_valid_decision_name, parse_decision_spec, parse_decision_specs, parse_questions_json,
-    validate_question,
+    is_valid_decision_name, parse_decision_spec, parse_decision_specs,
+    parse_decision_specs_with_prefix, parse_questions_json, validate_question,
 };
 pub use self::providers::run_decide;
 use crate::cache::{
@@ -538,6 +538,11 @@ pub async fn decide_cached_with_ttl(
     keys: &PaidKeys,
     endpoints: &DecideEndpoints,
 ) -> Result<DecideResult, DecideError> {
+    if request.model.is_some() && only.is_none() {
+        return Err(DecideError::InvalidInput(
+            "`--model` requires an explicit `--provider` (`typesafe` or `perplexity`)".to_owned(),
+        ));
+    }
     cached_request(
         CacheSpec {
             cache,

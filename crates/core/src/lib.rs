@@ -33,8 +33,8 @@ pub mod http;
 pub mod paid_fetch;
 pub mod providers;
 pub mod quality;
-pub mod render;
 pub mod ssrf;
 
+pub use crate::client::render;
 pub use crate::fetch::{crawl, map, sites};
 pub use crate::providers::{answer, decisions, search};
