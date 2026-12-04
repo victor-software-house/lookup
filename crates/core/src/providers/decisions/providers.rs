@@ -1,0 +1,600 @@
+//! Decider provider adapters (TypeSafe System One and Perplexity Decisions)
+//! and empirically calibrated short-vs-long context routing.
+
+use std::collections::{BTreeMap, HashMap};
+
+use lookup_perplexity_api::{
+    ApiKey as PerplexityKey, Client as PerplexityClient, types as pplx_types,
+};
+use lookup_typesafe_api::{
+    ApiKey as TypesafeKey, Client as TypesafeClient, Error as TypesafeError, types as ts_types,
+};
+use reqwest::Client;
+use serde_json::Value;
+
+use super::{
+    DecideEndpoints, DecideError, DecideQuery, DecideResult, DecideRoute, DecideUsage,
+    DecisionAnswer, DecisionCalibration, DecisionQuestion, DecisionWarning, validate_question,
+};
+use crate::cache::PaidMode;
+use crate::config::{DecideConfig, DecideProvider};
+use crate::paid_fetch::{PaidKeys, build_paid_client, redact_secret};
+
+const LONG_CONTEXT_WARNING_CODE: &str = "long_context_danger_zone";
+const LONG_CONTEXT_WARNING_MSG: &str = "TypeSafe evaluated this request with `TypeSafe-Danger-Zone-Long-Context: true` (upstream marks long-context accuracy experimental)";
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LongContextHeader {
+    Default,
+    DangerZone,
+}
+
+enum TypesafeFailure {
+    MaxTokensExceeded(String),
+    Other(String),
+}
+
+struct ProviderCallContext<'a> {
+    http: &'a Client,
+    query: &'a DecideQuery,
+    config: &'a DecideConfig,
+    calibration: DecisionCalibration,
+    keys: &'a PaidKeys,
+    endpoints: &'a DecideEndpoints,
+}
+
+/// Evaluates `request.questions` against `request.state` in one batched
+/// provider request, applying short-vs-long context routing and automatic
+/// `400 max_tokens_exceeded` failover.
+///
+/// # Errors
+///
+/// Returns [`DecideError::InvalidInput`] on empty state or invalid questions,
+/// or [`DecideError::Failed`] when `--no-paid` blocks all providers or every
+/// candidate fails.
+pub async fn run_decide(
+    request: &DecideQuery,
+    config: &DecideConfig,
+    only: Option<DecideProvider>,
+    paid: PaidMode,
+    keys: &PaidKeys,
+    endpoints: &DecideEndpoints,
+) -> Result<DecideResult, DecideError> {
+    validate_query(request)?;
+    let http = build_paid_client(request.timeout)
+        .map_err(|err| DecideError::Failed(format!("HTTP client init failed: {err}")))?;
+    let ctx = ProviderCallContext {
+        http: &http,
+        query: request,
+        config,
+        calibration: DecisionCalibration::from_config(config),
+        keys,
+        endpoints,
+    };
+    let initial_route = if request.state.len() > config.long_context_bytes {
+        DecideRoute::Long
+    } else {
+        DecideRoute::Short
+    };
+
+    if let Some(provider) = only {
+        return run_explicit_provider(&ctx, provider, initial_route, paid).await;
+    }
+    run_auto_routed(&ctx, initial_route, paid).await
+}
+
+fn validate_query(request: &DecideQuery) -> Result<(), DecideError> {
+    if request.state.trim().is_empty() {
+        return Err(DecideError::InvalidInput(
+            "decision input state must not be empty".to_owned(),
+        ));
+    }
+    if request.questions.is_empty() {
+        return Err(DecideError::InvalidInput(
+            "provide at least one decision question".to_owned(),
+        ));
+    }
+    for (name, question) in &request.questions {
+        validate_question(name, question).map_err(DecideError::InvalidInput)?;
+    }
+    Ok(())
+}
+
+async fn run_explicit_provider(
+    ctx: &ProviderCallContext<'_>,
+    provider: DecideProvider,
+    route: DecideRoute,
+    paid: PaidMode,
+) -> Result<DecideResult, DecideError> {
+    if paid == PaidMode::Disabled {
+        return Err(DecideError::Failed(format!(
+            "provider `{}` requires paid access and `--no-paid` is set",
+            provider.as_str()
+        )));
+    }
+    if !ctx.keys.has(provider.env_var()) {
+        return Err(DecideError::Failed(format!(
+            "provider `{}` requires `{}` to be set",
+            provider.as_str(),
+            provider.env_var()
+        )));
+    }
+    match provider {
+        DecideProvider::Typesafe => run_explicit_typesafe(ctx, route).await,
+        DecideProvider::Perplexity => call_perplexity(ctx, route)
+            .await
+            .map_err(|err| DecideError::Failed(format!("perplexity: {err}"))),
+    }
+}
+
+async fn run_explicit_typesafe(
+    ctx: &ProviderCallContext<'_>,
+    route: DecideRoute,
+) -> Result<DecideResult, DecideError> {
+    if route == DecideRoute::Long {
+        if !ctx.config.allow_typesafe_long_context {
+            return Err(DecideError::Failed(
+                "typesafe: input exceeds `decide.long_context_bytes` and `decide.allow_typesafe_long_context` is false".to_owned(),
+            ));
+        }
+        return call_typesafe(ctx, DecideRoute::Long, LongContextHeader::DangerZone)
+            .await
+            .map_err(|err| DecideError::Failed(format!("typesafe: {}", typesafe_err_msg(err))));
+    }
+    match call_typesafe(ctx, DecideRoute::Short, LongContextHeader::Default).await {
+        Ok(result) => Ok(result),
+        Err(TypesafeFailure::MaxTokensExceeded(msg)) => {
+            if !ctx.config.allow_typesafe_long_context {
+                return Err(DecideError::Failed(format!(
+                    "typesafe: {msg} (set `decide.allow_typesafe_long_context = true` or use `--provider perplexity`)"
+                )));
+            }
+            let mut result = call_typesafe(ctx, DecideRoute::Long, LongContextHeader::DangerZone)
+                .await
+                .map_err(|err| {
+                    DecideError::Failed(format!("typesafe: {}", typesafe_err_msg(err)))
+                })?;
+            result.notes.insert(
+                0,
+                "typesafe hit default token limit; retried with long-context opt-in".to_owned(),
+            );
+            Ok(result)
+        }
+        Err(TypesafeFailure::Other(msg)) => Err(DecideError::Failed(format!("typesafe: {msg}"))),
+    }
+}
+
+async fn run_auto_routed(
+    ctx: &ProviderCallContext<'_>,
+    initial_route: DecideRoute,
+    paid: PaidMode,
+) -> Result<DecideResult, DecideError> {
+    if paid == PaidMode::Disabled {
+        return Err(DecideError::Failed(
+            "decisions require a paid decider provider and `--no-paid` is set".to_owned(),
+        ));
+    }
+    let order = match initial_route {
+        DecideRoute::Short => &ctx.config.short_order,
+        DecideRoute::Long => &ctx.config.long_order,
+    };
+    let mut notes = Vec::new();
+    let mut last_error: Option<String> = None;
+    let mut typesafe_hit_token_cap = false;
+
+    for &provider in order {
+        if !ctx.keys.has(provider.env_var()) {
+            let reason = format!("skipped {}: `{}` is not set", provider, provider.env_var());
+            last_error = Some(reason.clone());
+            notes.push(reason);
+            continue;
+        }
+        match provider {
+            DecideProvider::Typesafe => {
+                if initial_route == DecideRoute::Long {
+                    if !ctx.config.allow_typesafe_long_context {
+                        let reason =
+                            "skipped typesafe: `decide.allow_typesafe_long_context` is false"
+                                .to_owned();
+                        last_error = Some(reason.clone());
+                        notes.push(reason);
+                        continue;
+                    }
+                    match call_typesafe(ctx, DecideRoute::Long, LongContextHeader::DangerZone).await
+                    {
+                        Ok(mut res) => {
+                            res.notes.splice(0..0, notes);
+                            return Ok(res);
+                        }
+                        Err(err) => {
+                            let msg = typesafe_err_msg(err);
+                            notes.push(format!("skipped typesafe: {msg}"));
+                            last_error = Some(format!("typesafe: {msg}"));
+                        }
+                    }
+                } else {
+                    match call_typesafe(ctx, DecideRoute::Short, LongContextHeader::Default).await {
+                        Ok(mut res) => {
+                            res.notes.splice(0..0, notes);
+                            return Ok(res);
+                        }
+                        Err(TypesafeFailure::MaxTokensExceeded(msg)) => {
+                            typesafe_hit_token_cap = true;
+                            notes.push(format!(
+                                "typesafe hit default token cap ({msg}); failing over to long-context route"
+                            ));
+                            last_error = Some(format!("typesafe: {msg}"));
+                        }
+                        Err(TypesafeFailure::Other(msg)) => {
+                            notes.push(format!("skipped typesafe: {msg}"));
+                            last_error = Some(format!("typesafe: {msg}"));
+                        }
+                    }
+                }
+            }
+            DecideProvider::Perplexity => {
+                let effective_route =
+                    if typesafe_hit_token_cap { DecideRoute::Long } else { initial_route };
+                match call_perplexity(ctx, effective_route).await {
+                    Ok(mut res) => {
+                        res.notes.splice(0..0, notes);
+                        return Ok(res);
+                    }
+                    Err(msg) => {
+                        notes.push(format!("skipped perplexity: {msg}"));
+                        last_error = Some(format!("perplexity: {msg}"));
+                    }
+                }
+            }
+        }
+    }
+
+    if typesafe_hit_token_cap
+        && ctx.config.allow_typesafe_long_context
+        && ctx.keys.has(DecideProvider::Typesafe.env_var())
+    {
+        match call_typesafe(ctx, DecideRoute::Long, LongContextHeader::DangerZone).await {
+            Ok(mut res) => {
+                res.notes.splice(0..0, notes);
+                return Ok(res);
+            }
+            Err(err) => {
+                let msg = typesafe_err_msg(err);
+                notes.push(format!("typesafe long-context retry failed: {msg}"));
+                last_error = Some(format!("typesafe: {msg}"));
+            }
+        }
+    }
+
+    let detail = if notes.is_empty() {
+        last_error.unwrap_or_else(|| "no decide providers configured".to_owned())
+    } else {
+        notes.join("; ")
+    };
+    Err(DecideError::Failed(detail))
+}
+
+async fn call_typesafe(
+    ctx: &ProviderCallContext<'_>,
+    route: DecideRoute,
+    long_context: LongContextHeader,
+) -> Result<DecideResult, TypesafeFailure> {
+    let key = ctx
+        .keys
+        .require(DecideProvider::Typesafe.env_var())
+        .map_err(TypesafeFailure::Other)?;
+    let api_key = TypesafeKey::new(key).map_err(|err| TypesafeFailure::Other(err.to_string()))?;
+    let client =
+        TypesafeClient::new_with_client(&ctx.endpoints.typesafe, ctx.http.clone(), api_key);
+    let model = ctx
+        .query
+        .model
+        .clone()
+        .unwrap_or_else(|| ctx.config.typesafe_model.clone());
+    let questions = build_typesafe_questions(&ctx.query.questions);
+
+    let mut req = client.systemone_v1_systemone_post();
+    if long_context == LongContextHeader::DangerZone {
+        req = req.type_safe_danger_zone_long_context(
+            ts_types::SystemoneV1SystemonePostTypeSafeDangerZoneLongContext::True,
+        );
+    }
+    let response = req
+        .body_map(|body| {
+            body.model(model)
+                .state(Value::String(ctx.query.state.clone()))
+                .questions(questions)
+        })
+        .send()
+        .await
+        .map_err(|err| classify_typesafe_error(&err, key))?
+        .into_inner();
+
+    let mut answers = BTreeMap::new();
+    for (name, raw) in response.answers {
+        answers.insert(name, decode_typesafe_answer(raw, ctx.calibration));
+    }
+    let warnings = if long_context == LongContextHeader::DangerZone {
+        vec![DecisionWarning {
+            code: LONG_CONTEXT_WARNING_CODE.to_owned(),
+            message: LONG_CONTEXT_WARNING_MSG.to_owned(),
+        }]
+    } else {
+        Vec::new()
+    };
+    Ok(DecideResult {
+        provider: DecideProvider::Typesafe.as_str().to_owned(),
+        model: response.model,
+        route,
+        state_bytes: ctx.query.state.len(),
+        answers,
+        usage: Some(DecideUsage {
+            input_tokens: u64::try_from(response.usage.input_tokens).unwrap_or(0),
+            output_tokens: u64::try_from(response.usage.output_tokens).unwrap_or(0),
+        }),
+        warnings,
+        notes: Vec::new(),
+    })
+}
+
+fn classify_typesafe_error(
+    err: &TypesafeError<ts_types::TypeSafeErrorResponse>,
+    key: &str,
+) -> TypesafeFailure {
+    if let TypesafeError::ErrorResponse(resp) = err
+        && resp.status().as_u16() == 400
+        && resp
+            .detail
+            .get("error_type")
+            .and_then(Value::as_str)
+            .is_some_and(|kind| kind == "max_tokens_exceeded")
+    {
+        let message = resp
+            .detail
+            .get("message")
+            .and_then(Value::as_str)
+            .unwrap_or("max_tokens_exceeded");
+        return TypesafeFailure::MaxTokensExceeded(redact_secret(message, key));
+    }
+    TypesafeFailure::Other(redact_secret(&err.to_string(), key))
+}
+
+fn typesafe_err_msg(failure: TypesafeFailure) -> String {
+    match failure {
+        TypesafeFailure::MaxTokensExceeded(msg) | TypesafeFailure::Other(msg) => msg,
+    }
+}
+
+fn build_typesafe_questions(
+    questions: &BTreeMap<String, DecisionQuestion>,
+) -> HashMap<String, ts_types::Question> {
+    questions
+        .iter()
+        .map(|(name, question)| {
+            let wire = match question {
+                DecisionQuestion::Noul {
+                    instructions,
+                    criteria,
+                } => ts_types::Question::NoulQuestion(ts_types::NoulQuestion {
+                    type_: ts_types::NoulQuestionType::Noul,
+                    instructions: instructions.clone().map(Value::String),
+                    criteria: criteria.as_ref().map(|c| ts_types::NoulCriteria {
+                        true_: c.true_criteria.clone().map(Value::String),
+                        false_: c.false_criteria.clone().map(Value::String),
+                    }),
+                }),
+                DecisionQuestion::Choice {
+                    instructions,
+                    criteria,
+                } => ts_types::Question::ChoiceQuestion(ts_types::ChoiceQuestion {
+                    type_: ts_types::ChoiceQuestionType::Choice,
+                    instructions: instructions.clone().map(Value::String),
+                    criteria: criteria
+                        .iter()
+                        .map(|(k, v)| (k.clone(), v.clone().map(Value::String)))
+                        .collect(),
+                }),
+                DecisionQuestion::Score {
+                    instructions,
+                    criteria,
+                } => ts_types::Question::ScoreQuestion(ts_types::ScoreQuestion {
+                    type_: ts_types::ScoreQuestionType::Score,
+                    instructions: instructions.clone().map(Value::String),
+                    criteria: criteria.iter().cloned().map(Value::String).collect(),
+                }),
+            };
+            (name.clone(), wire)
+        })
+        .collect()
+}
+
+fn decode_typesafe_answer(
+    answer: ts_types::Answer,
+    calibration: DecisionCalibration,
+) -> DecisionAnswer {
+    match answer {
+        ts_types::Answer::NoulAnswer(v) => DecisionAnswer::noul(v.noul, calibration),
+        ts_types::Answer::ChoiceAnswer(v) => DecisionAnswer::choice(
+            v.choice,
+            v.confidence,
+            v.probabilities.into_iter().collect(),
+            calibration,
+        ),
+        ts_types::Answer::ScoreAnswer(v) => {
+            let legend = v
+                .legend
+                .into_iter()
+                .map(|(k, val)| {
+                    let rendered = match val {
+                        Value::String(s) => s,
+                        other => other.to_string(),
+                    };
+                    (k, rendered)
+                })
+                .collect();
+            DecisionAnswer::score(
+                v.score,
+                v.confidence,
+                legend,
+                v.probabilities.into_iter().collect(),
+                calibration,
+            )
+        }
+        ts_types::Answer::BoxAnswer(_) => DecisionAnswer::refusal(Some(
+            "box answers are not supported in text mode".to_owned(),
+        )),
+    }
+}
+
+async fn call_perplexity(
+    ctx: &ProviderCallContext<'_>,
+    route: DecideRoute,
+) -> Result<DecideResult, String> {
+    let key = ctx.keys.require(DecideProvider::Perplexity.env_var())?;
+    let api_key = PerplexityKey::new(key).map_err(|err| err.to_string())?;
+    let client =
+        PerplexityClient::new_with_client(&ctx.endpoints.perplexity, ctx.http.clone(), api_key);
+    let model = ctx.query.model.clone().unwrap_or_else(|| match route {
+        DecideRoute::Short => ctx.config.perplexity_short_model.clone(),
+        DecideRoute::Long => ctx.config.perplexity_long_model.clone(),
+    });
+    let questions = build_perplexity_questions(&ctx.query.questions);
+
+    let response = client
+        .decisions_v1_decisions_post()
+        .body_map(|body| {
+            body.model(model)
+                .state(pplx_types::State::String(ctx.query.state.clone()))
+                .questions(questions)
+        })
+        .send()
+        .await
+        .map_err(|err| redact_secret(&err.to_string(), key))?
+        .into_inner();
+
+    let mut answers = BTreeMap::new();
+    for (name, raw) in response.answers {
+        answers.insert(name, decode_perplexity_answer(raw, ctx.calibration));
+    }
+    Ok(DecideResult {
+        provider: DecideProvider::Perplexity.as_str().to_owned(),
+        model: response.model,
+        route,
+        state_bytes: ctx.query.state.len(),
+        answers,
+        usage: Some(DecideUsage {
+            input_tokens: u64::try_from(response.usage.input_tokens).unwrap_or(0),
+            output_tokens: u64::try_from(response.usage.output_tokens).unwrap_or(0),
+        }),
+        warnings: Vec::new(),
+        notes: Vec::new(),
+    })
+}
+
+fn build_perplexity_questions(
+    questions: &BTreeMap<String, DecisionQuestion>,
+) -> HashMap<String, pplx_types::Question> {
+    questions
+        .iter()
+        .map(|(name, question)| {
+            let wire = match question {
+                DecisionQuestion::Noul {
+                    instructions,
+                    criteria,
+                } => pplx_types::Question::NoulQuestion(pplx_types::NoulQuestion {
+                    type_: pplx_types::NoulQuestionType::Noul,
+                    instructions: instructions
+                        .clone()
+                        .map(pplx_types::NoulQuestionInstructions::String),
+                    criteria: criteria.as_ref().map(|c| pplx_types::NoulCriteria {
+                        true_: c
+                            .true_criteria
+                            .clone()
+                            .map(pplx_types::NoulCriteriaTrue::String),
+                        false_: c
+                            .false_criteria
+                            .clone()
+                            .map(pplx_types::NoulCriteriaFalse::String),
+                    }),
+                }),
+                DecisionQuestion::Choice {
+                    instructions,
+                    criteria,
+                } => pplx_types::Question::ChoiceQuestion(pplx_types::ChoiceQuestion {
+                    type_: pplx_types::ChoiceQuestionType::Choice,
+                    instructions: instructions
+                        .clone()
+                        .map(pplx_types::ChoiceQuestionInstructions::String),
+                    criteria: criteria
+                        .iter()
+                        .map(|(k, v)| {
+                            (
+                                k.clone(),
+                                v.clone()
+                                    .map(pplx_types::ChoiceQuestionCriteriaValue::String),
+                            )
+                        })
+                        .collect(),
+                }),
+                DecisionQuestion::Score {
+                    instructions,
+                    criteria,
+                } => pplx_types::Question::ScoreQuestion(pplx_types::ScoreQuestion {
+                    type_: pplx_types::ScoreQuestionType::Score,
+                    instructions: instructions
+                        .clone()
+                        .map(pplx_types::ScoreQuestionInstructions::String),
+                    criteria: criteria
+                        .iter()
+                        .cloned()
+                        .map(pplx_types::CriteriaItem::String)
+                        .collect(),
+                }),
+            };
+            (name.clone(), wire)
+        })
+        .collect()
+}
+
+fn decode_perplexity_answer(
+    answer: pplx_types::Answer,
+    calibration: DecisionCalibration,
+) -> DecisionAnswer {
+    match answer {
+        pplx_types::Answer::NoulAnswer(v) => DecisionAnswer::noul(v.noul, calibration),
+        pplx_types::Answer::ChoiceAnswer(v) => DecisionAnswer::choice(
+            v.choice,
+            v.confidence,
+            v.probabilities.into_iter().collect(),
+            calibration,
+        ),
+        pplx_types::Answer::ScoreAnswer(v) => {
+            let legend = v
+                .legend
+                .into_iter()
+                .map(|(k, val)| {
+                    let rendered = match val {
+                        pplx_types::ScoreAnswerLegendValue::String(s) => s,
+                        pplx_types::ScoreAnswerLegendValue::Object(map) => {
+                            Value::Object(map).to_string()
+                        }
+                        pplx_types::ScoreAnswerLegendValue::Array(arr) => {
+                            Value::Array(arr).to_string()
+                        }
+                    };
+                    (k, rendered)
+                })
+                .collect();
+            DecisionAnswer::score(
+                v.score,
+                v.confidence,
+                legend,
+                v.probabilities.into_iter().collect(),
+                calibration,
+            )
+        }
+        pplx_types::Answer::LocateAnswer(_) => DecisionAnswer::refusal(Some(
+            "locate answers are not supported in text mode".to_owned(),
+        )),
+    }
+}

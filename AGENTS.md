@@ -12,10 +12,16 @@ This repository's queue is [`tasks.yaml`](tasks.yaml) (`LKP-###`), run with [qct
 ## Layout
 
 ```text
-Cargo.toml          # workspace root, no root package
-crates/lookup-cli/  # the `lookup` binary
-crates/exa-api/     # Exa API client, generated from its OpenAPI description
-crates/codegen/     # generates the API clients; `mise run generate`
+Cargo.toml              # workspace root, no root package
+crates/core/            # `lookup-core` pure Rust SDK
+crates/mcp/             # `lookup-mcp` rmcp server over `lookup-core`
+crates/cli/             # `lookup-cli` (`lookup` binary)
+crates/api-auth/        # `lookup-api-auth` shared sensitive header auth macro
+crates/exa-api/         # `lookup-exa-api` generated Exa OpenAPI client
+crates/firecrawl-api/   # `lookup-firecrawl-api` generated Firecrawl OpenAPI client
+crates/perplexity-api/  # `lookup-perplexity-api` generated Perplexity OpenAPI client
+crates/typesafe-api/    # `lookup-typesafe-api` generated TypeSafe OpenAPI client
+crates/codegen/         # generates the API clients; `mise run generate`
 docs/design/
 ```
 
@@ -49,7 +55,7 @@ mise run verify
 ```
 
 `mise run verify` is the offline verification gate.
-`mise run generate` regenerates `crates/exa-api`, and `mise run generate:check` joins `verify:lint` and `verify` to fail on any drift between committed generated code and the pinned OpenAPI description.
+`mise run generate` regenerates the API client crates, and `mise run generate:check` joins `verify:lint` and `verify` to fail on any drift between committed generated code and the pinned OpenAPI descriptions.
 
 ## Changes
 

@@ -1,6 +1,6 @@
 # Design: lookup, a fast web SDK, CLI, and MCP server that tries free sources first
 
-- **Status:** Active architecture, updated 2026-12-03.
+- **Status:** Active architecture, updated 2026-12-04.
 - **Scope:** every crate in this workspace
 - **Platforms:** macOS on Apple Silicon (signed `.pkg` / helper bundle and CLI) and Linux (static musl and native binaries)
 
@@ -9,37 +9,41 @@
 `lookup` is layered around a pure Rust SDK crate so the CLI, the embedded MCP server, the background daemon, and future language bindings (`napi-rs`, `PyO3`, `UniFFI`, or C ABI) share one core engine with zero duplicated logic:
 
 ```text
-exa-api        ┐
-perplexity-api ├─► lookup-core (pure Rust SDK: fetch, search, answer, map, crawl,
-firecrawl-api  ┘        │       tiered cache, host capability cache, OS credentials)
-               ┌────────┼────────┬────────────────────┐
-               ▼        ▼        ▼                    ▼
-          lookup-mcp  lookup-cli             future bindings
-          (rmcp lib)  (thin CLI + `mcp`      (napi-rs / PyO3 /
-                       + `daemon` + `auth`)   UniFFI / C ABI)
+api-auth ──► exa-api        ┐
+             perplexity-api ├─► core (lookup-core: fetch, search, answer, decide, map, crawl,
+             firecrawl-api  │    │    tiered cache, host capability cache, OS credentials)
+             typesafe-api   ┘    │
+                        ┌────────┼────────┬────────────────────┐
+                        ▼        ▼        ▼                    ▼
+                       mcp      cli                    future bindings
+                   (lookup-mcp) (lookup-cli + `mcp`    (napi-rs / PyO3 /
+                                 + `daemon` + `auth`)   UniFFI / C ABI)
 ```
 
-| Crate | Owns |
-|:--|:--|
-| `lookup-core` | Pure Rust SDK (`LookupClient::builder()`): TOML config, provider walking, fast-fallback fetch, site handlers, search, answer, bounded map/crawl, disk + memory caching, per-host capability cache, and OS credential resolution (`unixd-secrets`) |
-| `lookup-mcp` | Reusable [`rmcp`](https://crates.io/crates/rmcp) MCP server over `lookup-core`: `search`, `fetch` (paginated + page resources), `answer`, `map`, and `crawl` returning both clean text and `structuredContent` |
-| `lookup-cli` | Thin `lookup` binary (`ctl-core` presentation, `fetch`, `search`, `answer`, `map`, `crawl`, `cache`, `auth`, `daemon`, and embedded `lookup mcp` over stdio) |
-| `exa-api` | The [Exa](https://exa.ai/docs) client, generated from Exa's OpenAPI description |
-| `perplexity-api` | The [Perplexity](https://docs.perplexity.ai) Search, Context, and Agent API client, generated from Perplexity's OpenAPI description |
-| `firecrawl-api` | The optional [Firecrawl](https://docs.firecrawl.dev) client, generated from Firecrawl's v2 OpenAPI description |
-| `codegen` | The program that generates those API clients; it is not shipped |
+| Path | Package | Owns |
+|:--|:--|:--|
+| `crates/core` | `lookup-core` | Pure Rust SDK (`LookupClient::builder()`): TOML config, provider walking, fast-fallback fetch, site handlers, search, answer, typed decisions (`noul`, `choice`, `score`), bounded map/crawl, disk + memory caching, per-host capability cache, and OS credential resolution (`unixd-secrets`) |
+| `crates/mcp` | `lookup-mcp` | Reusable [`rmcp`](https://crates.io/crates/rmcp) MCP server over `lookup-core`: `search`, `fetch` (paginated + page resources + optional `decide`), `synthesize`, `answer`, `decide`, `map`, and `crawl` returning both clean Markdown text and `structuredContent` |
+| `crates/cli` | `lookup-cli` | Thin `lookup` binary (`ctl-core` presentation, `fetch`, `search`, `synthesize`, `answer`, `decide`, `map`, `crawl`, `cache`, `auth`, `daemon`, and embedded `lookup mcp` over stdio) |
+| `crates/api-auth` | `lookup-api-auth` | Shared `SensitiveHeader` and `define_api_auth!` macro used by every generated API crate |
+| `crates/exa-api` | `lookup-exa-api` | The [Exa](https://exa.ai/docs) client, generated from Exa's OpenAPI description |
+| `crates/perplexity-api` | `lookup-perplexity-api` | The [Perplexity](https://docs.perplexity.ai) Search, Context, Agent, and Decisions API client, generated from Perplexity's OpenAPI description |
+| `crates/firecrawl-api` | `lookup-firecrawl-api` | The optional [Firecrawl](https://docs.firecrawl.dev) client, generated from Firecrawl's v2 OpenAPI description |
+| `crates/typesafe-api` | `lookup-typesafe-api` | The [TypeSafe](https://api.typesafe.ai/docs) System One client, generated from TypeSafe's OpenAPI description |
+| `crates/codegen` | `codegen` | The program that generates those API clients; it is not shipped |
 
-`lookup` serves five operations:
+`lookup` serves six core operations:
 
 | # | Command | Free path | Paid path |
 |--:|:--|:--|:--|
-| 1 | `lookup fetch URL` | fast-fallback free order below | [Exa contents](https://exa.ai/docs/contents/quickstart), then [Perplexity Context](https://docs.perplexity.ai/docs/context/quickstart.md) ([Firecrawl scrape](https://docs.firecrawl.dev/features/scrape) optional) |
-| 2 | `lookup search QUERY` | [DuckDuckGo](https://html.duckduckgo.com/html/), last resort | [Exa search](https://exa.ai/docs/search/quickstart) (`lite` default, `--type auto\|deep`, `--decision`), then [Perplexity Search](https://docs.perplexity.ai/docs/search/fast-search.md) (`fast` default) |
+| 1 | `lookup fetch URL` | fast-fallback free order below | [Exa contents](https://exa.ai/docs/contents/quickstart), then [Perplexity Context](https://docs.perplexity.ai/docs/context/quickstart.md) ([Firecrawl scrape](https://docs.firecrawl.dev/features/scrape) optional); optional `--decide` post-fetch evaluation |
+| 2 | `lookup search QUERY` | [DuckDuckGo](https://html.duckduckgo.com/html/), last resort | [Exa search](https://exa.ai/docs/search/quickstart) (`lite` default, `--type auto\|deep`, typed `--decision`), then [Perplexity Search](https://docs.perplexity.ai/docs/search/fast-search.md) (`fast` default); optional `--decide` post-search evaluation |
 | 3 | `lookup answer QUESTION` | none | [Perplexity Agent](https://docs.perplexity.ai/docs/agent-api/quickstart.md), then [Exa answer](https://exa.ai/docs/reference/answer.md) |
-| 4 | `lookup map URL` | `llms.txt`, `sitemap.xml` (including indexes), and optional 1-hop links | [Firecrawl map](https://docs.firecrawl.dev/features/map) |
-| 5 | `lookup crawl URL` | bounded BFS through the free-first `fetch` pipeline and cache | paid `fetch` fallbacks or Exa `/contents` `subpages` |
+| 4 | `lookup decide` | none | Short context (`<= 96 KiB`): [TypeSafe System One](https://api.typesafe.ai/docs) (`jev-latest`), then [Perplexity Decisions](https://docs.perplexity.ai/api-reference/decisions-post) (`pplx-decider-flash-latest`); long context (`> 96 KiB`): Perplexity (`pplx-decider-latest`), then TypeSafe long-context opt-in |
+| 5 | `lookup map URL` | `llms.txt`, `sitemap.xml` (including indexes), and optional 1-hop links | [Firecrawl map](https://docs.firecrawl.dev/features/map) |
+| 6 | `lookup crawl URL` | bounded BFS through the free-first `fetch` pipeline and cache | paid `fetch` fallbacks or Exa `/contents` `subpages` |
 
-Search and answer have no free source of comparable quality, so they are paid by name.
+Search, answer, and decide have no free source of comparable quality, so they are paid by name.
 Exa removed its `/context` endpoint from its [API description](https://exa.ai/docs/exa-spec.yaml), so `lookup` has no context command.
 
 ## Provider rules
@@ -67,6 +71,19 @@ order = ["exa", "perplexity", "duckduckgo"]
 
 [answer]
 order = ["perplexity", "exa"]
+
+[decide]
+short_order = ["typesafe", "perplexity"]
+long_order = ["perplexity", "typesafe"]
+long_context_bytes = 98304         # 96 KiB cutoff between short and long routes
+typesafe_model = "jev-latest"
+perplexity_short_model = "pplx-decider-flash-latest"
+perplexity_long_model = "pplx-decider-latest"
+allow_typesafe_long_context = true # opt-in for TypeSafe-Danger-Zone-Long-Context
+noul_unsettled_low = 0.15
+noul_unsettled_high = 0.85
+min_confidence = 0.75
+exa_dilution_limit = 5             # warn when Exa inline --decision runs with limit > 5
 
 [exa]
 search = "lite"                    # lite, auto, or deep
@@ -112,6 +129,10 @@ stale = "24h"
 fresh = "24h"
 stale = "168h"
 
+[cache.ttl.decide]
+fresh = "24h"
+stale = "168h"
+
 [crawl]
 max_pages = 10
 max_depth = 2
@@ -132,7 +153,7 @@ max_age = "2h"
 # command_timeout = "5s"
 
 [mcp]
-tools = ["fetch", "search", "answer", "map", "crawl"]
+tools = ["fetch", "search", "synthesize", "answer", "map", "crawl", "decide"]
 default_read_chars = 20000
 max_read_chars = 40000
 max_session_pages = 64
@@ -209,6 +230,16 @@ Any flag the chosen provider cannot honour is an error, not a silent drop.
 `lookup answer QUESTION` returns answer prose and cited sources (`title`, `url`).
 Default order is Perplexity Agent (`POST /v1/agent`, honoring mutually exclusive `effort` or `profile`), then Exa `/answer` (`text: false`).
 
+### Typed Decisions (`lookup decide`, `fetch --decide`, `search --decide`, `search --decision`)
+
+`lookup decide` evaluates one or more typed System-1 questions (`noul`, `choice`, `score`) in one batched request over `--text`, `--file`, `--url`, or piped stdin.
+`lookup fetch --decide` evaluates against the full fetched page body, and `lookup search --decide` evaluates over the returned search evidence across any search provider.
+`lookup search --decision` forwards typed `noul`, `choice`, and `score` questions directly to Exa inline Decisions and appends a dilution warning note whenever `--limit` exceeds `decide.exa_dilution_limit` (default `5`).
+
+Calibration marks borderline answers `unsettled: true` rather than forcing a coin flip: `noul` probabilities strictly inside `(0.15, 0.85)` become `verdict: "unsettled"`, `choice` and `score` answers with `confidence < 0.75` set `unsettled: true`, and refusals always set `unsettled: true`.
+Context routing sends inputs up to `decide.long_context_bytes` (default `96 KiB`) to TypeSafe `jev-latest` first (falling back to Perplexity `pplx-decider-flash-latest`), and inputs over `96 KiB` to Perplexity `pplx-decider-latest` first (falling back to TypeSafe with `TypeSafe-Danger-Zone-Long-Context: true` and an explicit `long_context_danger_zone` warning when allowed).
+When a dense input under `96 KiB` still hits TypeSafe's HTTP 400 `max_tokens_exceeded` cap, auto-routing fails over to Perplexity `pplx-decider-latest` or retries TypeSafe with the long-context opt-in header and warning.
+
 ### Bounded map and crawl
 
 1. **`lookup map URL`:** Discovers candidate URLs on the seed host (opt-in `--include-subdomains`), reading `llms.txt`, `sitemap.xml` (including nested sitemap indexes), and optional 1-hop HTML links from `yolowhtml`, with Firecrawl `/v2/map` as paid fallback.
@@ -220,7 +251,7 @@ Default order is Perplexity Agent (`POST /v1/agent`, honoring mutually exclusive
 
 Credentials resolve in strict precedence so both interactive shells and socket-activated background daemons work with zero plaintext keys on disk:
 
-1. **Process environment:** `EXA_API_KEY`, `PERPLEXITY_API_KEY`, `FIRECRAWL_API_KEY` (and optional `GITHUB_TOKEN`).
+1. **Process environment:** `EXA_API_KEY`, `PERPLEXITY_API_KEY`, `FIRECRAWL_API_KEY`, `TYPESAFE_API_KEY` (and optional `GITHUB_TOKEN`).
 2. **Configured secret command (`secrets.command`):** Spawns an operator-supplied command (such as `fnox get` or `op read`) with bounded timeout and single-flight coalescing so a burst of requests calls the broker once.
 3. **Native OS credential store (`lookup auth set|status|delete`):**
    - **macOS:** Uses the Data Protection Keychain (`kSecUseDataProtectionKeychain`, `kSecAttrAccessibleAfterFirstUnlock`, private access group, optional `kSecAttrSynchronizable` iCloud sync) when running as a Developer ID signed `.pkg`/helper bundle — zero prompts across updates and readable while the screen is locked — and falls back to the Legacy Login Keychain (`apple-native-keyring-store`) for unsigned/Homebrew CLI binaries.
@@ -244,15 +275,18 @@ Cache keys include the command, normalized URL or query, provider selection or o
 `lookup-mcp` builds on the official [`rmcp`](https://crates.io/crates/rmcp) crate (stdio transport, `schemars` input schemas) and embeds into the `lookup` binary as `lookup mcp`.
 It shares `lookup-core`, `config.toml`, the daemon/cache tiers, and `unixd-secrets`, never writes non-protocol bytes to stdout, and serves:
 
-- `fetch` (stores full page in a bounded LRU session store capped by `[mcp].max_session_pages` and `max_session_bytes`, returning a bounded slice with `offset`/`length` pagination plus a `lookup-page://<id>` resource URI),
-- `search`, `answer`, `map`, and `crawl` (filterable via `[mcp].tools`),
+- `fetch` (stores full page in a bounded LRU session store capped by `[mcp].max_session_pages` and `max_session_bytes`, returning a bounded slice with `offset`/`length` or `offset`/`until` pagination, optional `decide` specs evaluated against the full page, and a `lookup-page://<id>` resource URI),
+- `decide` (evaluates typed `noul`/`choice`/`score` questions over inline `state` or a retained `lookup-page://<id>` resource in one batched call),
+- `search`, `synthesize`, `answer`, `map`, and `crawl` (filterable via `[mcp].tools`),
 - both clean human/model text and typed `structuredContent`, with explicit provider `method`, `notes`, and degradation warnings.
 
 ## Generated API clients
 
-- `exa-api` covers `/search`, `/contents`, and `/answer`.
-- `perplexity-api` covers `/search`, `/v1/context`, and `/v1/agent`.
-- `firecrawl-api` covers `/scrape` (and `/map` for `LKP-014`).
+- `lookup-api-auth` provides the shared `SensitiveHeader` and `define_api_auth!` helper for all API crates.
+- `lookup-exa-api` covers `/search`, `/contents`, and `/answer`.
+- `lookup-perplexity-api` covers `/search`, `/v1/context`, `/v1/agent`, and `/v1/decisions`.
+- `lookup-firecrawl-api` covers `/scrape` and `/map`.
+- `lookup-typesafe-api` covers `/v1/models` and `/v1/systemone`.
 - Each client is generated with [`progenitor`](https://github.com/oxidecomputer/progenitor) `0.17.0` over `reqwest 0.13` with `jiff` timestamps/dates and `redirect::Policy::none()`, verified by `mise run generate:check` on every PR.
 - Each generated client adds only its own key in a pre-request hook.
   `reqwest` preserves custom headers such as Exa's `x-api-key` on cross-origin redirects, so authenticated clients never follow redirects; free fetch, probe, and crawl steps use a separate redirect-following client carrying zero credentials.

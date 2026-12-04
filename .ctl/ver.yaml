@@ -1,6 +1,7 @@
 # Virtual workspace release: one shared version in root Cargo.toml,
-# published in dependency order (`lookup-exa-api`, `lookup-firecrawl-api`,
-# `lookup-perplexity-api` -> `lookup-core` -> `lookup-mcp` -> `lookup-cli`).
+# published in dependency order (`lookup-api-auth` -> `lookup-exa-api`,
+# `lookup-firecrawl-api`, `lookup-perplexity-api`, `lookup-typesafe-api` ->
+# `lookup-core` -> `lookup-mcp` -> `lookup-cli`).
 owners:
   - any-victor
 
@@ -19,8 +20,12 @@ packages:
 
 # Keep workspace sibling exact-version pins aligned on every version bump.
 patterns:
+  lookup-api-auth:
+    match: 'lookup-api-auth = { path = "crates/api-auth", version = "={version}" }'
+    occurrences: once
+    whole_line: true
   lookup-core:
-    match: 'lookup-core = { path = "crates/lookup-core", version = "={version}" }'
+    match: 'lookup-core = { path = "crates/core", version = "={version}" }'
     occurrences: once
     whole_line: true
   lookup-exa-api:
@@ -32,11 +37,15 @@ patterns:
     occurrences: once
     whole_line: true
   lookup-mcp:
-    match: 'lookup-mcp = { path = "crates/lookup-mcp", version = "={version}" }'
+    match: 'lookup-mcp = { path = "crates/mcp", version = "={version}" }'
     occurrences: once
     whole_line: true
   lookup-perplexity-api:
     match: 'lookup-perplexity-api = { path = "crates/perplexity-api", version = "={version}" }'
+    occurrences: once
+    whole_line: true
+  lookup-typesafe-api:
+    match: 'lookup-typesafe-api = { path = "crates/typesafe-api", version = "={version}" }'
     occurrences: once
     whole_line: true
 
@@ -44,17 +53,19 @@ pins:
   - file: Cargo.toml
     package: lookup-cli
     patterns:
+      - lookup-api-auth
       - lookup-core
       - lookup-exa-api
       - lookup-firecrawl-api
       - lookup-mcp
       - lookup-perplexity-api
+      - lookup-typesafe-api
 
 runners:
   arm64:
     labels: [ubuntu-26.04-arm]
 
-# Native GitHub Release tarballs for the `lookup` binary (`crates/lookup-cli`).
+# Native GitHub Release tarballs for the `lookup` binary (`crates/cli`).
 assets:
   bin: lookup
   darwin-arm64: {}

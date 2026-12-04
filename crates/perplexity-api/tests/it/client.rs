@@ -1,5 +1,7 @@
-//! Replay tests for Perplexity `/search`, `/v1/context`, `/v1/agent`, and
-//! API-key redaction on error responses.
+//! Replay tests for Perplexity `/search`, `/v1/context`, `/v1/agent`,
+//! `/v1/decisions`, and API-key redaction on error responses.
+
+use std::collections::HashMap;
 
 use lookup_perplexity_api::{ApiKey, Client, Error, InvalidApiKey, types};
 use wiremock::matchers::{header, method, path};
@@ -96,6 +98,56 @@ async fn create_agent_deserializes_recorded_response() {
     assert_eq!(response.status, types::Status::Completed);
     assert_eq!(response.effort.as_deref(), Some("fast@2026-11-11.0"));
     assert_eq!(response.output.len(), 2);
+}
+
+#[tokio::test]
+async fn decisions_deserializes_mixed_noul_choice_and_score_answers() {
+    let server = replaying(
+        "/v1/decisions",
+        200,
+        include_str!("fixtures/decisions.json"),
+    )
+    .await;
+    let mut questions = HashMap::new();
+    questions.insert(
+        "defect".to_owned(),
+        types::Question::NoulQuestion(types::NoulQuestion {
+            criteria: None,
+            instructions: Some(types::NoulQuestionInstructions::String(
+                "Does the review report a product defect?".to_owned(),
+            )),
+            type_: types::NoulQuestionType::Noul,
+        }),
+    );
+    let response = client(&server)
+        .unwrap()
+        .decisions_v1_decisions_post()
+        .body_map(|body| {
+            body.model("pplx-decider-latest")
+                .state(types::State::String(
+                    "Battery died after two weeks.".to_owned(),
+                ))
+                .questions(questions)
+        })
+        .send()
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(response.model, "pplx-decider-v1.3");
+    assert_eq!(response.usage.input_tokens, 367);
+    assert_eq!(response.answers.len(), 3);
+    assert!(matches!(
+        response.answers.get("defect"),
+        Some(types::Answer::NoulAnswer(n)) if (n.noul - 0.942_452_288_934_701_5).abs() < 1e-6
+    ));
+    assert!(matches!(
+        response.answers.get("sentiment"),
+        Some(types::Answer::ChoiceAnswer(c)) if c.choice == "mixed"
+    ));
+    assert!(matches!(
+        response.answers.get("severity"),
+        Some(types::Answer::ScoreAnswer(s)) if (s.score - 1.783_868_631_978_425_2).abs() < 1e-6
+    ));
 }
 
 #[tokio::test]

@@ -1,0 +1,191 @@
+//! Shared Markdown rendering and text helpers used across `lookup-core`,
+//! `lookup-cli`, and `lookup-mcp`.
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+
+use url::Url;
+
+use crate::answer::AnswerSource;
+use crate::decisions::{DecideResult, DecisionAnswer};
+use crate::search::{SearchHit, SearchResult, SearchSynthesis};
+
+/// Joins non-empty text blocks with blank lines (`\n\n`).
+#[must_use]
+pub fn join_paragraphs(parts: &[String]) -> String {
+    let mut out = String::new();
+    for (idx, part) in parts.iter().enumerate() {
+        if idx > 0 {
+            out.push('\n');
+            out.push('\n');
+        }
+        out.push_str(part);
+    }
+    out
+}
+
+/// Formats an escaped Markdown link `[title](<url>)` when `url` is a valid
+/// HTTP(S) URL, or returns the escaped title text otherwise.
+#[must_use]
+pub fn format_markdown_link(title: &str, url: &str) -> String {
+    let collapsed = title.split_whitespace().collect::<Vec<_>>().join(" ");
+    let safe_title = collapsed
+        .replace('\\', "\\\\")
+        .replace('[', "\\[")
+        .replace(']', "\\]");
+    let trimmed = url.trim();
+    match Url::parse(trimmed) {
+        Ok(parsed)
+            if matches!(parsed.scheme(), "http" | "https")
+                && !trimmed.chars().any(char::is_whitespace)
+                && !trimmed.contains('>') =>
+        {
+            let label = if safe_title.is_empty() { parsed.as_str() } else { safe_title.as_str() };
+            format!("[{label}](<{}>)", parsed.as_str())
+        }
+        Ok(_) | Err(_) => safe_title,
+    }
+}
+
+/// Appends a `## Decisions` section when `decisions` is non-empty.
+pub fn append_decisions_section(
+    lines: &mut Vec<String>,
+    decisions: &BTreeMap<String, DecisionAnswer>,
+) {
+    if decisions.is_empty() {
+        return;
+    }
+    if !lines.is_empty() {
+        lines.push(String::new());
+    }
+    lines.push("## Decisions".to_owned());
+    for (name, answer) in decisions {
+        lines.push(format!("- {name}: {}", answer.summary()));
+    }
+}
+
+/// Appends a `## Synthesis` and optional `### Grounding` section.
+pub fn append_synthesis_section(lines: &mut Vec<String>, synthesis: &SearchSynthesis) {
+    if !lines.is_empty() {
+        lines.push(String::new());
+    }
+    lines.push("## Synthesis".to_owned());
+    lines.push(String::new());
+    lines.push(synthesis.content.clone());
+    if !synthesis.grounding.is_empty() {
+        lines.push(String::new());
+        lines.push("### Grounding".to_owned());
+        for item in &synthesis.grounding {
+            let cites = item
+                .citations
+                .iter()
+                .map(|c| format_markdown_link(&c.title, &c.url))
+                .collect::<Vec<_>>()
+                .join(", ");
+            if cites.is_empty() {
+                lines.push(format!(
+                    "- `{}` (confidence: {})",
+                    item.field, item.confidence
+                ));
+            } else {
+                lines.push(format!(
+                    "- `{}` (confidence: {}): {cites}",
+                    item.field, item.confidence
+                ));
+            }
+        }
+    }
+}
+
+/// Renders the Markdown body (optional synthesis, optional decisions, and
+/// ranked hits) shared by `lookup search`, `lookup synthesize`, and MCP
+/// `search`/`synthesize`.
+#[must_use]
+pub fn render_search_body_markdown(
+    results: &[SearchHit],
+    decisions: &BTreeMap<String, DecisionAnswer>,
+    synthesis: Option<&SearchSynthesis>,
+) -> String {
+    let mut lines = Vec::new();
+    if let Some(syn) = synthesis {
+        append_synthesis_section(&mut lines, syn);
+    }
+    append_decisions_section(&mut lines, decisions);
+    if !results.is_empty() {
+        if !lines.is_empty() {
+            lines.push(String::new());
+        }
+        if synthesis.is_some() || !decisions.is_empty() {
+            lines.push("## Results".to_owned());
+            lines.push(String::new());
+        }
+        for (idx, hit) in results.iter().enumerate() {
+            let link = format_markdown_link(&hit.title, &hit.url);
+            lines.push(format!("{}. {link}", idx + 1));
+            if let Some(date) = &hit.published_date {
+                lines.push(format!("   Published: {date}"));
+            }
+            if !hit.snippet.trim().is_empty() {
+                lines.push(format!("   {}", hit.snippet.trim()));
+            }
+        }
+    }
+    lines.join("\n")
+}
+
+/// Renders an answer prose block plus optional numbered `## Sources` list.
+#[must_use]
+pub fn render_answer_body_markdown(answer: &str, sources: &[AnswerSource]) -> String {
+    let mut out = answer.to_owned();
+    if !sources.is_empty() {
+        out.push('\n');
+        out.push('\n');
+        out.push_str("## Sources");
+        for (idx, src) in sources.iter().enumerate() {
+            out.push('\n');
+            let link = format_markdown_link(&src.title, &src.url);
+            let _ = write!(out, "{}. {link}", idx + 1);
+        }
+    }
+    out
+}
+
+/// Renders a [`DecideResult`] answer list and optional warnings into Markdown.
+#[must_use]
+pub fn render_decide_body_markdown(result: &DecideResult) -> String {
+    let mut lines = Vec::new();
+    for (name, answer) in &result.answers {
+        lines.push(format!("- {name}: {}", answer.summary()));
+    }
+    if !result.warnings.is_empty() {
+        if !lines.is_empty() {
+            lines.push(String::new());
+        }
+        lines.push("## Warnings".to_owned());
+        for warn in &result.warnings {
+            lines.push(format!("- `{}`: {}", warn.code, warn.message));
+        }
+    }
+    lines.join("\n")
+}
+
+/// Formats a compact plain-text state from [`SearchResult`] for post-search
+/// `lookup search --decide` evaluation.
+#[must_use]
+pub fn format_search_evidence(result: &SearchResult) -> String {
+    let mut parts = vec![format!("Query: {}", result.query)];
+    if let Some(syn) = &result.synthesis {
+        parts.push(["Synthesis:", syn.content.as_str()].join("\n"));
+    }
+    for (idx, hit) in result.results.iter().enumerate() {
+        let mut lines = vec![format!("{}. {} ({})", idx + 1, hit.title, hit.url)];
+        if let Some(date) = &hit.published_date {
+            lines.push(format!("Published: {date}"));
+        }
+        if !hit.snippet.trim().is_empty() {
+            lines.push(hit.snippet.trim().to_owned());
+        }
+        parts.push(lines.join("\n"));
+    }
+    join_paragraphs(&parts)
+}

@@ -1,0 +1,6 @@
+{
+  "detail": {
+    "error_type": "max_tokens_exceeded",
+    "message": "Question exceeds the 32768 token context limit without TypeSafe-Danger-Zone-Long-Context."
+  }
+}

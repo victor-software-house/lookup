@@ -1425,6 +1425,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "lookup-api-auth"
+version = "0.0.1-rc.1"
+dependencies = [
+ "progenitor-client",
+ "reqwest",
+]
+
+[[package]]
 name = "lookup-cli"
 version = "0.0.1-rc.1"
 dependencies = [
@@ -1455,6 +1463,7 @@ dependencies = [
  "lookup-exa-api",
  "lookup-firecrawl-api",
  "lookup-perplexity-api",
+ "lookup-typesafe-api",
  "oo7",
  "quick_cache",
  "reqwest",
@@ -1474,6 +1483,7 @@ name = "lookup-exa-api"
 version = "0.0.1-rc.1"
 dependencies = [
  "jiff",
+ "lookup-api-auth",
  "progenitor-client",
  "regress",
  "reqwest",
@@ -1488,6 +1498,7 @@ name = "lookup-firecrawl-api"
 version = "0.0.1-rc.1"
 dependencies = [
  "jiff",
+ "lookup-api-auth",
  "progenitor-client",
  "regress",
  "reqwest",
@@ -1517,8 +1528,22 @@ name = "lookup-perplexity-api"
 version = "0.0.1-rc.1"
 dependencies = [
  "jiff",
+ "lookup-api-auth",
  "progenitor-client",
  "regress",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "wiremock",
+]
+
+[[package]]
+name = "lookup-typesafe-api"
+version = "0.0.1-rc.1"
+dependencies = [
+ "lookup-api-auth",
+ "progenitor-client",
  "reqwest",
  "serde",
  "serde_json",

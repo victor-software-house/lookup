@@ -1,11 +1,11 @@
 # Converts the vendored Perplexity OpenAPI 3.1 description
 # (https://docs.perplexity.ai/openapi.json, retrieved 2026-12-03) to the
-# OpenAPI 3.0 subset that progenitor reads for `/search`, `/v1/context`, and
-# `/v1/agent`.
+# OpenAPI 3.0 subset that progenitor reads for `/search`, `/v1/context`,
+# `/v1/agent`, and `/v1/decisions`.
 #
 # Rules:
-# - Keeps only `/search`, `/v1/context`, and `/v1/agent` and the components
-#   they reach transitively.
+# - Keeps only `/search`, `/v1/context`, `/v1/agent`, and `/v1/decisions` and
+#   the components they reach transitively.
 # - Drops `text/event-stream` media types (`lookup` reads non-streaming JSON).
 # - Rewrites OpenAPI 3.1 `type: [T, "null"]` arrays to `type: T, nullable: true`.
 # - Rewrites `{type: "null"}` members of `anyOf`/`oneOf` to `nullable: true`.
@@ -14,7 +14,7 @@
 # - Drops `x-*` vendor extensions so typify's `date-time` / `date` conversions
 #   map cleanly to `jiff`.
 
-def kept_paths: "/search", "/v1/context", "/v1/agent";
+def kept_paths: "/search", "/v1/context", "/v1/agent", "/v1/decisions";
 
 def refs: [.. | objects | .["$ref"]? // empty] | unique;
 
@@ -60,7 +60,8 @@ def schema_3_0:
     | (if has("not") then .not |= schema_3_0 else . end)
     | reduce ("anyOf", "oneOf", "allOf") as $kw (.;
         if has($kw) then .[$kw] |= map(schema_3_0) else . end)
-    | (if has("const") then .enum = [.const] | del(.const) else . end)
+    | (if has("const") then .enum = [.const] | del(.const, .title) else . end)
+    | (if (.enum? | type) == "array" and (.enum | length == 1) and .title? == "Type" then del(.title) else . end)
     | (if (.exclusiveMinimum | type) == "number"
        then .minimum = .exclusiveMinimum | .exclusiveMinimum = true
        else . end)
@@ -78,9 +79,15 @@ def schema_3_0:
 
 def media_schemas_3_0: if has("content") then .content[].schema |= schema_3_0 else . end;
 
+def fill_empty_error_response:
+  if (has("content") | not) or (.content | length == 0) then
+    .content = {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+  else . end;
+
 .openapi = "3.0.3"
 | .paths |= with_entries(select(.key | IN(kept_paths)))
 | .paths[][].responses[] |= (if has("content") then .content |= del(.["text/event-stream"]) else . end)
+| (if .components.responses? then .components.responses[] |= fill_empty_error_response else . end)
 | . as $doc
 | (.paths | reachable($doc)) as $keep
 | .components |= with_entries(
@@ -88,7 +95,7 @@ def media_schemas_3_0: if has("content") then .content[].schema |= schema_3_0 el
     | if $kind == "securitySchemes" then .
       else .value |= with_entries(select("#/components/\($kind)/\(.key)" | IN($keep[])))
       end)
-| .components.schemas[] |= (schema_3_0 | if .nullable == true and (has("oneOf") or has("anyOf")) then del(.nullable) else . end)
+| .components.schemas[] |= (schema_3_0 | del(.nullable))
 | (if .components.responses? then .components.responses[] |= media_schemas_3_0 else . end)
 | .paths[][].requestBody |= media_schemas_3_0
 | .paths[][].responses[] |= media_schemas_3_0

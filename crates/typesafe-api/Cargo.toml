@@ -1,0 +1,38 @@
+[package]
+name = "lookup-typesafe-api"
+version.workspace = true
+description = "Typed client for the TypeSafe System One API, generated from its OpenAPI description"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["typesafe", "systemone", "decisions", "openapi", "api-client"]
+categories = ["api-bindings", "web-programming::http-client"]
+autotests = false
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs", "--cap-lints", "warn"]
+
+# Progenitor emits `#[derive(:: serde :: Deserialize, :: serde :: Serialize)]`
+# with spaces around `serde`, which `cargo-machete`'s regex scan misses.
+[package.metadata.cargo-machete]
+ignored = ["serde"]
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+lookup-api-auth.workspace = true
+progenitor-client.workspace = true
+reqwest = { workspace = true, features = ["json", "query", "stream"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt"] }
+wiremock.workspace = true

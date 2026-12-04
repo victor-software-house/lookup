@@ -1,0 +1,81 @@
+[package]
+name = "lookup-core"
+version.workspace = true
+description = "Pure Rust SDK for free-first web fetch, search, cited answers, disk caching, and daemon coalescing"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["search", "fetch", "web", "cache", "scrape"]
+categories = ["web-programming::http-client", "caching"]
+autotests = false
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs", "--cap-lints", "warn"]
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+jiff.workspace = true
+lookup-exa-api.workspace = true
+lookup-firecrawl-api.workspace = true
+lookup-perplexity-api.workspace = true
+lookup-typesafe-api.workspace = true
+quick_cache = "0.7.0"
+reqwest = { workspace = true, features = [
+  "charset",
+  "http2",
+  "rustls",
+  "stream",
+] }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+tokio = { workspace = true, features = [
+  "io-util",
+  "net",
+  "process",
+  "rt-multi-thread",
+  "sync",
+  "time",
+] }
+toml = { version = "1.2.3", default-features = false, features = [
+  "parse",
+  "serde",
+  "std",
+] }
+unixd = { workspace = true, features = [
+  "cache",
+  "secrets",
+  "service",
+  "tokio",
+] }
+url.workspace = true
+yolowhtml = "0.2.0"
+
+[target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
+keyring-core = "1.1.0"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1.0.3", features = [
+  "keychain",
+  "protected",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+linux-keyutils-keyring-store = "1.0.0"
+oo7 = { version = "0.7.3", default-features = false, features = [
+  "native_crypto",
+  "tokio",
+] }
+
+[dev-dependencies]
+indoc.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros"] }
+wiremock.workspace = true
