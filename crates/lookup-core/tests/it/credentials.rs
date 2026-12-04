@@ -12,6 +12,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use indoc::{formatdoc, indoc};
 use lookup_core::cache::open_cache;
 use lookup_core::config::{Config, PaidFetchProvider, SecretsConfig};
 use lookup_core::credentials::{
@@ -173,13 +174,15 @@ async fn secrets_command_single_flights_concurrent_calls_and_precedes_credential
     let dir = TempDir::new().unwrap();
     let count_file = dir.path().join("invocations.log");
     let script_path = dir.path().join("fetch-secret.sh");
-    let script = [
-        "#!/bin/sh",
-        &format!("printf '1\\n' >> '{}'", count_file.display()),
-        "sleep 0.08",
-        "if [ \"$1\" = \"EXA_API_KEY\" ]; then printf 'cmd-exa-secret\\n'; fi",
-    ]
-    .join("\n");
+    let script = formatdoc! {
+        r#"
+            #!/bin/sh
+            printf '1\n' >> '{count_file}'
+            sleep 0.08
+            if [ "$1" = "EXA_API_KEY" ]; then printf 'cmd-exa-secret\n'; fi
+        "#,
+        count_file = count_file.display(),
+    };
     fs::write(&script_path, script).unwrap();
     fs::set_permissions(&script_path, fs::Permissions::from_mode(0o700)).unwrap();
 
@@ -253,15 +256,16 @@ async fn daemon_handler_resolves_paid_key_from_broker_without_process_env() {
     let exa = MockServer::start().await;
 
     // Origin returns a Cloudflare challenge barrier so paid failover triggers.
-    let challenge = [
-        "<!doctype html><html><head><title>Just a moment...</title></head><body>",
-        "<div id='cf-browser-verification'>Verifying you are human. Enable JavaScript and cookies to continue.</div>",
-        "</body></html>",
-    ]
-    .join("\n");
+    let challenge = indoc! {"
+        <!doctype html><html><head><title>Just a moment...</title></head><body>
+        <div id='cf-browser-verification'>Verifying you are human. Enable JavaScript and cookies to continue.</div>
+        </body></html>
+    "};
     Mock::given(method("GET"))
         .and(path("/gated"))
-        .respond_with(ResponseTemplate::new(200).set_body_raw(challenge.into_bytes(), "text/html"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_raw(challenge.as_bytes().to_vec(), "text/html"),
+        )
         .mount(&origin)
         .await;
 

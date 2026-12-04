@@ -3,6 +3,7 @@
 
 use std::time::Duration;
 
+use indoc::{formatdoc, indoc};
 use lookup_cli::fetch::{
     FetchError, FetchOptions, derive_llms_probe_urls, derive_md_probe_url, fetch_free,
     find_alternate_markdown_links, normalize_url,
@@ -22,12 +23,11 @@ fn local_fetch_options() -> FetchOptions {
 }
 
 fn rich_markdown(title: &str) -> String {
-    [
-        format!("# {title}"),
-        String::new(),
-        "This document provides complete, self-contained technical documentation covering every detail of the subject cleanly and clearly.".to_owned(),
-    ]
-    .join("\n")
+    formatdoc! {"
+        # {title}
+
+        This document provides complete, self-contained technical documentation covering every detail of the subject cleanly and clearly.
+    "}
 }
 
 #[test]
@@ -240,19 +240,20 @@ async fn step_5_md_probe_resolves_directory_index_and_falls_through_on_html() {
 #[tokio::test]
 async fn step_6_readability_extracts_article_and_converts_to_markdown() {
     let server = MockServer::start().await;
-    let html = [
-        "<!doctype html><html><head><title>Article</title></head><body>",
-        "<nav><ul><li>Home</li><li>About</li></ul></nav>",
-        "<article><h1>Rust Systems Guide</h1>",
-        "<p>This article explains how to extract the primary content of an HTML document cleanly using <code>dom_smoothie</code> and convert it to clean Markdown with <code>htmd</code>.</p>",
-        "<p>Secondary paragraphs provide enough substance for readability scoring to select the article element over surrounding navigation chrome.</p>",
-        "</article></body></html>",
-    ]
-    .join("\n");
+    let html = indoc! {"
+        <!doctype html><html><head><title>Article</title></head><body>
+        <nav><ul><li>Home</li><li>About</li></ul></nav>
+        <article><h1>Rust Systems Guide</h1>
+        <p>This article explains how to extract the primary content of an HTML document cleanly using <code>dom_smoothie</code> and convert it to clean Markdown with <code>htmd</code>.</p>
+        <p>Secondary paragraphs provide enough substance for readability scoring to select the article element over surrounding navigation chrome.</p>
+        </article></body></html>
+    "};
 
     Mock::given(method("GET"))
         .and(path("/post.html"))
-        .respond_with(ResponseTemplate::new(200).set_body_raw(html.into_bytes(), "text/html"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_raw(html.as_bytes().to_vec(), "text/html"),
+        )
         .mount(&server)
         .await;
 
@@ -309,17 +310,16 @@ async fn step_7_llms_txt_prefers_deeper_match_even_when_root_answers_first() {
 #[tokio::test]
 async fn low_quality_fallback_returns_first_body_over_100_chars_with_note() {
     let server = MockServer::start().await;
-    let js_gate_html = [
-        "<!doctype html><html><head><title>App</title></head><body>",
-        "<article><p>Please enable JavaScript in your browser settings to view this interactive dashboard and all of its dynamic panels.</p></article>",
-        "</body></html>",
-    ]
-    .join("\n");
+    let js_gate_html = indoc! {"
+        <!doctype html><html><head><title>App</title></head><body>
+        <article><p>Please enable JavaScript in your browser settings to view this interactive dashboard and all of its dynamic panels.</p></article>
+        </body></html>
+    "};
 
     Mock::given(method("GET"))
         .and(path("/spa"))
         .respond_with(
-            ResponseTemplate::new(200).set_body_raw(js_gate_html.into_bytes(), "text/html"),
+            ResponseTemplate::new(200).set_body_raw(js_gate_html.as_bytes().to_vec(), "text/html"),
         )
         .mount(&server)
         .await;

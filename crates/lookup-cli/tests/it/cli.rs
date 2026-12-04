@@ -4,6 +4,7 @@
 use std::fs;
 use std::process::Command;
 
+use indoc::indoc;
 use serde_json::Value;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -27,12 +28,11 @@ fn lookup_cmd() -> Command {
 #[tokio::test]
 async fn fetch_cli_renders_text_json_and_body_only_markdown_without_ansi_in_json() {
     let server = MockServer::start().await;
-    let body = [
-        "# Hello",
-        "",
-        "This markdown body is long enough to be clear and self-contained for text, JSON, and body-only markdown output verification.",
-    ]
-    .join("\n");
+    let body = indoc! {"
+        # Hello
+
+        This markdown body is long enough to be clear and self-contained for text, JSON, and body-only markdown output verification.
+    "};
     Mock::given(method("GET"))
         .and(path("/page"))
         .respond_with(
@@ -47,7 +47,10 @@ async fn fetch_cli_renders_text_json_and_body_only_markdown_without_ansi_in_json
     let cfg_path = tmp.path().join("config.toml");
     fs::write(
         &cfg_path,
-        ["[http]", "allow_private_hosts = true"].join("\n"),
+        indoc! {"
+            [http]
+            allow_private_hosts = true
+        "},
     )
     .unwrap();
     let target = format!("{}/page", server.uri());

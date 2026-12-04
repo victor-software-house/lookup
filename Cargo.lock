@@ -1431,6 +1431,7 @@ dependencies = [
  "anyhow",
  "clap",
  "ctl-core",
+ "indoc",
  "lookup-core",
  "lookup-mcp",
  "serde",
@@ -1447,6 +1448,7 @@ name = "lookup-core"
 version = "0.0.0"
 dependencies = [
  "apple-native-keyring-store",
+ "indoc",
  "jiff",
  "keyring-core",
  "linux-keyutils-keyring-store",
@@ -1499,6 +1501,7 @@ dependencies = [
 name = "lookup-mcp"
 version = "0.0.0"
 dependencies = [
+ "indoc",
  "lookup-core",
  "rmcp",
  "serde",

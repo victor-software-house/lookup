@@ -4,6 +4,7 @@
 
 use std::time::Duration;
 
+use indoc::indoc;
 use lookup_cli::cache::{PaidMode, open_cache_with_limits};
 use lookup_cli::config::{
     AnswerProvider, Config, ConfigError, ExaSearchMode, PaidFetchProvider, PerplexityEffort,
@@ -14,7 +15,11 @@ use tempfile::TempDir;
 
 #[test]
 fn missing_default_file_and_empty_toml_yield_compiled_defaults() {
-    let parsed = parse_config(["   ", "# comment only"].join("\n").as_str()).unwrap();
+    let parsed = parse_config(indoc! {"
+           
+        # comment only
+    "})
+    .unwrap();
     let defaults = Config::default();
     assert_eq!(parsed, defaults);
     assert_eq!(
@@ -124,8 +129,11 @@ fn custom_toml_overrides_providers_caches_http_crawl_daemon_secrets_and_mcp() {
     assert_eq!(cache.usage().unwrap().entries, 0);
 
     // `perplexity.profile` works cleanly when effort/preset is omitted.
-    let profile_toml = ["[perplexity]", r#"profile = "org-prof-42""#].join("\n");
-    let profile_cfg = parse_config(&profile_toml).unwrap();
+    let profile_toml = indoc! {r#"
+        [perplexity]
+        profile = "org-prof-42"
+    "#};
+    let profile_cfg = parse_config(profile_toml).unwrap();
     assert_eq!(
         profile_cfg.perplexity.target,
         PerplexityTarget::Profile("org-prof-42".to_owned())
@@ -137,41 +145,83 @@ fn unknown_keys_bad_durations_wrong_providers_and_conflicts_fail_at_load() {
     let unknown = parse_config("mystery = 1\n").unwrap_err();
     assert!(unknown.to_string().contains("mystery"));
 
-    let bad_duration = parse_config(&["[http]", r#"timeout = "soon""#].join("\n")).unwrap_err();
+    let bad_duration = parse_config(indoc! {r#"
+        [http]
+        timeout = "soon"
+    "#})
+    .unwrap_err();
     assert!(bad_duration.to_string().contains("soon"));
 
-    let bad_disk_key = parse_config(&["[cache.disk]", "no_such_limit = 5"].join("\n")).unwrap_err();
+    let bad_disk_key = parse_config(indoc! {"
+        [cache.disk]
+        no_such_limit = 5
+    "})
+    .unwrap_err();
     assert!(bad_disk_key.to_string().contains("no_such_limit"));
 
-    let wrong_cmd =
-        parse_config(&["[answer]", r#"order = ["duckduckgo"]"#].join("\n")).unwrap_err();
+    let wrong_cmd = parse_config(indoc! {r#"
+        [answer]
+        order = ["duckduckgo"]
+    "#})
+    .unwrap_err();
     assert!(wrong_cmd.to_string().contains("answer.order"));
 
-    let duplicate = parse_config(&["[fetch]", r#"paid = ["exa", "exa"]"#].join("\n")).unwrap_err();
+    let duplicate = parse_config(indoc! {r#"
+        [fetch]
+        paid = ["exa", "exa"]
+    "#})
+    .unwrap_err();
     assert!(duplicate.to_string().contains("fetch.paid"));
 
-    let conflict =
-        parse_config(&["[perplexity]", r#"effort = "fast""#, r#"profile = "p1""#].join("\n"))
-            .unwrap_err();
+    let conflict = parse_config(indoc! {r#"
+        [perplexity]
+        effort = "fast"
+        profile = "p1"
+    "#})
+    .unwrap_err();
     assert!(conflict.to_string().contains("perplexity.profile"));
 
-    let bad_mcp_tool = parse_config(&["[mcp]", r#"tools = ["shell"]"#].join("\n")).unwrap_err();
+    let bad_mcp_tool = parse_config(indoc! {r#"
+        [mcp]
+        tools = ["shell"]
+    "#})
+    .unwrap_err();
     assert!(bad_mcp_tool.to_string().contains("mcp.tools"));
 
-    let zero_timeout = parse_config(&["[http]", r#"timeout = "0s""#].join("\n")).unwrap_err();
+    let zero_timeout = parse_config(indoc! {r#"
+        [http]
+        timeout = "0s"
+    "#})
+    .unwrap_err();
     assert!(zero_timeout.to_string().contains("http.timeout"));
 
-    let empty_search = parse_config(&["[search]", "order = []"].join("\n")).unwrap_err();
+    let empty_search = parse_config(indoc! {"
+        [search]
+        order = []
+    "})
+    .unwrap_err();
     assert!(empty_search.to_string().contains("search.order"));
 
-    let zero_rpc = parse_config(&["[daemon]", "max_concurrent_rpc = 0"].join("\n")).unwrap_err();
+    let zero_rpc = parse_config(indoc! {"
+        [daemon]
+        max_concurrent_rpc = 0
+    "})
+    .unwrap_err();
     assert!(zero_rpc.to_string().contains("daemon"));
 
-    let zero_mcp_pages = parse_config(&["[mcp]", "max_session_pages = 0"].join("\n")).unwrap_err();
+    let zero_mcp_pages = parse_config(indoc! {"
+        [mcp]
+        max_session_pages = 0
+    "})
+    .unwrap_err();
     assert!(zero_mcp_pages.to_string().contains("mcp"));
 
     // Empty `fetch.paid = []` is valid (disables paid fetch fallback).
-    let no_paid_cfg = parse_config(&["[fetch]", "paid = []"].join("\n")).unwrap();
+    let no_paid_cfg = parse_config(indoc! {"
+        [fetch]
+        paid = []
+    "})
+    .unwrap();
     assert_eq!(no_paid_cfg.fetch.paid, Vec::new());
 }
 

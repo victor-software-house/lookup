@@ -2,26 +2,103 @@
 //! `lookup cache` CLI subcommands, and `unixd` async daemon coalescing.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
+use indoc::{formatdoc, indoc};
 use lookup_cli::cache::{CACHE_SCHEMA_VERSION, CachePolicy, PaidMode, fetch_cached};
 use lookup_cli::config::{Config, HttpConfig};
 use lookup_cli::daemon::{
     DaemonBind, DaemonRequest, LookupRpcHandler, serve_with_handler, try_daemon_fetch,
 };
-use lookup_cli::fetch::FetchOptions;
+use lookup_cli::fetch::{FetchOptions, FetchResult};
 use lookup_cli::http::build_fetch_client_with;
 use lookup_cli::ssrf::HostPolicy;
 use serde_json::Value;
+use tokio::task::JoinHandle;
 use tokio::time;
 use unixd::cache::{Cache, Limits as CacheLimits, ManualClock};
 use unixd::os::shutdown::Shutdown;
 use unixd::protocol::Lifecycle;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
+
+struct TestDaemon {
+    socket_path: PathBuf,
+    shutdown: Shutdown,
+    task: Option<JoinHandle<()>>,
+}
+
+impl TestDaemon {
+    async fn spawn(root: &Path) -> Self {
+        let cache_dir = root.join("cache");
+        let socket_path = root.join("lookup.sock");
+        let cache = Cache::open(&cache_dir, CACHE_SCHEMA_VERSION, CacheLimits::default()).unwrap();
+        let handler = local_daemon_handler(cache);
+        let shutdown = Shutdown::new();
+        let server_shutdown = shutdown.clone();
+        let bind_socket = socket_path.clone();
+        let task = tokio::spawn(async move {
+            serve_with_handler(
+                DaemonBind::Bound(bind_socket),
+                handler,
+                Lifecycle {
+                    idle_timeout: Duration::ZERO,
+                    drain_timeout: Duration::from_secs(2),
+                    reclaim_on_idle: false,
+                },
+                &server_shutdown,
+            )
+            .await
+            .unwrap();
+        });
+        let daemon = Self {
+            socket_path,
+            shutdown,
+            task: Some(task),
+        };
+        for _ in 0..50 {
+            if daemon.socket_path.exists() {
+                break;
+            }
+            time::sleep(Duration::from_millis(10)).await;
+        }
+        assert!(
+            daemon.socket_path.exists(),
+            "test daemon socket failed to appear"
+        );
+        daemon
+    }
+
+    fn socket_path(&self) -> PathBuf {
+        self.socket_path.clone()
+    }
+
+    async fn stop(mut self) {
+        self.shutdown.request();
+        if let Some(task) = self.task.take() {
+            task.await.expect("test daemon task panicked");
+        }
+    }
+}
+
+impl Drop for TestDaemon {
+    fn drop(&mut self) {
+        self.shutdown.request();
+        if let Some(task) = self.task.take() {
+            task.abort();
+        }
+    }
+}
+
+async fn daemon_fetch(socket_path: &Path, req: &DaemonRequest) -> FetchResult {
+    let maybe_reply = try_daemon_fetch(socket_path, req)
+        .await
+        .expect("daemon RPC failed");
+    maybe_reply.expect("daemon was unavailable")
+}
 
 fn local_fetch_options() -> FetchOptions {
     FetchOptions {
@@ -65,12 +142,11 @@ fn lookup_cmd(cache_dir: &Path, socket_path: &Path) -> Command {
 }
 
 fn sample_markdown(label: &str) -> String {
-    [
-        format!("# {label}"),
-        String::new(),
-        "Complete technical documentation stored in unixd-cache and served without hitting the upstream server a second time.".to_owned(),
-    ]
-    .join("\n")
+    formatdoc! {"
+        # {label}
+
+        Complete technical documentation stored in unixd-cache and served without hitting the upstream server a second time.
+    "}
 }
 
 #[tokio::test]
@@ -214,35 +290,8 @@ async fn daemon_coalesces_eight_concurrent_fetches_into_one_upstream_request() {
         .await;
 
     let tmp = short_tempdir();
-    let cache_dir = tmp.path().join("cache");
-    let socket_path = tmp.path().join("lookup.sock");
-
-    let cache = Cache::open(&cache_dir, CACHE_SCHEMA_VERSION, CacheLimits::default()).unwrap();
-    let handler = local_daemon_handler(cache);
-    let shutdown = Shutdown::new();
-    let server_shutdown = shutdown.clone();
-    let bind_socket = socket_path.clone();
-    let daemon_task = tokio::spawn(async move {
-        serve_with_handler(
-            DaemonBind::Bound(bind_socket),
-            handler,
-            Lifecycle {
-                idle_timeout: Duration::ZERO,
-                drain_timeout: Duration::from_secs(2),
-                reclaim_on_idle: false,
-            },
-            &server_shutdown,
-        )
-        .await
-        .unwrap();
-    });
-
-    for _ in 0..50 {
-        if socket_path.exists() {
-            break;
-        }
-        time::sleep(Duration::from_millis(10)).await;
-    }
+    let daemon = TestDaemon::spawn(tmp.path()).await;
+    let socket_path = daemon.socket_path();
 
     let target = format!("{}/coalesce", server.uri());
     let mut rpc_tasks = Vec::new();
@@ -256,9 +305,7 @@ async fn daemon_coalesces_eight_concurrent_fetches_into_one_upstream_request() {
             provider: None,
             paid_order: Vec::new(),
         };
-        rpc_tasks.push(tokio::spawn(async move {
-            try_daemon_fetch(&sock, &req).await.unwrap().unwrap()
-        }));
+        rpc_tasks.push(tokio::spawn(async move { daemon_fetch(&sock, &req).await }));
     }
     for task in rpc_tasks {
         let reply = task.await.unwrap();
@@ -266,8 +313,7 @@ async fn daemon_coalesces_eight_concurrent_fetches_into_one_upstream_request() {
     }
     server.verify().await;
 
-    shutdown.request();
-    daemon_task.await.unwrap();
+    daemon.stop().await;
 }
 
 #[tokio::test]
@@ -297,35 +343,8 @@ async fn daemon_does_not_coalesce_refresh_into_in_flight_normal_fetch() {
         .await;
 
     let tmp = short_tempdir();
-    let cache_dir = tmp.path().join("cache");
-    let socket_path = tmp.path().join("lookup.sock");
-
-    let cache = Cache::open(&cache_dir, CACHE_SCHEMA_VERSION, CacheLimits::default()).unwrap();
-    let handler = local_daemon_handler(cache);
-    let shutdown = Shutdown::new();
-    let server_shutdown = shutdown.clone();
-    let bind_socket = socket_path.clone();
-    let daemon_task = tokio::spawn(async move {
-        serve_with_handler(
-            DaemonBind::Bound(bind_socket),
-            handler,
-            Lifecycle {
-                idle_timeout: Duration::ZERO,
-                drain_timeout: Duration::from_secs(2),
-                reclaim_on_idle: false,
-            },
-            &server_shutdown,
-        )
-        .await
-        .unwrap();
-    });
-
-    for _ in 0..50 {
-        if socket_path.exists() {
-            break;
-        }
-        time::sleep(Duration::from_millis(10)).await;
-    }
+    let daemon = TestDaemon::spawn(tmp.path()).await;
+    let socket_path = daemon.socket_path();
 
     let target = format!("{}/refresh-race", server.uri());
     let sock_normal = socket_path.clone();
@@ -347,12 +366,7 @@ async fn daemon_does_not_coalesce_refresh_into_in_flight_normal_fetch() {
         paid_order: Vec::new(),
     };
 
-    let t_normal = tokio::spawn(async move {
-        try_daemon_fetch(&sock_normal, &req_normal)
-            .await
-            .unwrap()
-            .unwrap()
-    });
+    let t_normal = tokio::spawn(async move { daemon_fetch(&sock_normal, &req_normal).await });
     // Wait until the normal request has actually reached upstream (and holds
     // the per-key cache lock) before sending `--refresh`.
     for _ in 0..200 {
@@ -365,19 +379,13 @@ async fn daemon_does_not_coalesce_refresh_into_in_flight_normal_fetch() {
         }
         time::sleep(Duration::from_millis(5)).await;
     }
-    let t_refresh = tokio::spawn(async move {
-        try_daemon_fetch(&sock_refresh, &req_refresh)
-            .await
-            .unwrap()
-            .unwrap()
-    });
+    let t_refresh = tokio::spawn(async move { daemon_fetch(&sock_refresh, &req_refresh).await });
 
     assert_eq!(t_normal.await.unwrap().body, first_body);
     assert_eq!(t_refresh.await.unwrap().body, refreshed_body);
     server.verify().await;
 
-    shutdown.request();
-    daemon_task.await.unwrap();
+    daemon.stop().await;
 }
 
 #[tokio::test]
@@ -396,7 +404,10 @@ async fn cache_cli_path_prune_and_clear_work_without_running_daemon() {
     let cfg_path = tmp.path().join("config.toml");
     fs::write(
         &cfg_path,
-        ["[http]", "allow_private_hosts = true"].join("\n"),
+        indoc! {"
+            [http]
+            allow_private_hosts = true
+        "},
     )
     .unwrap();
     let target = format!("{}/item", server.uri());

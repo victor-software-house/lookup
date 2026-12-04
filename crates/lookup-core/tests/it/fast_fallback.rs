@@ -7,6 +7,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use indoc::indoc;
 use lookup_core::cache::{
     CachePolicy, MemoryHotCache, PaidMode, fetch_cached_with_client, open_cache,
 };
@@ -47,17 +48,17 @@ fn exa_contents_body(url: &str, text: &str) -> serde_json::Value {
 async fn barrier_detection_skips_probes_and_fails_over_to_paid() {
     let origin = MockServer::start().await;
     let exa = MockServer::start().await;
-    let challenge_html = [
-        "<!doctype html><html><head><title>Just a moment...</title></head><body>",
-        "<div id='cf-browser-verification'>Verifying you are human. Enable JavaScript and cookies to continue.</div>",
-        "</body></html>",
-    ]
-    .join("\n");
+    let challenge_html = indoc! {"
+        <!doctype html><html><head><title>Just a moment...</title></head><body>
+        <div id='cf-browser-verification'>Verifying you are human. Enable JavaScript and cookies to continue.</div>
+        </body></html>
+    "};
 
     Mock::given(method("GET"))
         .and(path("/protected"))
         .respond_with(
-            ResponseTemplate::new(200).set_body_raw(challenge_html.into_bytes(), "text/html"),
+            ResponseTemplate::new(200)
+                .set_body_raw(challenge_html.as_bytes().to_vec(), "text/html"),
         )
         .mount(&origin)
         .await;
@@ -201,18 +202,19 @@ async fn tarpit_ttfb_timeout_and_fast_429_fail_over_without_stalling() {
 #[tokio::test]
 async fn slow_md_probe_respects_probe_timeout_and_uses_readability() {
     let origin = MockServer::start().await;
-    let html = [
-        "<!doctype html><html><head><title>Fast Article</title></head><body>",
-        "<article><h1>Fast Fallback Guide</h1>",
-        "<p>This article is already parsed in memory by yolowhtml so a stalled speculative .md probe must not stall the response.</p>",
-        "<p>Bounded probe timeouts let us keep the fast readability path while still racing fast alternate markdown mirrors.</p>",
-        "</article></body></html>",
-    ]
-    .join("\n");
+    let html = indoc! {"
+        <!doctype html><html><head><title>Fast Article</title></head><body>
+        <article><h1>Fast Fallback Guide</h1>
+        <p>This article is already parsed in memory by yolowhtml so a stalled speculative .md probe must not stall the response.</p>
+        <p>Bounded probe timeouts let us keep the fast readability path while still racing fast alternate markdown mirrors.</p>
+        </article></body></html>
+    "};
 
     Mock::given(method("GET"))
         .and(path("/guide"))
-        .respond_with(ResponseTemplate::new(200).set_body_raw(html.into_bytes(), "text/html"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_raw(html.as_bytes().to_vec(), "text/html"),
+        )
         .mount(&origin)
         .await;
     Mock::given(method("GET"))
@@ -245,16 +247,17 @@ async fn spa_next_data_and_llms_full_txt_extraction_work() {
     let origin = MockServer::start().await;
 
     // SPA shell with substantive prose inside __NEXT_DATA__.
-    let spa_html = [
-        "<!doctype html><html><head><title>Next App Docs</title></head><body>",
-        r#"<div id="__next"></div>"#,
-        r#"<script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"article":{"body":"Server hydration payloads frequently contain complete documentation text even when the initial HTML body contains only an empty mount root for client rendering."}}}}</script>"#,
-        "</body></html>",
-    ]
-    .join("\n");
+    let spa_html = indoc! {r#"
+        <!doctype html><html><head><title>Next App Docs</title></head><body>
+        <div id="__next"></div>
+        <script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"article":{"body":"Server hydration payloads frequently contain complete documentation text even when the initial HTML body contains only an empty mount root for client rendering."}}}}</script>
+        </body></html>
+    "#};
     Mock::given(method("GET"))
         .and(path("/spa-docs"))
-        .respond_with(ResponseTemplate::new(200).set_body_raw(spa_html.into_bytes(), "text/html"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_raw(spa_html.as_bytes().to_vec(), "text/html"),
+        )
         .mount(&origin)
         .await;
 
@@ -266,18 +269,16 @@ async fn spa_next_data_and_llms_full_txt_extraction_work() {
 
     // llms-full.txt beats llms.txt when both exist.
     let shell = "<!doctype html><html><body><div>Loading</div></body></html>";
-    let full_body = [
-        "# Complete Reference",
-        "",
-        "This llms-full.txt bundle includes the full documentation text for every endpoint and configuration option in one document.",
-    ]
-    .join("\n");
-    let short_body = [
-        "# Index",
-        "",
-        "This shorter llms.txt summary should lose when llms-full.txt answers at the same directory level.",
-    ]
-    .join("\n");
+    let full_body = indoc! {"
+        # Complete Reference
+
+        This llms-full.txt bundle includes the full documentation text for every endpoint and configuration option in one document.
+    "};
+    let short_body = indoc! {"
+        # Index
+
+        This shorter llms.txt summary should lose when llms-full.txt answers at the same directory level.
+    "};
     Mock::given(method("GET"))
         .and(path("/ref/page"))
         .respond_with(
@@ -310,12 +311,11 @@ async fn spa_next_data_and_llms_full_txt_extraction_work() {
 #[tokio::test]
 async fn conditional_304_revalidation_extends_cache_without_redownloading() {
     let origin = MockServer::start().await;
-    let body = [
-        "# Versioned Guide",
-        "",
-        "This markdown response carries an ETag validator so refresh requests revalidate with 304 Not Modified without downloading the body again.",
-    ]
-    .join("\n");
+    let body = indoc! {"
+        # Versioned Guide
+
+        This markdown response carries an ETag validator so refresh requests revalidate with 304 Not Modified without downloading the body again.
+    "};
 
     // Initial 200 with ETag.
     Mock::given(method("GET"))
@@ -376,27 +376,29 @@ async fn conditional_304_revalidation_extends_cache_without_redownloading() {
 #[tokio::test]
 async fn host_capability_cache_and_daemon_memory_hot_tier_skip_repeat_work() {
     let origin = MockServer::start().await;
-    let html_a = [
-        "<!doctype html><html><head><title>Page A</title></head><body>",
-        "<article><h1>Page A</h1><p>First article on a host without markdown mirrors so the negative capability cache records that .md probes 404.</p></article>",
-        "</body></html>",
-    ]
-    .join("\n");
-    let html_b = [
-        "<!doctype html><html><head><title>Page B</title></head><body>",
-        "<article><h1>Page B</h1><p>Second article on the same origin skips the doomed .md probe completely thanks to the per-origin host capability cache.</p></article>",
-        "</body></html>",
-    ]
-    .join("\n");
+    let html_a = indoc! {"
+        <!doctype html><html><head><title>Page A</title></head><body>
+        <article><h1>Page A</h1><p>First article on a host without markdown mirrors so the negative capability cache records that .md probes 404.</p></article>
+        </body></html>
+    "};
+    let html_b = indoc! {"
+        <!doctype html><html><head><title>Page B</title></head><body>
+        <article><h1>Page B</h1><p>Second article on the same origin skips the doomed .md probe completely thanks to the per-origin host capability cache.</p></article>
+        </body></html>
+    "};
 
     Mock::given(method("GET"))
         .and(path("/a"))
-        .respond_with(ResponseTemplate::new(200).set_body_raw(html_a.into_bytes(), "text/html"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_raw(html_a.as_bytes().to_vec(), "text/html"),
+        )
         .mount(&origin)
         .await;
     Mock::given(method("GET"))
         .and(path("/b"))
-        .respond_with(ResponseTemplate::new(200).set_body_raw(html_b.into_bytes(), "text/html"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_raw(html_b.as_bytes().to_vec(), "text/html"),
+        )
         .mount(&origin)
         .await;
 

@@ -74,6 +74,7 @@ oo7 = { version = "0.7.3", default-features = false, features = [
 ] }
 
 [dev-dependencies]
+indoc.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros"] }
 wiremock.workspace = true

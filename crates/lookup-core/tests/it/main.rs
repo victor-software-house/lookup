@@ -8,6 +8,7 @@ mod sites;
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
+use indoc::indoc;
 use lookup_core::client::{FetchCallOptions, LookupClient};
 use lookup_core::config::Config;
 use lookup_core::ssrf::{HostPolicy, SsrfError, check_public_url, is_non_public_ip};
@@ -44,12 +45,11 @@ fn ssrf_ip_classifier_blocks_loopback_private_link_local_metadata_and_cgnat() {
 #[tokio::test]
 async fn lookup_client_rejects_private_hosts_by_default_and_allows_opt_in() {
     let server = MockServer::start().await;
-    let body = [
-        "# Core SDK",
-        "",
-        "Fetched through lookup_core::LookupClient with zero CLI or MCP dependencies.",
-    ]
-    .join("\n");
+    let body = indoc! {"
+        # Core SDK
+
+        Fetched through lookup_core::LookupClient with zero CLI or MCP dependencies.
+    "};
     Mock::given(method("GET"))
         .and(path("/sdk"))
         .respond_with(

@@ -19,6 +19,7 @@ license = "MIT"
 repository = "https://github.com/victor-software-house/lookup"
 
 [workspace.dependencies]
+indoc = "2.0.8"
 jiff = { version = "1.1.0", default-features = false, features = ["std"] }
 lookup-core = { path = "crates/lookup-core", version = "=0.0.0" }
 lookup-exa-api = { path = "crates/exa-api", version = "=0.0.0" }
