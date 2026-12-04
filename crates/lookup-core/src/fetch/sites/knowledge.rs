@@ -1,13 +1,17 @@
 //! Knowledge, research, and standards site handlers (`stackoverflow`,
 //! `wikipedia`, `arxiv`, and `rfc`).
 
+use std::collections::HashMap;
 use std::fmt::Write as _;
 
 use serde::Deserialize;
 use url::Url;
 use yolowhtml::{Options as YoloOptions, process as yolo_process};
 
-use super::{SiteContext, SiteMatch, SiteOutput, is_safe_segment, join_base, push_paragraph};
+use super::{
+    SiteContext, SiteMatch, SiteOutput, html_fragment_to_markdown, is_safe_segment, join_base,
+    push_paragraph,
+};
 use crate::fetch::FetchResult;
 
 pub(super) fn match_knowledge_site(host: &str, segments: &[&str]) -> Option<SiteMatch> {
@@ -121,10 +125,24 @@ struct StackQuestion {
 
 #[derive(Deserialize)]
 struct StackAnswer {
+    answer_id: Option<u64>,
     body: Option<String>,
     score: Option<i64>,
     #[serde(default)]
     is_accepted: bool,
+}
+
+#[derive(Deserialize)]
+struct StackCommentOwner {
+    display_name: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct StackComment {
+    post_id: Option<u64>,
+    body: Option<String>,
+    score: Option<i64>,
+    owner: Option<StackCommentOwner>,
 }
 
 pub(super) async fn fetch_stackoverflow(
@@ -154,6 +172,19 @@ pub(super) async fn fetch_stackoverflow(
         push_paragraph(&mut out, &html_fragment_to_markdown(body_html, &q_url));
     }
 
+    let (mut q_comments, q_comments_trunc) = fetch_stack_comments(
+        ctx,
+        &format!(
+            "/2.3/questions/{question_id}/comments?site={site_param}&order=desc&sort=votes&pagesize=10&filter=withbody"
+        ),
+    )
+    .await;
+    truncated |= q_comments_trunc;
+    q_comments.sort_by(|a, b| b.score.unwrap_or(0).cmp(&a.score.unwrap_or(0)));
+    if let Some(rendered) = format_stack_comments(&q_comments, &q_url) {
+        push_paragraph(&mut out, &rendered);
+    }
+
     if let Some(a_url) = join_base(
         &ctx.endpoints.stackexchange,
         &format!(
@@ -163,7 +194,12 @@ pub(super) async fn fetch_stackoverflow(
         && let Ok(a_env) = serde_json::from_str::<StackResponse<StackAnswer>>(&a_payload.body)
     {
         truncated |= a_payload.truncated;
-        for (idx, answer) in a_env.items.into_iter().enumerate() {
+        let answers = a_env.items;
+        let (comments_by_answer, batch_trunc) =
+            fetch_answer_comments_map(ctx, site_param, &answers).await;
+        truncated |= batch_trunc;
+
+        for (idx, answer) in answers.into_iter().enumerate() {
             let Some(body_html) = answer.body.as_deref() else {
                 continue;
             };
@@ -175,6 +211,12 @@ pub(super) async fn fetch_stackoverflow(
             let _ = writeln!(section, "## Answer #{}{badge}{score}", idx + 1);
             section.push('\n');
             section.push_str(&html_fragment_to_markdown(body_html, &a_url));
+            if let Some(answer_id) = answer.answer_id
+                && let Some(comments) = comments_by_answer.get(&answer_id)
+                && let Some(rendered) = format_stack_comments(comments, &a_url)
+            {
+                push_paragraph(&mut section, &rendered);
+            }
             push_paragraph(&mut out, &section);
         }
     }
@@ -186,6 +228,93 @@ pub(super) async fn fetch_stackoverflow(
         body: out,
         truncated,
     }))
+}
+
+async fn fetch_answer_comments_map(
+    ctx: &SiteContext<'_>,
+    site_param: &str,
+    answers: &[StackAnswer],
+) -> (HashMap<u64, Vec<StackComment>>, bool) {
+    let answer_ids: Vec<String> = answers
+        .iter()
+        .filter_map(|a| a.answer_id.map(|id| id.to_string()))
+        .collect();
+    let mut by_answer: HashMap<u64, Vec<StackComment>> = HashMap::new();
+    if answer_ids.is_empty() {
+        return (by_answer, false);
+    }
+    let joined_ids = answer_ids.join(";");
+    let (batch_comments, truncated) = fetch_stack_comments(
+        ctx,
+        &format!(
+            "/2.3/answers/{joined_ids}/comments?site={site_param}&order=desc&sort=votes&pagesize=30&filter=withbody"
+        ),
+    )
+    .await;
+    for comment in batch_comments {
+        if let Some(post_id) = comment.post_id {
+            by_answer.entry(post_id).or_default().push(comment);
+        }
+    }
+    for list in by_answer.values_mut() {
+        list.sort_by(|a, b| b.score.unwrap_or(0).cmp(&a.score.unwrap_or(0)));
+    }
+    (by_answer, truncated)
+}
+
+async fn fetch_stack_comments(
+    ctx: &SiteContext<'_>,
+    path_and_query: &str,
+) -> (Vec<StackComment>, bool) {
+    let Some(url) = join_base(&ctx.endpoints.stackexchange, path_and_query) else {
+        return (Vec::new(), false);
+    };
+    let Some(payload) = ctx.fetch_text(&url, "application/json").await else {
+        return (Vec::new(), false);
+    };
+    let items = serde_json::from_str::<StackResponse<StackComment>>(&payload.body)
+        .map_or_else(|_err| Vec::new(), |env| env.items);
+    (items, payload.truncated)
+}
+
+fn format_stack_comments(comments: &[StackComment], base_url: &Url) -> Option<String> {
+    let mut lines = Vec::new();
+    for comment in comments {
+        let Some(body_html) = comment.body.as_deref() else {
+            continue;
+        };
+        let body = collapse_ws(&html_fragment_to_markdown(body_html, base_url));
+        if body.is_empty() {
+            continue;
+        }
+        let author = comment
+            .owner
+            .as_ref()
+            .and_then(|o| o.display_name.as_deref())
+            .map(decode_xml_entities)
+            .filter(|name| !name.trim().is_empty());
+        let mut line = String::from("- ");
+        match (author, comment.score) {
+            (Some(name), Some(score)) => {
+                let _ = write!(line, "**{name}** (score {score}): ");
+            }
+            (Some(name), None) => {
+                let _ = write!(line, "**{name}**: ");
+            }
+            (None, Some(score)) => {
+                let _ = write!(line, "(score {score}): ");
+            }
+            (None, None) => {}
+        }
+        line.push_str(&body);
+        lines.push(line);
+    }
+    if lines.is_empty() {
+        return None;
+    }
+    let mut rendered = String::from("### Comments");
+    push_paragraph(&mut rendered, &lines.join("\n"));
+    Some(rendered)
 }
 
 #[derive(Deserialize)]
@@ -297,20 +426,6 @@ pub(super) async fn fetch_rfc(ctx: &SiteContext<'_>, number: u32) -> Option<Fetc
         body: payload.body,
         truncated: payload.truncated,
     }))
-}
-
-fn html_fragment_to_markdown(fragment: &str, base_url: &Url) -> String {
-    let wrapped = format!("<!doctype html><html><body><article>{fragment}</article></body></html>");
-    let doc = yolo_process(
-        &wrapped,
-        &YoloOptions {
-            base_url: Some(base_url.clone()),
-            only_main_content: false,
-            detect_barrier: false,
-            ..YoloOptions::default()
-        },
-    );
-    doc.markdown.trim().to_owned()
 }
 
 fn find_tag_body<'a>(xml: &'a str, tag: &str) -> Option<(&'a str, &'a str)> {

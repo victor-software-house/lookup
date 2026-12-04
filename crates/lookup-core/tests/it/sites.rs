@@ -36,6 +36,7 @@ fn non_matching_and_unsafe_urls_return_none_from_every_handler() {
         "https://www.npmjs.com/search?q=zod",
         "https://pypi.org/simple/requests/",
         "https://stackoverflow.com/tags/rust",
+        "https://news.ycombinator.com/newest",
         "https://en.wikipedia.org/w/index.php?title=Rust",
         "https://arxiv.org/list/cs.AI/recent",
         "https://www.rfc-editor.org/standards",
@@ -76,6 +77,10 @@ fn non_matching_and_unsafe_urls_return_none_from_every_handler() {
             site_param: "unix".to_owned(),
             question_id: 42,
         })
+    );
+    assert_eq!(
+        match_site(&Url::parse("https://news.ycombinator.com/item?id=42000").unwrap()),
+        Some(SiteMatch::HackerNews { item_id: 42_000 })
     );
 }
 
@@ -339,7 +344,8 @@ async fn knowledge_handlers_cover_stackoverflow_wikipedia_arxiv_and_rfc() {
         ..SiteEndpoints::default()
     };
 
-    // 1. Stack Overflow
+    // 1. Stack Overflow (question + question comments + answers + answer
+    //    comments)
     Mock::given(method("GET"))
         .and(path("/2.3/questions/12345"))
         .and(query_param("site", "stackoverflow"))
@@ -354,14 +360,57 @@ async fn knowledge_handlers_cover_stackoverflow_wikipedia_arxiv_and_rfc() {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
+        .and(path("/2.3/questions/12345/comments"))
+        .and(query_param("site", "stackoverflow"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "items": [
+                {
+                    "post_id": 12345,
+                    "score": 3,
+                    "owner": { "display_name": "low_vote" },
+                    "body": "Lower-ranked question comment."
+                },
+                {
+                    "post_id": 12345,
+                    "score": 19,
+                    "owner": { "display_name": "high_vote" },
+                    "body": "Top-ranked question comment with <code>Vec::clear</code>."
+                }
+            ]
+        })))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
         .and(path("/2.3/questions/12345/answers"))
         .and(query_param("site", "stackoverflow"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "items": [{
+                "answer_id": 98765,
                 "score": 215,
                 "is_accepted": true,
                 "body": "<p>Keep a reusable workspace struct or <code>thread_local!</code> buffer and recycle backing vectors between parses.</p>"
             }]
+        })))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/2.3/answers/98765/comments"))
+        .and(query_param("site", "stackoverflow"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "items": [
+                {
+                    "post_id": 98765,
+                    "score": 4,
+                    "owner": { "display_name": "second_commenter" },
+                    "body": "Remember to cap capacity so spikes do not leak memory."
+                },
+                {
+                    "post_id": 98765,
+                    "score": 27,
+                    "owner": { "display_name": "top_commenter" },
+                    "body": "Also watch out for async tasks holding borrows across await points."
+                }
+            ]
         })))
         .mount(&server)
         .await;
@@ -376,6 +425,12 @@ async fn knowledge_handlers_cover_stackoverflow_wikipedia_arxiv_and_rfc() {
     assert_eq!(so_hit.method, "site:stackoverflow");
     assert!(so_hit.body.contains("Answer #1 (accepted)"));
     assert!(so_hit.body.contains("thread_local!"));
+    let q_high = so_hit.body.find("**high_vote** (score 19)").unwrap();
+    let q_low = so_hit.body.find("**low_vote** (score 3)").unwrap();
+    assert!(q_high < q_low, "question comments must sort by score desc");
+    let a_high = so_hit.body.find("**top_commenter** (score 27)").unwrap();
+    let a_low = so_hit.body.find("**second_commenter** (score 4)").unwrap();
+    assert!(a_high < a_low, "answer comments must sort by score desc");
 
     // 2. Wikipedia
     Mock::given(method("GET"))
@@ -482,4 +537,110 @@ async fn arxiv_and_rfc_handlers_cover_recorded_fixtures() {
     .unwrap();
     assert_eq!(rfc_hit.method, "site:rfc");
     assert_eq!(rfc_hit.body, rfc_txt);
+}
+
+#[tokio::test]
+async fn hackernews_handler_renders_story_and_comment_trees_from_firebase_fixtures() {
+    let server = MockServer::start().await;
+    let client = local_client().unwrap();
+    let opts = local_options();
+    let endpoints = SiteEndpoints {
+        hackernews: server.uri(),
+        ..SiteEndpoints::default()
+    };
+
+    Mock::given(method("GET"))
+        .and(path("/v0/item/1001.json"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "id": 1001,
+            "type": "story",
+            "by": "founder",
+            "title": "Single-pass HTML extraction in Rust",
+            "url": "https://example.com/single-pass",
+            "score": 321,
+            "descendants": 42,
+            "kids": [2001, 2002, 2003]
+        })))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v0/item/2001.json"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "id": 2001,
+            "type": "comment",
+            "by": "alice",
+            "parent": 1001,
+            "text": "<p>Streaming extraction avoids building a second DOM tree and cuts latency noticeably.</p>",
+            "kids": [3001]
+        })))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v0/item/2002.json"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "id": 2002,
+            "type": "comment",
+            "deleted": true,
+            "text": "should not appear"
+        })))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v0/item/2003.json"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "id": 2003,
+            "type": "comment",
+            "by": "carol",
+            "parent": 1001,
+            "text": "<p>Benchmarks look great on real documentation pages.</p>",
+            "kids": []
+        })))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v0/item/3001.json"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "id": 3001,
+            "type": "comment",
+            "by": "bob",
+            "parent": 2001,
+            "text": "<p>Agreed, memory usage also drops significantly on large pages.</p>",
+            "kids": []
+        })))
+        .mount(&server)
+        .await;
+
+    let story = fetch_site(
+        &client,
+        &Url::parse("https://news.ycombinator.com/item?id=1001").unwrap(),
+        &opts,
+        &endpoints,
+    )
+    .await
+    .unwrap();
+    assert_eq!(story.method, "site:hackernews");
+    assert!(story.body.contains("# Single-pass HTML extraction in Rust"));
+    assert!(story.body.contains("- Score: 321"));
+    assert!(story.body.contains("- Comments: 42"));
+    assert!(story.body.contains("### alice"));
+    assert!(story.body.contains("#### Reply by bob"));
+    assert!(story.body.contains("### carol"));
+    assert!(!story.body.contains("should not appear"));
+
+    let comment = fetch_site(
+        &client,
+        &Url::parse("https://news.ycombinator.com/item?id=2001").unwrap(),
+        &opts,
+        &endpoints,
+    )
+    .await
+    .unwrap();
+    assert_eq!(comment.method, "site:hackernews");
+    assert!(comment.body.contains("# Hacker News item 2001"));
+    assert!(
+        comment
+            .body
+            .contains("- Parent: https://news.ycombinator.com/item?id=1001")
+    );
+    assert!(comment.body.contains("### bob"));
 }

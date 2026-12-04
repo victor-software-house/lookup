@@ -168,6 +168,13 @@ pub enum FetchError {
     NoUsableContent,
     /// Paid fallback steps were skipped or failed.
     PaidFailed(String),
+    /// The local `unixd` daemon returned a structured RPC fault.
+    Daemon {
+        /// Machine-readable error code returned by the daemon.
+        code: String,
+        /// Human-readable error message returned by the daemon.
+        message: String,
+    },
 }
 
 impl fmt::Display for FetchError {
@@ -187,6 +194,7 @@ impl fmt::Display for FetchError {
                 f.write_str("no free fetch step produced usable content over 100 characters")
             }
             Self::PaidFailed(reason) => f.write_str(reason),
+            Self::Daemon { code: _, message } => f.write_str(message),
         }
     }
 }
@@ -199,7 +207,11 @@ impl Error for FetchError {
             Self::InvalidUrl(_)
             | Self::Barrier(_)
             | Self::NoUsableContent
-            | Self::PaidFailed(_) => None,
+            | Self::PaidFailed(_)
+            | Self::Daemon {
+                code: _,
+                message: _,
+            } => None,
         }
     }
 }

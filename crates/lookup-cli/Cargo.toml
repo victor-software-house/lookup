@@ -42,11 +42,7 @@ lookup-core.workspace = true
 lookup-mcp.workspace = true
 serde = { workspace = true, features = ["derive"] }
 tokio = { workspace = true, features = ["rt-multi-thread"] }
-unixd = { workspace = true, features = [
-  "cache",
-  "service",
-  "tokio",
-] }
+unixd = { workspace = true, features = ["cache"] }
 url.workspace = true
 
 [dev-dependencies]

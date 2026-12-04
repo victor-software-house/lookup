@@ -19,14 +19,13 @@ use lookup_core::config::{
 };
 use lookup_core::credentials::{ProviderKey, SecretBroker};
 use lookup_core::daemon::{
-    DaemonBind, DaemonFetchError, DaemonRequest, default_socket_path, install_service,
-    serve_daemon_with_config, try_daemon_fetch, uninstall_service,
+    DaemonBind, DaemonFetchError, default_socket_path, install_service, serve_daemon_with_config,
+    uninstall_service,
 };
 use lookup_core::fetch::FetchError;
 use lookup_core::search::SearchError;
 use tokio::runtime::Builder;
 use unixd::os::shutdown::Shutdown;
-use unixd::tokio::AsyncRpcError;
 
 use crate::format::formats;
 use crate::output::{
@@ -349,6 +348,7 @@ fn run_async<T>(future: impl Future<Output = Result<T>>) -> Result<T> {
 fn build_sdk_client(config: &Config) -> Result<LookupClient> {
     LookupClient::builder()
         .config(config.clone())
+        .daemon_socket(default_socket_path())
         .build()
         .map_err(|err| command_error("client_init".to_owned(), err.to_string()))
 }
@@ -362,25 +362,6 @@ fn run_fetch_cmd(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
         .max(Duration::from_millis(1));
 
     let result = run_async(async {
-        if policy != CachePolicy::Bypass {
-            let socket = default_socket_path();
-            let req = DaemonRequest {
-                url: args.url.clone(),
-                timeout_ms: u64::try_from(effective_timeout.as_millis()).unwrap_or(u64::MAX),
-                no_paid: args.exec.no_paid,
-                refresh: args.exec.refresh,
-                provider: args.provider.map(|p| p.as_str().to_owned()),
-                paid_order: config.fetch.paid.clone(),
-            };
-            let outcome = try_daemon_fetch(&socket, &req).await;
-            if let Ok(Some(hit)) = outcome {
-                return Ok(hit);
-            }
-            if let Err(AsyncRpcError::Remote(fault)) = outcome {
-                return Err(command_error(fault.code, fault.message));
-            }
-        }
-
         let client = build_sdk_client(config)?;
         let opts = FetchCallOptions {
             timeout: Some(effective_timeout),

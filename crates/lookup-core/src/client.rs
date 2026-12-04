@@ -12,6 +12,8 @@ use std::{error, fmt};
 
 use reqwest::{Client, StatusCode};
 use unixd::cache::{Cache, Error as CacheError, Policy};
+use unixd::tokio::AsyncRpcError;
+use url::Url;
 
 use crate::answer::{
     AnswerEndpoints, AnswerError, AnswerQuery, AnswerResult, answer_cache_key, run_answer,
@@ -24,6 +26,7 @@ use crate::config::{
     AnswerProvider, Config, ExaSearchMode, PaidFetchProvider, SearchProvider, load_config,
 };
 use crate::credentials::SecretBroker;
+use crate::daemon::{DaemonRequest, default_socket_path, try_daemon_fetch};
 use crate::fetch::crawl::{CrawlError, CrawlOptions, CrawlResult, crawl_site};
 use crate::fetch::map::{DEFAULT_MAP_LIMIT, MapError, MapOptions, MapResult, map_urls_lazy};
 use crate::fetch::{
@@ -225,6 +228,7 @@ pub struct LookupClientBuilder {
     secrets: Option<Arc<SecretBroker>>,
     cache_root: Option<PathBuf>,
     use_default_cache: bool,
+    daemon_socket: Option<PathBuf>,
     paid_endpoints: PaidEndpoints,
     search_endpoints: SearchEndpoints,
     answer_endpoints: AnswerEndpoints,
@@ -238,6 +242,7 @@ impl Default for LookupClientBuilder {
             secrets: None,
             cache_root: None,
             use_default_cache: true,
+            daemon_socket: None,
             paid_endpoints: PaidEndpoints::default(),
             search_endpoints: SearchEndpoints::default(),
             answer_endpoints: AnswerEndpoints::default(),
@@ -280,6 +285,22 @@ impl LookupClientBuilder {
     pub fn without_cache(mut self) -> Self {
         self.cache_root = None;
         self.use_default_cache = false;
+        self
+    }
+
+    /// Routes eligible [`LookupClient::fetch`] calls through the `unixd`
+    /// daemon at `socket`, falling back cleanly to in-process caching when no
+    /// daemon is listening.
+    #[must_use]
+    pub fn daemon_socket(mut self, socket: PathBuf) -> Self {
+        self.daemon_socket = Some(socket);
+        self
+    }
+
+    /// Disables routing fetch requests through the `unixd` daemon.
+    #[must_use]
+    pub fn without_daemon(mut self) -> Self {
+        self.daemon_socket = None;
         self
     }
 
@@ -335,6 +356,7 @@ impl LookupClientBuilder {
                 secrets,
                 free_client,
                 cache,
+                daemon_socket: self.daemon_socket,
                 host_cache,
                 paid_endpoints: self.paid_endpoints,
                 search_endpoints: self.search_endpoints,
@@ -351,6 +373,7 @@ struct LookupClientInner {
     secrets: Arc<SecretBroker>,
     free_client: Client,
     cache: Option<Cache>,
+    daemon_socket: Option<PathBuf>,
     host_cache: Arc<HostCapabilityCache>,
     paid_endpoints: PaidEndpoints,
     search_endpoints: SearchEndpoints,
@@ -371,14 +394,18 @@ impl LookupClient {
     }
 
     /// Creates a [`LookupClient`] loading `$XDG_CONFIG_HOME/lookup/config.toml`
-    /// (falling back to defaults when absent) and environment keys.
+    /// (falling back to defaults when absent), environment keys, and the
+    /// default `unixd` daemon socket path.
     ///
     /// # Errors
     ///
     /// Returns [`ClientBuildError`] if HTTP client initialization fails.
     pub fn from_env() -> Result<Self, ClientBuildError> {
         let config = load_config(None).unwrap_or_default();
-        Self::builder().config(config).build()
+        Self::builder()
+            .config(config)
+            .daemon_socket(default_socket_path())
+            .build()
     }
 
     /// Returns the active [`Config`].
@@ -411,6 +438,12 @@ impl LookupClient {
         );
         if let Some(timeout) = options.timeout {
             fetch_opts.timeout = timeout;
+        }
+        if let Some(daemon_hit) = self
+            .fetch_via_daemon(&url, &options, fetch_opts.timeout)
+            .await?
+        {
+            return Ok(daemon_hit);
         }
         let key_source = self.inner.explicit_keys.as_ref().map_or_else(
             || LazyPaidKeys::Broker(&self.inner.secrets),
@@ -659,6 +692,40 @@ impl LookupClient {
             cache_policy: options.cache_policy,
         };
         crawl_site(self, raw_url, &crawl_opts).await
+    }
+
+    async fn fetch_via_daemon(
+        &self,
+        url: &Url,
+        options: &FetchCallOptions,
+        timeout: Duration,
+    ) -> Result<Option<FetchResult>, FetchError> {
+        if options.cache_policy == CachePolicy::Bypass {
+            return Ok(None);
+        }
+        let Some(socket) = &self.inner.daemon_socket else {
+            return Ok(None);
+        };
+        let req = DaemonRequest {
+            url: url.to_string(),
+            timeout_ms: u64::try_from(timeout.max(Duration::from_millis(1)).as_millis())
+                .unwrap_or(u64::MAX),
+            no_paid: options.paid == PaidMode::Disabled,
+            refresh: options.cache_policy == CachePolicy::Refresh,
+            provider: options.provider.map(|p| p.as_str().to_owned()),
+            paid_order: self.inner.config.fetch.paid.clone(),
+        };
+        let outcome = try_daemon_fetch(socket, &req).await;
+        if let Ok(Some(hit)) = outcome {
+            return Ok(Some(hit));
+        }
+        if let Err(AsyncRpcError::Remote(fault)) = outcome {
+            return Err(FetchError::Daemon {
+                code: fault.code,
+                message: fault.message,
+            });
+        }
+        Ok(None)
     }
 
     async fn resolve_paid_keys(&self, paid: PaidMode) -> PaidKeys {

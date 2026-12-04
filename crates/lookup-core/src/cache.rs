@@ -180,7 +180,11 @@ pub fn classify_failure(error: &FetchError) -> Option<CacheFailure> {
         | FetchError::Http(HttpError::UnsupportedContentType { content_type: _ })
         | FetchError::Barrier(_)
         | FetchError::NoUsableContent
-        | FetchError::PaidFailed(_) => None,
+        | FetchError::PaidFailed(_)
+        | FetchError::Daemon {
+            code: _,
+            message: _,
+        } => None,
     }
 }
 

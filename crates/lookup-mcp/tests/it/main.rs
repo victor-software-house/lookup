@@ -2,15 +2,26 @@
 //! `SessionPageStore`, UTF-8 pagination, `[mcp].tools` filtering, SSRF refusal,
 //! `fetch`/`search`/`answer` tool calls, and `lookup-page://<id>` resources.
 
+use std::path::PathBuf;
+use std::time::Duration;
+
+use lookup_core::cache::CACHE_SCHEMA_VERSION;
 use lookup_core::client::LookupClient;
 use lookup_core::config::Config;
+use lookup_core::daemon::{DaemonBind, LookupRpcHandler, serve_with_handler};
 use lookup_core::fetch::FetchResult;
+use lookup_core::http::build_fetch_client_with;
 use lookup_core::paid_fetch::PaidKeys;
 use lookup_core::search::SearchEndpoints;
 use lookup_mcp::{
     CrawlToolParams, FetchToolParams, LookupMcpServer, MapToolParams, SearchToolParams,
     SessionPageStore,
 };
+use tempfile::Builder as TempDirBuilder;
+use tokio::time;
+use unixd::cache::{Cache, Limits as CacheLimits};
+use unixd::os::shutdown::Shutdown;
+use unixd::protocol::Lifecycle;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -244,5 +255,147 @@ async fn mcp_map_and_crawl_tools_advertise_and_execute() {
             .unwrap()
             .len(),
         1
+    );
+}
+
+#[tokio::test]
+async fn mcp_fetch_routes_through_daemon_and_falls_back_when_unavailable() {
+    let server = MockServer::start().await;
+    let daemon_body = [
+        "# Daemon Coalesced Page",
+        "",
+        "Fetched once through the local unixd daemon and shared across concurrent MCP calls with zero duplicate upstream hits.",
+    ]
+    .join("\n");
+    Mock::given(method("GET"))
+        .and(path("/daemon-doc"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_raw(daemon_body.as_bytes().to_vec(), "text/markdown")
+                .set_delay(Duration::from_millis(60)),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let fallback_body = [
+        "# Direct Fallback Page",
+        "",
+        "Fetched directly when no unixd daemon listens on the configured socket path.",
+    ]
+    .join("\n");
+    Mock::given(method("GET"))
+        .and(path("/fallback-doc"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_raw(fallback_body.as_bytes().to_vec(), "text/markdown"),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let tmp = TempDirBuilder::new()
+        .prefix("lkp-mcp-")
+        .tempdir_in("/tmp")
+        .unwrap();
+    let cache_dir = tmp.path().join("cache");
+    let socket_path = tmp.path().join("lookup.sock");
+
+    let mut cfg = Config::default();
+    cfg.http.allow_private_hosts = true;
+    let cache = Cache::open(&cache_dir, CACHE_SCHEMA_VERSION, CacheLimits::default()).unwrap();
+    let http_client = build_fetch_client_with(&cfg.http).unwrap();
+    let handler = LookupRpcHandler::with_config(cache, http_client, &cfg);
+    let shutdown = Shutdown::new();
+    let server_shutdown = shutdown.clone();
+    let bind_socket = socket_path.clone();
+    let daemon_task = tokio::spawn(async move {
+        serve_with_handler(
+            DaemonBind::Bound(bind_socket),
+            handler,
+            Lifecycle {
+                idle_timeout: Duration::ZERO,
+                drain_timeout: Duration::from_secs(2),
+                reclaim_on_idle: false,
+            },
+            &server_shutdown,
+        )
+        .await
+        .unwrap();
+    });
+
+    for _ in 0..40 {
+        if socket_path.exists() {
+            break;
+        }
+        time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(socket_path.exists(), "daemon socket failed to appear");
+
+    let make_mcp = |sock: PathBuf| {
+        let client = LookupClient::builder()
+            .config(cfg.clone())
+            .keys(PaidKeys::default())
+            .without_cache()
+            .daemon_socket(sock)
+            .build()
+            .unwrap();
+        LookupMcpServer::new(client)
+    };
+    let mcp_a = make_mcp(socket_path.clone());
+    let mcp_b = make_mcp(socket_path.clone());
+    let target_url = format!("{}/daemon-doc", server.uri());
+
+    let (res_a, res_b) = tokio::join!(
+        mcp_a.execute_fetch(FetchToolParams {
+            url: Some(target_url.clone()),
+            ..FetchToolParams::default()
+        }),
+        mcp_b.execute_fetch(FetchToolParams {
+            url: Some(target_url.clone()),
+            ..FetchToolParams::default()
+        }),
+    );
+    let hit_a = res_a.unwrap();
+    let hit_b = res_b.unwrap();
+    assert_eq!(hit_a.is_error, Some(false));
+    assert_eq!(hit_b.is_error, Some(false));
+    assert_eq!(
+        hit_a.structured_content.unwrap()["method"],
+        "direct-markdown"
+    );
+    assert_eq!(
+        hit_b.structured_content.unwrap()["method"],
+        "direct-markdown"
+    );
+
+    // Subsequent call after completion also serves from daemon cache without
+    // hitting upstream again (`expect(1)` enforces this).
+    let res_c = mcp_a
+        .execute_fetch(FetchToolParams {
+            url: Some(target_url),
+            ..FetchToolParams::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(res_c.is_error, Some(false));
+
+    shutdown.trigger();
+    daemon_task.await.unwrap();
+
+    // With no daemon listening, MCP falls back cleanly to direct in-process
+    // fetch.
+    let mcp_fallback = make_mcp(tmp.path().join("missing.sock"));
+    let fallback = mcp_fallback
+        .execute_fetch(FetchToolParams {
+            url: Some(format!("{}/fallback-doc", server.uri())),
+            ..FetchToolParams::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(fallback.is_error, Some(false));
+    assert_eq!(
+        fallback.structured_content.unwrap()["method"],
+        "direct-markdown"
     );
 }
