@@ -16,6 +16,38 @@ queue:
       - Parallel Search integrates into lookup search provider selection and freshness routing
       - Parallel Extract integrates as a paid fetch fallback preserving threaded forum comments
     plan: docs/design/lookup.md
+
+  - id: LKP-019
+    title: Automated OpenAPI schema freshness and outage-resilient drift checks
+    scope: .github/workflows, crates/codegen, docs/design/lookup.md
+    outcome: >-
+      A scheduled workflow checks pinned upstream OpenAPI specs with outage-resilient
+      retry and backoff, flags removed endpoints or broken refs, and opens a pull
+      request or issue on drift
+    blocked_by: []
+    acceptance:
+      - Scheduled workflow checks pinned upstream provider specs with retry and backoff on transient HTTP or outage errors
+      - Breaking upstream schema changes (removed endpoints or unresolved refs) fail loudly and open or update an actionable issue without breaking main
+      - Additive upstream schema updates open an automated pull request that passes mise run generate:check
+    plan: docs/design/lookup.md
+    notes:
+      - 2026-12-04, keep schema checks resilient to upstream provider outages while catching silent API removals early.
+
+  - id: LKP-020
+    title: Native signed macOS Data Protection Keychain with CloudKit sync
+    scope: crates/lookup-core, crates/lookup-cli
+    outcome: >-
+      Signed macOS releases store and sync API keys through Apple Data Protection
+      Keychain (kSecAttrSynchronizable) without ad-hoc fallbacks, keeping Linux oo7 and
+      keyutils paths separate
+    blocked_by: []
+    acceptance:
+      - macOS keystore uses native Apple Security framework bindings with kSecAttrSynchronizable and Data Protection entitlements on signed arm64 builds
+      - No ad-hoc signing fallback or legacy Login Keychain compatibility shim remains on macOS
+      - Linux credential resolution via CREDENTIALS_DIRECTORY, oo7, and keyutils stays isolated and tested
+    plan: docs/design/lookup.md
+    notes:
+      - 2026-12-04, follows workspace Apple code signing policy (Developer ID arm64 builds with native Data Protection Keychain).
 archive:
   - id: LKP-017
     title: Typed Decisions and custom System 1 decider layer (Jev and Perplexity)
