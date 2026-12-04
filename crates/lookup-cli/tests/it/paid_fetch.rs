@@ -387,3 +387,72 @@ async fn perplexity_context_highlights_returns_passages_and_full_markdown() {
     assert_ne!(plain_key.digest(), hl_key.digest());
     pplx.verify().await;
 }
+
+#[tokio::test]
+async fn highlights_query_routes_to_perplexity_and_notes_when_paid_disabled() {
+    let origin = MockServer::start().await;
+    let pplx = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/page"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_raw(
+                b"Plain page body text served directly without hitting any paid provider at all."
+                    .to_vec(),
+                "text/markdown",
+            ),
+        )
+        .mount(&origin)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/v1/context"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(CONTEXT_HIGHLIGHTS_JSON))
+        .expect(1)
+        .mount(&pplx)
+        .await;
+
+    let order = default_fetch_paid_order();
+    let keys = PaidKeys {
+        perplexity: Some("pplx-key-hl".to_owned()),
+        ..PaidKeys::default()
+    };
+    let endpoints = PaidEndpoints {
+        perplexity: pplx.uri(),
+        ..PaidEndpoints::default()
+    };
+    let fetch_opts = FetchOptions {
+        highlights_query: Some("key technical details".to_owned()),
+        highlights_max_tokens: Some(256),
+        ..local_fetch_options()
+    };
+    let target = format!("{}/page", origin.uri());
+
+    let paid_opts = PaidFetchOptions {
+        order: &order,
+        only: None,
+        paid: PaidMode::Allowed,
+        keys: &keys,
+        endpoints: &endpoints,
+    };
+    let via_pplx = fetch_with_paid(&local_client(), &target, &fetch_opts, &paid_opts)
+        .await
+        .unwrap();
+    assert_eq!(via_pplx.method, "perplexity-context");
+    assert!(via_pplx.highlights.is_some());
+
+    let no_paid_opts = PaidFetchOptions {
+        paid: PaidMode::Disabled,
+        ..paid_opts
+    };
+    let free_only = fetch_with_paid(&local_client(), &target, &fetch_opts, &no_paid_opts)
+        .await
+        .unwrap();
+    assert_eq!(free_only.method, "direct-markdown");
+    assert!(free_only.highlights.is_none());
+    assert!(
+        free_only
+            .notes
+            .iter()
+            .any(|note| note.contains("highlights unavailable: served by direct-markdown"))
+    );
+    pplx.verify().await;
+}

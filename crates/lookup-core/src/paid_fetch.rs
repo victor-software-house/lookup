@@ -222,7 +222,23 @@ pub(crate) async fn fetch_with_paid_lazy(
     let url = normalize_url(raw_url)?;
 
     if let Some(provider) = paid_opts.only {
-        let result = run_paid_walk(&url, options, paid_opts, Some(provider), None).await?;
+        let mut result = run_paid_walk(&url, options, paid_opts, Some(provider), None).await?;
+        note_missing_highlights(options, &mut result);
+        return Ok(FreeFetchOutcome::Fetched(result));
+    }
+
+    if wants_highlights(options)
+        && paid_opts.paid == PaidMode::Allowed
+        && let Ok(mut result) = run_paid_walk(
+            &url,
+            options,
+            paid_opts,
+            Some(PaidFetchProvider::Perplexity),
+            None,
+        )
+        .await
+    {
+        note_missing_highlights(options, &mut result);
         return Ok(FreeFetchOutcome::Fetched(result));
     }
 
@@ -234,14 +250,18 @@ pub(crate) async fn fetch_with_paid_lazy(
             final_url,
             validators,
         }),
-        Ok(FreeFetchOutcome::Fetched(result)) if !is_quality_fallback(&result) => {
+        Ok(FreeFetchOutcome::Fetched(mut result)) if !is_quality_fallback(&result) => {
+            note_missing_highlights(options, &mut result);
             Ok(FreeFetchOutcome::Fetched(result))
         }
-        Ok(FreeFetchOutcome::Fetched(low_quality)) => {
+        Ok(FreeFetchOutcome::Fetched(mut low_quality)) => {
             if paid_opts.paid == PaidMode::Disabled {
+                note_missing_highlights(options, &mut low_quality);
                 return Ok(FreeFetchOutcome::Fetched(low_quality));
             }
-            let result = run_paid_walk(&url, options, paid_opts, None, Some(low_quality)).await?;
+            let mut result =
+                run_paid_walk(&url, options, paid_opts, None, Some(low_quality)).await?;
+            note_missing_highlights(options, &mut result);
             Ok(FreeFetchOutcome::Fetched(result))
         }
         Err(free_error) => {
@@ -253,6 +273,7 @@ pub(crate) async fn fetch_with_paid_lazy(
                     paid_result
                         .notes
                         .insert(0, format!("free fetch failed: {free_error}"));
+                    note_missing_highlights(options, &mut paid_result);
                     Ok(FreeFetchOutcome::Fetched(paid_result))
                 }
                 Err(FetchError::PaidFailed(_)) if classify_failure(&free_error).is_some() => {
@@ -264,6 +285,19 @@ pub(crate) async fn fetch_with_paid_lazy(
                 Err(other) => Err(other),
             }
         }
+    }
+}
+
+const fn wants_highlights(options: &FetchOptions) -> bool {
+    options.highlights_query.is_some() || options.highlights_max_tokens.is_some()
+}
+
+fn note_missing_highlights(options: &FetchOptions, result: &mut FetchResult) {
+    if wants_highlights(options) && result.highlights.is_none() {
+        result.notes.push(format!(
+            "highlights unavailable: served by {}",
+            result.method
+        ));
     }
 }
 

@@ -9,6 +9,7 @@ use lookup_core::client::{
     CrawlCallOptions, FetchCallOptions, LookupClient, MapCallOptions, SynthesizeCallOptions,
 };
 use lookup_core::config::ExaSearchMode;
+use lookup_core::fetch::FetchResult;
 use rmcp::ErrorData as McpError;
 use rmcp::model::{CallToolResult, ContentBlock};
 use rmcp::schemars::JsonSchema;
@@ -171,31 +172,38 @@ pub(crate) async fn run_batch_fetch(
         .clamp(1, MAX_BATCH_FETCH_CONCURRENCY);
     let semaphore = Arc::new(Semaphore::new(concurrency));
     let mut set = JoinSet::new();
-    for (idx, url) in urls.into_iter().enumerate() {
+    for (idx, url) in urls.iter().enumerate() {
         let sem = Arc::clone(&semaphore);
         let sdk = client.clone();
         let opts = call_opts.clone();
+        let target = url.clone();
         set.spawn(async move {
             let Ok(_permit) = sem.acquire_owned().await else {
-                return (idx, url, Err("batch fetch worker cancelled".to_owned()));
+                return (idx, Err("batch fetch worker cancelled".to_owned()));
             };
-            let outcome = sdk.fetch(&url, opts).await.map_err(|err| err.to_string());
-            (idx, url, outcome)
+            let outcome = sdk
+                .fetch(&target, opts)
+                .await
+                .map_err(|err| err.to_string());
+            (idx, outcome)
         });
     }
 
-    let mut collected = Vec::new();
+    let mut slots: Vec<Option<Result<FetchResult, String>>> = vec![None; urls.len()];
     while let Some(joined) = set.join_next().await {
-        if let Ok(item) = joined {
-            collected.push(item);
+        if let Ok((idx, outcome)) = joined
+            && let Some(slot) = slots.get_mut(idx)
+        {
+            *slot = Some(outcome);
         }
     }
-    collected.sort_by_key(|(idx, _, _)| *idx);
 
-    let mut items = Vec::with_capacity(collected.len());
+    let mut items = Vec::with_capacity(urls.len());
     let mut resource_links = Vec::new();
     let mut succeeded = 0usize;
-    for (_, url, outcome) in collected {
+    for (url, slot) in urls.into_iter().zip(slots) {
+        let outcome =
+            slot.unwrap_or_else(|| Err("batch fetch worker terminated unexpectedly".to_owned()));
         match outcome {
             Ok(result) => {
                 succeeded += 1;
