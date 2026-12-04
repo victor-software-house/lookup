@@ -259,11 +259,15 @@ async fn mcp_map_and_crawl_tools_advertise_and_execute() {
     );
 }
 
-async fn spawn_test_daemon(root: &Path, cfg: &Config) -> (PathBuf, Shutdown, JoinHandle<()>) {
+async fn spawn_test_daemon(
+    root: &Path,
+    cfg: &Config,
+) -> Result<(PathBuf, Shutdown, JoinHandle<Result<(), String>>), String> {
     let cache_dir = root.join("cache");
     let socket_path = root.join("lookup.sock");
-    let cache = Cache::open(&cache_dir, CACHE_SCHEMA_VERSION, CacheLimits::default()).unwrap();
-    let http_client = build_fetch_client_with(&cfg.http).unwrap();
+    let cache = Cache::open(&cache_dir, CACHE_SCHEMA_VERSION, CacheLimits::default())
+        .map_err(|err| err.to_string())?;
+    let http_client = build_fetch_client_with(&cfg.http).map_err(|err| err.to_string())?;
     let handler = LookupRpcHandler::with_config(cache, http_client, cfg);
     let shutdown = Shutdown::new();
     let server_shutdown = shutdown.clone();
@@ -280,7 +284,7 @@ async fn spawn_test_daemon(root: &Path, cfg: &Config) -> (PathBuf, Shutdown, Joi
             &server_shutdown,
         )
         .await
-        .unwrap();
+        .map_err(|err| err.to_string())
     });
     for _ in 0..40 {
         if socket_path.exists() {
@@ -288,8 +292,10 @@ async fn spawn_test_daemon(root: &Path, cfg: &Config) -> (PathBuf, Shutdown, Joi
         }
         time::sleep(Duration::from_millis(10)).await;
     }
-    assert!(socket_path.exists(), "daemon socket failed to appear");
-    (socket_path, shutdown, daemon_task)
+    if !socket_path.exists() {
+        return Err("daemon socket failed to appear".to_owned());
+    }
+    Ok((socket_path, shutdown, daemon_task))
 }
 
 #[tokio::test]
@@ -334,7 +340,7 @@ async fn mcp_fetch_routes_through_daemon_and_falls_back_when_unavailable() {
         .unwrap();
     let mut cfg = Config::default();
     cfg.http.allow_private_hosts = true;
-    let (socket_path, shutdown, daemon_task) = spawn_test_daemon(tmp.path(), &cfg).await;
+    let (socket_path, shutdown, daemon_task) = spawn_test_daemon(tmp.path(), &cfg).await.unwrap();
 
     let client_cache_dir = tmp.path().join("client-cache");
     let make_mcp = |sock: PathBuf| {
@@ -375,7 +381,7 @@ async fn mcp_fetch_routes_through_daemon_and_falls_back_when_unavailable() {
     assert_eq!(res_c.is_error, Some(false));
 
     shutdown.request();
-    daemon_task.await.unwrap();
+    daemon_task.await.unwrap().unwrap();
 
     // With no daemon listening, MCP falls back cleanly to direct in-process
     // fetch.
@@ -418,7 +424,7 @@ async fn mcp_fetch_daemon_bypasses_without_cache_explicit_keys_and_custom_endpoi
         .unwrap();
     let mut cfg = Config::default();
     cfg.http.allow_private_hosts = true;
-    let (socket_path, shutdown, daemon_task) = spawn_test_daemon(tmp.path(), &cfg).await;
+    let (socket_path, shutdown, daemon_task) = spawn_test_daemon(tmp.path(), &cfg).await.unwrap();
     let url = format!("{}/bypass-doc", server.uri());
 
     let clients = [
@@ -464,5 +470,5 @@ async fn mcp_fetch_daemon_bypasses_without_cache_explicit_keys_and_custom_endpoi
     }
 
     shutdown.request();
-    daemon_task.await.unwrap();
+    daemon_task.await.unwrap().unwrap();
 }
