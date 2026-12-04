@@ -119,7 +119,7 @@ async fn fetch_cli_renders_text_json_and_body_only_markdown_without_ansi_in_json
         String::from_utf8_lossy(&md_out.stderr)
     );
     let md_stdout = String::from_utf8(md_out.stdout).unwrap();
-    assert_eq!(md_stdout.trim(), body);
+    assert_eq!(md_stdout.trim(), body.trim());
     assert!(!md_stdout.contains("direct-markdown"));
 }
 

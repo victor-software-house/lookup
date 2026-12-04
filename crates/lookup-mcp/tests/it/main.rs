@@ -326,12 +326,15 @@ impl TestDaemon {
         self.socket_path.clone()
     }
 
-    async fn stop(mut self) {
+    async fn stop(mut self) -> Result<(), String> {
         self.shutdown.request();
         if let Some(task) = self.task.take() {
-            let outcome = task.await.expect("test daemon task panicked");
-            outcome.expect("test daemon returned error");
+            let outcome = task
+                .await
+                .map_err(|err| format!("test daemon task panicked: {err}"))?;
+            outcome.map_err(|err| format!("test daemon returned error: {err}"))?;
         }
+        Ok(())
     }
 }
 
@@ -425,7 +428,7 @@ async fn mcp_fetch_routes_through_daemon_and_falls_back_when_unavailable() {
         .unwrap();
     assert_eq!(res_c.is_error, Some(false));
 
-    daemon.stop().await;
+    daemon.stop().await.unwrap();
 
     // With no daemon listening, MCP falls back cleanly to direct in-process
     // fetch.
@@ -513,7 +516,7 @@ async fn mcp_fetch_daemon_bypasses_without_cache_explicit_keys_and_custom_endpoi
         assert_eq!(res.is_error, Some(false));
     }
 
-    daemon.stop().await;
+    daemon.stop().await.unwrap();
 }
 
 #[tokio::test]

@@ -76,11 +76,13 @@ impl TestDaemon {
         self.socket_path.clone()
     }
 
-    async fn stop(mut self) {
+    async fn stop(mut self) -> Result<(), String> {
         self.shutdown.request();
         if let Some(task) = self.task.take() {
-            task.await.expect("test daemon task panicked");
+            task.await
+                .map_err(|err| format!("test daemon task panicked: {err}"))?;
         }
+        Ok(())
     }
 }
 
@@ -94,10 +96,8 @@ impl Drop for TestDaemon {
 }
 
 async fn daemon_fetch(socket_path: &Path, req: &DaemonRequest) -> FetchResult {
-    let maybe_reply = try_daemon_fetch(socket_path, req)
-        .await
-        .expect("daemon RPC failed");
-    maybe_reply.expect("daemon was unavailable")
+    let maybe_reply = try_daemon_fetch(socket_path, req).await.unwrap();
+    maybe_reply.unwrap()
 }
 
 fn local_fetch_options() -> FetchOptions {
@@ -313,7 +313,7 @@ async fn daemon_coalesces_eight_concurrent_fetches_into_one_upstream_request() {
     }
     server.verify().await;
 
-    daemon.stop().await;
+    daemon.stop().await.unwrap();
 }
 
 #[tokio::test]
@@ -385,7 +385,7 @@ async fn daemon_does_not_coalesce_refresh_into_in_flight_normal_fetch() {
     assert_eq!(t_refresh.await.unwrap().body, refreshed_body);
     server.verify().await;
 
-    daemon.stop().await;
+    daemon.stop().await.unwrap();
 }
 
 #[tokio::test]
