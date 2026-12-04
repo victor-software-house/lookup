@@ -62,7 +62,7 @@ platforms:
 - macos-arm64
 project: rust-crate
 prose_fail_level: suggestion
-published: false
+published: true
 repository_id: 1481379593
 repository_visibility: public
 rust_asset_modules:
