@@ -12,7 +12,7 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
-indoc = "2.0.8"
+indoc.workspace = true
 openapiv3 = "2.2.0"
 progenitor-impl = "0.17.0"
 quote = "1.0.47"

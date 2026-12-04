@@ -46,6 +46,7 @@ unixd = { workspace = true, features = ["cache"] }
 url.workspace = true
 
 [dev-dependencies]
+indoc.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros"] }

@@ -5,6 +5,7 @@
 
 use ctl_core::document::Block;
 use ctl_core::prelude::Present as _;
+use indoc::indoc;
 use lookup_cli::cache::{
     PaidMode, classify_failure, fetch_cache_key_for, fetch_cache_key_with_highlights,
 };
@@ -42,12 +43,11 @@ fn local_fetch_options() -> FetchOptions {
 async fn paid_steps_do_not_run_when_free_step_succeeds_or_no_paid_is_set() {
     let origin = MockServer::start().await;
     let paid_server = MockServer::start().await;
-    let good_md = [
-        "# Free Markdown",
-        "",
-        "Complete technical content served anonymously without hitting any paid provider at all.",
-    ]
-    .join("\n");
+    let good_md = indoc! {"
+        # Free Markdown
+
+        Complete technical content served anonymously without hitting any paid provider at all.
+    "};
 
     Mock::given(method("GET"))
         .and(path("/free"))

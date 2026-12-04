@@ -4,6 +4,7 @@
 //! `lookup crawl` (`max_pages`, `max_depth`, `child_prefix_only`, concurrency,
 //! query-param dedup, and SSRF host bounds).
 
+use indoc::{formatdoc, indoc};
 use lookup_core::cache::{CachePolicy, PaidMode};
 use lookup_core::client::{CrawlCallOptions, LookupClient, MapCallOptions};
 use lookup_core::config::Config;
@@ -20,12 +21,11 @@ async fn map_discovers_and_filters_from_llms_txt_nested_sitemap_and_html_links()
     let base = origin.uri();
 
     // 1. llms.txt lists one guide page and one duplicate with query params.
-    let llms_body = [
-        "# Docs",
-        &format!("- [Getting Started]({base}/docs/start?ref=nav)"),
-        "- [External](https://other.example.com/offsite)",
-    ]
-    .join("\n");
+    let llms_body = formatdoc! {"
+        # Docs
+        - [Getting Started]({base}/docs/start?ref=nav)
+        - [External](https://other.example.com/offsite)
+    "};
     Mock::given(method("GET"))
         .and(path("/llms.txt"))
         .respond_with(ResponseTemplate::new(200).set_body_raw(llms_body.into_bytes(), "text/plain"))
@@ -55,16 +55,17 @@ async fn map_discovers_and_filters_from_llms_txt_nested_sitemap_and_html_links()
         .await;
 
     // 3. Seed HTML page adds /docs/cli and a blocked private metadata link.
-    let html = [
-        "<!doctype html><html><body>",
-        r#"<a href="/docs/cli">CLI Guide</a>"#,
-        r#"<a href="http://169.254.169.254/latest/meta-data/">Metadata</a>"#,
-        "</body></html>",
-    ]
-    .join("\n");
+    let html = indoc! {r#"
+        <!doctype html><html><body>
+        <a href="/docs/cli">CLI Guide</a>
+        <a href="http://169.254.169.254/latest/meta-data/">Metadata</a>
+        </body></html>
+    "#};
     Mock::given(method("GET"))
         .and(path("/"))
-        .respond_with(ResponseTemplate::new(200).set_body_raw(html.into_bytes(), "text/html"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_raw(html.as_bytes().to_vec(), "text/html"),
+        )
         .mount(&origin)
         .await;
 
@@ -167,41 +168,39 @@ async fn crawl_enforces_depth_max_pages_child_prefix_and_query_dedup() {
     let origin = MockServer::start().await;
     let base = origin.uri();
 
-    let seed_md = [
-        "# Docs Home",
-        "",
-        "Seed guide linking to child pages, duplicate query variants, an out-of-prefix blog page, and a deep grandchild chain.",
-        &format!("- [Child One]({base}/docs/one?tab=a)"),
-        &format!("- [Child One Dup]({base}/docs/one?tab=b)"),
-        &format!("- [Child Two]({base}/docs/two)"),
-        &format!("- [Out Of Prefix]({base}/blog/outside)"),
-    ]
-    .join("\n");
-    let one_md = [
-        "# Child One",
-        "",
-        "Depth 1 page linking deeper to a depth 2 grandchild page that should be stopped when max_depth is 1.",
-        &format!("- [Deep Grandchild]({base}/docs/one/deep)"),
-    ]
-    .join("\n");
-    let two_md = [
-        "# Child Two",
-        "",
-        "Second child page under the /docs/ prefix fetched concurrently within the bounded crawl budget.",
-    ]
-    .join("\n");
-    let deep_md = [
-        "# Deep Grandchild",
-        "",
-        "Depth 2 page that must only be visited when max_depth allows depth 2.",
-    ]
-    .join("\n");
-    let blog_md = [
-        "# Outside Blog",
-        "",
-        "Out-of-prefix blog post that must be skipped when child_prefix_only is true.",
-    ]
-    .join("\n");
+    let seed_md = formatdoc! {"
+        # Docs Home
+
+        Seed guide linking to child pages, duplicate query variants, an out-of-prefix blog page, and a deep grandchild chain.
+        - [Child One]({base}/docs/one?tab=a)
+        - [Child One Dup]({base}/docs/one?tab=b)
+        - [Child Two]({base}/docs/two)
+        - [Out Of Prefix]({base}/blog/outside)
+    "};
+    let one_md = formatdoc! {"
+        # Child One
+
+        Depth 1 page linking deeper to a depth 2 grandchild page that should be stopped when max_depth is 1.
+        - [Deep Grandchild]({base}/docs/one/deep)
+    "};
+    let two_md = indoc! {"
+        # Child Two
+
+        Second child page under the /docs/ prefix fetched concurrently within the bounded crawl budget.
+    "}
+    .to_owned();
+    let deep_md = indoc! {"
+        # Deep Grandchild
+
+        Depth 2 page that must only be visited when max_depth allows depth 2.
+    "}
+    .to_owned();
+    let blog_md = indoc! {"
+        # Outside Blog
+
+        Out-of-prefix blog post that must be skipped when child_prefix_only is true.
+    "}
+    .to_owned();
 
     for (route, body) in [
         ("/docs/", seed_md),

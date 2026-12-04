@@ -2,6 +2,7 @@
 //! (`LKP-003`): `github`, `docs-rs`, `crates-io`, `npm`, `pypi`,
 //! `stackoverflow`, `wikipedia`, `arxiv`, and `rfc`.
 
+use indoc::indoc;
 use lookup_core::config::Config;
 use lookup_core::fetch::FetchOptions;
 use lookup_core::http::build_fetch_client_with;
@@ -96,12 +97,11 @@ async fn github_handler_covers_blob_repo_tree_and_issue_fixtures() {
     };
 
     // 1. Blob -> raw file content.
-    let blob_body = [
-        "# Raw README",
-        "",
-        "Fetched straight from raw.githubusercontent.com with zero GitHub HTML navigation chrome.",
-    ]
-    .join("\n");
+    let blob_body = indoc! {"
+        # Raw README
+
+        Fetched straight from raw.githubusercontent.com with zero GitHub HTML navigation chrome.
+    "};
     Mock::given(method("GET"))
         .and(path("/acme/widget/main/README.md"))
         .respond_with(
@@ -203,17 +203,16 @@ async fn package_and_docs_handlers_cover_docs_rs_crates_io_npm_and_pypi() {
     };
 
     // 1. docs.rs
-    let rustdoc_html = [
-        "<!doctype html><html><head><title>serde::Serialize - Rust</title></head><body>",
-        "<main><article><h1>Trait serde::Serialize</h1>",
-        "<p>A data structure that can be serialized into any data format supported by Serde with zero runtime reflection overhead.</p>",
-        "</article></main></body></html>",
-    ]
-    .join("\n");
+    let rustdoc_html = indoc! {"
+        <!doctype html><html><head><title>serde::Serialize - Rust</title></head><body>
+        <main><article><h1>Trait serde::Serialize</h1>
+        <p>A data structure that can be serialized into any data format supported by Serde with zero runtime reflection overhead.</p>
+        </article></main></body></html>
+    "};
     Mock::given(method("GET"))
         .and(path("/serde/latest/serde/trait.Serialize.html"))
         .respond_with(
-            ResponseTemplate::new(200).set_body_raw(rustdoc_html.into_bytes(), "text/html"),
+            ResponseTemplate::new(200).set_body_raw(rustdoc_html.as_bytes().to_vec(), "text/html"),
         )
         .mount(&server)
         .await;
@@ -481,23 +480,23 @@ async fn arxiv_and_rfc_handlers_cover_recorded_fixtures() {
     };
 
     // 3. arXiv
-    let arxiv_xml = [
-        r#"<?xml version="1.0" encoding="UTF-8"?>"#,
-        "<feed><entry>",
-        "<title>Fast Zero-Copy HTML Extraction &amp; Ranking</title>",
-        "<published>2026-01-15T00:00:00Z</published>",
-        "<updated>2026-02-01T00:00:00Z</updated>",
-        "<author><name>Jane Researcher</name></author>",
-        "<author><name>Alex Engineer</name></author>",
-        "<summary>We present a single-pass DOM extraction pipeline that reduces latency and improves recall across heterogeneous web documents.</summary>",
-        "</entry></feed>",
-    ]
-    .join("\n");
+    let arxiv_xml = indoc! {r#"
+        <?xml version="1.0" encoding="UTF-8"?>
+        <feed><entry>
+        <title>Fast Zero-Copy HTML Extraction &amp; Ranking</title>
+        <published>2026-01-15T00:00:00Z</published>
+        <updated>2026-02-01T00:00:00Z</updated>
+        <author><name>Jane Researcher</name></author>
+        <author><name>Alex Engineer</name></author>
+        <summary>We present a single-pass DOM extraction pipeline that reduces latency and improves recall across heterogeneous web documents.</summary>
+        </entry></feed>
+    "#};
     Mock::given(method("GET"))
         .and(path("/api/query"))
         .and(query_param("id_list", "2601.00001"))
         .respond_with(
-            ResponseTemplate::new(200).set_body_raw(arxiv_xml.into_bytes(), "application/atom+xml"),
+            ResponseTemplate::new(200)
+                .set_body_raw(arxiv_xml.as_bytes().to_vec(), "application/atom+xml"),
         )
         .mount(&server)
         .await;
@@ -518,13 +517,12 @@ async fn arxiv_and_rfc_handlers_cover_recorded_fixtures() {
     assert!(arxiv_hit.body.contains("Jane Researcher, Alex Engineer"));
 
     // 4. RFC
-    let rfc_txt = [
-        "Internet Engineering Task Force (IETF)                        R. Fielding",
-        "Request for Comments: 9110                                      June 2022",
-        "",
-        "HTTP Semantics: This document describes the overall architecture of HTTP, establishes common terminology, and defines aspects of the protocol.",
-    ]
-    .join("\n");
+    let rfc_txt = indoc! {"
+        Internet Engineering Task Force (IETF)                        R. Fielding
+        Request for Comments: 9110                                      June 2022
+
+        HTTP Semantics: This document describes the overall architecture of HTTP, establishes common terminology, and defines aspects of the protocol.
+    "};
     Mock::given(method("GET"))
         .and(path("/rfc/rfc9110.txt"))
         .respond_with(
