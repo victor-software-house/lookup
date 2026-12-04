@@ -332,8 +332,15 @@ fn strip_properties_defaults<'a>(
         match prop {
             ReferenceOr::Reference { reference } => enqueue_schema_ref(reference, pending, visited),
             ReferenceOr::Item(schema) => {
-                if !is_required {
-                    schema.schema_data.default = None;
+                if !is_required
+                    && schema.schema_data.default.take().is_some()
+                    && matches!(schema.schema_kind, SchemaKind::Type(OapiType::Array(_)))
+                {
+                    // Keep `Option<Vec<T>>` so callers can still distinguish an
+                    // omitted field (`None`, server default) from an explicit
+                    // empty array (`Some(vec![])`, e.g. Perplexity
+                    // metadata-only `formats: []` or Firecrawl `parsers: []`).
+                    schema.schema_data.nullable = true;
                 }
                 strip_schema_optional_defaults(schema, pending, visited);
             }

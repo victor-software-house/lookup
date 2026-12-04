@@ -2117,8 +2117,8 @@ pub mod types {
         /// unsupported files. When an empty array is passed, the PDF file is
         /// returned in base64 encoding with a flat rate of 1 credit for the
         /// entire PDF.
-        #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
-        pub parsers: ::std::vec::Vec<ScrapeAndExtractFromUrlBodyParsersItem>,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub parsers: ::std::option::Option<::std::vec::Vec<ScrapeAndExtractFromUrlBodyParsersItem>>,
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub profile: ::std::option::Option<ScrapeAndExtractFromUrlBodyProfile>,
         ///Specifies the type of proxy to use.
@@ -2849,8 +2849,8 @@ pub mod types {
         /// unsupported files. When an empty array is passed, the PDF file is
         /// returned in base64 encoding with a flat rate of 1 credit for the
         /// entire PDF.
-        #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
-        pub parsers: ::std::vec::Vec<ScrapeOptionsParsersItem>,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub parsers: ::std::option::Option<::std::vec::Vec<ScrapeOptionsParsersItem>>,
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub profile: ::std::option::Option<ScrapeOptionsProfile>,
         ///Specifies the type of proxy to use.
@@ -7044,7 +7044,9 @@ pub mod types {
             only_main_content:
                 ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
             parsers: ::std::result::Result<
-                ::std::vec::Vec<super::ScrapeAndExtractFromUrlBodyParsersItem>,
+                ::std::option::Option<
+                    ::std::vec::Vec<super::ScrapeAndExtractFromUrlBodyParsersItem>,
+                >,
                 ::std::string::String,
             >,
             profile: ::std::result::Result<
@@ -7297,7 +7299,9 @@ pub mod types {
             pub fn parsers<T>(mut self, value: T) -> Self
             where
                 T: ::std::convert::TryInto<
-                        ::std::vec::Vec<super::ScrapeAndExtractFromUrlBodyParsersItem>,
+                        ::std::option::Option<
+                            ::std::vec::Vec<super::ScrapeAndExtractFromUrlBodyParsersItem>,
+                        >,
                     >,
                 T::Error: ::std::fmt::Display,
             {
@@ -7785,7 +7789,7 @@ pub mod types {
             only_main_content:
                 ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
             parsers: ::std::result::Result<
-                ::std::vec::Vec<super::ScrapeOptionsParsersItem>,
+                ::std::option::Option<::std::vec::Vec<super::ScrapeOptionsParsersItem>>,
                 ::std::string::String,
             >,
             profile: ::std::result::Result<
@@ -7999,7 +8003,9 @@ pub mod types {
             }
             pub fn parsers<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<::std::vec::Vec<super::ScrapeOptionsParsersItem>>,
+                T: ::std::convert::TryInto<
+                        ::std::option::Option<::std::vec::Vec<super::ScrapeOptionsParsersItem>>,
+                    >,
                 T::Error: ::std::fmt::Display,
             {
                 self.parsers = value

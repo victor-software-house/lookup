@@ -1861,8 +1861,8 @@ pub mod types {
         ///What to return besides metadata, which is always returned for a page
         /// with content. highlights requires the highlights object. [] returns
         /// metadata only.
-        #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
-        pub formats: ::std::vec::Vec<ContextRequestFormatsItem>,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub formats: ::std::option::Option<::std::vec::Vec<ContextRequestFormatsItem>>,
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub highlights: ::std::option::Option<ContextHighlights>,
         ///A metadata.last_modified value from an earlier response, in
@@ -10679,7 +10679,7 @@ pub mod types {
                 ::std::string::String,
             >,
             formats: ::std::result::Result<
-                ::std::vec::Vec<super::ContextRequestFormatsItem>,
+                ::std::option::Option<::std::vec::Vec<super::ContextRequestFormatsItem>>,
                 ::std::string::String,
             >,
             highlights: ::std::result::Result<
@@ -10745,7 +10745,9 @@ pub mod types {
             }
             pub fn formats<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<::std::vec::Vec<super::ContextRequestFormatsItem>>,
+                T: ::std::convert::TryInto<
+                        ::std::option::Option<::std::vec::Vec<super::ContextRequestFormatsItem>>,
+                    >,
                 T::Error: ::std::fmt::Display,
             {
                 self.formats = value

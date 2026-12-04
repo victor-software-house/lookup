@@ -77,6 +77,24 @@ async fn context_deserializes_recorded_markdown_response() {
             .unwrap()
             .contains("Example Docs")
     );
+    let requests = server.received_requests().await.unwrap();
+    let default_body: serde_json::Value = serde_json::from_slice(&requests[0].body).unwrap();
+    assert!(default_body.get("formats").is_none(), "{default_body}");
+
+    // Explicit `Some(vec![])` serializes as `"formats": []` (metadata-only).
+    client(&server)
+        .unwrap()
+        .context()
+        .body_map(|body| {
+            body.urls(vec!["https://example.com/docs".to_owned()])
+                .formats(Some(Vec::new()))
+        })
+        .send()
+        .await
+        .unwrap();
+    let requests = server.received_requests().await.unwrap();
+    let empty_body: serde_json::Value = serde_json::from_slice(&requests[1].body).unwrap();
+    assert_eq!(empty_body["formats"], serde_json::json!([]));
 }
 
 #[tokio::test]

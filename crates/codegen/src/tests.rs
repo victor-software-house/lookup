@@ -43,6 +43,11 @@ fn strips_defaults_on_optional_request_fields_only() {
                     "properties": {
                         "query": { "type": "string", "default": "keep-required" },
                         "stream": { "type": "boolean", "default": false },
+                        "formats": {
+                            "type": "array",
+                            "items": { "type": "string" },
+                            "default": ["markdown"]
+                        },
                         "contents": { "$ref": "#/components/schemas/ContentsOptions" }
                     }
                 },
@@ -69,6 +74,8 @@ fn strips_defaults_on_optional_request_fields_only() {
     let request_props = &value["components"]["schemas"]["SearchRequest"]["properties"];
     assert_eq!(request_props["query"]["default"], "keep-required");
     assert!(request_props["stream"].get("default").is_none());
+    assert!(request_props["formats"].get("default").is_none());
+    assert_eq!(request_props["formats"]["nullable"], true);
     let contents_props = &value["components"]["schemas"]["ContentsOptions"]["properties"];
     assert!(contents_props["livecrawlTimeout"].get("default").is_none());
     assert!(contents_props["subpages"].get("default").is_none());
