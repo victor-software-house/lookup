@@ -12,20 +12,6 @@ queue:
       - The published archive runs lookup --version on both platforms
     plan: docs/design/lookup.md
 
-  - id: LKP-015
-    title: Forum comments (StackOverflow and Hacker News) and MCP daemon fetch
-    scope: crates/lookup-core, crates/lookup-mcp
-    outcome: >-
-      StackOverflow site handler fetches question and answer comments via Stack
-      Exchange API, Hacker News Firebase handler fetches stories and nested comments, and
-      lookup-mcp fetch routes through the unixd daemon when available
-    blocked_by: []
-    acceptance:
-      - StackOverflow fixture renders question comments and answer comments sorted by score
-      - Hacker News story and comment URLs render story metadata and nested comment tree from Firebase JSON fixtures
-      - lookup-mcp fetch reuses daemon cache and single-flight coalescing with direct fallback when no daemon runs
-    plan: docs/design/lookup.md
-
   - id: LKP-016
     title: MCP parity, Exa synthesis, and Perplexity highlights
     scope: crates/lookup-core, crates/lookup-mcp, crates/lookup-cli
@@ -69,6 +55,19 @@ queue:
       - Parallel Extract integrates as a paid fetch fallback preserving threaded forum comments
     plan: docs/design/lookup.md
 archive:
+  - id: LKP-015
+    title: Forum comments (StackOverflow and Hacker News) and MCP daemon fetch
+    scope: crates/lookup-core, crates/lookup-mcp
+    outcome: >-
+      StackOverflow site handler fetches question and answer comments via Stack
+      Exchange API, Hacker News Firebase handler fetches stories and nested comments, and
+      lookup-mcp fetch routes through the unixd daemon when available
+    plan: docs/design/lookup.md
+    completed: 2026-12-04T01:30:41
+    evidence:
+      - StackOverflow site handler renders question and batched answer comments sorted by descending score; Hacker News Firebase site handler renders story and comment items with bounded nested comment trees; LookupClient routes eligible fetch requests through the unixd daemon with direct fallback when unavailable, shared by both lookup-cli and lookup-mcp.
+    disposition: completed
+
   - id: LKP-014
     title: Bounded lookup map and lookup crawl
     scope: crates/lookup-core, crates/lookup-mcp, crates/lookup-cli

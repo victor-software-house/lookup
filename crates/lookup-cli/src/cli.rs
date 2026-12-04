@@ -3,9 +3,9 @@
 pub mod output;
 
 use std::ffi::OsString;
-use std::io;
 use std::path::PathBuf;
 use std::time::Duration;
+use std::{env, io};
 
 use anyhow::{Error, Result};
 use ctl_core::prelude::*;
@@ -19,14 +19,13 @@ use lookup_core::config::{
 };
 use lookup_core::credentials::{ProviderKey, SecretBroker};
 use lookup_core::daemon::{
-    DaemonBind, DaemonFetchError, DaemonRequest, default_socket_path, install_service,
-    serve_daemon_with_config, try_daemon_fetch, uninstall_service,
+    DaemonBind, DaemonFetchError, default_socket_path, install_service, serve_daemon_with_config,
+    uninstall_service,
 };
 use lookup_core::fetch::FetchError;
 use lookup_core::search::SearchError;
 use tokio::runtime::Builder;
 use unixd::os::shutdown::Shutdown;
-use unixd::tokio::AsyncRpcError;
 
 use crate::format::formats;
 use crate::output::{
@@ -320,19 +319,32 @@ fn build_app() -> App<Cli> {
         .view(|cli| cli.output.view())
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DaemonRouting {
+    DefaultSocket,
+    Direct,
+}
+
 fn dispatch(cli: Cli) -> Result<CommandOutput> {
+    let has_custom_config =
+        cli.config.is_some() || env::var_os("LOOKUP_CONFIG").is_some_and(|val| !val.is_empty());
+    let daemon = if has_custom_config {
+        DaemonRouting::Direct
+    } else {
+        DaemonRouting::DefaultSocket
+    };
     let config = load_config(cli.config.as_deref())
         .map_err(|err| command_error("invalid_config".to_owned(), err.to_string()))?;
     match cli.command {
         Command::Fetch(args) => args.subpages.map_or_else(
-            || run_fetch_cmd(&args, &config).map(CommandOutput::Fetch),
-            |subpages| run_subpages_cmd(&args, subpages, &config).map(CommandOutput::Crawl),
+            || run_fetch_cmd(&args, &config, daemon).map(CommandOutput::Fetch),
+            |subpages| run_subpages_cmd(&args, subpages, &config, daemon).map(CommandOutput::Crawl),
         ),
         Command::Map(args) => run_map_cmd(&args, &config).map(CommandOutput::Map),
-        Command::Crawl(args) => run_crawl_cmd(&args, &config).map(CommandOutput::Crawl),
+        Command::Crawl(args) => run_crawl_cmd(&args, &config, daemon).map(CommandOutput::Crawl),
         Command::Search(args) => run_search_cmd(&args, &config).map(CommandOutput::Search),
         Command::Answer(args) => run_answer_cmd(&args, &config).map(CommandOutput::Answer),
-        Command::Mcp => run_mcp_cmd(&config),
+        Command::Mcp => run_mcp_cmd(&config, daemon),
         Command::Auth { action } => run_auth(&action, &config),
         Command::Cache { action } => run_cache(&action, &config),
         Command::Daemon { action } => run_daemon(&action, &config),
@@ -346,14 +358,17 @@ fn run_async<T>(future: impl Future<Output = Result<T>>) -> Result<T> {
         .block_on(future)
 }
 
-fn build_sdk_client(config: &Config) -> Result<LookupClient> {
-    LookupClient::builder()
-        .config(config.clone())
+fn build_sdk_client(config: &Config, daemon: DaemonRouting) -> Result<LookupClient> {
+    let mut builder = LookupClient::builder().config(config.clone());
+    if daemon == DaemonRouting::DefaultSocket {
+        builder = builder.daemon_socket(default_socket_path());
+    }
+    builder
         .build()
         .map_err(|err| command_error("client_init".to_owned(), err.to_string()))
 }
 
-fn run_fetch_cmd(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
+fn run_fetch_cmd(args: &FetchArgs, config: &Config, daemon: DaemonRouting) -> Result<FetchOutput> {
     let paid = args.exec.paid_mode();
     let policy = args.exec.cache_policy();
     let effective_timeout = args
@@ -362,26 +377,7 @@ fn run_fetch_cmd(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
         .max(Duration::from_millis(1));
 
     let result = run_async(async {
-        if policy != CachePolicy::Bypass {
-            let socket = default_socket_path();
-            let req = DaemonRequest {
-                url: args.url.clone(),
-                timeout_ms: u64::try_from(effective_timeout.as_millis()).unwrap_or(u64::MAX),
-                no_paid: args.exec.no_paid,
-                refresh: args.exec.refresh,
-                provider: args.provider.map(|p| p.as_str().to_owned()),
-                paid_order: config.fetch.paid.clone(),
-            };
-            let outcome = try_daemon_fetch(&socket, &req).await;
-            if let Ok(Some(hit)) = outcome {
-                return Ok(hit);
-            }
-            if let Err(AsyncRpcError::Remote(fault)) = outcome {
-                return Err(command_error(fault.code, fault.message));
-            }
-        }
-
-        let client = build_sdk_client(config)?;
+        let client = build_sdk_client(config, daemon)?;
         let opts = FetchCallOptions {
             timeout: Some(effective_timeout),
             provider: args.provider,
@@ -396,7 +392,12 @@ fn run_fetch_cmd(args: &FetchArgs, config: &Config) -> Result<FetchOutput> {
     Ok(FetchOutput::from(result))
 }
 
-fn run_subpages_cmd(args: &FetchArgs, subpages: u64, config: &Config) -> Result<CrawlOutput> {
+fn run_subpages_cmd(
+    args: &FetchArgs,
+    subpages: u64,
+    config: &Config,
+    daemon: DaemonRouting,
+) -> Result<CrawlOutput> {
     let subpage_count = usize::try_from(subpages).unwrap_or(50);
     let opts = CrawlCallOptions {
         max_pages: Some(subpage_count.saturating_add(1)),
@@ -411,7 +412,7 @@ fn run_subpages_cmd(args: &FetchArgs, subpages: u64, config: &Config) -> Result<
         cache_policy: args.exec.cache_policy(),
     };
     let result = run_async(async {
-        let client = build_sdk_client(config)?;
+        let client = build_sdk_client(config, daemon)?;
         client
             .crawl(&args.url, opts)
             .await
@@ -432,7 +433,7 @@ fn run_map_cmd(args: &MapArgs, config: &Config) -> Result<MapOutput> {
         paid: if args.no_paid { PaidMode::Disabled } else { PaidMode::Allowed },
     };
     let result = run_async(async {
-        let client = build_sdk_client(config)?;
+        let client = build_sdk_client(config, DaemonRouting::Direct)?;
         client
             .map(&args.url, opts)
             .await
@@ -441,7 +442,7 @@ fn run_map_cmd(args: &MapArgs, config: &Config) -> Result<MapOutput> {
     Ok(MapOutput::from(result))
 }
 
-fn run_crawl_cmd(args: &CrawlArgs, config: &Config) -> Result<CrawlOutput> {
+fn run_crawl_cmd(args: &CrawlArgs, config: &Config, daemon: DaemonRouting) -> Result<CrawlOutput> {
     let opts = CrawlCallOptions {
         max_pages: args.max_pages.map(|v| usize::try_from(v).unwrap_or(100)),
         max_depth: args.max_depth.map(|v| usize::try_from(v).unwrap_or(5)),
@@ -455,7 +456,7 @@ fn run_crawl_cmd(args: &CrawlArgs, config: &Config) -> Result<CrawlOutput> {
         cache_policy: args.exec.cache_policy(),
     };
     let result = run_async(async {
-        let client = build_sdk_client(config)?;
+        let client = build_sdk_client(config, daemon)?;
         client
             .crawl(&args.url, opts)
             .await
@@ -465,7 +466,7 @@ fn run_crawl_cmd(args: &CrawlArgs, config: &Config) -> Result<CrawlOutput> {
 }
 
 fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
-    let client = build_sdk_client(config)?;
+    let client = build_sdk_client(config, DaemonRouting::Direct)?;
     let opts = SearchCallOptions {
         query: args.query.clone(),
         limit: args.limit,
@@ -489,7 +490,7 @@ fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
 }
 
 fn run_answer_cmd(args: &AnswerArgs, config: &Config) -> Result<AnswerOutput> {
-    let client = build_sdk_client(config)?;
+    let client = build_sdk_client(config, DaemonRouting::Direct)?;
     let opts = AnswerCallOptions {
         question: args.question.clone(),
         provider: args.provider,
@@ -506,8 +507,8 @@ fn run_answer_cmd(args: &AnswerArgs, config: &Config) -> Result<AnswerOutput> {
     Ok(AnswerOutput::from(result))
 }
 
-fn run_mcp_cmd(config: &Config) -> Result<CommandOutput> {
-    let client = build_sdk_client(config)?;
+fn run_mcp_cmd(config: &Config, daemon: DaemonRouting) -> Result<CommandOutput> {
+    let client = build_sdk_client(config, daemon)?;
     run_async(async {
         lookup_mcp::serve_stdio(client)
             .await

@@ -150,6 +150,11 @@ impl DaemonFetchError {
                 message: reason.clone(),
                 retryable: false,
             },
+            FetchError::Daemon { code, message } => Self {
+                code: code.clone(),
+                message: message.clone(),
+                retryable: false,
+            },
         }
     }
 

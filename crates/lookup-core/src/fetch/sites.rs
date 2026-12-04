@@ -1,6 +1,6 @@
-//! Step 1 site-specific public API handlers (`LKP-003`): `github`, `docs-rs`,
-//! `crates-io`, `npm`, `pypi`, `stackoverflow`, `wikipedia`, `arxiv`, and
-//! `rfc`.
+//! Step 1 site-specific public API handlers (`LKP-003`, `LKP-015`): `github`,
+//! `docs-rs`, `crates-io`, `npm`, `pypi`, `stackoverflow`, `hackernews`,
+//! `wikipedia`, `arxiv`, and `rfc`.
 //!
 //! Each handler matches a well-known host and path pattern and translates the
 //! page URL into a direct call to that site's public API or plain-text endpoint
@@ -9,6 +9,7 @@
 //! fetch steps 2 through 7.
 
 mod github;
+mod hackernews;
 mod knowledge;
 mod packages;
 
@@ -16,12 +17,13 @@ use std::time::{Duration, Instant};
 
 use reqwest::Client;
 use url::Url;
+use yolowhtml::{Options as YoloOptions, process as yolo_process};
 
 use crate::fetch::{FetchOptions, FetchResult};
 use crate::http::{HttpOutcome, HttpPayload, HttpRequestOptions, get_text_with};
 use crate::quality::has_minimum_length;
 
-/// Base URLs for the nine site API handlers (real public origins by default,
+/// Base URLs for the ten site API handlers (real public origins by default,
 /// injectable for offline fixture tests).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteEndpoints {
@@ -39,6 +41,8 @@ pub struct SiteEndpoints {
     pub pypi: String,
     /// Stack Exchange API base (`https://api.stackexchange.com`).
     pub stackexchange: String,
+    /// Hacker News Firebase API base (`https://hacker-news.firebaseio.com`).
+    pub hackernews: String,
     /// Wikipedia origin override (when `None`, uses `https://{lang}.wikipedia.org`).
     pub wikipedia: Option<String>,
     /// arXiv Atom API base (`https://export.arxiv.org`).
@@ -57,6 +61,7 @@ impl Default for SiteEndpoints {
             npm: "https://registry.npmjs.org".to_owned(),
             pypi: "https://pypi.org".to_owned(),
             stackexchange: "https://api.stackexchange.com".to_owned(),
+            hackernews: "https://hacker-news.firebaseio.com".to_owned(),
             wikipedia: None,
             arxiv: "https://export.arxiv.org".to_owned(),
             rfc_editor: "https://www.rfc-editor.org".to_owned(),
@@ -154,6 +159,11 @@ pub enum SiteMatch {
         /// Numeric question identifier.
         question_id: u64,
     },
+    /// Hacker News item (`news.ycombinator.com/item?id=<u64>`).
+    HackerNews {
+        /// Numeric Hacker News item identifier.
+        item_id: u64,
+    },
     /// Wikipedia article (`{lang}.wikipedia.org/wiki/{title}`).
     Wikipedia {
         /// Language subdomain (for example `en`).
@@ -196,6 +206,7 @@ impl SiteMatch {
                 site_param: _,
                 question_id: _,
             } => "site:stackoverflow",
+            Self::HackerNews { item_id: _ } => "site:hackernews",
             Self::Wikipedia { lang: _, title: _ } => "site:wikipedia",
             Self::Arxiv { id: _ } => "site:arxiv",
             Self::Rfc { number: _ } => "site:rfc",
@@ -203,7 +214,7 @@ impl SiteMatch {
     }
 }
 
-/// Pure URL classifier matching any of the nine supported sites. Returns
+/// Pure URL classifier matching any of the ten supported sites. Returns
 /// `None` for any URL that should proceed straight to generic fetch steps.
 #[must_use]
 pub fn match_site(url: &Url) -> Option<SiteMatch> {
@@ -214,6 +225,9 @@ pub fn match_site(url: &Url) -> Option<SiteMatch> {
     }
     if let Some(matched) = packages::match_package_site(&host, &segments) {
         return Some(matched);
+    }
+    if let Some(item_id) = hackernews::match_hackernews(&host, &segments, url) {
+        return Some(SiteMatch::HackerNews { item_id });
     }
     knowledge::match_knowledge_site(&host, &segments)
 }
@@ -264,6 +278,7 @@ pub(crate) async fn fetch_site_with_deadline(
             site_param,
             question_id,
         } => knowledge::fetch_stackoverflow(&ctx, site_param, *question_id).await,
+        SiteMatch::HackerNews { item_id } => hackernews::fetch_hackernews(&ctx, *item_id).await,
         SiteMatch::Wikipedia { lang, title } => knowledge::fetch_wikipedia(&ctx, lang, title).await,
         SiteMatch::Arxiv { id } => knowledge::fetch_arxiv(&ctx, id).await,
         SiteMatch::Rfc { number } => knowledge::fetch_rfc(&ctx, *number).await,
@@ -340,4 +355,18 @@ pub(super) fn push_paragraph(out: &mut String, text: &str) {
         out.push('\n');
     }
     out.push_str(trimmed);
+}
+
+pub(super) fn html_fragment_to_markdown(fragment: &str, base_url: &Url) -> String {
+    let wrapped = format!("<!doctype html><html><body><article>{fragment}</article></body></html>");
+    let doc = yolo_process(
+        &wrapped,
+        &YoloOptions {
+            base_url: Some(base_url.clone()),
+            only_main_content: false,
+            detect_barrier: false,
+            ..YoloOptions::default()
+        },
+    );
+    doc.markdown.trim().to_owned()
 }
