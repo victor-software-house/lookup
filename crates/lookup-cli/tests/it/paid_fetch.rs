@@ -3,7 +3,8 @@
 //! keys, `--provider`, and API-key redaction across outputs, errors, and cache
 //! keys.
 
-use ctl_core::prelude::{Block, Present as _};
+use ctl_core::document::Block;
+use ctl_core::prelude::Present as _;
 use lookup_cli::cache::{
     PaidMode, classify_failure, fetch_cache_key_for, fetch_cache_key_with_highlights,
 };

@@ -485,7 +485,68 @@ async fn mcp_fetch_daemon_bypasses_without_cache_explicit_keys_and_custom_endpoi
 }
 
 #[tokio::test]
-async fn mcp_fetch_supports_batch_urls_until_pagination_and_resource_links() {
+async fn mcp_fetch_supports_until_pagination_and_resource_links() {
+    let server = MockServer::start().await;
+    let body = ["# First Page", "", "Alpha body content here."].join("\n");
+    Mock::given(method("GET"))
+        .and(path("/first"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_raw(body.as_bytes().to_vec(), "text/markdown"),
+        )
+        .mount(&server)
+        .await;
+
+    let mut cfg = Config::default();
+    cfg.http.allow_private_hosts = true;
+    let client = LookupClient::builder()
+        .config(cfg)
+        .keys(PaidKeys::default())
+        .without_cache()
+        .build()
+        .unwrap();
+    let mcp = LookupMcpServer::new(client);
+
+    let single = mcp
+        .execute_fetch(FetchToolParams {
+            url: Some(format!("{}/first", server.uri())),
+            offset: Some(2),
+            until: Some(12),
+            ..FetchToolParams::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(single.is_error, Some(false));
+    let single_links: Vec<&str> = single
+        .content
+        .iter()
+        .filter_map(|block| block.as_resource_link().map(|res| res.uri.as_str()))
+        .collect();
+    assert_eq!(single_links.len(), 1);
+    assert!(single_links[0].starts_with("lookup-page://"));
+    assert_eq!(single.structured_content.unwrap()["body"], "First Page");
+
+    let _conflict = mcp
+        .execute_fetch(FetchToolParams {
+            url: Some(format!("{}/first", server.uri())),
+            length: Some(10),
+            until: Some(20),
+            ..FetchToolParams::default()
+        })
+        .await
+        .unwrap_err();
+    let _bad_range = mcp
+        .execute_fetch(FetchToolParams {
+            url: Some(format!("{}/first", server.uri())),
+            offset: Some(10),
+            until: Some(10),
+            ..FetchToolParams::default()
+        })
+        .await
+        .unwrap_err();
+}
+
+#[tokio::test]
+async fn mcp_fetch_supports_batch_urls_preserving_order() {
     let server = MockServer::start().await;
     for (slug, lines, delay_ms) in [
         (
@@ -521,49 +582,6 @@ async fn mcp_fetch_supports_batch_urls_until_pagination_and_resource_links() {
         .unwrap();
     let mcp = LookupMcpServer::new(client);
 
-    // Single fetch emits a `lookup-page://` resource_link content block and
-    // supports `offset` + `until` slicing.
-    let single = mcp
-        .execute_fetch(FetchToolParams {
-            url: Some(format!("{}/first", server.uri())),
-            offset: Some(2),
-            until: Some(12),
-            ..FetchToolParams::default()
-        })
-        .await
-        .unwrap();
-    assert_eq!(single.is_error, Some(false));
-    let single_links: Vec<&str> = single
-        .content
-        .iter()
-        .filter_map(|block| block.as_resource_link().map(|res| res.uri.as_str()))
-        .collect();
-    assert_eq!(single_links.len(), 1);
-    assert!(single_links[0].starts_with("lookup-page://"));
-    assert_eq!(single.structured_content.unwrap()["body"], "First Page");
-
-    // Conflicting `length` + `until` and `until <= offset` are rejected.
-    let _conflict = mcp
-        .execute_fetch(FetchToolParams {
-            url: Some(format!("{}/first", server.uri())),
-            length: Some(10),
-            until: Some(20),
-            ..FetchToolParams::default()
-        })
-        .await
-        .unwrap_err();
-    let _bad_range = mcp
-        .execute_fetch(FetchToolParams {
-            url: Some(format!("{}/first", server.uri())),
-            offset: Some(10),
-            until: Some(10),
-            ..FetchToolParams::default()
-        })
-        .await
-        .unwrap_err();
-
-    // Batch `urls` preserves input order despite staggered latency and emits
-    // one `resource_link` per retained page.
     let batch = mcp
         .execute_fetch(FetchToolParams {
             urls: vec![
@@ -575,12 +593,12 @@ async fn mcp_fetch_supports_batch_urls_until_pagination_and_resource_links() {
         .await
         .unwrap();
     assert_eq!(batch.is_error, Some(false));
-    let batch_links: Vec<&str> = batch
+    let link_count = batch
         .content
         .iter()
-        .filter_map(|block| block.as_resource_link().map(|res| res.uri.as_str()))
-        .collect();
-    assert_eq!(batch_links.len(), 2);
+        .filter(|block| block.as_resource_link().is_some())
+        .count();
+    assert_eq!(link_count, 2);
     let json = batch.structured_content.unwrap();
     assert_eq!(json["succeeded"], 2);
     assert_eq!(json["failed"], 0);

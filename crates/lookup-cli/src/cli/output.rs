@@ -109,21 +109,23 @@ impl Present for FetchOutput {
         if !self.notes.is_empty() {
             fields = fields.row("notes", self.notes.join("; "));
         }
-        let body = match &self.highlights {
-            Some(highlights) => Cow::Owned(
-                [
-                    "## Highlights",
-                    "",
-                    highlights.as_str(),
-                    "",
-                    "## Content",
-                    "",
-                    self.body.as_str(),
-                ]
-                .join("\n"),
-            ),
-            None => Cow::Borrowed(self.body.as_str()),
-        };
+        let body = self.highlights.as_ref().map_or_else(
+            || Cow::Borrowed(self.body.as_str()),
+            |highlights| {
+                Cow::Owned(
+                    [
+                        "## Highlights",
+                        "",
+                        highlights.as_str(),
+                        "",
+                        "## Content",
+                        "",
+                        self.body.as_str(),
+                    ]
+                    .join("\n"),
+                )
+            },
+        );
         Document::new().fields(fields).verbatim(body.as_ref())
     }
 }

@@ -6,7 +6,8 @@
 
 use std::time::Duration;
 
-use ctl_core::prelude::{Block, Present as _};
+use ctl_core::document::Block;
+use ctl_core::prelude::Present as _;
 use lookup_cli::answer::{
     AnswerEndpoints, AnswerQuery, answer_cache_key, answer_cached, run_answer,
 };
