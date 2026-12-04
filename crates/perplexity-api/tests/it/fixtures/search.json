@@ -2,9 +2,9 @@
   "id": "search-req-1",
   "results": [
     {
-      "title": "serde-saphyr - crates.io",
-      "url": "https://crates.io/crates/serde-saphyr",
-      "snippet": "YAML (de)serializer for Serde with panic-free parsing.",
+      "title": "widget - Acme Package Registry",
+      "url": "https://pkg.acme.test/crates/widget",
+      "snippet": "Structured YAML parser with strict span tracking.",
       "date": "2026-11-20",
       "last_updated": "2026-11-21"
     }

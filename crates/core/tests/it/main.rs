@@ -65,7 +65,7 @@ async fn lookup_client_rejects_private_hosts_by_default_and_allows_opt_in() {
         check_public_url(&metadata_url, HostPolicy::PublicOnly).await,
         Err(SsrfError::BlockedHost { host: _ })
     ));
-    let public_ipv6 = Url::parse("https://[2606:4700::1]/").unwrap();
+    let public_ipv6 = Url::parse("https://[2606:2800:220:1:248:1893:25c8:1946]/").unwrap();
     check_public_url(&public_ipv6, HostPolicy::PublicOnly)
         .await
         .unwrap();

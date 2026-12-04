@@ -7,12 +7,12 @@
   "output": [
     {
       "type": "search_results",
-      "queries": ["rust workspace lints"],
+      "queries": ["workspace lints"],
       "results": [
         {
           "id": 1,
-          "title": "The Cargo Book - Lints",
-          "url": "https://doc.rust-lang.org/cargo/reference/manifest.html#the-lints-section",
+          "title": "Manifest Reference - Lints",
+          "url": "https://docs.acme.test/reference/manifest.html#the-lints-section",
           "snippet": "Configure lints once at the workspace level."
         }
       ]

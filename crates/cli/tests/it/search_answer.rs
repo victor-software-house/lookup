@@ -176,7 +176,7 @@ async fn search_falls_back_to_perplexity_and_duckduckgo() {
             "query": "perplexity fast search",
             "search_type": "fast",
             "max_results": 5,
-            "search_domain_filter": ["docs.perplexity.ai", "-spam.example"],
+            "search_domain_filter": ["docs.acme.test", "-spam.example"],
             "search_after_date_filter": "11/1/2026"
         })))
         .respond_with(ResponseTemplate::new(200).set_body_raw(
@@ -207,9 +207,7 @@ async fn search_falls_back_to_perplexity_and_duckduckgo() {
     };
 
     let mut filtered = base_search_query("perplexity fast search");
-    filtered
-        .include_domains
-        .push("docs.perplexity.ai".to_owned());
+    filtered.include_domains.push("docs.acme.test".to_owned());
     filtered.exclude_domains.push("spam.example".to_owned());
     filtered.since = Some("2026-11-01".to_owned());
     let pplx_hit = run_search(
@@ -240,8 +238,11 @@ async fn search_falls_back_to_perplexity_and_duckduckgo() {
     .unwrap();
     assert_eq!(ddg_hit.method, "duckduckgo");
     assert_eq!(ddg_hit.results.len(), 2);
-    assert_eq!(ddg_hit.results[0].url, "https://docs.rs/unixd");
-    assert_eq!(ddg_hit.results[1].url, "https://crates.io/crates/unixd");
+    assert_eq!(ddg_hit.results[0].url, "https://docs.acme.test/widget");
+    assert_eq!(
+        ddg_hit.results[1].url,
+        "https://pkg.example.net/crates/widget"
+    );
 }
 
 #[tokio::test]
@@ -538,7 +539,7 @@ async fn synthesize_exa_deep_decodes_grounding_and_rejects_lite() {
     assert_eq!(result.method, "exa-deep-synthesis");
     assert_eq!(result.results.len(), 2);
     let syn = result.synthesis.as_ref().unwrap();
-    assert!(syn.content.contains("workspace-level lints"));
+    assert!(syn.content.contains("shared lint tables"));
     assert_eq!(syn.grounding.len(), 1);
     assert_eq!(syn.grounding[0].field, "content");
     assert_eq!(syn.grounding[0].confidence, "high");
@@ -557,7 +558,7 @@ async fn synthesize_exa_deep_decodes_grounding_and_rejects_lite() {
         .unwrap();
     assert!(rendered.contains("## Synthesis"));
     assert!(rendered.contains("### Grounding"));
-    assert!(rendered.contains("Rust 1.100 Workspace Lints"));
+    assert!(rendered.contains("Acme Workspace Lints"));
 
     let mut lite_opts = SynthesizeCallOptions::new("rust 1.100 workspace lints");
     lite_opts.search_type = ExaSearchMode::Lite;

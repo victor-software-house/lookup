@@ -31,7 +31,7 @@ fn client(server: &MockServer) -> Result<Client, InvalidApiKey> {
 #[tokio::test]
 async fn search_deserializes_recorded_response_and_sends_bearer_header() {
     let server = replaying("/search", 200, include_str!("fixtures/search.json")).await;
-    let query: types::QueryString = "serde-saphyr crate".parse().unwrap();
+    let query: types::QueryString = "widget crate".parse().unwrap();
     let response = client(&server)
         .unwrap()
         .search_search_post()
@@ -46,7 +46,7 @@ async fn search_deserializes_recorded_response_and_sends_bearer_header() {
     assert_eq!(response.results.len(), 1);
     assert_eq!(
         response.results[0].url,
-        "https://crates.io/crates/serde-saphyr"
+        "https://pkg.acme.test/crates/widget"
     );
 
     let requests = server.received_requests().await.unwrap();
@@ -106,7 +106,7 @@ async fn create_agent_deserializes_recorded_response() {
         .body_map(|body| {
             body.effort(Some("fast".to_owned()))
                 .input(types::Input::StringInput(
-                    "When was RFC 9110 published?".to_owned(),
+                    "When was Spec 4201 published?".to_owned(),
                 ))
         })
         .send()
