@@ -211,9 +211,12 @@ def extract_hosts(line: str) -> tuple[list[str], list[str]]:
         else:
             host_part = host_port.split(":", 1)[0]
         # Skip template URLs only when the host itself holds a placeholder;
-        # still validate any literal domain suffix after the last placeholder
-        # (e.g. `https://api.{env}.real-site.com/v1`).
+        # still validate any literal domain prefix or suffix around placeholders
+        # (e.g. `https://api.real-site.com{path}`, `https://api.{env}.real-site.com/v1`).
         if "{" in host_part or "}" in host_part:
+            prefix = host_part.split("{", 1)[0].rstrip(".")
+            if "." in prefix:
+                hosts.append(normalize_host(prefix))
             tail = host_part.rsplit("}", 1)[-1].lstrip(".")
             if "." in tail or tail in RESERVED_TLDS:
                 hosts.append(normalize_host(tail))
