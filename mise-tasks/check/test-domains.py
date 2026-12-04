@@ -86,7 +86,7 @@ RESERVED_NETS: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...] = (
 )
 
 URL_RE = re.compile(
-    r"""(?i)\b(?:https?|wss?|ftp)://(?:\[[0-9a-f:.]+\]|[^\s"'<>`\\)\]}]+)[^\s"'<>`\\)\]}]*""",
+    r"""(?i)\b(?:https?|wss?|ftp)://(?:\[[0-9a-f:.]+\]|[^\s"'<>`\\)\]]+)[^\s"'<>`\\)\]]*""",
 )
 PROTO_REL_RE = re.compile(
     r"""(?i)(?<=["'=])//([a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)/""",
@@ -113,6 +113,8 @@ def is_reserved_host(raw_host: str) -> bool:
     except ValueError:
         pass
     else:
+        if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+            ip = ip.ipv4_mapped
         return any(ip in net for net in RESERVED_NETS)
 
     labels = host.split(".")
@@ -195,24 +197,32 @@ def list_test_files(root: Path) -> list[str]:
     return sorted(files)
 
 
-def extract_hosts(line: str) -> list[str]:
+def extract_hosts(line: str) -> tuple[list[str], list[str]]:
     hosts: list[str] = []
+    malformed: list[str] = []
     for match in URL_RE.finditer(line):
         raw_url = match.group(0).rstrip(TRAILING_PUNCT)
+        while raw_url.endswith("}") and raw_url.count("}") > raw_url.count("{"):
+            raw_url = raw_url[:-1].rstrip(TRAILING_PUNCT)
         authority = raw_url.split("://", 1)[1].split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
         host_port = authority.rsplit("@", 1)[-1]
         if host_port.startswith("["):
             host_part = host_port.split("]", 1)[0]
         else:
             host_part = host_port.split(":", 1)[0]
-        # Skip template URLs only when the host itself is a placeholder (e.g. `https://{host}/path`).
+        # Skip template URLs only when the host itself holds a placeholder;
+        # still validate any literal domain suffix after the last placeholder
+        # (e.g. `https://api.{env}.real-site.com/v1`).
         if "{" in host_part or "}" in host_part:
+            tail = host_part.rsplit("}", 1)[-1].lstrip(".")
+            if "." in tail or tail in RESERVED_TLDS:
+                hosts.append(normalize_host(tail))
             continue
-        sanitized = re.sub(r"\{[^}]*\}?", "0", raw_url)
+        sanitized = re.sub(r"\{[^}]*\}", "0", raw_url)
         try:
             parsed = urlsplit(sanitized)
         except ValueError:
-            hosts.append(raw_url)
+            malformed.append(raw_url)
             continue
         if parsed.hostname:
             hosts.append(normalize_host(parsed.hostname))
@@ -222,7 +232,7 @@ def extract_hosts(line: str) -> list[str]:
             hosts.append(host)
     for match in EMAIL_RE.finditer(line):
         hosts.append(normalize_host(match.group(1)))
-    return hosts
+    return hosts, malformed
 
 
 def main() -> int:
@@ -238,7 +248,10 @@ def main() -> int:
         except UnicodeDecodeError:
             continue
         for line_no, line in enumerate(text.splitlines(), start=1):
-            for host in extract_hosts(line):
+            hosts, malformed = extract_hosts(line)
+            for bad_url in malformed:
+                findings.append(f"{rel}:{line_no}: malformed URL `{bad_url}`")
+            for host in hosts:
                 if is_reserved_host(host):
                     continue
                 if host in file_allowed:
