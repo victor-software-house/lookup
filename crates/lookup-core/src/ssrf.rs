@@ -29,11 +29,7 @@ impl HostPolicy {
     /// Resolves the [`HostPolicy`] from [`HttpConfig::allow_private_hosts`].
     #[must_use]
     pub const fn from_http(http: &HttpConfig) -> Self {
-        if http.allow_private_hosts {
-            Self::AllowPrivate
-        } else {
-            Self::PublicOnly
-        }
+        if http.allow_private_hosts { Self::AllowPrivate } else { Self::PublicOnly }
     }
 }
 

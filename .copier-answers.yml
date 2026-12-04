@@ -1,5 +1,5 @@
 # Changes here will be overwritten by Copier; edit with `copier update --data`.
-_commit: v0.0.186
+_commit: v0.0.188
 _src_path: https://github.com/victor-software-house/templates.git
 build_os: linux
 cargo_min_publish_age: 3 days
@@ -34,7 +34,7 @@ linux_image: ubuntu-26.04
 max_width: 100
 merge_queue: true
 merge_queue_cancel_lower: true
-mise_experimental: false
+mise_experimental: true
 nightly_fmt: true
 pieces:
 - hooks
@@ -58,6 +58,7 @@ pieces_extra:
 - rustdoc
 platforms:
 - linux-x64
+- linux-arm64
 - macos-arm64
 project: rust-crate
 prose_fail_level: suggestion
@@ -75,6 +76,7 @@ rust_placeholder_names: false
 rust_single_integration_binary: true
 rust_structure_max_dir_files: 12
 rust_structure_max_lines: 800
+rust_structure_warn_dir_files: 8
 rust_structure_warn_lines: 500
 rust_version: 1.100.0
 test_profiles: []

@@ -13,7 +13,7 @@
 //! ## Quick start
 //!
 //! ```no_run
-//! use perplexity_api::{ApiKey, BASE_URL, Client};
+//! use lookup_perplexity_api::{ApiKey, BASE_URL, Client};
 //!
 //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 //! let http = reqwest::Client::builder()

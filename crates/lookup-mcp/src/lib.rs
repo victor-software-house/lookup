@@ -247,11 +247,7 @@ impl LookupMcpServer {
                     .timeout_secs
                     .map(|s| Duration::from_secs(s.clamp(1, 45))),
                 provider,
-                paid: if params.no_paid {
-                    PaidMode::Disabled
-                } else {
-                    PaidMode::Allowed
-                },
+                paid: if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed },
                 cache_policy: if params.refresh {
                     CachePolicy::Refresh
                 } else {
@@ -340,16 +336,8 @@ impl LookupMcpServer {
         opts.search_type = search_type;
         opts.decisions = params.decisions;
         opts.provider = provider;
-        opts.paid = if params.no_paid {
-            PaidMode::Disabled
-        } else {
-            PaidMode::Allowed
-        };
-        opts.cache_policy = if params.refresh {
-            CachePolicy::Refresh
-        } else {
-            CachePolicy::Normal
-        };
+        opts.paid = if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed };
+        opts.cache_policy = if params.refresh { CachePolicy::Refresh } else { CachePolicy::Normal };
 
         match self.client.search(opts).await {
             Ok(result) => {
@@ -389,16 +377,8 @@ impl LookupMcpServer {
         };
         let mut opts = AnswerCallOptions::new(params.question);
         opts.provider = provider;
-        opts.paid = if params.no_paid {
-            PaidMode::Disabled
-        } else {
-            PaidMode::Allowed
-        };
-        opts.cache_policy = if params.refresh {
-            CachePolicy::Refresh
-        } else {
-            CachePolicy::Normal
-        };
+        opts.paid = if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed };
+        opts.cache_policy = if params.refresh { CachePolicy::Refresh } else { CachePolicy::Normal };
 
         match self.client.answer(opts).await {
             Ok(result) => {

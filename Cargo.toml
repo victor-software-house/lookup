@@ -8,18 +8,23 @@ members = [
   "crates/firecrawl-api",
   "crates/codegen",
 ]
+default-members = ["crates/lookup-cli"]
 resolver = "3"
 
 [workspace.package]
+version = "0.0.0"
 edition = "2024"
 rust-version = "1.100.0"
 license = "MIT"
-publish = false
 repository = "https://github.com/victor-software-house/lookup"
 
 [workspace.dependencies]
 jiff = { version = "1.1.0", default-features = false, features = ["std"] }
-lookup-core = { path = "crates/lookup-core" }
+lookup-core = { path = "crates/lookup-core", version = "=0.0.0" }
+lookup-exa-api = { path = "crates/exa-api", version = "=0.0.0" }
+lookup-firecrawl-api = { path = "crates/firecrawl-api", version = "=0.0.0" }
+lookup-mcp = { path = "crates/lookup-mcp", version = "=0.0.0" }
+lookup-perplexity-api = { path = "crates/perplexity-api", version = "=0.0.0" }
 progenitor-client = "0.17.0"
 regress = "0.12.0"
 reqwest = { version = "0.13.5", default-features = false }
@@ -104,6 +109,10 @@ if_then_some_else_none = "deny"
 option_if_let_else = "deny"
 # Pull shared statements out of if/else and match arms.
 branches_sharing_code = "deny"
+# Use Self inside impl blocks instead of repeating the concrete type name.
+use_self = "deny"
+# Fallible conversions belong in TryFrom, never panicking From impls.
+fallible_impl_from = "deny"
 # Catch clones whose source is unused and collections built only to iterate or count.
 redundant_clone = "deny"
 needless_collect = "deny"

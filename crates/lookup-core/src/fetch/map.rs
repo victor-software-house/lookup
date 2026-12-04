@@ -16,7 +16,7 @@ use std::collections::HashSet;
 use std::time::{Duration, Instant};
 use std::{error, fmt};
 
-use firecrawl_api::{ApiKey as FirecrawlKey, Client as FirecrawlClient};
+use lookup_firecrawl_api::{ApiKey as FirecrawlKey, Client as FirecrawlClient};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use url::Url;

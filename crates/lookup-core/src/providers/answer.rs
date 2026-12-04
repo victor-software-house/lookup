@@ -7,9 +7,11 @@
 use std::time::Duration;
 use std::{error, fmt};
 
-use exa_api::{ApiKey as ExaKey, Client as ExaClient, types as exa_types};
-use perplexity_api::types::error::ConversionError as PerplexityConversionError;
-use perplexity_api::{ApiKey as PerplexityKey, Client as PerplexityClient, types as pplx_types};
+use lookup_exa_api::{ApiKey as ExaKey, Client as ExaClient, types as exa_types};
+use lookup_perplexity_api::types::error::ConversionError as PerplexityConversionError;
+use lookup_perplexity_api::{
+    ApiKey as PerplexityKey, Client as PerplexityClient, types as pplx_types,
+};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use unixd::cache::{Cache, Error as CacheError, Key, Policy};
@@ -39,8 +41,8 @@ pub struct AnswerEndpoints {
 impl Default for AnswerEndpoints {
     fn default() -> Self {
         Self {
-            perplexity: perplexity_api::BASE_URL.to_owned(),
-            exa: exa_api::BASE_URL.to_owned(),
+            perplexity: lookup_perplexity_api::BASE_URL.to_owned(),
+            exa: lookup_exa_api::BASE_URL.to_owned(),
         }
     }
 }

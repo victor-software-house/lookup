@@ -62,17 +62,17 @@ file = ".config/mise/scripts/rust/update-own.sh"
 
 [tasks."check:versions"]
 description = "Manifest versions match the default branch outside a Version PR"
-tools = { "github:victor-software-house/verctl" = "0.9.4" }
+tools = { "github:victor-software-house/verctl" = "0.9.5" }
 file = ".config/mise/scripts/rust/check-versions.sh"
 
 [tasks."check:registry"]
 description = "Registry state and the release gate (network)"
-tools = { "github:victor-software-house/verctl" = "0.9.4" }
+tools = { "github:victor-software-house/verctl" = "0.9.5" }
 file = ".config/mise/scripts/rust/check-registry.sh"
 
 [tasks.semver]
 description = "Public API changes against the last release (network)"
-tools = { "github:victor-software-house/verctl" = "0.9.4" }
+tools = { "github:victor-software-house/verctl" = "0.9.5" }
 file = ".config/mise/scripts/rust/semver.sh"
 
 [tasks.doc]

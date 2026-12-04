@@ -110,11 +110,7 @@ pub struct ExecutionArgs {
 
 impl ExecutionArgs {
     const fn paid_mode(&self) -> PaidMode {
-        if self.no_paid {
-            PaidMode::Disabled
-        } else {
-            PaidMode::Allowed
-        }
+        if self.no_paid { PaidMode::Disabled } else { PaidMode::Allowed }
     }
 
     const fn cache_policy(&self) -> CachePolicy {
@@ -433,11 +429,7 @@ fn run_map_cmd(args: &MapArgs, config: &Config) -> Result<MapOutput> {
         ignore_query_params: !args.keep_query_params,
         limit: usize::try_from(args.limit).unwrap_or(100),
         timeout: None,
-        paid: if args.no_paid {
-            PaidMode::Disabled
-        } else {
-            PaidMode::Allowed
-        },
+        paid: if args.no_paid { PaidMode::Disabled } else { PaidMode::Allowed },
     };
     let result = run_async(async {
         let client = build_sdk_client(config)?;

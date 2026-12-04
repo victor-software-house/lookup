@@ -1,7 +1,7 @@
 //! Replay tests for Firecrawl `POST /scrape` and API-key redaction on error
 //! responses.
 
-use firecrawl_api::{ApiKey, Client, Error, InvalidApiKey, types};
+use lookup_firecrawl_api::{ApiKey, Client, Error, InvalidApiKey, types};
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 

@@ -1,17 +1,18 @@
 [package]
 name = "lookup-cli"
-version = "0.0.0"
+version.workspace = true
 description = "Search, fetch, scrape, and synthesize web content, free sources first"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-publish.workspace = true
 repository.workspace = true
+keywords = ["cli", "search", "fetch", "web", "mcp"]
+categories = ["command-line-utilities", "web-programming::http-client"]
 autotests = false
 
 [package.metadata.docs.rs]
 all-features = true
-rustdoc-args = ["--cfg", "docsrs"]
+rustdoc-args = ["--cfg", "docsrs", "--cap-lints", "warn"]
 
 [lib]
 name = "lookup_cli"
@@ -38,7 +39,7 @@ clap = { version = "4.6.10", default-features = false, features = [
 ] }
 ctl-core = "0.8.0-rc.5"
 lookup-core.workspace = true
-lookup-mcp = { path = "../lookup-mcp" }
+lookup-mcp.workspace = true
 serde = { workspace = true, features = ["derive"] }
 tokio = { workspace = true, features = ["rt-multi-thread"] }
 unixd = { workspace = true, features = [

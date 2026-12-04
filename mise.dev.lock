@@ -7,6 +7,12 @@ version = "1.1.12"
 backend = "github:crate-ci/committed"
 specifiers = ["1.1.12"]
 
+[tools."github:crate-ci/committed"."platforms.linux-arm64"]
+checksum = "sha256:2077f9fa0157f3e0bfa7273327aa26c793d05b16620e046e499a982dd6fd2e7c"
+url = "https://github.com/crate-ci/committed/releases/download/v1.1.12/committed-v1.1.12-aarch64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/crate-ci/committed/releases/assets/711175274"
+provenance = "github-attestations"
+
 [tools."github:crate-ci/committed"."platforms.linux-x64"]
 checksum = "sha256:9a860b0a557bc842df663ce923213ff36f077ae2783f8db3123738823279387f"
 url = "https://github.com/crate-ci/committed/releases/download/v1.1.12/committed-v1.1.12-x86_64-unknown-linux-musl.tar.gz"
@@ -23,6 +29,12 @@ provenance = "github-attestations"
 version = "8.30.1"
 backend = "aqua:gitleaks/gitleaks"
 specifiers = ["8.30.1"]
+
+[tools.gitleaks."platforms.linux-arm64"]
+checksum = "sha256:e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080"
+checksum_source = "mise-versions"
+url = "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/gitleaks/gitleaks/releases/assets/378332057"
 
 [tools.gitleaks."platforms.linux-x64"]
 checksum = "sha256:551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
@@ -41,6 +53,12 @@ version = "2.2.4"
 backend = "aqua:evilmartians/lefthook"
 specifiers = ["2.2.4"]
 
+[tools.lefthook."platforms.linux-arm64"]
+checksum = "sha256:c3526916773c64e7a20a79aefd862b54eb3ec638762d2e32e054e576e9bfb08b"
+url = "https://github.com/evilmartians/lefthook/releases/download/v2.2.4/lefthook_2.2.4_Linux_aarch64.gz"
+url_api = "https://api.github.com/repos/evilmartians/lefthook/releases/assets/795193026"
+provenance = "github-attestations"
+
 [tools.lefthook."platforms.linux-x64"]
 checksum = "sha256:d2ab071d60703a3d3fdc3ea4ac4172cc151a97a3623b83f1003ce1a8eb68e2b3"
 url = "https://github.com/evilmartians/lefthook/releases/download/v2.2.4/lefthook_2.2.4_Linux_x86_64.gz"
@@ -52,3 +70,46 @@ checksum = "sha256:d021736a6f73d308f65284f64b162675c8c579ee88baa8fd278c51c73edf7
 url = "https://github.com/evilmartians/lefthook/releases/download/v2.2.4/lefthook_2.2.4_MacOS_arm64.gz"
 url_api = "https://api.github.com/repos/evilmartians/lefthook/releases/assets/795192785"
 provenance = "github-attestations"
+
+[[tools.packslip]]
+version = "1.11.5"
+backend = "packslip:packslip.dev"
+specifiers = ["1.11.5"]
+
+[tools.packslip."platforms.linux-arm64"]
+checksum = "sha256:22542a0243235de8edcdceb5e13dc56dd3351efd382cdbc6555f13f7ae9d6493"
+url = "https://packslip.dev/v1.11.5/packslip-v1.11.5-linux-arm64.tar.xz"
+signer = "sigstore-oidc:https://github.com/jdx/packslip/.github/workflows/release.yml"
+
+[tools.packslip."platforms.linux-x64"]
+checksum = "sha256:8f69db2646f31a59ccbee65ffd907bd5d0fb7edca772fcdb416d69359ce8630f"
+url = "https://packslip.dev/v1.11.5/packslip-v1.11.5-linux-x64.tar.xz"
+signer = "sigstore-oidc:https://github.com/jdx/packslip/.github/workflows/release.yml"
+
+[tools.packslip."platforms.macos-arm64"]
+checksum = "sha256:ec9f6b799030f5db24429f8e467a9fc3ed246097262ca9390feca93075b91123"
+url = "https://packslip.dev/v1.11.5/packslip-v1.11.5-darwin-arm64.tar.xz"
+signer = "sigstore-oidc:https://github.com/jdx/packslip/.github/workflows/release.yml"
+
+[[tools."packslip:victor-software-house/verctl"]]
+version = "0.9.5"
+backend = "packslip:victor-software-house/verctl"
+specifiers = ["0.9.5"]
+
+[tools."packslip:victor-software-house/verctl"."platforms.linux-arm64"]
+checksum = "sha256:808d2fa92287197d03f992ae89ec03e6957ceb1fd3ca9ec55e0f84d2ac08f528"
+url = "https://github.com/victor-software-house/verctl/releases/download/v0.9.5/verctl_0.9.5_linux_arm64.tar.gz"
+signer = "sigstore-oidc:https://github.com/victor-software-house/verctl/.github/workflows/release.yml"
+repository_ids = { repository = "1336420517" }
+
+[tools."packslip:victor-software-house/verctl"."platforms.linux-x64"]
+checksum = "sha256:0a7e9b57003b12773e6471a289c2b9bac8e8e12ce06ebcb636d74588455dc467"
+url = "https://github.com/victor-software-house/verctl/releases/download/v0.9.5/verctl_0.9.5_linux_x64.tar.gz"
+signer = "sigstore-oidc:https://github.com/victor-software-house/verctl/.github/workflows/release.yml"
+repository_ids = { repository = "1336420517" }
+
+[tools."packslip:victor-software-house/verctl"."platforms.macos-arm64"]
+checksum = "sha256:ec6b884832292c7aa1b5b157a2b0b1b434c0df27d9687d701e17830c8a67af46"
+url = "https://github.com/victor-software-house/verctl/releases/download/v0.9.5/verctl_0.9.5_macos_arm64.tar.gz"
+signer = "sigstore-oidc:https://github.com/victor-software-house/verctl/.github/workflows/release.yml"
+repository_ids = { repository = "1336420517" }

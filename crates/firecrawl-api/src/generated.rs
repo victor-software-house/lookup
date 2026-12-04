@@ -21,6 +21,10 @@
     clippy::absolute_paths,
     reason = "progenitor qualifies generated paths such as ::serde and ::jiff"
 )]
+#![expect(
+    clippy::use_self,
+    reason = "progenitor names the enum type in generated Default impls"
+)]
 #![cfg_attr(
     doc,
     expect(

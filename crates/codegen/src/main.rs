@@ -35,6 +35,7 @@ const PRELUDE: &str = indoc! {r#"
     #![expect(clippy::unwrap_used, reason = "progenitor unwraps constant patterns and defaults")]
     #![expect(clippy::allow_attributes, clippy::allow_attributes_without_reason, reason = "progenitor writes #[allow] on its imports and modules")]
     #![expect(clippy::absolute_paths, reason = "progenitor qualifies generated paths such as ::serde and ::jiff")]
+    #![expect(clippy::use_self, reason = "progenitor names the enum type in generated Default impls")]
 "#};
 
 const OPTION_IF_LET_ELSE_EXPECT: &str = "#![expect(clippy::option_if_let_else, reason = \"progenitor emits if let Ok(..) else chains in FromStr\")]\n";

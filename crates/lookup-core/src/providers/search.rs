@@ -49,8 +49,8 @@ pub struct SearchEndpoints {
 impl Default for SearchEndpoints {
     fn default() -> Self {
         Self {
-            exa: exa_api::BASE_URL.to_owned(),
-            perplexity: perplexity_api::BASE_URL.to_owned(),
+            exa: lookup_exa_api::BASE_URL.to_owned(),
+            perplexity: lookup_perplexity_api::BASE_URL.to_owned(),
             duckduckgo: DUCKDUCKGO_URL.to_owned(),
         }
     }

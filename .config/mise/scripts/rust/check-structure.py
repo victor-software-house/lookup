@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Check Rust source file limits, directory counts, and integration test layout."""
+"""Check Rust source file limits, directory counts, and integration test layout.
+
+File line counts and flat directory counts are signals of missing module
+boundaries, not targets to chase by mechanical splitting.
+"""
 
 from __future__ import annotations
 
@@ -13,6 +17,7 @@ from pathlib import Path
 
 WARN_LIMIT = 500
 FAIL_LIMIT = 800
+WARN_DIR_FILES = 8
 MAX_DIR_FILES = 12
 SINGLE_INTEGRATION_BINARY = True
 GENERATED_PATHS = ["crates/exa-api/src/generated.rs", "crates/perplexity-api/src/generated.rs", "crates/firecrawl-api/src/generated.rs"]
@@ -324,18 +329,34 @@ def evaluate_files(
     return warnings, errors
 
 
-def evaluate_directories(dir_counts: dict[str, int], baseline: dict[str, int]) -> list[str]:
-    if MAX_DIR_FILES <= 0:
-        return []
+def evaluate_directories(
+    dir_counts: dict[str, int], baseline: dict[str, int]
+) -> tuple[list[str], list[str]]:
+    warnings: list[str] = []
     errors: list[str] = []
+    if MAX_DIR_FILES <= 0:
+        if WARN_DIR_FILES > 0:
+            for name, count in sorted(dir_counts.items()):
+                if count > WARN_DIR_FILES:
+                    warnings.append(
+                        f"▲ {name}: {count} source files (warns over {WARN_DIR_FILES})"
+                    )
+        return warnings, errors
     for name, count in sorted(dir_counts.items()):
-        if count <= MAX_DIR_FILES:
-            continue
-        limit = baseline.get(name)
-        if limit is None:
-            errors.append(f"✘ {name}: {count} source files exceeds limit {MAX_DIR_FILES}")
-        elif count > limit:
-            errors.append(f"✘ {name}: {count} source files grew past baseline {limit}")
+        if count > MAX_DIR_FILES:
+            limit = baseline.get(name)
+            if limit is None:
+                errors.append(
+                    f"✘ {name}: {count} source files exceeds limit {MAX_DIR_FILES} "
+                    "(group cohesive modules into subdirectories)"
+                )
+            elif count > limit:
+                errors.append(f"✘ {name}: {count} source files grew past baseline {limit}")
+        elif WARN_DIR_FILES > 0 and count > WARN_DIR_FILES:
+            warnings.append(
+                f"▲ {name}: {count} source files "
+                f"(warns over {WARN_DIR_FILES}, fails over {MAX_DIR_FILES})"
+            )
     for name, limit in sorted(baseline.items()):
         actual = dir_counts.get(name)
         if actual is None:
@@ -348,7 +369,7 @@ def evaluate_directories(dir_counts: dict[str, int], baseline: dict[str, int]) -
                 f"✘ {BASELINE_FILE}: stale directory entry {name} "
                 f"({actual} <= {MAX_DIR_FILES}, was {limit}); remove it"
             )
-    return errors
+    return warnings, errors
 
 
 def workspace_manifests() -> list[Path]:
@@ -452,7 +473,9 @@ def main() -> int:
 
     file_baseline, dir_baseline = load_baseline(BASELINE_FILE)
     warnings, errors = evaluate_files(measured, file_baseline)
-    errors.extend(evaluate_directories(dir_counts, dir_baseline))
+    dir_warnings, dir_errors = evaluate_directories(dir_counts, dir_baseline)
+    warnings.extend(dir_warnings)
+    errors.extend(dir_errors)
     errors.extend(evaluate_integration_binaries(all_rs))
     for line in warnings:
         print(line, file=sys.stderr)

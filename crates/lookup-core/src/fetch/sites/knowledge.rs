@@ -167,11 +167,7 @@ pub(super) async fn fetch_stackoverflow(
             let Some(body_html) = answer.body.as_deref() else {
                 continue;
             };
-            let badge = if answer.is_accepted {
-                " (accepted)"
-            } else {
-                ""
-            };
+            let badge = if answer.is_accepted { " (accepted)" } else { "" };
             let score = answer
                 .score
                 .map_or_else(String::new, |s| format!(" — score {s}"));

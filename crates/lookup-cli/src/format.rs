@@ -72,11 +72,7 @@ impl Format for BodyMarkdownFormat {
     fn write(&self, output: &Output<'_>, sink: &mut Sink<'_>) -> io::Result<()> {
         let document = output.document();
         let verbatim = document.blocks().iter().find_map(|block| {
-            if let Block::Verbatim(text) = block {
-                Some(text.as_str())
-            } else {
-                None
-            }
+            if let Block::Verbatim(text) = block { Some(text.as_str()) } else { None }
         });
         if let Some(body) = verbatim {
             sink.write_all(body.as_bytes())?;

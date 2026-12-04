@@ -627,20 +627,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "exa-api"
-version = "0.0.0"
-dependencies = [
- "jiff",
- "progenitor-client",
- "regress",
- "reqwest",
- "serde",
- "serde_json",
- "tokio",
- "wiremock",
-]
-
-[[package]]
 name = "fancy-regex"
 version = "0.20.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -662,20 +648,6 @@ name = "find-msvc-tools"
 version = "0.1.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3e44f110d1777dc6559a51e7d45083945ded4f1bf3305494350f693b6d20b9c8"
-
-[[package]]
-name = "firecrawl-api"
-version = "0.0.0"
-dependencies = [
- "jiff",
- "progenitor-client",
- "regress",
- "reqwest",
- "serde",
- "serde_json",
- "tokio",
- "wiremock",
-]
 
 [[package]]
 name = "fluent-uri"
@@ -1475,13 +1447,13 @@ name = "lookup-core"
 version = "0.0.0"
 dependencies = [
  "apple-native-keyring-store",
- "exa-api",
- "firecrawl-api",
  "jiff",
  "keyring-core",
  "linux-keyutils-keyring-store",
+ "lookup-exa-api",
+ "lookup-firecrawl-api",
+ "lookup-perplexity-api",
  "oo7",
- "perplexity-api",
  "quick_cache",
  "reqwest",
  "serde",
@@ -1496,11 +1468,53 @@ dependencies = [
 ]
 
 [[package]]
+name = "lookup-exa-api"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "progenitor-client",
+ "regress",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "wiremock",
+]
+
+[[package]]
+name = "lookup-firecrawl-api"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "progenitor-client",
+ "regress",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "wiremock",
+]
+
+[[package]]
 name = "lookup-mcp"
 version = "0.0.0"
 dependencies = [
  "lookup-core",
  "rmcp",
+ "serde",
+ "serde_json",
+ "tokio",
+ "wiremock",
+]
+
+[[package]]
+name = "lookup-perplexity-api"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "progenitor-client",
+ "regress",
+ "reqwest",
  "serde",
  "serde_json",
  "tokio",
@@ -1789,20 +1803,6 @@ name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
-
-[[package]]
-name = "perplexity-api"
-version = "0.0.0"
-dependencies = [
- "jiff",
- "progenitor-client",
- "regress",
- "reqwest",
- "serde",
- "serde_json",
- "tokio",
- "wiremock",
-]
 
 [[package]]
 name = "pin-project-lite"

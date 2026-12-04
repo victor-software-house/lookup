@@ -15,7 +15,7 @@
 //! ## Quick start
 //!
 //! ```no_run
-//! use exa_api::{ApiKey, BASE_URL, Client};
+//! use lookup_exa_api::{ApiKey, BASE_URL, Client};
 //!
 //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 //! let http = reqwest::Client::builder()

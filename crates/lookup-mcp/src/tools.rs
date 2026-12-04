@@ -86,11 +86,7 @@ pub(crate) async fn run_map_tool(client: &LookupClient, params: MapToolParams) -
         ignore_query_params: params.ignore_query_params.unwrap_or(true),
         limit: params.limit.unwrap_or(100).clamp(1, 500),
         timeout: None,
-        paid: if params.no_paid {
-            PaidMode::Disabled
-        } else {
-            PaidMode::Allowed
-        },
+        paid: if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed },
     };
     match client.map(&params.url, opts).await {
         Ok(result) => {
@@ -134,16 +130,8 @@ pub(crate) async fn run_crawl_tool(
         include_subdomains: params.include_subdomains.unwrap_or(false),
         provider: None,
         timeout: None,
-        paid: if params.no_paid {
-            PaidMode::Disabled
-        } else {
-            PaidMode::Allowed
-        },
-        cache_policy: if params.refresh {
-            CachePolicy::Refresh
-        } else {
-            CachePolicy::Normal
-        },
+        paid: if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed },
+        cache_policy: if params.refresh { CachePolicy::Refresh } else { CachePolicy::Normal },
     };
     match client.crawl(&params.url, opts).await {
         Ok(result) => {
