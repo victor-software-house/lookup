@@ -1,0 +1,38 @@
+{
+  "model": "jev-1.14.0",
+  "answers": {
+    "billing": {
+      "type": "noul",
+      "noul": 0.98
+    },
+    "tone": {
+      "type": "choice",
+      "choice": "calm",
+      "confidence": 0.91,
+      "probabilities": {
+        "angry": 0.03,
+        "calm": 0.94,
+        "excited": 0.03
+      }
+    },
+    "urgency": {
+      "type": "score",
+      "score": 1.72,
+      "confidence": 0.86,
+      "legend": {
+        "0": "Can wait",
+        "1": "Needs attention this week",
+        "2": "Needs attention today"
+      },
+      "probabilities": {
+        "0": 0.04,
+        "1": 0.2,
+        "2": 0.76
+      }
+    }
+  },
+  "usage": {
+    "input_tokens": 120,
+    "output_tokens": 12
+  }
+}

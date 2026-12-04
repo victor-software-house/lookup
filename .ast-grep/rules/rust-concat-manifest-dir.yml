@@ -14,6 +14,7 @@ ignores:
   - "crates/exa-api/src/generated.rs"
   - "crates/perplexity-api/src/generated.rs"
   - "crates/firecrawl-api/src/generated.rs"
+  - "crates/typesafe-api/src/generated.rs"
 rule:
   all:
     - kind: macro_invocation

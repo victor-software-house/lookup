@@ -24,6 +24,8 @@ use openapiv3::OpenAPI;
 use progenitor_impl::{GenerationSettings, Generator, HooksMode, InterfaceStyle, TypeImpl};
 use quote::{ToTokens, quote};
 use schemars::schema::{InstanceType, SchemaObject};
+use syn::visit::{self, Visit};
+use syn::{ImplItem, Item, Path, PathArguments, Type};
 
 /// Written before the generated items. Each allowance is an `expect`, so a
 /// lint that stops firing after a regeneration fails the build.
@@ -32,13 +34,14 @@ const PRELUDE: &str = indoc! {r#"
     // Do not edit; run `mise run generate`.
     #![expect(clippy::pedantic, reason = "generated code; progenitor allows only clippy::all")]
     #![expect(missing_docs, reason = "the description documents some fields and variants, not all")]
-    #![expect(clippy::unwrap_used, reason = "progenitor unwraps constant patterns and defaults")]
     #![expect(clippy::allow_attributes, clippy::allow_attributes_without_reason, reason = "progenitor writes #[allow] on its imports and modules")]
     #![expect(clippy::absolute_paths, reason = "progenitor qualifies generated paths such as ::serde and ::jiff")]
-    #![expect(clippy::use_self, reason = "progenitor names the enum type in generated Default impls")]
 "#};
 
+const UNWRAP_USED_EXPECT: &str = "#![expect(clippy::unwrap_used, reason = \"progenitor unwraps constant patterns and defaults\")]\n";
+const USE_SELF_EXPECT: &str = "#![expect(clippy::use_self, reason = \"progenitor names the enum type in generated Default impls\")]\n";
 const OPTION_IF_LET_ELSE_EXPECT: &str = "#![expect(clippy::option_if_let_else, reason = \"progenitor emits if let Ok(..) else chains in FromStr\")]\n";
+const MAP_ERR_IGNORE_EXPECT: &str = "#![expect(clippy::map_err_ignore, reason = \"progenitor emits map_err(|_| ...) on header parameter setters\")]\n";
 
 fn main() -> ExitCode {
     match run() {
@@ -97,14 +100,101 @@ fn run() -> Result<(), Box<dyn Error>> {
             .into_stream(),
     )?;
     remove_client_new(&mut file)?;
+    let uses_concrete_self = has_non_self_impl(&file.items);
     let body = file.into_token_stream().to_string();
-    let extra = if body.contains("if let Ok (") || body.contains("if let Ok(") {
-        OPTION_IF_LET_ELSE_EXPECT
-    } else {
-        ""
-    };
+    let mut extra = String::new();
+    if body.contains(". unwrap ()") || body.contains(".unwrap()") {
+        extra.push_str(UNWRAP_USED_EXPECT);
+    }
+    if uses_concrete_self {
+        extra.push_str(USE_SELF_EXPECT);
+    }
+    if body.contains("if let Ok (") || body.contains("if let Ok(") {
+        extra.push_str(OPTION_IF_LET_ELSE_EXPECT);
+    }
+    if body.contains(". map_err (| _ |") || body.contains(".map_err(|_|") {
+        extra.push_str(MAP_ERR_IGNORE_EXPECT);
+    }
     fs::write(output, format!("{PRELUDE}{extra}{doc_expect}{body}"))?;
     Ok(())
+}
+
+struct SelfPathFinder<'a> {
+    self_path: &'a Path,
+    found: bool,
+}
+
+impl<'ast> Visit<'ast> for SelfPathFinder<'_> {
+    fn visit_path(&mut self, i: &'ast Path) {
+        if self.found {
+            return;
+        }
+        if path_names_self(i, self.self_path) {
+            self.found = true;
+            return;
+        }
+        visit::visit_path(self, i);
+    }
+}
+
+fn generic_args_tokens(args: &PathArguments) -> String {
+    match args {
+        PathArguments::AngleBracketed(angle) => angle.args.to_token_stream().to_string(),
+        PathArguments::Parenthesized(parens) => parens.to_token_stream().to_string(),
+        PathArguments::None => String::new(),
+    }
+}
+
+fn path_names_self(path: &Path, self_path: &Path) -> bool {
+    if path.leading_colon.is_some() != self_path.leading_colon.is_some() {
+        return false;
+    }
+    let len = path.segments.len();
+    let self_len = self_path.segments.len();
+    if len != self_len && len != self_len + 1 {
+        return false;
+    }
+    path.segments
+        .iter()
+        .zip(self_path.segments.iter())
+        .all(|(seg, expected)| {
+            seg.ident == expected.ident
+                && (seg.arguments.is_empty()
+                    || generic_args_tokens(&seg.arguments)
+                        == generic_args_tokens(&expected.arguments))
+        })
+}
+
+/// Reports whether any generated `impl` method signature or body names its
+/// concrete `Self` type, which triggers `clippy::use_self`.
+fn has_non_self_impl(items: &[Item]) -> bool {
+    for item in items {
+        if let Item::Mod(module) = item {
+            if let Some((_, inner)) = &module.content
+                && has_non_self_impl(inner)
+            {
+                return true;
+            }
+        } else if let Item::Impl(block) = item
+            && let Type::Path(self_ty) = &*block.self_ty
+            && self_ty.qself.is_none()
+        {
+            let mut finder = SelfPathFinder {
+                self_path: &self_ty.path,
+                found: false,
+            };
+            for member in &block.items {
+                if let ImplItem::Fn(func) = member {
+                    finder.visit_signature(&func.sig);
+                    finder.visit_block(&func.block);
+                    if finder.found {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
 }
 
 /// A string schema with `format` and nothing else. `typify` applies a
@@ -139,5 +229,43 @@ fn remove_client_new(file: &mut syn::File) -> Result<(), Box<dyn Error>> {
         Ok(())
     } else {
         Err(format!("expected one generated Client::new, found {removed}").into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::has_non_self_impl;
+
+    fn detects(src: &str) -> bool {
+        let file: syn::File = syn::parse_str(src).unwrap();
+        has_non_self_impl(&file.items)
+    }
+
+    #[test]
+    fn detects_concrete_self_and_ignores_lookalikes() {
+        assert!(!detects(
+            "impl Default for Foo { fn default() -> Self { Self::A } }"
+        ));
+        assert!(!detects(
+            "impl Default for Foo { fn default() -> Self { BarFoo::A } }"
+        ));
+        assert!(!detects(
+            "impl TryFrom<Asset> for super::Asset { fn try_from(v: Asset) -> Result<Self, ()> { Ok(Self { v }) } }"
+        ));
+        assert!(!detects(
+            "impl<T> Foo<T> { fn f(&self) -> Foo<u8> { Foo::<u8>::n() } }"
+        ));
+        assert!(detects(
+            "impl<T> Foo<T> { fn f(&self) -> Self { Foo::<T>::n() } }"
+        ));
+        assert!(detects(
+            "impl Default for Foo { fn default() -> Self { Foo::A } }"
+        ));
+        assert!(detects(
+            "impl Default for Foo { fn default() -> Self { Foo(1) } }"
+        ));
+        assert!(detects(
+            "impl<T> Foo<T> { fn mk(&self) -> Foo<T> { todo!() } }"
+        ));
     }
 }

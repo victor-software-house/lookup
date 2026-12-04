@@ -10,6 +10,9 @@
   "jq --indent 2 -f crates/firecrawl-api/openapi/to-3.0.jq crates/firecrawl-api/openapi/firecrawl.json > crates/firecrawl-api/openapi/firecrawl-3.0.json",
   "cargo run --quiet --package codegen -- crates/firecrawl-api/openapi/firecrawl-3.0.json crates/firecrawl-api/src/generated.rs bare_urls,invalid_html_tags",
   "rustfmt ${RUSTFMT_TOOLCHAIN} --config-path rustfmt.toml crates/firecrawl-api/src/generated.rs",
+  "jq --indent 2 -f crates/typesafe-api/openapi/to-3.0.jq crates/typesafe-api/openapi/typesafe.json > crates/typesafe-api/openapi/typesafe-3.0.json",
+  "cargo run --quiet --package codegen -- crates/typesafe-api/openapi/typesafe-3.0.json crates/typesafe-api/src/generated.rs",
+  "rustfmt ${RUSTFMT_TOOLCHAIN} --config-path rustfmt.toml crates/typesafe-api/src/generated.rs",
 ] }
 "generate:check" = { description = "Fail when any committed conversion or generated client differs from a fresh run", shell = "bash -o pipefail -c", run = [
   "mkdir -p target/generate-check",
@@ -28,4 +31,9 @@
   "rustfmt ${RUSTFMT_TOOLCHAIN} --config-path rustfmt.toml target/generate-check/firecrawl.rs",
   "diff -u crates/firecrawl-api/openapi/firecrawl-3.0.json target/generate-check/firecrawl-3.0.json",
   "diff -u crates/firecrawl-api/src/generated.rs target/generate-check/firecrawl.rs",
+  "jq --indent 2 -f crates/typesafe-api/openapi/to-3.0.jq crates/typesafe-api/openapi/typesafe.json > target/generate-check/typesafe-3.0.json",
+  "cargo run --quiet --package codegen -- target/generate-check/typesafe-3.0.json target/generate-check/typesafe.rs",
+  "rustfmt ${RUSTFMT_TOOLCHAIN} --config-path rustfmt.toml target/generate-check/typesafe.rs",
+  "diff -u crates/typesafe-api/openapi/typesafe-3.0.json target/generate-check/typesafe-3.0.json",
+  "diff -u crates/typesafe-api/src/generated.rs target/generate-check/typesafe.rs",
 ] }

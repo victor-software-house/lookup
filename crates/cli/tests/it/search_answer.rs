@@ -1,0 +1,558 @@
+//! Integration tests for `LKP-005` (`lookup search`) and `LKP-006`
+//! (`lookup answer`): recorded provider replays, Exa Decisions and warnings,
+//! Perplexity `effort` vs `profile`, `DuckDuckGo` HTML parsing, unsupported
+//! flag rejection, fallback notes, caching, output rendering, and key
+//! redaction.
+
+use std::time::Duration;
+
+use ctl_core::document::Block;
+use ctl_core::prelude::Present as _;
+use lookup_cli::answer::{
+    AnswerEndpoints, AnswerQuery, answer_cache_key, answer_cached, run_answer,
+};
+use lookup_cli::cache::{CachePolicy, PaidMode, open_cache};
+use lookup_cli::client::{LookupClient, SynthesizeCallOptions};
+use lookup_cli::config::{
+    AnswerProvider, Config, ExaSearchMode, PerplexityEffort, PerplexitySearchType,
+    PerplexityTarget, SearchProvider, default_answer_order, default_search_order,
+};
+use lookup_cli::decisions::{DecisionAnswer, DecisionCalibration, NoulVerdict};
+use lookup_cli::output::{AnswerOutput, SearchOutput};
+use lookup_cli::paid_fetch::PaidKeys;
+use lookup_cli::search::{
+    SearchEndpoints, SearchError, SearchQuery, run_search, search_cache_key, search_cached,
+};
+use serde_json::{Value, json};
+use tempfile::TempDir;
+use wiremock::matchers::{body_partial_json, header, method, path};
+use wiremock::{Mock, MockServer, ResponseTemplate};
+
+const EXA_SECRET: &str = "exa-search-answer-secret-777";
+const PPLX_SECRET: &str = "pplx-search-answer-secret-888";
+
+fn base_search_query(query: &str) -> SearchQuery {
+    SearchQuery {
+        query: query.to_owned(),
+        limit: 5,
+        include_domains: Vec::new(),
+        exclude_domains: Vec::new(),
+        since: None,
+        exa_mode: ExaSearchMode::Lite,
+        explicit_exa_type: None,
+        perplexity_type: PerplexitySearchType::Fast,
+        decisions: Vec::new(),
+        calibration: DecisionCalibration::default(),
+        exa_dilution_limit: 5,
+        synthesize: false,
+        timeout: Duration::from_secs(10),
+    }
+}
+
+#[tokio::test]
+async fn search_exa_lite_with_decisions_warnings_and_caching() {
+    let exa = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/search"))
+        .and(header("x-api-key", EXA_SECRET))
+        .and(body_partial_json(json!({
+            "query": "rust 1.100 cargo lints",
+            "type": "lite",
+            "numResults": 5,
+            "contents": { "highlights": true }
+        })))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_raw(include_str!("fixtures/exa-search.json"), "application/json"),
+        )
+        .expect(1)
+        .mount(&exa)
+        .await;
+
+    let mut query = base_search_query("rust 1.100 cargo lints");
+    query
+        .decisions
+        .push("workspace_lints=Does Rust 1.100 support workspace cargo lints?".to_owned());
+    let keys = PaidKeys {
+        exa: Some(EXA_SECRET.to_owned()),
+        ..PaidKeys::default()
+    };
+    let endpoints = SearchEndpoints {
+        exa: exa.uri(),
+        perplexity: exa.uri(),
+        duckduckgo: exa.uri(),
+    };
+    let dir = TempDir::new().unwrap();
+    let cache = open_cache(dir.path()).unwrap();
+    let order = default_search_order();
+
+    let first = search_cached(
+        &cache,
+        &query,
+        &order,
+        None,
+        PaidMode::Allowed,
+        CachePolicy::Normal,
+        &keys,
+        &endpoints,
+    )
+    .await
+    .unwrap();
+    let second = search_cached(
+        &cache,
+        &query,
+        &order,
+        None,
+        PaidMode::Allowed,
+        CachePolicy::Normal,
+        &keys,
+        &endpoints,
+    )
+    .await
+    .unwrap();
+    assert_eq!(first, second);
+    assert_eq!(first.method, "exa-lite");
+    assert_eq!(
+        first.decisions.get("workspace_lints"),
+        Some(&DecisionAnswer::Noul {
+            probability: 0.94,
+            verdict: NoulVerdict::Yes,
+            unsettled: false,
+        })
+    );
+    assert!(first.notes.iter().any(|n| n.contains("IGNORED_FIELD")));
+    assert!(first.notes.iter().any(|n| n.contains("FRESHNESS_FALLBACK")));
+
+    let output = SearchOutput::from(first);
+    let json_text = serde_json::to_string(&output).unwrap();
+    assert!(output.present().blocks().len() >= 2);
+    assert!(json_text.contains("workspace_lints"));
+    let default_key = search_cache_key(&query, &order, PaidMode::Allowed, None).unwrap();
+    let alt_key = search_cache_key(
+        &query,
+        &[SearchProvider::Perplexity, SearchProvider::Exa],
+        PaidMode::Allowed,
+        None,
+    )
+    .unwrap();
+    assert_ne!(default_key.digest(), alt_key.digest());
+    assert!(!json_text.contains(EXA_SECRET));
+    assert!(!default_key.digest().contains(EXA_SECRET));
+    exa.verify().await;
+}
+
+#[tokio::test]
+async fn search_falls_back_to_perplexity_and_duckduckgo() {
+    let pplx = MockServer::start().await;
+    let ddg = MockServer::start().await;
+
+    Mock::given(method("POST"))
+        .and(path("/search"))
+        .and(header("authorization", format!("Bearer {PPLX_SECRET}")))
+        .and(body_partial_json(json!({
+            "query": "perplexity fast search",
+            "search_type": "fast",
+            "max_results": 5,
+            "search_domain_filter": ["docs.perplexity.ai", "-spam.example"],
+            "search_after_date_filter": "11/1/2026"
+        })))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(
+            include_str!("fixtures/pplx-search.json"),
+            "application/json",
+        ))
+        .mount(&pplx)
+        .await;
+
+    Mock::given(method("POST"))
+        .and(path("/html/"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_raw(include_str!("fixtures/ddg-search.html"), "text/html"),
+        )
+        .mount(&ddg)
+        .await;
+
+    let order = default_search_order();
+    let endpoints = SearchEndpoints {
+        exa: pplx.uri(),
+        perplexity: pplx.uri(),
+        duckduckgo: format!("{}/html/", ddg.uri()),
+    };
+    let pplx_keys = PaidKeys {
+        perplexity: Some(PPLX_SECRET.to_owned()),
+        ..PaidKeys::default()
+    };
+
+    let mut filtered = base_search_query("perplexity fast search");
+    filtered
+        .include_domains
+        .push("docs.perplexity.ai".to_owned());
+    filtered.exclude_domains.push("spam.example".to_owned());
+    filtered.since = Some("2026-11-01".to_owned());
+    let pplx_hit = run_search(
+        &filtered,
+        &order,
+        None,
+        PaidMode::Allowed,
+        &pplx_keys,
+        &endpoints,
+    )
+    .await
+    .unwrap();
+    assert_eq!(pplx_hit.method, "perplexity-fast");
+    assert_eq!(pplx_hit.results.len(), 1);
+    assert!(pplx_hit.notes.iter().any(|n| n.contains("skipped exa")));
+
+    // `--no-paid` falls back to DuckDuckGo HTML, unwrapping `uddg` and dropping
+    // non-HTTP(S) links (`javascript:`).
+    let ddg_hit = run_search(
+        &base_search_query("rust unixd"),
+        &order,
+        None,
+        PaidMode::Disabled,
+        &pplx_keys,
+        &endpoints,
+    )
+    .await
+    .unwrap();
+    assert_eq!(ddg_hit.method, "duckduckgo");
+    assert_eq!(ddg_hit.results.len(), 2);
+    assert_eq!(ddg_hit.results[0].url, "https://docs.rs/unixd");
+    assert_eq!(ddg_hit.results[1].url, "https://crates.io/crates/unixd");
+}
+
+#[tokio::test]
+async fn search_rejects_unsupported_flags_and_preserves_fallback_errors() {
+    let order = default_search_order();
+    let endpoints = SearchEndpoints::default();
+    let keys = PaidKeys {
+        exa: Some(EXA_SECRET.to_owned()),
+        perplexity: Some(PPLX_SECRET.to_owned()),
+        ..PaidKeys::default()
+    };
+
+    let mut ddg_since = base_search_query("rust");
+    ddg_since.since = Some("2026-01-01".to_owned());
+    let ddg_err = run_search(
+        &ddg_since,
+        &order,
+        Some(SearchProvider::DuckDuckGo),
+        PaidMode::Allowed,
+        &PaidKeys::default(),
+        &endpoints,
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(ddg_err, SearchError::UnsupportedFlag(_)));
+    assert!(ddg_err.to_string().contains("--since"));
+
+    let mut pplx_type = base_search_query("rust");
+    pplx_type.explicit_exa_type = Some(ExaSearchMode::Deep);
+    let type_err = run_search(
+        &pplx_type,
+        &order,
+        Some(SearchProvider::Perplexity),
+        PaidMode::Allowed,
+        &keys,
+        &endpoints,
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(type_err, SearchError::UnsupportedFlag(_)));
+    assert!(type_err.to_string().contains("--type"));
+
+    let mut pplx_decision = base_search_query("rust");
+    pplx_decision
+        .decisions
+        .push("is_rust=Is Rust memory safe?".to_owned());
+    let dec_err = run_search(
+        &pplx_decision,
+        &order,
+        Some(SearchProvider::Perplexity),
+        PaidMode::Allowed,
+        &keys,
+        &endpoints,
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(dec_err, SearchError::UnsupportedFlag(_)));
+    assert!(dec_err.to_string().contains("--decision"));
+
+    let fallback_err = run_search(
+        &ddg_since,
+        &order,
+        None,
+        PaidMode::Allowed,
+        &PaidKeys::default(),
+        &endpoints,
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(fallback_err, SearchError::Failed(_)));
+    assert!(fallback_err.to_string().contains("skipped exa"));
+
+    let mut duplicate = base_search_query("rust");
+    duplicate.decisions.push("dup=First question?".to_owned());
+    duplicate.decisions.push("dup=Second question?".to_owned());
+    let dup_err = run_search(
+        &duplicate,
+        &order,
+        Some(SearchProvider::Exa),
+        PaidMode::Allowed,
+        &keys,
+        &endpoints,
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(dup_err, SearchError::UnsupportedFlag(_)));
+    assert!(dup_err.to_string().contains("duplicate"));
+}
+
+#[tokio::test]
+async fn answer_perplexity_effort_and_profile_reach_request_and_cache() {
+    let pplx_effort = MockServer::start().await;
+    let pplx_profile = MockServer::start().await;
+
+    Mock::given(method("POST"))
+        .and(path("/v1/agent"))
+        .and(header("authorization", format!("Bearer {PPLX_SECRET}")))
+        .and(body_partial_json(json!({
+            "input": "How do Rust workspace lints work?",
+            "effort": "low"
+        })))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_raw(include_str!("fixtures/pplx-agent.json"), "application/json"),
+        )
+        .expect(1)
+        .mount(&pplx_effort)
+        .await;
+
+    Mock::given(method("POST"))
+        .and(path("/v1/agent"))
+        .and(body_partial_json(json!({
+            "input": "How do Rust workspace lints work?",
+            "profile": { "id": "custom-research-1", "type": "custom" }
+        })))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_raw(include_str!("fixtures/pplx-agent.json"), "application/json"),
+        )
+        .expect(1)
+        .mount(&pplx_profile)
+        .await;
+
+    let order = default_answer_order();
+    let dir = TempDir::new().unwrap();
+    let cache = open_cache(dir.path()).unwrap();
+    let keys = PaidKeys {
+        perplexity: Some(PPLX_SECRET.to_owned()),
+        ..PaidKeys::default()
+    };
+
+    let effort_query = AnswerQuery {
+        question: "How do Rust workspace lints work?".to_owned(),
+        perplexity_target: PerplexityTarget::Effort(PerplexityEffort::Low),
+        timeout: Duration::from_secs(10),
+    };
+    let ep_effort = AnswerEndpoints {
+        perplexity: pplx_effort.uri(),
+        exa: pplx_effort.uri(),
+    };
+    let first = answer_cached(
+        &cache,
+        &effort_query,
+        &order,
+        None,
+        PaidMode::Allowed,
+        CachePolicy::Normal,
+        &keys,
+        &ep_effort,
+    )
+    .await
+    .unwrap();
+    let second = answer_cached(
+        &cache,
+        &effort_query,
+        &order,
+        None,
+        PaidMode::Allowed,
+        CachePolicy::Normal,
+        &keys,
+        &ep_effort,
+    )
+    .await
+    .unwrap();
+    assert_eq!(first, second);
+    assert_eq!(first.method, "perplexity-agent");
+    assert!(first.answer.contains("[workspace.lints]"));
+
+    let profile_query = AnswerQuery {
+        question: "How do Rust workspace lints work?".to_owned(),
+        perplexity_target: PerplexityTarget::Profile("custom-research-1".to_owned()),
+        timeout: Duration::from_secs(10),
+    };
+    let ep_profile = AnswerEndpoints {
+        perplexity: pplx_profile.uri(),
+        exa: pplx_profile.uri(),
+    };
+    let prof_ans = run_answer(
+        &profile_query,
+        &order,
+        Some(AnswerProvider::Perplexity),
+        PaidMode::Allowed,
+        &keys,
+        &ep_profile,
+    )
+    .await
+    .unwrap();
+    assert_eq!(prof_ans.method, "perplexity-agent");
+
+    pplx_effort.verify().await;
+    pplx_profile.verify().await;
+}
+
+#[tokio::test]
+async fn answer_falls_back_to_exa_and_redacts_secrets() {
+    let exa = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/answer"))
+        .and(header("x-api-key", EXA_SECRET))
+        .and(body_partial_json(json!({
+            "query": "How do Rust workspace lints work?",
+            "text": false
+        })))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_raw(include_str!("fixtures/exa-answer.json"), "application/json"),
+        )
+        .expect(1)
+        .mount(&exa)
+        .await;
+
+    let order = default_answer_order();
+    let query = AnswerQuery {
+        question: "How do Rust workspace lints work?".to_owned(),
+        perplexity_target: PerplexityTarget::Effort(PerplexityEffort::Fast),
+        timeout: Duration::from_secs(10),
+    };
+    let keys = PaidKeys {
+        exa: Some(EXA_SECRET.to_owned()),
+        ..PaidKeys::default()
+    };
+    let endpoints = AnswerEndpoints {
+        perplexity: exa.uri(),
+        exa: exa.uri(),
+    };
+    let ans = run_answer(&query, &order, None, PaidMode::Allowed, &keys, &endpoints)
+        .await
+        .unwrap();
+    assert_eq!(ans.method, "exa-answer");
+    assert!(ans.notes.iter().any(|n| n.contains("skipped perplexity")));
+
+    let output = AnswerOutput::from(ans);
+    let json_val: Value = serde_json::to_value(&output).unwrap();
+    assert_eq!(json_val["method"], "exa-answer");
+    assert!(output.present().blocks().len() >= 2);
+    let default_key = answer_cache_key(&query, &order, PaidMode::Allowed, None)
+        .unwrap()
+        .digest()
+        .to_owned();
+    let alt_key = answer_cache_key(
+        &query,
+        &[AnswerProvider::Exa, AnswerProvider::Perplexity],
+        PaidMode::Allowed,
+        None,
+    )
+    .unwrap()
+    .digest()
+    .to_owned();
+    assert_ne!(default_key, alt_key);
+    let dump = format!("{json_val} {default_key}");
+    assert!(!dump.contains(EXA_SECRET));
+    assert!(!dump.contains(PPLX_SECRET));
+    exa.verify().await;
+}
+
+#[tokio::test]
+async fn synthesize_exa_deep_decodes_grounding_and_rejects_lite() {
+    let exa = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/search"))
+        .and(header("x-api-key", EXA_SECRET))
+        .and(body_partial_json(json!({
+            "query": "rust 1.100 workspace lints",
+            "type": "deep",
+            "outputSchema": { "type": "text" }
+        })))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(
+            include_str!("fixtures/exa-synthesis.json"),
+            "application/json",
+        ))
+        .expect(1)
+        .mount(&exa)
+        .await;
+
+    let client = LookupClient::builder()
+        .config(Config::default())
+        .keys(PaidKeys {
+            exa: Some(EXA_SECRET.to_owned()),
+            ..PaidKeys::default()
+        })
+        .without_cache()
+        .search_endpoints(SearchEndpoints {
+            exa: exa.uri(),
+            perplexity: exa.uri(),
+            duckduckgo: exa.uri(),
+        })
+        .build()
+        .unwrap();
+
+    let result = client
+        .synthesize(SynthesizeCallOptions::new("rust 1.100 workspace lints"))
+        .await
+        .unwrap();
+    assert_eq!(result.method, "exa-deep-synthesis");
+    assert_eq!(result.results.len(), 2);
+    let syn = result.synthesis.as_ref().unwrap();
+    assert!(syn.content.contains("workspace-level lints"));
+    assert_eq!(syn.grounding.len(), 1);
+    assert_eq!(syn.grounding[0].field, "content");
+    assert_eq!(syn.grounding[0].confidence, "high");
+    assert_eq!(syn.grounding[0].citations.len(), 2);
+
+    let output = SearchOutput::from(result);
+    let doc = output.present();
+    let rendered = doc
+        .blocks()
+        .iter()
+        .find_map(
+            |block| {
+                if let Block::Verbatim(text) = block { Some(text.as_str()) } else { None }
+            },
+        )
+        .unwrap();
+    assert!(rendered.contains("## Synthesis"));
+    assert!(rendered.contains("### Grounding"));
+    assert!(rendered.contains("Rust 1.100 Workspace Lints"));
+
+    let mut lite_opts = SynthesizeCallOptions::new("rust 1.100 workspace lints");
+    lite_opts.search_type = ExaSearchMode::Lite;
+    let err = client.synthesize(lite_opts).await.unwrap_err();
+    assert!(matches!(err, SearchError::UnsupportedFlag(_)));
+
+    let plain_q = base_search_query("rust 1.100 workspace lints");
+    let mut synth_q = base_search_query("rust 1.100 workspace lints");
+    synth_q.synthesize = true;
+    let order = default_search_order();
+    let plain_key = search_cache_key(&plain_q, &order, PaidMode::Allowed, None)
+        .unwrap()
+        .digest()
+        .to_owned();
+    let synth_key = search_cache_key(&synth_q, &order, PaidMode::Allowed, None)
+        .unwrap()
+        .digest()
+        .to_owned();
+    assert_ne!(plain_key, synth_key);
+    exa.verify().await;
+}

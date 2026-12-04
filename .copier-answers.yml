@@ -27,6 +27,7 @@ generated_paths:
 - crates/exa-api/src/generated.rs
 - crates/perplexity-api/src/generated.rs
 - crates/firecrawl-api/src/generated.rs
+- crates/typesafe-api/src/generated.rs
 github_owner: victor-software-house
 layer: whole
 layout: workspace

@@ -35,11 +35,6 @@
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
-use std::{error, fmt, future};
-
-use progenitor_client::{ClientHooks, ClientInfo, OperationInfo};
-use reqwest::header::{AUTHORIZATION, HeaderValue};
-
 mod generated;
 
 pub use generated::{Client, Error, ResponseValue, builder, prelude, types};
@@ -47,57 +42,9 @@ pub use generated::{Client, Error, ResponseValue, builder, prelude, types};
 /// Firecrawl's v2 production base URL.
 pub const BASE_URL: &str = "https://api.firecrawl.dev/v2";
 
-/// A Firecrawl API key. Its `Debug` output and every error leave the key out.
-#[derive(Clone)]
-pub struct ApiKey(HeaderValue);
-
-impl ApiKey {
-    /// Wraps a key as a sensitive `Bearer` token for the `Authorization`
-    /// header so `reqwest` never prints it.
-    ///
-    /// # Errors
-    ///
-    /// [`InvalidApiKey`] when the key holds a character an HTTP header cannot
-    /// carry.
-    #[expect(
-        clippy::map_err_ignore,
-        reason = "`InvalidApiKey` is a unit error that must not echo any part of the key"
-    )]
-    pub fn new(key: &str) -> Result<Self, InvalidApiKey> {
-        let mut value =
-            HeaderValue::from_str(&format!("Bearer {key}")).map_err(|_| InvalidApiKey)?;
-        value.set_sensitive(true);
-        Ok(Self(value))
-    }
-}
-
-impl fmt::Debug for ApiKey {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("ApiKey(..)")
-    }
-}
-
-/// The key held a character an HTTP header cannot carry.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct InvalidApiKey;
-
-impl fmt::Display for InvalidApiKey {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the Firecrawl API key holds a character an HTTP header cannot carry")
-    }
-}
-
-impl error::Error for InvalidApiKey {}
-
-impl ClientHooks<ApiKey> for Client {
-    fn pre<E>(
-        &self,
-        request: &mut reqwest::Request,
-        _info: &OperationInfo,
-    ) -> impl Future<Output = Result<(), Error<E>>> {
-        request
-            .headers_mut()
-            .insert(AUTHORIZATION, self.inner().0.clone());
-        future::ready(Ok(()))
-    }
-}
+lookup_api_auth::define_api_auth!(
+    bearer,
+    provider = "Firecrawl",
+    client = Client,
+    error = Error
+);

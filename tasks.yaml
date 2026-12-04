@@ -5,7 +5,7 @@ active: LKP-017
 queue:
   - id: LKP-017
     title: Typed Decisions and custom System 1 decider layer (Jev and Perplexity)
-    scope: crates/lookup-core, crates/lookup-mcp, crates/lookup-cli
+    scope: crates/api-auth, crates/typesafe-api, crates/perplexity-api, crates/exa-api, crates/firecrawl-api, crates/core, crates/mcp, crates/cli
     outcome: >-
       Expose typed Exa Decisions (noul, choice, score, criteria, dilution guard,
       calibrated unsettled band) plus standalone lookup decide and --decide on search/fetch
@@ -15,11 +15,11 @@ queue:
       - Exa search accepts typed decisions criteria and returns calibrated choice, score, and unsettled flag
       - lookup decide and search/fetch --decide evaluate criteria over search snippets or fetched pages via TypeSafe System 1 or Perplexity decider with fixture tests
       - Default decider routes short snippet inputs to fast low-cost System 1 and long fetched documents to long-context decider
-    plan: docs/design/lookup.md
+    plan: openspec/changes/typed-decisions-and-deciders/proposal.md
 
   - id: LKP-018
     title: Parallel API generated client for fast search and forum extraction
-    scope: crates/parallel-api, crates/codegen, crates/lookup-core, crates/lookup-cli
+    scope: crates/parallel-api, crates/codegen, crates/core, crates/cli
     outcome: >-
       Add generated lookup-parallel-api client covering Parallel Search (fast and
       one-shot) and Parallel Extract as optional paid search and forum-heavy fetch

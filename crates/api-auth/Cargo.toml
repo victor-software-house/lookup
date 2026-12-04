@@ -1,0 +1,21 @@
+[package]
+name = "lookup-api-auth"
+version.workspace = true
+description = "Shared sensitive API-key header and progenitor ClientHooks helpers for lookup API crates"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["http", "auth", "openapi", "progenitor", "api-client"]
+categories = ["api-bindings", "web-programming::http-client"]
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs", "--cap-lints", "warn"]
+
+[lints]
+workspace = true
+
+[dependencies]
+progenitor-client.workspace = true
+reqwest.workspace = true

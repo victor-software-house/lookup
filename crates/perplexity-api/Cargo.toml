@@ -1,7 +1,7 @@
 [package]
 name = "lookup-perplexity-api"
 version.workspace = true
-description = "Typed client for the Perplexity Search, Context, and Agent APIs, generated from its OpenAPI description"
+description = "Typed client for the Perplexity Search, Context, Agent, and Decisions APIs, generated from its OpenAPI description"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -23,6 +23,7 @@ workspace = true
 
 [dependencies]
 jiff = { workspace = true, features = ["serde"] }
+lookup-api-auth.workspace = true
 progenitor-client.workspace = true
 regress.workspace = true
 reqwest = { workspace = true, features = ["json", "query", "stream"] }

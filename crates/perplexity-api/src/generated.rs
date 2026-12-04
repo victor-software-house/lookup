@@ -9,10 +9,6 @@
     reason = "the description documents some fields and variants, not all"
 )]
 #![expect(
-    clippy::unwrap_used,
-    reason = "progenitor unwraps constant patterns and defaults"
-)]
-#![expect(
     clippy::allow_attributes,
     clippy::allow_attributes_without_reason,
     reason = "progenitor writes #[allow] on its imports and modules"
@@ -20,6 +16,10 @@
 #![expect(
     clippy::absolute_paths,
     reason = "progenitor qualifies generated paths such as ::serde and ::jiff"
+)]
+#![expect(
+    clippy::unwrap_used,
+    reason = "progenitor unwraps constant patterns and defaults"
 )]
 #![expect(
     clippy::use_self,
@@ -142,6 +142,35 @@ pub mod types {
     impl Annotation {
         pub fn builder() -> builder::Annotation {
             Default::default()
+        }
+    }
+    ///One answer. Its `type` matches the question's `type`.
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    #[serde(untagged)]
+    pub enum Answer {
+        NoulAnswer(NoulAnswer),
+        ScoreAnswer(ScoreAnswer),
+        ChoiceAnswer(ChoiceAnswer),
+        LocateAnswer(LocateAnswer),
+    }
+    impl ::std::convert::From<NoulAnswer> for Answer {
+        fn from(value: NoulAnswer) -> Self {
+            Self::NoulAnswer(value)
+        }
+    }
+    impl ::std::convert::From<ScoreAnswer> for Answer {
+        fn from(value: ScoreAnswer) -> Self {
+            Self::ScoreAnswer(value)
+        }
+    }
+    impl ::std::convert::From<ChoiceAnswer> for Answer {
+        fn from(value: ChoiceAnswer) -> Self {
+            Self::ChoiceAnswer(value)
+        }
+    }
+    impl ::std::convert::From<LocateAnswer> for Answer {
+        fn from(value: LocateAnswer) -> Self {
+            Self::LocateAnswer(value)
         }
     }
     ///Error body returned by `POST /search`.
@@ -696,6 +725,184 @@ pub mod types {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String> for BuiltinSkillType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    ///Answer to a `choice` question: the selected option, a confidence value,
+    /// and the probability of each option.
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    pub struct ChoiceAnswer {
+        ///The option with the highest probability.
+        pub choice: ::std::string::String,
+        ///Computed from `probabilities` as `(p_top - 1/n) / (1 - 1/n)`, where
+        /// `p_top` is the highest probability and `n` is the number of options.
+        /// 0 when every option is equally likely; 1 when one option has all the
+        /// probability or there is only one option.
+        pub confidence: f64,
+        ///Probability of each option, keyed by option name. Values are between
+        /// 0 and 1 and sum to approximately 1.
+        pub probabilities: ::std::collections::HashMap<::std::string::String, f64>,
+        ///Always `choice`.
+        #[serde(rename = "type")]
+        pub type_: ChoiceAnswerType,
+    }
+    impl ChoiceAnswer {
+        pub fn builder() -> builder::ChoiceAnswer {
+            Default::default()
+        }
+    }
+    ///Always `choice`.
+    #[derive(
+        :: serde :: Deserialize,
+        :: serde :: Serialize,
+        Clone,
+        Copy,
+        Debug,
+        Eq,
+        Hash,
+        Ord,
+        PartialEq,
+        PartialOrd,
+    )]
+    pub enum ChoiceAnswerType {
+        #[serde(rename = "choice")]
+        Choice,
+    }
+    impl ::std::fmt::Display for ChoiceAnswerType {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::Choice => f.write_str("choice"),
+            }
+        }
+    }
+    impl ::std::str::FromStr for ChoiceAnswerType {
+        type Err = self::error::ConversionError;
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "choice" => Ok(Self::Choice),
+                _ => Err("invalid value".into()),
+            }
+        }
+    }
+    impl ::std::convert::TryFrom<&str> for ChoiceAnswerType {
+        type Error = self::error::ConversionError;
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for ChoiceAnswerType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    ///A question that picks one of the options you define.
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    pub struct ChoiceQuestion {
+        ///Option names mapped to a description of when each applies. Use
+        /// `null` to let the name speak for itself. 1 to 255 options.
+        pub criteria: ::std::collections::HashMap<
+            ::std::string::String,
+            ::std::option::Option<ChoiceQuestionCriteriaValue>,
+        >,
+        ///What to decide when choosing between the options.
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub instructions: ::std::option::Option<ChoiceQuestionInstructions>,
+        ///Always `choice`.
+        #[serde(rename = "type")]
+        pub type_: ChoiceQuestionType,
+    }
+    impl ChoiceQuestion {
+        pub fn builder() -> builder::ChoiceQuestion {
+            Default::default()
+        }
+    }
+    ///`ChoiceQuestionCriteriaValue`
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    #[serde(untagged)]
+    pub enum ChoiceQuestionCriteriaValue {
+        String(::std::string::String),
+        Object(::serde_json::Map<::std::string::String, ::serde_json::Value>),
+        Array(::std::vec::Vec<::serde_json::Value>),
+    }
+    impl ::std::convert::From<::serde_json::Map<::std::string::String, ::serde_json::Value>>
+        for ChoiceQuestionCriteriaValue
+    {
+        fn from(value: ::serde_json::Map<::std::string::String, ::serde_json::Value>) -> Self {
+            Self::Object(value)
+        }
+    }
+    impl ::std::convert::From<::std::vec::Vec<::serde_json::Value>> for ChoiceQuestionCriteriaValue {
+        fn from(value: ::std::vec::Vec<::serde_json::Value>) -> Self {
+            Self::Array(value)
+        }
+    }
+    ///`ChoiceQuestionInstructions`
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    #[serde(untagged)]
+    pub enum ChoiceQuestionInstructions {
+        String(::std::string::String),
+        Object(::serde_json::Map<::std::string::String, ::serde_json::Value>),
+        Array(::std::vec::Vec<::serde_json::Value>),
+    }
+    impl ::std::convert::From<::serde_json::Map<::std::string::String, ::serde_json::Value>>
+        for ChoiceQuestionInstructions
+    {
+        fn from(value: ::serde_json::Map<::std::string::String, ::serde_json::Value>) -> Self {
+            Self::Object(value)
+        }
+    }
+    impl ::std::convert::From<::std::vec::Vec<::serde_json::Value>> for ChoiceQuestionInstructions {
+        fn from(value: ::std::vec::Vec<::serde_json::Value>) -> Self {
+            Self::Array(value)
+        }
+    }
+    ///Always `choice`.
+    #[derive(
+        :: serde :: Deserialize,
+        :: serde :: Serialize,
+        Clone,
+        Copy,
+        Debug,
+        Eq,
+        Hash,
+        Ord,
+        PartialEq,
+        PartialOrd,
+    )]
+    pub enum ChoiceQuestionType {
+        #[serde(rename = "choice")]
+        Choice,
+    }
+    impl ::std::fmt::Display for ChoiceQuestionType {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::Choice => f.write_str("choice"),
+            }
+        }
+    }
+    impl ::std::str::FromStr for ChoiceQuestionType {
+        type Err = self::error::ConversionError;
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "choice" => Ok(Self::Choice),
+                _ => Err("invalid value".into()),
+            }
+        }
+    }
+    impl ::std::convert::TryFrom<&str> for ChoiceQuestionType {
+        type Error = self::error::ConversionError;
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for ChoiceQuestionType {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -1922,6 +2129,26 @@ pub mod types {
             Default::default()
         }
     }
+    ///`CriteriaItem`
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    #[serde(untagged)]
+    pub enum CriteriaItem {
+        String(::std::string::String),
+        Object(::serde_json::Map<::std::string::String, ::serde_json::Value>),
+        Array(::std::vec::Vec<::serde_json::Value>),
+    }
+    impl ::std::convert::From<::serde_json::Map<::std::string::String, ::serde_json::Value>>
+        for CriteriaItem
+    {
+        fn from(value: ::serde_json::Map<::std::string::String, ::serde_json::Value>) -> Self {
+            Self::Object(value)
+        }
+    }
+    impl ::std::convert::From<::std::vec::Vec<::serde_json::Value>> for CriteriaItem {
+        fn from(value: ::std::vec::Vec<::serde_json::Value>) -> Self {
+            Self::Array(value)
+        }
+    }
     ///Currency code for cost values
     #[derive(
         :: serde :: Deserialize,
@@ -2146,6 +2373,183 @@ pub mod types {
             Default::default()
         }
     }
+    ///One fetched page used to replace URL-only state text before web search.
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    pub struct DecisionFetchedResult {
+        ///The page text that replaced the URL in state, up to 40,000
+        /// characters.
+        pub snippet: Snippet,
+        ///The fetched page title, up to 300 characters.
+        pub title: ::std::string::String,
+        ///The fetched page URL, normalized.
+        pub url: ::std::string::String,
+    }
+    impl DecisionFetchedResult {
+        pub fn builder() -> builder::DecisionFetchedResult {
+            Default::default()
+        }
+    }
+    ///One web result added to `state` as evidence. Same fields as a Search API
+    /// (`/search`) result.
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    pub struct DecisionSearchResult {
+        ///Publication date, `YYYY-MM-DD`. Absent when unknown.
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub date: ::std::option::Option<::std::string::String>,
+        ///Last update date, `YYYY-MM-DD`. Absent when unknown.
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub last_updated: ::std::option::Option<::std::string::String>,
+        ///Page text, up to 2,000 characters per snippet. When several searches
+        /// return the same URL, their snippets are joined by a `---` line.
+        pub snippet: ::std::string::String,
+        ///The page title, up to 300 characters.
+        pub title: ::std::string::String,
+        ///The page URL, normalized. Each URL appears once in `search_results`.
+        pub url: ::std::string::String,
+    }
+    impl DecisionSearchResult {
+        pub fn builder() -> builder::DecisionSearchResult {
+            Default::default()
+        }
+    }
+    ///Billable operations for one grounding tool.
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    pub struct DecisionToolCallDetails {
+        ///Billable operations for this tool, after deduplication.
+        pub invocation: ::std::num::NonZeroU64,
+    }
+    impl DecisionToolCallDetails {
+        pub fn builder() -> builder::DecisionToolCallDetails {
+            Default::default()
+        }
+    }
+    ///The content to evaluate and the named questions to ask about it. `mode`
+    /// is optional; `max_staleness` is accepted and ignored. An unknown
+    /// top-level field returns `400`. The `state` plus any one question must
+    /// stay under 256K input tokens; questions that do not fit together are
+    /// answered in groups, and each group counts the `state` again. The body
+    /// must stay under 32 MiB.
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    pub struct DecisionsRequest {
+        ///Accepted but currently ignored: it does not check the age of a
+        /// fetched page or trigger a crawl. A non-negative integer is accepted,
+        /// so existing requests that send it keep working.
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub max_staleness: ::std::option::Option<i64>,
+        ///Set to `web_grounding` to search the web before the model answers.
+        /// For a URL-only state, the API first fetches the page and replaces
+        /// the URL with its text. It then runs one Fast Search per question, up
+        /// to 100 questions, and adds the top results to `state`. The response
+        /// lists search evidence in `search_results` and fetched page text in
+        /// `fetched_results`. If no search returns a result, the model answers
+        /// from `state`, including any fetched text. Each search costs $0.001
+        /// and each successful URL fetch costs $0.0005; fetched text and search
+        /// evidence count as input tokens. Any other mode value, including an
+        /// empty string or `null`, returns `400`. See [Web
+        /// grounding](/docs/decisions/decisions#web-grounding).
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub mode: ::std::option::Option<Mode>,
+        ///The decision model: `pplx-decider-v1.3` (27B, $0.02 per million
+        /// input tokens), `pplx-decider-flash-v1.3` (4B, $0.01 per million
+        /// input tokens), `pplx-decider-v1.2` (27B, $0.02 per million input
+        /// tokens) or `pplx-decider-flash-v1.2` (4B, $0.01 per million input
+        /// tokens). The aliases `pplx-decider-latest` and
+        /// `perplexity/pplx-decider-latest` select `pplx-decider-v1.3`, and
+        /// `pplx-decider-flash-latest` and
+        /// `perplexity/pplx-decider-flash-latest` select
+        /// `pplx-decider-flash-v1.3`; an alias can move to a newer model over
+        /// time. `pplx-decider-v1-27b` (27B, $0.02 per million input tokens)
+        /// remains accepted, and `pplx-decider-v1.1-27b` is an alias of it.
+        /// Only the v1.3 models, by name or through the `-latest` aliases,
+        /// serve `locate` questions. A missing or unknown model returns `400`.
+        pub model: ::std::string::String,
+        ///Questions keyed by a non-empty name you choose. The response uses
+        /// the same names. At least one question. With `mode` `web_grounding`,
+        /// at most 100; more returns `400` with `param` `questions`.
+        pub questions: ::std::collections::HashMap<::std::string::String, Question>,
+        ///The content every question in the request refers to: a string, an
+        /// object, or an array. Images can appear anywhere in `state` as
+        /// OpenAI-style `image_url` parts with base64 PNG, JPEG, or WebP data
+        /// URLs and are read in place. Up to 8 images per question. With `mode:
+        /// "web_grounding"`, a single page URL is fetched and replaced with its
+        /// text before web search.
+        pub state: State,
+    }
+    impl DecisionsRequest {
+        pub fn builder() -> builder::DecisionsRequest {
+            Default::default()
+        }
+    }
+    ///Answers keyed by question name, plus the model that answered and token
+    /// usage.
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    pub struct DecisionsResponse {
+        ///One answer per question, under the question's name.
+        pub answers: ::std::collections::HashMap<::std::string::String, Answer>,
+        ///The page text that replaced a URL-only state before web search,
+        /// returned with `mode: "web_grounding"`. Absent when no usable page
+        /// text was fetched. `usage.input_tokens` includes the fetched text.
+        #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+        pub fetched_results: ::std::vec::Vec<DecisionFetchedResult>,
+        ///The model name you sent, echoed back.
+        pub model: ::std::string::String,
+        ///Only with `mode` `web_grounding`: the web results added to `state`
+        /// as evidence, one per URL, ordered by rank: the top result of each
+        /// query, then the second of each, and so on. `[]` when no search
+        /// evidence was added. Absent without `mode`. `usage.input_tokens`
+        /// includes them.
+        #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+        pub search_results: ::std::vec::Vec<DecisionSearchResult>,
+        ///Token counts for this request.
+        pub usage: Usage,
+    }
+    impl DecisionsResponse {
+        pub fn builder() -> builder::DecisionsResponse {
+            Default::default()
+        }
+    }
+    ///Details of the error.
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    pub struct Error {
+        ///A status code as a string or a number, or `null`. Do not branch on
+        /// it; use the HTTP status.
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub code: ::std::option::Option<ErrorCode>,
+        ///What went wrong.
+        pub message: ::std::string::String,
+        ///Present on some errors; `null` when present.
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub param: ::std::option::Option<::std::string::String>,
+        ///The error category, for example `invalid_request_error`,
+        /// `invalid_request`, `invalid_api_key`, or `too_many_requests`.
+        #[serde(rename = "type")]
+        pub type_: ::std::string::String,
+    }
+    impl Error {
+        pub fn builder() -> builder::Error {
+            Default::default()
+        }
+    }
+    ///`ErrorCode`
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    #[serde(untagged)]
+    pub enum ErrorCode {
+        String(::std::string::String),
+        Integer(i64),
+    }
+    impl ::std::fmt::Display for ErrorCode {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match self {
+                Self::String(x) => x.fmt(f),
+                Self::Integer(x) => x.fmt(f),
+            }
+        }
+    }
+    impl ::std::convert::From<i64> for ErrorCode {
+        fn from(value: i64) -> Self {
+            Self::Integer(value)
+        }
+    }
     ///Error information returned when a request fails
     #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
     pub struct ErrorInfo {
@@ -2163,6 +2567,16 @@ pub mod types {
     }
     impl ErrorInfo {
         pub fn builder() -> builder::ErrorInfo {
+            Default::default()
+        }
+    }
+    ///The body of an error response.
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    pub struct ErrorResponse {
+        pub error: Error,
+    }
+    impl ErrorResponse {
+        pub fn builder() -> builder::ErrorResponse {
             Default::default()
         }
     }
@@ -3817,6 +4231,57 @@ pub mod types {
             Default::default()
         }
     }
+    ///What to find in `state`: a short label such as `email address` or an
+    /// instruction such as `Extract the city where the job is located.`
+    /// Whitespace-only text returns `400`.
+    #[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+    #[serde(transparent)]
+    pub struct Instructions(::std::string::String);
+    impl ::std::ops::Deref for Instructions {
+        type Target = ::std::string::String;
+        fn deref(&self) -> &::std::string::String {
+            &self.0
+        }
+    }
+    impl ::std::convert::From<Instructions> for ::std::string::String {
+        fn from(value: Instructions) -> Self {
+            value.0
+        }
+    }
+    impl ::std::str::FromStr for Instructions {
+        type Err = self::error::ConversionError;
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            ::std::convert::TryFrom::try_from(value)
+        }
+    }
+    impl ::std::convert::TryFrom<&str> for Instructions {
+        type Error = self::error::ConversionError;
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            if value.chars().count() < 1usize {
+                return Err("shorter than 1 characters".into());
+            }
+            Ok(Self(value.to_string()))
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for Instructions {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            ::std::convert::TryFrom::try_from(value.as_str())
+        }
+    }
+    impl<'de> ::serde::Deserialize<'de> for Instructions {
+        fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+        where
+            D: ::serde::Deserializer<'de>,
+        {
+            ::std::convert::TryFrom::try_from(::std::string::String::deserialize(deserializer)?)
+                .map_err(|e: self::error::ConversionError| {
+                    <D::Error as ::serde::de::Error>::custom(e.to_string())
+                })
+        }
+    }
     ///Defines a JSON schema for structured output validation
     #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
     pub struct JsonSchemaFormat {
@@ -3886,6 +4351,165 @@ pub mod types {
                 .map_err(|e: self::error::ConversionError| {
                     <D::Error as ::serde::de::Error>::custom(e.to_string())
                 })
+        }
+    }
+    ///Answer to a `locate` question: the matching spans of `state`.
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    pub struct LocateAnswer {
+        ///The spans that match the question, as verbatim substrings of
+        /// `state`. `[]` when nothing matches.
+        pub spans: ::std::vec::Vec<LocateSpan>,
+        ///Always `locate`.
+        #[serde(rename = "type")]
+        pub type_: LocateAnswerType,
+    }
+    impl LocateAnswer {
+        pub fn builder() -> builder::LocateAnswer {
+            Default::default()
+        }
+    }
+    ///Always `locate`.
+    #[derive(
+        :: serde :: Deserialize,
+        :: serde :: Serialize,
+        Clone,
+        Copy,
+        Debug,
+        Eq,
+        Hash,
+        Ord,
+        PartialEq,
+        PartialOrd,
+    )]
+    pub enum LocateAnswerType {
+        #[serde(rename = "locate")]
+        Locate,
+    }
+    impl ::std::fmt::Display for LocateAnswerType {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::Locate => f.write_str("locate"),
+            }
+        }
+    }
+    impl ::std::str::FromStr for LocateAnswerType {
+        type Err = self::error::ConversionError;
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "locate" => Ok(Self::Locate),
+                _ => Err("invalid value".into()),
+            }
+        }
+    }
+    impl ::std::convert::TryFrom<&str> for LocateAnswerType {
+        type Error = self::error::ConversionError;
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for LocateAnswerType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    ///A question that returns the spans of `state` that match `instructions`.
+    /// It ignores `criteria` and any other member besides `type` and
+    /// `instructions`. It needs a v1.3 model: `pplx-decider-v1.3`,
+    /// `pplx-decider-flash-v1.3`, or the `-latest` aliases that select them;
+    /// any other model returns `400`. A request with a `locate` question needs
+    /// a string `state`, no images, and at most 128 questions; with
+    /// `web_grounding`, a page URL `state` returns `400` with `param` `state`.
+    /// Other question types can be sent in the same request. Locate was trained
+    /// on inputs of up to 8k tokens and evaluated on inputs of up to 32k
+    /// tokens; longer inputs are accepted, but span quality on them is not
+    /// measured.
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    pub struct LocateQuestion {
+        ///What to find in `state`: a short label such as `email address` or an
+        /// instruction such as `Extract the city where the job is located.`
+        /// Whitespace-only text returns `400`.
+        pub instructions: Instructions,
+        ///Always `locate`.
+        #[serde(rename = "type")]
+        pub type_: LocateQuestionType,
+    }
+    impl LocateQuestion {
+        pub fn builder() -> builder::LocateQuestion {
+            Default::default()
+        }
+    }
+    ///Always `locate`.
+    #[derive(
+        :: serde :: Deserialize,
+        :: serde :: Serialize,
+        Clone,
+        Copy,
+        Debug,
+        Eq,
+        Hash,
+        Ord,
+        PartialEq,
+        PartialOrd,
+    )]
+    pub enum LocateQuestionType {
+        #[serde(rename = "locate")]
+        Locate,
+    }
+    impl ::std::fmt::Display for LocateQuestionType {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::Locate => f.write_str("locate"),
+            }
+        }
+    }
+    impl ::std::str::FromStr for LocateQuestionType {
+        type Err = self::error::ConversionError;
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "locate" => Ok(Self::Locate),
+                _ => Err("invalid value".into()),
+            }
+        }
+    }
+    impl ::std::convert::TryFrom<&str> for LocateQuestionType {
+        type Error = self::error::ConversionError;
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for LocateQuestionType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    ///One span of `state`.
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    pub struct LocateSpan {
+        ///Offset after the last character of the span in `state`, in Unicode
+        /// characters (exclusive).
+        pub end: u64,
+        ///The model's score for the span. Higher means more certainty.
+        pub score: f64,
+        ///With `web_grounding`, present when the span was found in search
+        /// evidence: the index of that result in `search_results`. `start`,
+        /// `end`, and `text` then refer to that result's `snippet`.
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub search_result: ::std::option::Option<u64>,
+        ///Offset of the first character of the span in `state`, in Unicode
+        /// characters.
+        pub start: u64,
+        ///The text of `state` from `start` to `end`.
+        pub text: ::std::string::String,
+    }
+    impl LocateSpan {
+        pub fn builder() -> builder::LocateSpan {
+            Default::default()
         }
     }
     ///A prior `mcp_approval_request` output item resent as manual history.
@@ -4573,6 +5197,63 @@ pub mod types {
             value.parse()
         }
     }
+    ///Set to `web_grounding` to search the web before the model answers. For a
+    /// URL-only state, the API first fetches the page and replaces the URL with
+    /// its text. It then runs one Fast Search per question, up to 100
+    /// questions, and adds the top results to `state`. The response lists
+    /// search evidence in `search_results` and fetched page text in
+    /// `fetched_results`. If no search returns a result, the model answers from
+    /// `state`, including any fetched text. Each search costs $0.001 and each
+    /// successful URL fetch costs $0.0005; fetched text and search evidence
+    /// count as input tokens. Any other mode value, including an empty string
+    /// or `null`, returns `400`. See [Web
+    /// grounding](/docs/decisions/decisions#web-grounding).
+    #[derive(
+        :: serde :: Deserialize,
+        :: serde :: Serialize,
+        Clone,
+        Copy,
+        Debug,
+        Eq,
+        Hash,
+        Ord,
+        PartialEq,
+        PartialOrd,
+    )]
+    pub enum Mode {
+        #[serde(rename = "web_grounding")]
+        WebGrounding,
+    }
+    impl ::std::fmt::Display for Mode {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::WebGrounding => f.write_str("web_grounding"),
+            }
+        }
+    }
+    impl ::std::str::FromStr for Mode {
+        type Err = self::error::ConversionError;
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "web_grounding" => Ok(Self::WebGrounding),
+                _ => Err("invalid value".into()),
+            }
+        }
+    }
+    impl ::std::convert::TryFrom<&str> for Mode {
+        type Error = self::error::ConversionError;
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for Mode {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
     ///A response-only namespace containing complete external tool definitions.
     #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
     pub struct NamespaceTool {
@@ -4691,6 +5372,218 @@ pub mod types {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String> for NamespaceToolType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    ///Answer to a `noul` question: the probability that the answer is yes or
+    /// the statement is true.
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    pub struct NoulAnswer {
+        ///Probability of yes or true, from 0 to 1. Values near 0.5 mean the
+        /// model is unsure.
+        pub noul: f64,
+        ///Always `noul`.
+        #[serde(rename = "type")]
+        pub type_: NoulAnswerType,
+    }
+    impl NoulAnswer {
+        pub fn builder() -> builder::NoulAnswer {
+            Default::default()
+        }
+    }
+    ///Always `noul`.
+    #[derive(
+        :: serde :: Deserialize,
+        :: serde :: Serialize,
+        Clone,
+        Copy,
+        Debug,
+        Eq,
+        Hash,
+        Ord,
+        PartialEq,
+        PartialOrd,
+    )]
+    pub enum NoulAnswerType {
+        #[serde(rename = "noul")]
+        Noul,
+    }
+    impl ::std::fmt::Display for NoulAnswerType {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::Noul => f.write_str("noul"),
+            }
+        }
+    }
+    impl ::std::str::FromStr for NoulAnswerType {
+        type Err = self::error::ConversionError;
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "noul" => Ok(Self::Noul),
+                _ => Err("invalid value".into()),
+            }
+        }
+    }
+    impl ::std::convert::TryFrom<&str> for NoulAnswerType {
+        type Error = self::error::ConversionError;
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for NoulAnswerType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    ///Optional definitions of what counts as yes and what counts as no.
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, Default)]
+    pub struct NoulCriteria {
+        ///What a no answer means for this question.
+        #[serde(
+            rename = "false",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub false_: ::std::option::Option<NoulCriteriaFalse>,
+        ///What a yes answer means for this question.
+        #[serde(
+            rename = "true",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub true_: ::std::option::Option<NoulCriteriaTrue>,
+    }
+    impl NoulCriteria {
+        pub fn builder() -> builder::NoulCriteria {
+            Default::default()
+        }
+    }
+    ///`NoulCriteriaFalse`
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    #[serde(untagged)]
+    pub enum NoulCriteriaFalse {
+        String(::std::string::String),
+        Object(::serde_json::Map<::std::string::String, ::serde_json::Value>),
+        Array(::std::vec::Vec<::serde_json::Value>),
+    }
+    impl ::std::convert::From<::serde_json::Map<::std::string::String, ::serde_json::Value>>
+        for NoulCriteriaFalse
+    {
+        fn from(value: ::serde_json::Map<::std::string::String, ::serde_json::Value>) -> Self {
+            Self::Object(value)
+        }
+    }
+    impl ::std::convert::From<::std::vec::Vec<::serde_json::Value>> for NoulCriteriaFalse {
+        fn from(value: ::std::vec::Vec<::serde_json::Value>) -> Self {
+            Self::Array(value)
+        }
+    }
+    ///`NoulCriteriaTrue`
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    #[serde(untagged)]
+    pub enum NoulCriteriaTrue {
+        String(::std::string::String),
+        Object(::serde_json::Map<::std::string::String, ::serde_json::Value>),
+        Array(::std::vec::Vec<::serde_json::Value>),
+    }
+    impl ::std::convert::From<::serde_json::Map<::std::string::String, ::serde_json::Value>>
+        for NoulCriteriaTrue
+    {
+        fn from(value: ::serde_json::Map<::std::string::String, ::serde_json::Value>) -> Self {
+            Self::Object(value)
+        }
+    }
+    impl ::std::convert::From<::std::vec::Vec<::serde_json::Value>> for NoulCriteriaTrue {
+        fn from(value: ::std::vec::Vec<::serde_json::Value>) -> Self {
+            Self::Array(value)
+        }
+    }
+    ///A yes/no question, or a statement to check, answered with the
+    /// probability of yes or true.
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    pub struct NoulQuestion {
+        ///Optional definitions of yes and no. Required unless `instructions`
+        /// is set.
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub criteria: ::std::option::Option<NoulCriteria>,
+        ///The question to answer or the statement to check. Required unless
+        /// `criteria` is set.
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub instructions: ::std::option::Option<NoulQuestionInstructions>,
+        ///Always `noul`.
+        #[serde(rename = "type")]
+        pub type_: NoulQuestionType,
+    }
+    impl NoulQuestion {
+        pub fn builder() -> builder::NoulQuestion {
+            Default::default()
+        }
+    }
+    ///`NoulQuestionInstructions`
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    #[serde(untagged)]
+    pub enum NoulQuestionInstructions {
+        String(::std::string::String),
+        Object(::serde_json::Map<::std::string::String, ::serde_json::Value>),
+        Array(::std::vec::Vec<::serde_json::Value>),
+    }
+    impl ::std::convert::From<::serde_json::Map<::std::string::String, ::serde_json::Value>>
+        for NoulQuestionInstructions
+    {
+        fn from(value: ::serde_json::Map<::std::string::String, ::serde_json::Value>) -> Self {
+            Self::Object(value)
+        }
+    }
+    impl ::std::convert::From<::std::vec::Vec<::serde_json::Value>> for NoulQuestionInstructions {
+        fn from(value: ::std::vec::Vec<::serde_json::Value>) -> Self {
+            Self::Array(value)
+        }
+    }
+    ///Always `noul`.
+    #[derive(
+        :: serde :: Deserialize,
+        :: serde :: Serialize,
+        Clone,
+        Copy,
+        Debug,
+        Eq,
+        Hash,
+        Ord,
+        PartialEq,
+        PartialOrd,
+    )]
+    pub enum NoulQuestionType {
+        #[serde(rename = "noul")]
+        Noul,
+    }
+    impl ::std::fmt::Display for NoulQuestionType {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::Noul => f.write_str("noul"),
+            }
+        }
+    }
+    impl ::std::str::FromStr for NoulQuestionType {
+        type Err = self::error::ConversionError;
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "noul" => Ok(Self::Noul),
+                _ => Err("invalid value".into()),
+            }
+        }
+    }
+    impl ::std::convert::TryFrom<&str> for NoulQuestionType {
+        type Error = self::error::ConversionError;
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for NoulQuestionType {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -5646,6 +6539,35 @@ pub mod types {
                 })
         }
     }
+    ///A named question about `state`. Discriminated by `type`.
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    #[serde(untagged)]
+    pub enum Question {
+        NoulQuestion(NoulQuestion),
+        ChoiceQuestion(ChoiceQuestion),
+        ScoreQuestion(ScoreQuestion),
+        LocateQuestion(LocateQuestion),
+    }
+    impl ::std::convert::From<NoulQuestion> for Question {
+        fn from(value: NoulQuestion) -> Self {
+            Self::NoulQuestion(value)
+        }
+    }
+    impl ::std::convert::From<ChoiceQuestion> for Question {
+        fn from(value: ChoiceQuestion) -> Self {
+            Self::ChoiceQuestion(value)
+        }
+    }
+    impl ::std::convert::From<ScoreQuestion> for Question {
+        fn from(value: ScoreQuestion) -> Self {
+            Self::ScoreQuestion(value)
+        }
+    }
+    impl ::std::convert::From<LocateQuestion> for Question {
+        fn from(value: LocateQuestion) -> Self {
+            Self::LocateQuestion(value)
+        }
+    }
     ///`ReasoningConfig`
     #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, Default)]
     pub struct ReasoningConfig {
@@ -6453,6 +7375,185 @@ pub mod types {
             value.parse()
         }
     }
+    ///Answer to a `score` question: the expected score, the rubric, a
+    /// confidence value, and the probability of each level.
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    pub struct ScoreAnswer {
+        ///Computed from `probabilities` as `1 - spread / baseline`, with a
+        /// floor of 0. `spread` is the sum of `p_i × |i - top|`, where `top` is
+        /// the most likely level; `baseline` is the unweighted average of `|i -
+        /// top|` over all levels. 1 for a single level.
+        pub confidence: f64,
+        ///Level index, as a string, mapped back to the `criteria` entry it
+        /// stands for.
+        pub legend: ::std::collections::HashMap<::std::string::String, ScoreAnswerLegendValue>,
+        ///Probability of each level, keyed like `legend`. Values sum to
+        /// approximately 1.
+        pub probabilities: ::std::collections::HashMap<::std::string::String, f64>,
+        ///Probability-weighted average of the level indices. Can fall between
+        /// two levels.
+        pub score: f64,
+        ///Always `score`.
+        #[serde(rename = "type")]
+        pub type_: ScoreAnswerType,
+    }
+    impl ScoreAnswer {
+        pub fn builder() -> builder::ScoreAnswer {
+            Default::default()
+        }
+    }
+    ///`ScoreAnswerLegendValue`
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    #[serde(untagged)]
+    pub enum ScoreAnswerLegendValue {
+        String(::std::string::String),
+        Object(::serde_json::Map<::std::string::String, ::serde_json::Value>),
+        Array(::std::vec::Vec<::serde_json::Value>),
+    }
+    impl ::std::convert::From<::serde_json::Map<::std::string::String, ::serde_json::Value>>
+        for ScoreAnswerLegendValue
+    {
+        fn from(value: ::serde_json::Map<::std::string::String, ::serde_json::Value>) -> Self {
+            Self::Object(value)
+        }
+    }
+    impl ::std::convert::From<::std::vec::Vec<::serde_json::Value>> for ScoreAnswerLegendValue {
+        fn from(value: ::std::vec::Vec<::serde_json::Value>) -> Self {
+            Self::Array(value)
+        }
+    }
+    ///Always `score`.
+    #[derive(
+        :: serde :: Deserialize,
+        :: serde :: Serialize,
+        Clone,
+        Copy,
+        Debug,
+        Eq,
+        Hash,
+        Ord,
+        PartialEq,
+        PartialOrd,
+    )]
+    pub enum ScoreAnswerType {
+        #[serde(rename = "score")]
+        Score,
+    }
+    impl ::std::fmt::Display for ScoreAnswerType {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::Score => f.write_str("score"),
+            }
+        }
+    }
+    impl ::std::str::FromStr for ScoreAnswerType {
+        type Err = self::error::ConversionError;
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "score" => Ok(Self::Score),
+                _ => Err("invalid value".into()),
+            }
+        }
+    }
+    impl ::std::convert::TryFrom<&str> for ScoreAnswerType {
+        type Error = self::error::ConversionError;
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for ScoreAnswerType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    ///A question that rates the content on an ordered rubric.
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    pub struct ScoreQuestion {
+        ///Ordered level descriptions. The index in this array is the level's
+        /// score, starting at 0. 1 to 10 levels; use at least two.
+        pub criteria: ::std::vec::Vec<CriteriaItem>,
+        ///What to rate.
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub instructions: ::std::option::Option<ScoreQuestionInstructions>,
+        ///Always `score`.
+        #[serde(rename = "type")]
+        pub type_: ScoreQuestionType,
+    }
+    impl ScoreQuestion {
+        pub fn builder() -> builder::ScoreQuestion {
+            Default::default()
+        }
+    }
+    ///`ScoreQuestionInstructions`
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    #[serde(untagged)]
+    pub enum ScoreQuestionInstructions {
+        String(::std::string::String),
+        Object(::serde_json::Map<::std::string::String, ::serde_json::Value>),
+        Array(::std::vec::Vec<::serde_json::Value>),
+    }
+    impl ::std::convert::From<::serde_json::Map<::std::string::String, ::serde_json::Value>>
+        for ScoreQuestionInstructions
+    {
+        fn from(value: ::serde_json::Map<::std::string::String, ::serde_json::Value>) -> Self {
+            Self::Object(value)
+        }
+    }
+    impl ::std::convert::From<::std::vec::Vec<::serde_json::Value>> for ScoreQuestionInstructions {
+        fn from(value: ::std::vec::Vec<::serde_json::Value>) -> Self {
+            Self::Array(value)
+        }
+    }
+    ///Always `score`.
+    #[derive(
+        :: serde :: Deserialize,
+        :: serde :: Serialize,
+        Clone,
+        Copy,
+        Debug,
+        Eq,
+        Hash,
+        Ord,
+        PartialEq,
+        PartialOrd,
+    )]
+    pub enum ScoreQuestionType {
+        #[serde(rename = "score")]
+        Score,
+    }
+    impl ::std::fmt::Display for ScoreQuestionType {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::Score => f.write_str("score"),
+            }
+        }
+    }
+    impl ::std::str::FromStr for ScoreQuestionType {
+        type Err = self::error::ConversionError;
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "score" => Ok(Self::Score),
+                _ => Err("invalid value".into()),
+            }
+        }
+    }
+    impl ::std::convert::TryFrom<&str> for ScoreQuestionType {
+        type Error = self::error::ConversionError;
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for ScoreQuestionType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
     ///`SearchDomainFilter`
     #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, Default)]
     pub struct SearchDomainFilter {
@@ -6871,6 +7972,78 @@ pub mod types {
             value.parse()
         }
     }
+    ///The page text that replaced the URL in state, up to 40,000 characters.
+    #[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+    #[serde(transparent)]
+    pub struct Snippet(::std::string::String);
+    impl ::std::ops::Deref for Snippet {
+        type Target = ::std::string::String;
+        fn deref(&self) -> &::std::string::String {
+            &self.0
+        }
+    }
+    impl ::std::convert::From<Snippet> for ::std::string::String {
+        fn from(value: Snippet) -> Self {
+            value.0
+        }
+    }
+    impl ::std::str::FromStr for Snippet {
+        type Err = self::error::ConversionError;
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            ::std::convert::TryFrom::try_from(value)
+        }
+    }
+    impl ::std::convert::TryFrom<&str> for Snippet {
+        type Error = self::error::ConversionError;
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            if value.chars().count() > 40000usize {
+                return Err("longer than 40000 characters".into());
+            }
+            Ok(Self(value.to_string()))
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for Snippet {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            ::std::convert::TryFrom::try_from(value.as_str())
+        }
+    }
+    impl<'de> ::serde::Deserialize<'de> for Snippet {
+        fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+        where
+            D: ::serde::Deserializer<'de>,
+        {
+            ::std::convert::TryFrom::try_from(::std::string::String::deserialize(deserializer)?)
+                .map_err(|e: self::error::ConversionError| {
+                    <D::Error as ::serde::de::Error>::custom(e.to_string())
+                })
+        }
+    }
+    ///The content every question in the request refers to: a string, an
+    /// object, or an array. Images can appear anywhere in `state` as
+    /// OpenAI-style `image_url` parts with base64 PNG, JPEG, or WebP data URLs
+    /// and are read in place. Up to 8 images per question. With `mode:
+    /// "web_grounding"`, a single page URL is fetched and replaced with its
+    /// text before web search.
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    #[serde(untagged)]
+    pub enum State {
+        String(::std::string::String),
+        Object(::serde_json::Map<::std::string::String, ::serde_json::Value>),
+        Array(::std::vec::Vec<::serde_json::Value>),
+    }
+    impl ::std::convert::From<::serde_json::Map<::std::string::String, ::serde_json::Value>> for State {
+        fn from(value: ::serde_json::Map<::std::string::String, ::serde_json::Value>) -> Self {
+            Self::Object(value)
+        }
+    }
+    impl ::std::convert::From<::std::vec::Vec<::serde_json::Value>> for State {
+        fn from(value: ::std::vec::Vec<::serde_json::Value>) -> Self {
+            Self::Array(value)
+        }
+    }
     ///Status of a response or output item
     #[derive(
         :: serde :: Deserialize,
@@ -7224,6 +8397,34 @@ pub mod types {
     }
     impl UrlContent {
         pub fn builder() -> builder::UrlContent {
+            Default::default()
+        }
+    }
+    ///Token counts for the request and, with `mode: "web_grounding"`, billable
+    /// grounding operations. Input tokens are billed per million at the rate of
+    /// the selected model: $0.02 for `pplx-decider-v1.3` and
+    /// `pplx-decider-v1.2`, and $0.01 for `pplx-decider-flash-v1.3` and
+    /// `pplx-decider-flash-v1.2`. Output tokens are free.
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    pub struct Usage {
+        ///Input tokens processed for the request.
+        pub input_tokens: i64,
+        ///Output tokens generated for the answers.
+        pub output_tokens: i64,
+        ///Only with `mode: "web_grounding"`: billable grounding operations
+        /// keyed by tool name. `search_web.invocation` counts the distinct
+        /// searches that returned, including searches with no results.
+        /// `fetch_url.invocation` counts the URL fetches that returned,
+        /// including fetches with no page text. Failed, timed-out, and
+        /// unstarted operations are not counted, and a tool with no billable
+        /// operations is omitted. The object is omitted when no tool has a
+        /// billable operation, and without `mode`. Counts are not charges.
+        #[serde(default, skip_serializing_if = "::std::collections::HashMap::is_empty")]
+        pub tool_calls_details:
+            ::std::collections::HashMap<::std::string::String, DecisionToolCallDetails>,
+    }
+    impl Usage {
+        pub fn builder() -> builder::Usage {
             Default::default()
         }
     }
@@ -8231,6 +9432,175 @@ pub mod types {
             fn from(value: super::BuiltinSkill) -> Self {
                 Self {
                     name: Ok(value.name),
+                    type_: Ok(value.type_),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
+        pub struct ChoiceAnswer {
+            choice: ::std::result::Result<::std::string::String, ::std::string::String>,
+            confidence: ::std::result::Result<f64, ::std::string::String>,
+            probabilities: ::std::result::Result<
+                ::std::collections::HashMap<::std::string::String, f64>,
+                ::std::string::String,
+            >,
+            type_: ::std::result::Result<super::ChoiceAnswerType, ::std::string::String>,
+        }
+        impl ::std::default::Default for ChoiceAnswer {
+            fn default() -> Self {
+                Self {
+                    choice: Err("no value supplied for choice".to_string()),
+                    confidence: Err("no value supplied for confidence".to_string()),
+                    probabilities: Err("no value supplied for probabilities".to_string()),
+                    type_: Err("no value supplied for type_".to_string()),
+                }
+            }
+        }
+        impl ChoiceAnswer {
+            pub fn choice<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::string::String>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.choice = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for choice: {e}"));
+                self
+            }
+            pub fn confidence<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<f64>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.confidence = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for confidence: {e}"));
+                self
+            }
+            pub fn probabilities<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::collections::HashMap<::std::string::String, f64>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.probabilities = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for probabilities: {e}"));
+                self
+            }
+            pub fn type_<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<super::ChoiceAnswerType>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.type_ = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for type_: {e}"));
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<ChoiceAnswer> for super::ChoiceAnswer {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: ChoiceAnswer,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    choice: value.choice?,
+                    confidence: value.confidence?,
+                    probabilities: value.probabilities?,
+                    type_: value.type_?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::ChoiceAnswer> for ChoiceAnswer {
+            fn from(value: super::ChoiceAnswer) -> Self {
+                Self {
+                    choice: Ok(value.choice),
+                    confidence: Ok(value.confidence),
+                    probabilities: Ok(value.probabilities),
+                    type_: Ok(value.type_),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
+        pub struct ChoiceQuestion {
+            criteria: ::std::result::Result<
+                ::std::collections::HashMap<
+                    ::std::string::String,
+                    ::std::option::Option<super::ChoiceQuestionCriteriaValue>,
+                >,
+                ::std::string::String,
+            >,
+            instructions: ::std::result::Result<
+                ::std::option::Option<super::ChoiceQuestionInstructions>,
+                ::std::string::String,
+            >,
+            type_: ::std::result::Result<super::ChoiceQuestionType, ::std::string::String>,
+        }
+        impl ::std::default::Default for ChoiceQuestion {
+            fn default() -> Self {
+                Self {
+                    criteria: Err("no value supplied for criteria".to_string()),
+                    instructions: Ok(Default::default()),
+                    type_: Err("no value supplied for type_".to_string()),
+                }
+            }
+        }
+        impl ChoiceQuestion {
+            pub fn criteria<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<
+                        ::std::collections::HashMap<
+                            ::std::string::String,
+                            ::std::option::Option<super::ChoiceQuestionCriteriaValue>,
+                        >,
+                    >,
+                T::Error: ::std::fmt::Display,
+            {
+                self.criteria = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for criteria: {e}"));
+                self
+            }
+            pub fn instructions<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<
+                        ::std::option::Option<super::ChoiceQuestionInstructions>,
+                    >,
+                T::Error: ::std::fmt::Display,
+            {
+                self.instructions = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for instructions: {e}"));
+                self
+            }
+            pub fn type_<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<super::ChoiceQuestionType>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.type_ = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for type_: {e}"));
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<ChoiceQuestion> for super::ChoiceQuestion {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: ChoiceQuestion,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    criteria: value.criteria?,
+                    instructions: value.instructions?,
+                    type_: value.type_?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::ChoiceQuestion> for ChoiceQuestion {
+            fn from(value: super::ChoiceQuestion) -> Self {
+                Self {
+                    criteria: Ok(value.criteria),
+                    instructions: Ok(value.instructions),
                     type_: Ok(value.type_),
                 }
             }
@@ -9918,6 +11288,512 @@ pub mod types {
             }
         }
         #[derive(Clone, Debug)]
+        pub struct DecisionFetchedResult {
+            snippet: ::std::result::Result<super::Snippet, ::std::string::String>,
+            title: ::std::result::Result<::std::string::String, ::std::string::String>,
+            url: ::std::result::Result<::std::string::String, ::std::string::String>,
+        }
+        impl ::std::default::Default for DecisionFetchedResult {
+            fn default() -> Self {
+                Self {
+                    snippet: Err("no value supplied for snippet".to_string()),
+                    title: Err("no value supplied for title".to_string()),
+                    url: Err("no value supplied for url".to_string()),
+                }
+            }
+        }
+        impl DecisionFetchedResult {
+            pub fn snippet<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<super::Snippet>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.snippet = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for snippet: {e}"));
+                self
+            }
+            pub fn title<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::string::String>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.title = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for title: {e}"));
+                self
+            }
+            pub fn url<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::string::String>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.url = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for url: {e}"));
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<DecisionFetchedResult> for super::DecisionFetchedResult {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: DecisionFetchedResult,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    snippet: value.snippet?,
+                    title: value.title?,
+                    url: value.url?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::DecisionFetchedResult> for DecisionFetchedResult {
+            fn from(value: super::DecisionFetchedResult) -> Self {
+                Self {
+                    snippet: Ok(value.snippet),
+                    title: Ok(value.title),
+                    url: Ok(value.url),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
+        pub struct DecisionSearchResult {
+            date: ::std::result::Result<
+                ::std::option::Option<::std::string::String>,
+                ::std::string::String,
+            >,
+            last_updated: ::std::result::Result<
+                ::std::option::Option<::std::string::String>,
+                ::std::string::String,
+            >,
+            snippet: ::std::result::Result<::std::string::String, ::std::string::String>,
+            title: ::std::result::Result<::std::string::String, ::std::string::String>,
+            url: ::std::result::Result<::std::string::String, ::std::string::String>,
+        }
+        impl ::std::default::Default for DecisionSearchResult {
+            fn default() -> Self {
+                Self {
+                    date: Ok(Default::default()),
+                    last_updated: Ok(Default::default()),
+                    snippet: Err("no value supplied for snippet".to_string()),
+                    title: Err("no value supplied for title".to_string()),
+                    url: Err("no value supplied for url".to_string()),
+                }
+            }
+        }
+        impl DecisionSearchResult {
+            pub fn date<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::option::Option<::std::string::String>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.date = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for date: {e}"));
+                self
+            }
+            pub fn last_updated<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::option::Option<::std::string::String>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.last_updated = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for last_updated: {e}"));
+                self
+            }
+            pub fn snippet<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::string::String>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.snippet = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for snippet: {e}"));
+                self
+            }
+            pub fn title<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::string::String>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.title = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for title: {e}"));
+                self
+            }
+            pub fn url<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::string::String>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.url = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for url: {e}"));
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<DecisionSearchResult> for super::DecisionSearchResult {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: DecisionSearchResult,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    date: value.date?,
+                    last_updated: value.last_updated?,
+                    snippet: value.snippet?,
+                    title: value.title?,
+                    url: value.url?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::DecisionSearchResult> for DecisionSearchResult {
+            fn from(value: super::DecisionSearchResult) -> Self {
+                Self {
+                    date: Ok(value.date),
+                    last_updated: Ok(value.last_updated),
+                    snippet: Ok(value.snippet),
+                    title: Ok(value.title),
+                    url: Ok(value.url),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
+        pub struct DecisionToolCallDetails {
+            invocation: ::std::result::Result<::std::num::NonZeroU64, ::std::string::String>,
+        }
+        impl ::std::default::Default for DecisionToolCallDetails {
+            fn default() -> Self {
+                Self {
+                    invocation: Err("no value supplied for invocation".to_string()),
+                }
+            }
+        }
+        impl DecisionToolCallDetails {
+            pub fn invocation<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::num::NonZeroU64>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.invocation = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for invocation: {e}"));
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<DecisionToolCallDetails> for super::DecisionToolCallDetails {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: DecisionToolCallDetails,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    invocation: value.invocation?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::DecisionToolCallDetails> for DecisionToolCallDetails {
+            fn from(value: super::DecisionToolCallDetails) -> Self {
+                Self {
+                    invocation: Ok(value.invocation),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
+        pub struct DecisionsRequest {
+            max_staleness: ::std::result::Result<::std::option::Option<i64>, ::std::string::String>,
+            mode: ::std::result::Result<::std::option::Option<super::Mode>, ::std::string::String>,
+            model: ::std::result::Result<::std::string::String, ::std::string::String>,
+            questions: ::std::result::Result<
+                ::std::collections::HashMap<::std::string::String, super::Question>,
+                ::std::string::String,
+            >,
+            state: ::std::result::Result<super::State, ::std::string::String>,
+        }
+        impl ::std::default::Default for DecisionsRequest {
+            fn default() -> Self {
+                Self {
+                    max_staleness: Ok(Default::default()),
+                    mode: Ok(Default::default()),
+                    model: Err("no value supplied for model".to_string()),
+                    questions: Err("no value supplied for questions".to_string()),
+                    state: Err("no value supplied for state".to_string()),
+                }
+            }
+        }
+        impl DecisionsRequest {
+            pub fn max_staleness<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::option::Option<i64>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.max_staleness = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for max_staleness: {e}"));
+                self
+            }
+            pub fn mode<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::option::Option<super::Mode>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.mode = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for mode: {e}"));
+                self
+            }
+            pub fn model<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::string::String>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.model = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for model: {e}"));
+                self
+            }
+            pub fn questions<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<
+                        ::std::collections::HashMap<::std::string::String, super::Question>,
+                    >,
+                T::Error: ::std::fmt::Display,
+            {
+                self.questions = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for questions: {e}"));
+                self
+            }
+            pub fn state<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<super::State>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.state = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for state: {e}"));
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<DecisionsRequest> for super::DecisionsRequest {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: DecisionsRequest,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    max_staleness: value.max_staleness?,
+                    mode: value.mode?,
+                    model: value.model?,
+                    questions: value.questions?,
+                    state: value.state?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::DecisionsRequest> for DecisionsRequest {
+            fn from(value: super::DecisionsRequest) -> Self {
+                Self {
+                    max_staleness: Ok(value.max_staleness),
+                    mode: Ok(value.mode),
+                    model: Ok(value.model),
+                    questions: Ok(value.questions),
+                    state: Ok(value.state),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
+        pub struct DecisionsResponse {
+            answers: ::std::result::Result<
+                ::std::collections::HashMap<::std::string::String, super::Answer>,
+                ::std::string::String,
+            >,
+            fetched_results: ::std::result::Result<
+                ::std::vec::Vec<super::DecisionFetchedResult>,
+                ::std::string::String,
+            >,
+            model: ::std::result::Result<::std::string::String, ::std::string::String>,
+            search_results: ::std::result::Result<
+                ::std::vec::Vec<super::DecisionSearchResult>,
+                ::std::string::String,
+            >,
+            usage: ::std::result::Result<super::Usage, ::std::string::String>,
+        }
+        impl ::std::default::Default for DecisionsResponse {
+            fn default() -> Self {
+                Self {
+                    answers: Err("no value supplied for answers".to_string()),
+                    fetched_results: Ok(Default::default()),
+                    model: Err("no value supplied for model".to_string()),
+                    search_results: Ok(Default::default()),
+                    usage: Err("no value supplied for usage".to_string()),
+                }
+            }
+        }
+        impl DecisionsResponse {
+            pub fn answers<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<
+                        ::std::collections::HashMap<::std::string::String, super::Answer>,
+                    >,
+                T::Error: ::std::fmt::Display,
+            {
+                self.answers = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for answers: {e}"));
+                self
+            }
+            pub fn fetched_results<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::vec::Vec<super::DecisionFetchedResult>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.fetched_results = value.try_into().map_err(|e| {
+                    format!("error converting supplied value for fetched_results: {e}")
+                });
+                self
+            }
+            pub fn model<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::string::String>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.model = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for model: {e}"));
+                self
+            }
+            pub fn search_results<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::vec::Vec<super::DecisionSearchResult>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.search_results = value.try_into().map_err(|e| {
+                    format!("error converting supplied value for search_results: {e}")
+                });
+                self
+            }
+            pub fn usage<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<super::Usage>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.usage = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for usage: {e}"));
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<DecisionsResponse> for super::DecisionsResponse {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: DecisionsResponse,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    answers: value.answers?,
+                    fetched_results: value.fetched_results?,
+                    model: value.model?,
+                    search_results: value.search_results?,
+                    usage: value.usage?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::DecisionsResponse> for DecisionsResponse {
+            fn from(value: super::DecisionsResponse) -> Self {
+                Self {
+                    answers: Ok(value.answers),
+                    fetched_results: Ok(value.fetched_results),
+                    model: Ok(value.model),
+                    search_results: Ok(value.search_results),
+                    usage: Ok(value.usage),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
+        pub struct Error {
+            code: ::std::result::Result<
+                ::std::option::Option<super::ErrorCode>,
+                ::std::string::String,
+            >,
+            message: ::std::result::Result<::std::string::String, ::std::string::String>,
+            param: ::std::result::Result<
+                ::std::option::Option<::std::string::String>,
+                ::std::string::String,
+            >,
+            type_: ::std::result::Result<::std::string::String, ::std::string::String>,
+        }
+        impl ::std::default::Default for Error {
+            fn default() -> Self {
+                Self {
+                    code: Ok(Default::default()),
+                    message: Err("no value supplied for message".to_string()),
+                    param: Ok(Default::default()),
+                    type_: Err("no value supplied for type_".to_string()),
+                }
+            }
+        }
+        impl Error {
+            pub fn code<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::option::Option<super::ErrorCode>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.code = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for code: {e}"));
+                self
+            }
+            pub fn message<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::string::String>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.message = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for message: {e}"));
+                self
+            }
+            pub fn param<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::option::Option<::std::string::String>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.param = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for param: {e}"));
+                self
+            }
+            pub fn type_<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::string::String>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.type_ = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for type_: {e}"));
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<Error> for super::Error {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: Error,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    code: value.code?,
+                    message: value.message?,
+                    param: value.param?,
+                    type_: value.type_?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::Error> for Error {
+            fn from(value: super::Error) -> Self {
+                Self {
+                    code: Ok(value.code),
+                    message: Ok(value.message),
+                    param: Ok(value.param),
+                    type_: Ok(value.type_),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
         pub struct ErrorInfo {
             code: ::std::result::Result<
                 ::std::option::Option<::std::string::String>,
@@ -9988,6 +11864,46 @@ pub mod types {
                     code: Ok(value.code),
                     message: Ok(value.message),
                     type_: Ok(value.type_),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
+        pub struct ErrorResponse {
+            error: ::std::result::Result<super::Error, ::std::string::String>,
+        }
+        impl ::std::default::Default for ErrorResponse {
+            fn default() -> Self {
+                Self {
+                    error: Err("no value supplied for error".to_string()),
+                }
+            }
+        }
+        impl ErrorResponse {
+            pub fn error<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<super::Error>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.error = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for error: {e}"));
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<ErrorResponse> for super::ErrorResponse {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: ErrorResponse,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    error: value.error?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::ErrorResponse> for ErrorResponse {
+            fn from(value: super::ErrorResponse) -> Self {
+                Self {
+                    error: Ok(value.error),
                 }
             }
         }
@@ -11913,6 +13829,210 @@ pub mod types {
             }
         }
         #[derive(Clone, Debug)]
+        pub struct LocateAnswer {
+            spans: ::std::result::Result<::std::vec::Vec<super::LocateSpan>, ::std::string::String>,
+            type_: ::std::result::Result<super::LocateAnswerType, ::std::string::String>,
+        }
+        impl ::std::default::Default for LocateAnswer {
+            fn default() -> Self {
+                Self {
+                    spans: Err("no value supplied for spans".to_string()),
+                    type_: Err("no value supplied for type_".to_string()),
+                }
+            }
+        }
+        impl LocateAnswer {
+            pub fn spans<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::vec::Vec<super::LocateSpan>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.spans = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for spans: {e}"));
+                self
+            }
+            pub fn type_<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<super::LocateAnswerType>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.type_ = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for type_: {e}"));
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<LocateAnswer> for super::LocateAnswer {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: LocateAnswer,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    spans: value.spans?,
+                    type_: value.type_?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::LocateAnswer> for LocateAnswer {
+            fn from(value: super::LocateAnswer) -> Self {
+                Self {
+                    spans: Ok(value.spans),
+                    type_: Ok(value.type_),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
+        pub struct LocateQuestion {
+            instructions: ::std::result::Result<super::Instructions, ::std::string::String>,
+            type_: ::std::result::Result<super::LocateQuestionType, ::std::string::String>,
+        }
+        impl ::std::default::Default for LocateQuestion {
+            fn default() -> Self {
+                Self {
+                    instructions: Err("no value supplied for instructions".to_string()),
+                    type_: Err("no value supplied for type_".to_string()),
+                }
+            }
+        }
+        impl LocateQuestion {
+            pub fn instructions<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<super::Instructions>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.instructions = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for instructions: {e}"));
+                self
+            }
+            pub fn type_<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<super::LocateQuestionType>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.type_ = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for type_: {e}"));
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<LocateQuestion> for super::LocateQuestion {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: LocateQuestion,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    instructions: value.instructions?,
+                    type_: value.type_?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::LocateQuestion> for LocateQuestion {
+            fn from(value: super::LocateQuestion) -> Self {
+                Self {
+                    instructions: Ok(value.instructions),
+                    type_: Ok(value.type_),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
+        pub struct LocateSpan {
+            end: ::std::result::Result<u64, ::std::string::String>,
+            score: ::std::result::Result<f64, ::std::string::String>,
+            search_result: ::std::result::Result<::std::option::Option<u64>, ::std::string::String>,
+            start: ::std::result::Result<u64, ::std::string::String>,
+            text: ::std::result::Result<::std::string::String, ::std::string::String>,
+        }
+        impl ::std::default::Default for LocateSpan {
+            fn default() -> Self {
+                Self {
+                    end: Err("no value supplied for end".to_string()),
+                    score: Err("no value supplied for score".to_string()),
+                    search_result: Ok(Default::default()),
+                    start: Err("no value supplied for start".to_string()),
+                    text: Err("no value supplied for text".to_string()),
+                }
+            }
+        }
+        impl LocateSpan {
+            pub fn end<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<u64>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.end = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for end: {e}"));
+                self
+            }
+            pub fn score<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<f64>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.score = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for score: {e}"));
+                self
+            }
+            pub fn search_result<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::option::Option<u64>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.search_result = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for search_result: {e}"));
+                self
+            }
+            pub fn start<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<u64>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.start = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for start: {e}"));
+                self
+            }
+            pub fn text<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::string::String>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.text = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for text: {e}"));
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<LocateSpan> for super::LocateSpan {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: LocateSpan,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    end: value.end?,
+                    score: value.score?,
+                    search_result: value.search_result?,
+                    start: value.start?,
+                    text: value.text?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::LocateSpan> for LocateSpan {
+            fn from(value: super::LocateSpan) -> Self {
+                Self {
+                    end: Ok(value.end),
+                    score: Ok(value.score),
+                    search_result: Ok(value.search_result),
+                    start: Ok(value.start),
+                    text: Ok(value.text),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
         pub struct McpApprovalRequestInput {
             arguments: ::std::result::Result<::std::string::String, ::std::string::String>,
             connector_id: ::std::result::Result<
@@ -13401,6 +15521,194 @@ pub mod types {
                     description: Ok(value.description),
                     name: Ok(value.name),
                     parameters: Ok(value.parameters),
+                    type_: Ok(value.type_),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
+        pub struct NoulAnswer {
+            noul: ::std::result::Result<f64, ::std::string::String>,
+            type_: ::std::result::Result<super::NoulAnswerType, ::std::string::String>,
+        }
+        impl ::std::default::Default for NoulAnswer {
+            fn default() -> Self {
+                Self {
+                    noul: Err("no value supplied for noul".to_string()),
+                    type_: Err("no value supplied for type_".to_string()),
+                }
+            }
+        }
+        impl NoulAnswer {
+            pub fn noul<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<f64>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.noul = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for noul: {e}"));
+                self
+            }
+            pub fn type_<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<super::NoulAnswerType>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.type_ = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for type_: {e}"));
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<NoulAnswer> for super::NoulAnswer {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: NoulAnswer,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    noul: value.noul?,
+                    type_: value.type_?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::NoulAnswer> for NoulAnswer {
+            fn from(value: super::NoulAnswer) -> Self {
+                Self {
+                    noul: Ok(value.noul),
+                    type_: Ok(value.type_),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
+        pub struct NoulCriteria {
+            false_: ::std::result::Result<
+                ::std::option::Option<super::NoulCriteriaFalse>,
+                ::std::string::String,
+            >,
+            true_: ::std::result::Result<
+                ::std::option::Option<super::NoulCriteriaTrue>,
+                ::std::string::String,
+            >,
+        }
+        impl ::std::default::Default for NoulCriteria {
+            fn default() -> Self {
+                Self {
+                    false_: Ok(Default::default()),
+                    true_: Ok(Default::default()),
+                }
+            }
+        }
+        impl NoulCriteria {
+            pub fn false_<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::option::Option<super::NoulCriteriaFalse>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.false_ = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for false_: {e}"));
+                self
+            }
+            pub fn true_<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::option::Option<super::NoulCriteriaTrue>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.true_ = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for true_: {e}"));
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<NoulCriteria> for super::NoulCriteria {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: NoulCriteria,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    false_: value.false_?,
+                    true_: value.true_?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::NoulCriteria> for NoulCriteria {
+            fn from(value: super::NoulCriteria) -> Self {
+                Self {
+                    false_: Ok(value.false_),
+                    true_: Ok(value.true_),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
+        pub struct NoulQuestion {
+            criteria: ::std::result::Result<
+                ::std::option::Option<super::NoulCriteria>,
+                ::std::string::String,
+            >,
+            instructions: ::std::result::Result<
+                ::std::option::Option<super::NoulQuestionInstructions>,
+                ::std::string::String,
+            >,
+            type_: ::std::result::Result<super::NoulQuestionType, ::std::string::String>,
+        }
+        impl ::std::default::Default for NoulQuestion {
+            fn default() -> Self {
+                Self {
+                    criteria: Ok(Default::default()),
+                    instructions: Ok(Default::default()),
+                    type_: Err("no value supplied for type_".to_string()),
+                }
+            }
+        }
+        impl NoulQuestion {
+            pub fn criteria<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::option::Option<super::NoulCriteria>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.criteria = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for criteria: {e}"));
+                self
+            }
+            pub fn instructions<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::option::Option<super::NoulQuestionInstructions>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.instructions = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for instructions: {e}"));
+                self
+            }
+            pub fn type_<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<super::NoulQuestionType>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.type_ = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for type_: {e}"));
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<NoulQuestion> for super::NoulQuestion {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: NoulQuestion,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    criteria: value.criteria?,
+                    instructions: value.instructions?,
+                    type_: value.type_?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::NoulQuestion> for NoulQuestion {
+            fn from(value: super::NoulQuestion) -> Self {
+                Self {
+                    criteria: Ok(value.criteria),
+                    instructions: Ok(value.instructions),
                     type_: Ok(value.type_),
                 }
             }
@@ -15461,6 +17769,185 @@ pub mod types {
             }
         }
         #[derive(Clone, Debug)]
+        pub struct ScoreAnswer {
+            confidence: ::std::result::Result<f64, ::std::string::String>,
+            legend: ::std::result::Result<
+                ::std::collections::HashMap<::std::string::String, super::ScoreAnswerLegendValue>,
+                ::std::string::String,
+            >,
+            probabilities: ::std::result::Result<
+                ::std::collections::HashMap<::std::string::String, f64>,
+                ::std::string::String,
+            >,
+            score: ::std::result::Result<f64, ::std::string::String>,
+            type_: ::std::result::Result<super::ScoreAnswerType, ::std::string::String>,
+        }
+        impl ::std::default::Default for ScoreAnswer {
+            fn default() -> Self {
+                Self {
+                    confidence: Err("no value supplied for confidence".to_string()),
+                    legend: Err("no value supplied for legend".to_string()),
+                    probabilities: Err("no value supplied for probabilities".to_string()),
+                    score: Err("no value supplied for score".to_string()),
+                    type_: Err("no value supplied for type_".to_string()),
+                }
+            }
+        }
+        impl ScoreAnswer {
+            pub fn confidence<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<f64>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.confidence = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for confidence: {e}"));
+                self
+            }
+            pub fn legend<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<
+                        ::std::collections::HashMap<
+                            ::std::string::String,
+                            super::ScoreAnswerLegendValue,
+                        >,
+                    >,
+                T::Error: ::std::fmt::Display,
+            {
+                self.legend = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for legend: {e}"));
+                self
+            }
+            pub fn probabilities<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::collections::HashMap<::std::string::String, f64>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.probabilities = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for probabilities: {e}"));
+                self
+            }
+            pub fn score<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<f64>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.score = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for score: {e}"));
+                self
+            }
+            pub fn type_<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<super::ScoreAnswerType>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.type_ = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for type_: {e}"));
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<ScoreAnswer> for super::ScoreAnswer {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: ScoreAnswer,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    confidence: value.confidence?,
+                    legend: value.legend?,
+                    probabilities: value.probabilities?,
+                    score: value.score?,
+                    type_: value.type_?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::ScoreAnswer> for ScoreAnswer {
+            fn from(value: super::ScoreAnswer) -> Self {
+                Self {
+                    confidence: Ok(value.confidence),
+                    legend: Ok(value.legend),
+                    probabilities: Ok(value.probabilities),
+                    score: Ok(value.score),
+                    type_: Ok(value.type_),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
+        pub struct ScoreQuestion {
+            criteria:
+                ::std::result::Result<::std::vec::Vec<super::CriteriaItem>, ::std::string::String>,
+            instructions: ::std::result::Result<
+                ::std::option::Option<super::ScoreQuestionInstructions>,
+                ::std::string::String,
+            >,
+            type_: ::std::result::Result<super::ScoreQuestionType, ::std::string::String>,
+        }
+        impl ::std::default::Default for ScoreQuestion {
+            fn default() -> Self {
+                Self {
+                    criteria: Err("no value supplied for criteria".to_string()),
+                    instructions: Ok(Default::default()),
+                    type_: Err("no value supplied for type_".to_string()),
+                }
+            }
+        }
+        impl ScoreQuestion {
+            pub fn criteria<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::vec::Vec<super::CriteriaItem>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.criteria = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for criteria: {e}"));
+                self
+            }
+            pub fn instructions<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::option::Option<super::ScoreQuestionInstructions>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.instructions = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for instructions: {e}"));
+                self
+            }
+            pub fn type_<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<super::ScoreQuestionType>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.type_ = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for type_: {e}"));
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<ScoreQuestion> for super::ScoreQuestion {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: ScoreQuestion,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    criteria: value.criteria?,
+                    instructions: value.instructions?,
+                    type_: value.type_?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::ScoreQuestion> for ScoreQuestion {
+            fn from(value: super::ScoreQuestion) -> Self {
+                Self {
+                    criteria: Ok(value.criteria),
+                    instructions: Ok(value.instructions),
+                    type_: Ok(value.type_),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
         pub struct SearchDomainFilter {
             search_domain_filter: ::std::result::Result<
                 ::std::vec::Vec<super::SearchDomainFilterSearchDomainFilterItem>,
@@ -16381,6 +18868,82 @@ pub mod types {
             }
         }
         #[derive(Clone, Debug)]
+        pub struct Usage {
+            input_tokens: ::std::result::Result<i64, ::std::string::String>,
+            output_tokens: ::std::result::Result<i64, ::std::string::String>,
+            tool_calls_details: ::std::result::Result<
+                ::std::collections::HashMap<::std::string::String, super::DecisionToolCallDetails>,
+                ::std::string::String,
+            >,
+        }
+        impl ::std::default::Default for Usage {
+            fn default() -> Self {
+                Self {
+                    input_tokens: Err("no value supplied for input_tokens".to_string()),
+                    output_tokens: Err("no value supplied for output_tokens".to_string()),
+                    tool_calls_details: Ok(Default::default()),
+                }
+            }
+        }
+        impl Usage {
+            pub fn input_tokens<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<i64>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.input_tokens = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for input_tokens: {e}"));
+                self
+            }
+            pub fn output_tokens<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<i64>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.output_tokens = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for output_tokens: {e}"));
+                self
+            }
+            pub fn tool_calls_details<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<
+                        ::std::collections::HashMap<
+                            ::std::string::String,
+                            super::DecisionToolCallDetails,
+                        >,
+                    >,
+                T::Error: ::std::fmt::Display,
+            {
+                self.tool_calls_details = value.try_into().map_err(|e| {
+                    format!("error converting supplied value for tool_calls_details: {e}")
+                });
+                self
+            }
+        }
+        impl ::std::convert::TryFrom<Usage> for super::Usage {
+            type Error = super::error::ConversionError;
+            fn try_from(
+                value: Usage,
+            ) -> ::std::result::Result<Self, super::error::ConversionError> {
+                Ok(Self {
+                    input_tokens: value.input_tokens?,
+                    output_tokens: value.output_tokens?,
+                    tool_calls_details: value.tool_calls_details?,
+                })
+            }
+        }
+        impl ::std::convert::From<super::Usage> for Usage {
+            fn from(value: super::Usage) -> Self {
+                Self {
+                    input_tokens: Ok(value.input_tokens),
+                    output_tokens: Ok(value.output_tokens),
+                    tool_calls_details: Ok(value.tool_calls_details),
+                }
+            }
+        }
+        #[derive(Clone, Debug)]
         pub struct WebSearchFilters {
             last_updated_after_filter:
                 ::std::result::Result<::std::option::Option<super::Date>, ::std::string::String>,
@@ -16809,6 +19372,31 @@ impl Client {
     pub fn create_agent(&self) -> builder::CreateAgent<'_> {
         builder::CreateAgent::new(self)
     }
+    ///Answer questions
+    ///
+    ///Evaluate one or more named questions against the content in `state`. Mix
+    /// `noul`, `choice`, `score`, and `locate` questions in one request; the
+    /// response returns one answer per question under the same name, plus the
+    /// model name and token usage. Set `model` to `pplx-decider-v1.3`,
+    /// `pplx-decider-flash-v1.3`, `pplx-decider-v1.2` or
+    /// `pplx-decider-flash-v1.2`, or to the alias `pplx-decider-latest` or
+    /// `pplx-decider-flash-latest`; a missing or unknown model returns `400`.
+    /// Set `mode` to `web_grounding` to fetch a URL-only state and search the
+    /// web before the model answers. Each search or successful URL fetch is
+    /// billed. Send the key as `Authorization: Bearer <key>`; an `x-api-key`
+    /// header is not read and returns `401`.
+    ///
+    ///Sends a `POST` request to `/v1/decisions`
+    ///
+    ///```ignore
+    /// let response = client.decisions_v1_decisions_post()
+    ///    .body(body)
+    ///    .send()
+    ///    .await;
+    /// ```
+    pub fn decisions_v1_decisions_post(&self) -> builder::DecisionsV1DecisionsPost<'_> {
+        builder::DecisionsV1DecisionsPost::new(self)
+    }
     ///Fetch URL context
     ///
     ///Fetch Markdown, HTML, links, highlights, and page metadata for 1 to 50
@@ -16994,6 +19582,109 @@ pub mod builder {
             match response.status().as_u16() {
                 200u16 => ResponseValue::from_response(response).await,
                 400u16 => Err(Error::ErrorResponse(
+                    ResponseValue::from_response(response).await?,
+                )),
+                _ => Err(Error::UnexpectedResponse(response)),
+            }
+        }
+    }
+    ///Builder for [`Client::decisions_v1_decisions_post`]
+    ///
+    ///[`Client::decisions_v1_decisions_post`]: super::Client::decisions_v1_decisions_post
+    #[derive(Debug, Clone)]
+    pub struct DecisionsV1DecisionsPost<'a> {
+        client: &'a super::Client,
+        body: Result<types::builder::DecisionsRequest, String>,
+    }
+    impl<'a> DecisionsV1DecisionsPost<'a> {
+        pub fn new(client: &'a super::Client) -> Self {
+            Self {
+                client,
+                body: Ok(::std::default::Default::default()),
+            }
+        }
+        pub fn body<V>(mut self, value: V) -> Self
+        where
+            V: std::convert::TryInto<types::DecisionsRequest>,
+            <V as std::convert::TryInto<types::DecisionsRequest>>::Error: std::fmt::Display,
+        {
+            self.body = value
+                .try_into()
+                .map(From::from)
+                .map_err(|s| format!("conversion to `DecisionsRequest` for body failed: {}", s));
+            self
+        }
+        pub fn body_map<F>(mut self, f: F) -> Self
+        where
+            F: std::ops::FnOnce(
+                    types::builder::DecisionsRequest,
+                ) -> types::builder::DecisionsRequest,
+        {
+            self.body = self.body.map(f);
+            self
+        }
+        ///Sends a `POST` request to `/v1/decisions`
+        pub async fn send(
+            self,
+        ) -> Result<ResponseValue<types::DecisionsResponse>, Error<types::ErrorResponse>> {
+            let Self { client, body } = self;
+            let body = body
+                .and_then(|v| types::DecisionsRequest::try_from(v).map_err(|e| e.to_string()))
+                .map_err(Error::InvalidRequest)?;
+            let url = format!("{}/v1/decisions", client.baseurl,);
+            let mut header_map = ::reqwest::header::HeaderMap::with_capacity(1usize);
+            header_map.append(
+                ::reqwest::header::HeaderName::from_static("api-version"),
+                ::reqwest::header::HeaderValue::from_static(super::Client::api_version()),
+            );
+            #[allow(unused_mut)]
+            let mut request = client
+                .client
+                .post(url)
+                .header(
+                    ::reqwest::header::ACCEPT,
+                    ::reqwest::header::HeaderValue::from_static("application/json"),
+                )
+                .json(&body)
+                .headers(header_map)
+                .build()?;
+            let info = OperationInfo {
+                operation_id: "decisions_v1_decisions_post",
+            };
+            client.pre(&mut request, &info).await?;
+            let result = client.exec(request, &info).await;
+            client.post(&result, &info).await?;
+            let response = result?;
+            match response.status().as_u16() {
+                200u16 => ResponseValue::from_response(response).await,
+                400u16 => Err(Error::ErrorResponse(
+                    ResponseValue::from_response(response).await?,
+                )),
+                401u16 => Err(Error::ErrorResponse(
+                    ResponseValue::from_response(response).await?,
+                )),
+                404u16 => Err(Error::ErrorResponse(
+                    ResponseValue::from_response(response).await?,
+                )),
+                405u16 => Err(Error::ErrorResponse(
+                    ResponseValue::from_response(response).await?,
+                )),
+                413u16 => Err(Error::ErrorResponse(
+                    ResponseValue::from_response(response).await?,
+                )),
+                429u16 => Err(Error::ErrorResponse(
+                    ResponseValue::from_response(response).await?,
+                )),
+                500u16 => Err(Error::ErrorResponse(
+                    ResponseValue::from_response(response).await?,
+                )),
+                502u16 => Err(Error::ErrorResponse(
+                    ResponseValue::from_response(response).await?,
+                )),
+                503u16 => Err(Error::ErrorResponse(
+                    ResponseValue::from_response(response).await?,
+                )),
+                504u16 => Err(Error::ErrorResponse(
                     ResponseValue::from_response(response).await?,
                 )),
                 _ => Err(Error::UnexpectedResponse(response)),
