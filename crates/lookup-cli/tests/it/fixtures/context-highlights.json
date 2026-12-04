@@ -1,0 +1,21 @@
+{
+  "request_id": "ctx-highlights-1",
+  "results": [
+    {
+      "url": "https://example.com/blocked",
+      "status": {
+        "type": "ok",
+        "status_code": 200
+      },
+      "markdown": "# Context Result\n\nFull page Markdown recovered cleanly via Perplexity Context API with complete technical details.",
+      "highlights": "Perplexity Context returns query-focused passages alongside full Markdown."
+    }
+  ],
+  "usage": {
+    "fetched_urls": 1,
+    "cost": {
+      "currency": "USD",
+      "total_cost": 0.001
+    }
+  }
+}

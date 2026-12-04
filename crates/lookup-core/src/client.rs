@@ -5,6 +5,8 @@
 //! provider endpoints so Rust applications, `lookup-cli`, `lookup-mcp`, and
 //! future language bindings share one cohesive entry point.
 
+mod options;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -15,6 +17,10 @@ use unixd::cache::{Cache, Error as CacheError, Policy};
 use unixd::tokio::AsyncRpcError;
 use url::Url;
 
+pub use self::options::{
+    AnswerCallOptions, CrawlCallOptions, FetchCallOptions, MapCallOptions, SearchCallOptions,
+    SynthesizeCallOptions,
+};
 use crate::answer::{
     AnswerEndpoints, AnswerError, AnswerQuery, AnswerResult, answer_cache_key, run_answer,
 };
@@ -22,13 +28,11 @@ use crate::cache::{
     CachePolicy, CacheSpec, PaidMode, cached_request, fetch_cached_with_ttl_lazy,
     open_cache_with_limits, resolve_cache_root,
 };
-use crate::config::{
-    AnswerProvider, Config, ExaSearchMode, PaidFetchProvider, SearchProvider, load_config,
-};
+use crate::config::{Config, SearchProvider, load_config};
 use crate::credentials::SecretBroker;
 use crate::daemon::{DaemonRequest, default_socket_path, try_daemon_fetch};
 use crate::fetch::crawl::{CrawlError, CrawlOptions, CrawlResult, crawl_site};
-use crate::fetch::map::{DEFAULT_MAP_LIMIT, MapError, MapOptions, MapResult, map_urls_lazy};
+use crate::fetch::map::{MapError, MapOptions, MapResult, map_urls_lazy};
 use crate::fetch::{
     FetchError, FetchOptions, FetchResult, FreeFetchOutcome, HostCapabilityCache, normalize_url,
 };
@@ -66,158 +70,6 @@ impl error::Error for ClientBuildError {
             Self::Cache(err) => Some(err),
         }
     }
-}
-
-/// Per-call options for [`LookupClient::fetch`].
-#[derive(Clone, Debug, Default)]
-pub struct FetchCallOptions {
-    /// Override overall request timeout (defaults to `config.http.timeout`).
-    pub timeout: Option<Duration>,
-    /// Explicit paid provider override (skips free steps and fallback).
-    pub provider: Option<PaidFetchProvider>,
-    /// Paid step policy (`Allowed` or `Disabled`).
-    pub paid: PaidMode,
-    /// Local disk cache policy (`Normal`, `Refresh`, or `Bypass`).
-    pub cache_policy: CachePolicy,
-}
-
-/// Per-call options for [`LookupClient::search`].
-#[derive(Clone, Debug)]
-pub struct SearchCallOptions {
-    /// Search query string.
-    pub query: String,
-    /// Maximum hits to return (1 to 20; default 10).
-    pub limit: u64,
-    /// Restrict hits to these domains.
-    pub include_domains: Vec<String>,
-    /// Exclude hits from these domains.
-    pub exclude_domains: Vec<String>,
-    /// Inclusive publication date floor (`YYYY-MM-DD`).
-    pub since: Option<String>,
-    /// Explicit Exa search mode override (`lite`, `auto`, `deep`).
-    pub search_type: Option<ExaSearchMode>,
-    /// Optional Exa Decisions questions (`QUESTION` or `NAME=QUESTION`).
-    pub decisions: Vec<String>,
-    /// Explicit provider override (no fallback).
-    pub provider: Option<SearchProvider>,
-    /// Override timeout (defaults to `config.http.timeout`).
-    pub timeout: Option<Duration>,
-    /// Paid provider policy.
-    pub paid: PaidMode,
-    /// Cache policy.
-    pub cache_policy: CachePolicy,
-}
-
-impl SearchCallOptions {
-    /// Creates default search options for `query`.
-    #[must_use]
-    pub fn new(query: impl Into<String>) -> Self {
-        Self {
-            query: query.into(),
-            limit: 10,
-            include_domains: Vec::new(),
-            exclude_domains: Vec::new(),
-            since: None,
-            search_type: None,
-            decisions: Vec::new(),
-            provider: None,
-            timeout: None,
-            paid: PaidMode::Allowed,
-            cache_policy: CachePolicy::Normal,
-        }
-    }
-}
-
-/// Per-call options for [`LookupClient::answer`].
-#[derive(Clone, Debug)]
-pub struct AnswerCallOptions {
-    /// Question to answer with citations.
-    pub question: String,
-    /// Explicit answer provider override (no fallback).
-    pub provider: Option<AnswerProvider>,
-    /// Override timeout (defaults to `30s`).
-    pub timeout: Option<Duration>,
-    /// Paid provider policy.
-    pub paid: PaidMode,
-    /// Cache policy.
-    pub cache_policy: CachePolicy,
-}
-
-impl AnswerCallOptions {
-    /// Creates default answer options for `question`.
-    #[must_use]
-    pub fn new(question: impl Into<String>) -> Self {
-        Self {
-            question: question.into(),
-            provider: None,
-            timeout: None,
-            paid: PaidMode::Allowed,
-            cache_policy: CachePolicy::Normal,
-        }
-    }
-}
-
-/// Per-call options for [`LookupClient::map`].
-#[derive(Clone, Debug)]
-pub struct MapCallOptions {
-    /// Optional relevance query filtering discovered URLs.
-    pub search: Option<String>,
-    /// Keep only URLs matching one of these path prefixes.
-    pub include_paths: Vec<String>,
-    /// Exclude URLs matching any of these path prefixes.
-    pub exclude_paths: Vec<String>,
-    /// Include subdomains of the seed host.
-    pub include_subdomains: bool,
-    /// Strip query parameters when deduplicating URLs.
-    pub ignore_query_params: bool,
-    /// Maximum URLs returned (default 100).
-    pub limit: usize,
-    /// Optional timeout override (defaults to `[http].timeout`).
-    pub timeout: Option<Duration>,
-    /// Paid fallback policy (`Allowed` or `Disabled`).
-    pub paid: PaidMode,
-}
-
-impl Default for MapCallOptions {
-    fn default() -> Self {
-        Self {
-            search: None,
-            include_paths: Vec::new(),
-            exclude_paths: Vec::new(),
-            include_subdomains: false,
-            ignore_query_params: true,
-            limit: DEFAULT_MAP_LIMIT,
-            timeout: None,
-            paid: PaidMode::Allowed,
-        }
-    }
-}
-
-/// Per-call options for [`LookupClient::crawl`]. Unset fields fall back to
-/// `[crawl]` configuration defaults.
-#[derive(Clone, Debug, Default)]
-pub struct CrawlCallOptions {
-    /// Override maximum pages fetched (defaults to `[crawl].max_pages`).
-    pub max_pages: Option<usize>,
-    /// Override maximum BFS depth (defaults to `[crawl].max_depth`).
-    pub max_depth: Option<usize>,
-    /// Override concurrent fetch count (defaults to `[crawl].concurrency`).
-    pub concurrency: Option<usize>,
-    /// Override child-prefix restriction (defaults to
-    /// `[crawl].child_prefix_only`).
-    pub child_prefix_only: Option<bool>,
-    /// Override query-param dedup (defaults to `[crawl].ignore_query_params`).
-    pub ignore_query_params: Option<bool>,
-    /// Include subdomains of the seed host (default `false`).
-    pub include_subdomains: bool,
-    /// Optional explicit paid fetch provider override forwarded to each page.
-    pub provider: Option<PaidFetchProvider>,
-    /// Optional per-page timeout override.
-    pub timeout: Option<Duration>,
-    /// Paid step policy.
-    pub paid: PaidMode,
-    /// Cache policy.
-    pub cache_policy: CachePolicy,
 }
 
 /// Builder for [`LookupClient`].
@@ -440,6 +292,10 @@ impl LookupClient {
         if let Some(timeout) = options.timeout {
             fetch_opts.timeout = timeout;
         }
+        fetch_opts
+            .highlights_query
+            .clone_from(&options.highlights_query);
+        fetch_opts.highlights_max_tokens = options.highlights_max_tokens;
         if let Some(daemon_hit) = self
             .fetch_via_daemon(&url, &options, fetch_opts.timeout)
             .await?
@@ -515,6 +371,7 @@ impl LookupClient {
             explicit_exa_type: options.search_type,
             perplexity_type: self.inner.config.perplexity.search,
             decisions: options.decisions,
+            synthesize: options.synthesize,
             timeout: options.timeout.unwrap_or(self.inner.config.http.timeout),
         };
         let ttl = Policy::new(
@@ -563,6 +420,34 @@ impl LookupClient {
             &keys,
             &self.inner.search_endpoints,
         )
+        .await
+    }
+
+    /// Runs Exa deep synthesis (`outputSchema: { type: "text" }`) returning
+    /// both synthesized prose with field-level grounding and supporting hits.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SearchError`] when the query is blank, `--type lite` is
+    /// selected, or Exa fails.
+    pub async fn synthesize(
+        &self,
+        options: SynthesizeCallOptions,
+    ) -> Result<SearchResult, SearchError> {
+        self.search(SearchCallOptions {
+            query: options.query,
+            limit: options.limit,
+            include_domains: options.include_domains,
+            exclude_domains: options.exclude_domains,
+            since: options.since,
+            search_type: Some(options.search_type),
+            decisions: options.decisions,
+            synthesize: true,
+            provider: Some(SearchProvider::Exa),
+            timeout: Some(options.timeout.unwrap_or(Duration::from_secs(45))),
+            paid: options.paid,
+            cache_policy: options.cache_policy,
+        })
         .await
     }
 
@@ -702,6 +587,7 @@ impl LookupClient {
         timeout: Duration,
     ) -> Result<Option<FetchResult>, FetchError> {
         if options.cache_policy == CachePolicy::Bypass
+            || options.highlights_query.is_some()
             || self.inner.explicit_keys.is_some()
             || self.inner.cache.is_none()
             || self.inner.paid_endpoints != PaidEndpoints::default()

@@ -12,7 +12,7 @@ use ctl_core::prelude::*;
 use lookup_core::cache::{CachePolicy, PaidMode, open_cache_with_limits, resolve_cache_root};
 use lookup_core::client::{
     AnswerCallOptions, CrawlCallOptions, FetchCallOptions, LookupClient, MapCallOptions,
-    SearchCallOptions,
+    SearchCallOptions, SynthesizeCallOptions,
 };
 use lookup_core::config::{
     AnswerProvider, Config, ExaSearchMode, PaidFetchProvider, SearchProvider, load_config,
@@ -68,6 +68,9 @@ pub enum Command {
     /// Search the web (default order: Exa `lite`, Perplexity `fast`,
     /// `DuckDuckGo` HTML).
     Search(SearchArgs),
+    /// Synthesize a grounded Markdown brief across Exa deep (or auto) search
+    /// results.
+    Synthesize(SynthesizeArgs),
     /// Synthesize a cited web answer (default order: Perplexity Agent, Exa
     /// `/answer`).
     Answer(AnswerArgs),
@@ -137,6 +140,17 @@ pub struct FetchArgs {
     /// prefix (depth 1).
     #[arg(long, value_parser = clap::value_parser!(u64).range(1..=50))]
     pub subpages: Option<u64>,
+    /// Optional query-focused highlight prompt forwarded to providers that
+    /// extract passages alongside full Markdown (such as Perplexity Context).
+    #[arg(long = "highlights-query", conflicts_with = "subpages")]
+    pub highlights_query: Option<String>,
+    /// Optional per-URL token budget for highlight extraction (1 to 16,384).
+    #[arg(
+        long = "highlights-max-tokens",
+        conflicts_with = "subpages",
+        value_parser = clap::value_parser!(u64).range(1..=16_384)
+    )]
+    pub highlights_max_tokens: Option<u64>,
     /// Shared paid-mode and cache flags.
     #[command(flatten)]
     pub exec: ExecutionArgs,
@@ -228,6 +242,38 @@ pub struct SearchArgs {
     pub provider: Option<SearchProvider>,
     /// Request timeout in seconds (1 to 45; defaults to `[http].timeout`).
     #[arg(long, value_parser = clap::value_parser!(u64).range(1..=45))]
+    pub timeout: Option<u64>,
+    /// Shared paid-mode and cache flags.
+    #[command(flatten)]
+    pub exec: ExecutionArgs,
+}
+
+/// Arguments for `lookup synthesize`.
+#[derive(Debug, Args)]
+pub struct SynthesizeArgs {
+    /// Research query to synthesize via Exa deep search.
+    pub query: String,
+    /// Maximum number of supporting hits to return (1 to 20).
+    #[arg(long, default_value_t = 10, value_parser = clap::value_parser!(u64).range(1..=20))]
+    pub limit: u64,
+    /// Restrict results to one or more domains.
+    #[arg(long = "include-domain")]
+    pub include_domains: Vec<String>,
+    /// Exclude results from one or more domains.
+    #[arg(long = "exclude-domain")]
+    pub exclude_domains: Vec<String>,
+    /// Inclusive lower bound on publication date (`YYYY-MM-DD`).
+    #[arg(long)]
+    pub since: Option<String>,
+    /// Exa search type (`deep` default, or `auto`; `lite` is rejected).
+    #[arg(long = "type", default_value = "deep")]
+    pub search_type: ExaSearchMode,
+    /// Attach an Exa Decisions yes/no question (`QUESTION` or `NAME=QUESTION`,
+    /// repeatable).
+    #[arg(long = "decision")]
+    pub decisions: Vec<String>,
+    /// Request timeout in seconds (1 to 60; defaults to 45 s).
+    #[arg(long, value_parser = clap::value_parser!(u64).range(1..=60))]
     pub timeout: Option<u64>,
     /// Shared paid-mode and cache flags.
     #[command(flatten)]
@@ -343,6 +389,7 @@ fn dispatch(cli: Cli) -> Result<CommandOutput> {
         Command::Map(args) => run_map_cmd(&args, &config).map(CommandOutput::Map),
         Command::Crawl(args) => run_crawl_cmd(&args, &config, daemon).map(CommandOutput::Crawl),
         Command::Search(args) => run_search_cmd(&args, &config).map(CommandOutput::Search),
+        Command::Synthesize(args) => run_synthesize_cmd(&args, &config).map(CommandOutput::Search),
         Command::Answer(args) => run_answer_cmd(&args, &config).map(CommandOutput::Answer),
         Command::Mcp => run_mcp_cmd(&config, daemon),
         Command::Auth { action } => run_auth(&action, &config),
@@ -383,6 +430,8 @@ fn run_fetch_cmd(args: &FetchArgs, config: &Config, daemon: DaemonRouting) -> Re
             provider: args.provider,
             paid,
             cache_policy: policy,
+            highlights_query: args.highlights_query.clone(),
+            highlights_max_tokens: args.highlights_max_tokens,
         };
         client
             .fetch(&args.url, opts)
@@ -475,6 +524,7 @@ fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
         since: args.since.clone(),
         search_type: args.search_type,
         decisions: args.decisions.clone(),
+        synthesize: false,
         provider: args.provider,
         timeout: args.timeout.map(Duration::from_secs),
         paid: args.exec.paid_mode(),
@@ -484,6 +534,29 @@ fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
         client.search(opts).await.map_err(|err| match err {
             SearchError::UnsupportedFlag(msg) => command_error("unsupported_flag".to_owned(), msg),
             SearchError::Failed(msg) => command_error("search_failed".to_owned(), msg),
+        })
+    })?;
+    Ok(SearchOutput::from(result))
+}
+
+fn run_synthesize_cmd(args: &SynthesizeArgs, config: &Config) -> Result<SearchOutput> {
+    let client = build_sdk_client(config, DaemonRouting::Direct)?;
+    let opts = SynthesizeCallOptions {
+        query: args.query.clone(),
+        limit: args.limit,
+        include_domains: args.include_domains.clone(),
+        exclude_domains: args.exclude_domains.clone(),
+        since: args.since.clone(),
+        search_type: args.search_type,
+        decisions: args.decisions.clone(),
+        timeout: args.timeout.map(Duration::from_secs),
+        paid: args.exec.paid_mode(),
+        cache_policy: args.exec.cache_policy(),
+    };
+    let result = run_async(async {
+        client.synthesize(opts).await.map_err(|err| match err {
+            SearchError::UnsupportedFlag(msg) => command_error("unsupported_flag".to_owned(), msg),
+            SearchError::Failed(msg) => command_error("synthesize_failed".to_owned(), msg),
         })
     })?;
     Ok(SearchOutput::from(result))

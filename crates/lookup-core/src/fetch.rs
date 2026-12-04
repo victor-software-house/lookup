@@ -52,6 +52,12 @@ pub struct FetchOptions {
     pub host_policy: HostPolicy,
     /// Optional shared per-origin capability/negative probe cache.
     pub host_cache: Option<Arc<HostCapabilityCache>>,
+    /// Optional query-focused highlight prompt forwarded to providers that
+    /// extract query-relevant passages alongside full Markdown (such as
+    /// Perplexity Context `highlights`).
+    pub highlights_query: Option<String>,
+    /// Optional per-URL token budget for highlight extraction.
+    pub highlights_max_tokens: Option<u64>,
 }
 
 impl Default for FetchOptions {
@@ -64,6 +70,8 @@ impl Default for FetchOptions {
             max_body_bytes: MAX_BODY_BYTES,
             host_policy: HostPolicy::PublicOnly,
             host_cache: None,
+            highlights_query: None,
+            highlights_max_tokens: None,
         }
     }
 }
@@ -84,6 +92,8 @@ impl FetchOptions {
             max_body_bytes: http.max_body_bytes,
             host_policy: HostPolicy::from_http(http),
             host_cache,
+            highlights_query: None,
+            highlights_max_tokens: None,
         }
     }
 }
@@ -101,6 +111,10 @@ pub struct FetchResult {
     pub method: String,
     /// Markdown or text content body.
     pub body: String,
+    /// Optional query-focused highlight excerpts returned alongside
+    /// [`Self::body`] (for example from Perplexity Context `highlights`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub highlights: Option<String>,
     /// Whether the response body hit the byte cap and was truncated.
     pub truncated: bool,
     /// Diagnostic notes (fallback notices, skipped providers).
@@ -462,6 +476,7 @@ fn primary_extracted_result(
         content_type: primary.content_type.clone(),
         method: method.to_owned(),
         body,
+        highlights: None,
         truncated: primary.truncated,
         notes: Vec::new(),
         etag: primary.etag.clone(),
@@ -481,6 +496,7 @@ fn result_from_primary_payload(
         content_type: payload.content_type,
         method: method.to_owned(),
         body: payload.body,
+        highlights: None,
         truncated: payload.truncated,
         notes,
         etag: payload.etag,
@@ -500,6 +516,7 @@ pub(super) fn result_from_probe_payload(
         content_type: payload.content_type,
         method: method.to_owned(),
         body: payload.body,
+        highlights: None,
         truncated: payload.truncated,
         notes,
         etag: None,

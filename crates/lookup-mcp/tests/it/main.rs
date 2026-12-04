@@ -15,7 +15,7 @@ use lookup_core::paid_fetch::{PaidEndpoints, PaidKeys};
 use lookup_core::search::SearchEndpoints;
 use lookup_mcp::{
     CrawlToolParams, FetchToolParams, LookupMcpServer, MapToolParams, SearchToolParams,
-    SessionPageStore,
+    SessionPageStore, SynthesizeToolParams,
 };
 use tempfile::Builder as TempDirBuilder;
 use tokio::task::JoinHandle;
@@ -33,6 +33,7 @@ fn sample_page(label: &str, body_len: usize) -> FetchResult {
         content_type: "text/markdown".to_owned(),
         method: "direct-markdown".to_owned(),
         body: "a".repeat(body_len),
+        highlights: None,
         truncated: false,
         notes: Vec::new(),
         etag: None,
@@ -221,6 +222,7 @@ async fn mcp_map_and_crawl_tools_advertise_and_execute() {
         .collect();
     assert!(tool_names.contains(&"map".to_owned()));
     assert!(tool_names.contains(&"crawl".to_owned()));
+    assert!(tool_names.contains(&"synthesize".to_owned()));
 
     let map_res = mcp
         .execute_map(MapToolParams {
@@ -480,4 +482,212 @@ async fn mcp_fetch_daemon_bypasses_without_cache_explicit_keys_and_custom_endpoi
 
     shutdown.request();
     daemon_task.await.unwrap().unwrap();
+}
+
+#[tokio::test]
+async fn mcp_fetch_supports_until_pagination_and_resource_links() {
+    let server = MockServer::start().await;
+    let body = ["# First Page", "", "Alpha body content here."].join("\n");
+    Mock::given(method("GET"))
+        .and(path("/first"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_raw(body.as_bytes().to_vec(), "text/markdown"),
+        )
+        .mount(&server)
+        .await;
+
+    let mut cfg = Config::default();
+    cfg.http.allow_private_hosts = true;
+    let client = LookupClient::builder()
+        .config(cfg)
+        .keys(PaidKeys::default())
+        .without_cache()
+        .build()
+        .unwrap();
+    let mcp = LookupMcpServer::new(client);
+
+    let single = mcp
+        .execute_fetch(FetchToolParams {
+            url: Some(format!("{}/first", server.uri())),
+            offset: Some(2),
+            until: Some(12),
+            ..FetchToolParams::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(single.is_error, Some(false));
+    let single_links: Vec<&str> = single
+        .content
+        .iter()
+        .filter_map(|block| block.as_resource_link().map(|res| res.uri.as_str()))
+        .collect();
+    assert_eq!(single_links.len(), 1);
+    assert!(single_links[0].starts_with("lookup-page://"));
+    assert_eq!(single.structured_content.unwrap()["body"], "First Page");
+
+    let _conflict = mcp
+        .execute_fetch(FetchToolParams {
+            url: Some(format!("{}/first", server.uri())),
+            length: Some(10),
+            until: Some(20),
+            ..FetchToolParams::default()
+        })
+        .await
+        .unwrap_err();
+    let _bad_range = mcp
+        .execute_fetch(FetchToolParams {
+            url: Some(format!("{}/first", server.uri())),
+            offset: Some(10),
+            until: Some(10),
+            ..FetchToolParams::default()
+        })
+        .await
+        .unwrap_err();
+}
+
+#[tokio::test]
+async fn mcp_fetch_supports_batch_urls_preserving_order() {
+    let server = MockServer::start().await;
+    for (slug, lines, delay_ms) in [
+        (
+            "/first",
+            ["# First Page", "", "Alpha body content here."],
+            40_u64,
+        ),
+        (
+            "/second",
+            ["# Second Page", "", "Beta body content here."],
+            10_u64,
+        ),
+    ] {
+        let body = lines.join("\n");
+        Mock::given(method("GET"))
+            .and(path(slug))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_raw(body.as_bytes().to_vec(), "text/markdown")
+                    .set_delay(Duration::from_millis(delay_ms)),
+            )
+            .mount(&server)
+            .await;
+    }
+
+    let mut cfg = Config::default();
+    cfg.http.allow_private_hosts = true;
+    let client = LookupClient::builder()
+        .config(cfg)
+        .keys(PaidKeys::default())
+        .without_cache()
+        .build()
+        .unwrap();
+    let mcp = LookupMcpServer::new(client);
+
+    let batch = mcp
+        .execute_fetch(FetchToolParams {
+            urls: vec![
+                format!("{}/first", server.uri()),
+                format!("{}/second", server.uri()),
+            ],
+            ..FetchToolParams::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(batch.is_error, Some(false));
+    let link_count = batch
+        .content
+        .iter()
+        .filter(|block| block.as_resource_link().is_some())
+        .count();
+    assert_eq!(link_count, 2);
+    let json = batch.structured_content.unwrap();
+    assert_eq!(json["succeeded"], 2);
+    assert_eq!(json["failed"], 0);
+    let results = json["results"].as_array().unwrap();
+    assert!(
+        results[0]["final_url"]
+            .as_str()
+            .unwrap()
+            .ends_with("/first")
+    );
+    assert!(
+        results[1]["final_url"]
+            .as_str()
+            .unwrap()
+            .ends_with("/second")
+    );
+}
+
+#[tokio::test]
+async fn mcp_synthesize_renders_grounding_markdown_and_rejects_lite() {
+    let exa = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/search"))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(
+            include_str!("fixtures/exa-synthesis.json"),
+            "application/json",
+        ))
+        .expect(1)
+        .mount(&exa)
+        .await;
+
+    let mut cfg = Config::default();
+    cfg.http.allow_private_hosts = true;
+    let client = LookupClient::builder()
+        .config(cfg)
+        .keys(PaidKeys {
+            exa: Some("mcp-synth-key".to_owned()),
+            perplexity: None,
+            firecrawl: None,
+        })
+        .without_cache()
+        .search_endpoints(SearchEndpoints {
+            exa: exa.uri(),
+            perplexity: exa.uri(),
+            duckduckgo: exa.uri(),
+        })
+        .build()
+        .unwrap();
+    let mcp = LookupMcpServer::new(client);
+
+    let res = mcp
+        .execute_synthesize(SynthesizeToolParams {
+            query: "rust 1.100 workspace lints".to_owned(),
+            limit: Some(5),
+            include_domains: Vec::new(),
+            exclude_domains: Vec::new(),
+            since: None,
+            search_type: Some("deep".to_owned()),
+            decisions: Vec::new(),
+            no_paid: false,
+            refresh: false,
+        })
+        .await
+        .unwrap();
+    assert_eq!(res.is_error, Some(false));
+    let md = res.content[0].as_text().unwrap().text.as_str();
+    assert!(md.contains("## Synthesis"));
+    assert!(md.contains("### Grounding"));
+    assert!(
+        md.contains("[Rust 1.100 Workspace Lints](<https://blog.rust-lang.org/2026/rust-1.100/>)")
+    );
+    let json = res.structured_content.unwrap();
+    assert_eq!(json["method"], "exa-deep-synthesis");
+    assert_eq!(json["synthesis"]["grounding"][0]["confidence"], "high");
+
+    let lite = mcp
+        .execute_synthesize(SynthesizeToolParams {
+            query: "rust 1.100 workspace lints".to_owned(),
+            limit: None,
+            include_domains: Vec::new(),
+            exclude_domains: Vec::new(),
+            since: None,
+            search_type: Some("lite".to_owned()),
+            decisions: Vec::new(),
+            no_paid: false,
+            refresh: false,
+        })
+        .await
+        .unwrap();
+    assert_eq!(lite.is_error, Some(true));
+    exa.verify().await;
 }

@@ -1,0 +1,28 @@
+{
+  "requestId": "req-exa-synth-1",
+  "results": [
+    {
+      "title": "Rust 1.100 Workspace Lints",
+      "url": "https://blog.rust-lang.org/2026/rust-1.100/",
+      "publishedDate": "2026-10-01T00:00:00.000Z",
+      "highlights": [
+        "Workspace manifests support shared lint configuration across crates."
+      ]
+    }
+  ],
+  "output": {
+    "content": "Rust 1.100 enables workspace-level lints declared once in the root manifest and inherited by member crates with `[lints] workspace = true`.",
+    "grounding": [
+      {
+        "field": "content",
+        "confidence": "high",
+        "citations": [
+          {
+            "title": "Rust 1.100 Workspace Lints",
+            "url": "https://blog.rust-lang.org/2026/rust-1.100/"
+          }
+        ]
+      }
+    ]
+  }
+}

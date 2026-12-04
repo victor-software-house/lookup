@@ -1,15 +1,65 @@
-//! MCP `map` and `crawl` tool schemas and handlers (`LKP-014`).
+//! MCP `synthesize`, batch `fetch`, `map`, and `crawl` tool schemas and
+//! handlers (`LKP-014`, `LKP-016`).
 
 use std::fmt::Write as _;
+use std::sync::Arc;
 
 use lookup_core::cache::{CachePolicy, PaidMode};
-use lookup_core::client::{CrawlCallOptions, LookupClient, MapCallOptions};
-use rmcp::model::CallToolResult;
+use lookup_core::client::{
+    CrawlCallOptions, FetchCallOptions, LookupClient, MapCallOptions, SynthesizeCallOptions,
+};
+use lookup_core::config::ExaSearchMode;
+use lookup_core::fetch::FetchResult;
+use rmcp::ErrorData as McpError;
+use rmcp::model::{CallToolResult, ContentBlock};
 use rmcp::schemars::JsonSchema;
-use serde::Deserialize;
-use serde_json::Value;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use tokio::sync::Semaphore;
+use tokio::task::JoinSet;
 
-use crate::{structured_success, tool_error};
+use crate::render::{page_resource, render_batch_fetch_markdown, render_search_markdown};
+use crate::store::SessionPageStore;
+use crate::{FetchToolOutput, structured_success, structured_success_with_blocks, tool_error};
+
+/// Maximum URLs accepted in one batch `fetch` (`urls: [...]`) call.
+pub const MAX_BATCH_FETCH_URLS: usize = 20;
+
+/// Maximum concurrent upstream fetches executed by one batch `fetch` call.
+const MAX_BATCH_FETCH_CONCURRENCY: usize = 8;
+
+/// Input parameters for the MCP `synthesize` tool.
+#[derive(Clone, Debug, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct SynthesizeToolParams {
+    /// Research query to synthesize across Exa deep search results.
+    pub query: String,
+    /// Maximum supporting hits to return (1 to 20, default 10).
+    #[serde(default)]
+    pub limit: Option<u64>,
+    /// Restrict hits to these domains.
+    #[serde(default)]
+    pub include_domains: Vec<String>,
+    /// Exclude hits from these domains.
+    #[serde(default)]
+    pub exclude_domains: Vec<String>,
+    /// Inclusive publication date floor (`YYYY-MM-DD`).
+    #[serde(default)]
+    pub since: Option<String>,
+    /// Exa search type (`deep` default, or `auto`; `lite` is rejected).
+    #[serde(default, rename = "type")]
+    pub search_type: Option<String>,
+    /// Exa Decisions yes/no questions (`QUESTION` or `NAME=QUESTION`).
+    #[serde(default)]
+    pub decisions: Vec<String>,
+    /// Disable paid providers.
+    #[serde(default)]
+    pub no_paid: bool,
+    /// Bypass fresh cache reads.
+    #[serde(default)]
+    pub refresh: bool,
+}
 
 /// Input parameters for the MCP `map` tool.
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
@@ -75,6 +125,145 @@ pub struct CrawlToolParams {
     /// Bypass fresh cache reads.
     #[serde(default)]
     pub refresh: bool,
+}
+
+/// One entry in a batch `fetch` (`urls: [...]`) structured result.
+#[derive(Serialize)]
+#[serde(tag = "status", rename_all = "lowercase")]
+pub(crate) enum BatchFetchItem {
+    /// Page fetched and sliced cleanly.
+    Page(Box<FetchToolOutput>),
+    /// Per-URL fetch failure.
+    Error {
+        /// Original requested URL.
+        url: String,
+        /// Human-readable error message.
+        error: String,
+    },
+}
+
+pub(crate) async fn run_batch_fetch(
+    client: &LookupClient,
+    pages: &SessionPageStore,
+    urls: Vec<String>,
+    call_opts: FetchCallOptions,
+    offset: usize,
+    length: usize,
+) -> Result<CallToolResult, McpError> {
+    if urls.len() > MAX_BATCH_FETCH_URLS {
+        return Err(McpError::invalid_params(
+            format!("batch `urls` accepts at most {MAX_BATCH_FETCH_URLS} URLs per call"),
+            None,
+        ));
+    }
+    for url in &urls {
+        if url.trim().is_empty() {
+            return Err(McpError::invalid_params(
+                "batch `urls` entries must not be empty",
+                None,
+            ));
+        }
+    }
+
+    let concurrency = client
+        .config()
+        .crawl
+        .concurrency
+        .clamp(1, MAX_BATCH_FETCH_CONCURRENCY);
+    let semaphore = Arc::new(Semaphore::new(concurrency));
+    let mut set = JoinSet::new();
+    for (idx, url) in urls.iter().enumerate() {
+        let sem = Arc::clone(&semaphore);
+        let sdk = client.clone();
+        let opts = call_opts.clone();
+        let target = url.clone();
+        set.spawn(async move {
+            let Ok(_permit) = sem.acquire_owned().await else {
+                return (idx, Err("batch fetch worker cancelled".to_owned()));
+            };
+            let outcome = sdk
+                .fetch(&target, opts)
+                .await
+                .map_err(|err| err.to_string());
+            (idx, outcome)
+        });
+    }
+
+    let mut slots: Vec<Option<Result<FetchResult, String>>> = vec![None; urls.len()];
+    while let Some(joined) = set.join_next().await {
+        if let Ok((idx, outcome)) = joined
+            && let Some(slot) = slots.get_mut(idx)
+        {
+            *slot = Some(outcome);
+        }
+    }
+
+    let mut items = Vec::with_capacity(urls.len());
+    let mut resource_links = Vec::new();
+    let mut succeeded = 0usize;
+    for (url, slot) in urls.into_iter().zip(slots) {
+        let outcome =
+            slot.unwrap_or_else(|| Err("batch fetch worker terminated unexpectedly".to_owned()));
+        match outcome {
+            Ok(result) => {
+                succeeded += 1;
+                let stored = pages.insert(result);
+                if stored.retained {
+                    resource_links.push(ContentBlock::resource_link(page_resource(&stored)));
+                }
+                let output = FetchToolOutput::from_stored(stored, offset, length);
+                items.push(BatchFetchItem::Page(Box::new(output)));
+            }
+            Err(error) => items.push(BatchFetchItem::Error { url, error }),
+        }
+    }
+
+    let text = render_batch_fetch_markdown(&items);
+    let structured = json!({
+        "succeeded": succeeded,
+        "failed": items.len().saturating_sub(succeeded),
+        "results": items,
+    });
+    let mut blocks = Vec::with_capacity(1 + resource_links.len());
+    blocks.push(ContentBlock::text(text));
+    blocks.extend(resource_links);
+    if succeeded == 0 {
+        let mut res = CallToolResult::error(blocks);
+        res.structured_content = Some(structured);
+        Ok(res)
+    } else {
+        Ok(structured_success_with_blocks(blocks, structured))
+    }
+}
+
+pub(crate) async fn run_synthesize_tool(
+    client: &LookupClient,
+    params: SynthesizeToolParams,
+) -> Result<CallToolResult, McpError> {
+    let search_type = match params.search_type.as_deref() {
+        Some(raw) => raw
+            .parse::<ExaSearchMode>()
+            .map_err(|err| McpError::invalid_params(err.to_string(), None))?,
+        None => ExaSearchMode::Deep,
+    };
+    let mut opts = SynthesizeCallOptions::new(params.query);
+    opts.limit = params.limit.unwrap_or(10).clamp(1, 20);
+    opts.include_domains = params.include_domains;
+    opts.exclude_domains = params.exclude_domains;
+    opts.since = params.since;
+    opts.search_type = search_type;
+    opts.decisions = params.decisions;
+    opts.paid = if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed };
+    opts.cache_policy = if params.refresh { CachePolicy::Refresh } else { CachePolicy::Normal };
+
+    match client.synthesize(opts).await {
+        Ok(result) => {
+            let text = render_search_markdown(&result);
+            let structured = serde_json::to_value(&result).unwrap_or(Value::Null);
+            Ok(structured_success(text, structured))
+        }
+        Err(err) => Ok(tool_error("synthesize_failed", &err.to_string())),
+    }
 }
 
 pub(crate) async fn run_map_tool(client: &LookupClient, params: MapToolParams) -> CallToolResult {

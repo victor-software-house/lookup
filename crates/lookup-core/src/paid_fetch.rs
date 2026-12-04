@@ -8,6 +8,7 @@
 //! redirects, and no API key ever appears in logs, notes, errors, or cache
 //! keys.
 
+use std::num::NonZeroU64;
 use std::time::Duration;
 use std::{env, fmt};
 
@@ -221,9 +222,33 @@ pub(crate) async fn fetch_with_paid_lazy(
     let url = normalize_url(raw_url)?;
 
     if let Some(provider) = paid_opts.only {
-        let result = run_paid_walk(&url, options.timeout, paid_opts, Some(provider), None).await?;
+        let mut result = run_paid_walk(&url, options, paid_opts, Some(provider), None).await?;
+        note_missing_highlights(options, None, &mut result);
         return Ok(FreeFetchOutcome::Fetched(result));
     }
+
+    let highlights_failure = match try_perplexity_highlights(&url, options, paid_opts).await {
+        HighlightsPrewalk::Fetched(result) => return Ok(FreeFetchOutcome::Fetched(result)),
+        HighlightsPrewalk::Failed(reason) => Some(reason),
+        HighlightsPrewalk::NotApplicable => None,
+    };
+    let remaining_order: Vec<PaidFetchProvider> = if highlights_failure.is_some() {
+        paid_opts
+            .order
+            .iter()
+            .copied()
+            .filter(|provider| *provider != PaidFetchProvider::Perplexity)
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let fallback_paid_opts = LazyPaidFetchOptions {
+        order: if highlights_failure.is_some() { &remaining_order } else { paid_opts.order },
+        only: paid_opts.only,
+        paid: paid_opts.paid,
+        keys: paid_opts.keys,
+        endpoints: paid_opts.endpoints,
+    };
 
     match fetch_free_conditional(free_client, url.as_str(), options, conditional).await {
         Ok(FreeFetchOutcome::NotModified {
@@ -233,37 +258,102 @@ pub(crate) async fn fetch_with_paid_lazy(
             final_url,
             validators,
         }),
-        Ok(FreeFetchOutcome::Fetched(result)) if !is_quality_fallback(&result) => {
+        Ok(FreeFetchOutcome::Fetched(mut result)) if !is_quality_fallback(&result) => {
+            note_missing_highlights(options, highlights_failure, &mut result);
             Ok(FreeFetchOutcome::Fetched(result))
         }
-        Ok(FreeFetchOutcome::Fetched(low_quality)) => {
+        Ok(FreeFetchOutcome::Fetched(mut low_quality)) => {
             if paid_opts.paid == PaidMode::Disabled {
+                note_missing_highlights(options, highlights_failure, &mut low_quality);
                 return Ok(FreeFetchOutcome::Fetched(low_quality));
             }
-            let result =
-                run_paid_walk(&url, options.timeout, paid_opts, None, Some(low_quality)).await?;
+            let mut result =
+                run_paid_walk(&url, options, &fallback_paid_opts, None, Some(low_quality)).await?;
+            note_missing_highlights(options, highlights_failure, &mut result);
             Ok(FreeFetchOutcome::Fetched(result))
         }
         Err(free_error) => {
             if paid_opts.paid == PaidMode::Disabled {
                 return Err(free_error);
             }
-            match run_paid_walk(&url, options.timeout, paid_opts, None, None).await {
+            match run_paid_walk(&url, options, &fallback_paid_opts, None, None).await {
                 Ok(mut paid_result) => {
                     paid_result
                         .notes
                         .insert(0, format!("free fetch failed: {free_error}"));
+                    note_missing_highlights(options, highlights_failure, &mut paid_result);
                     Ok(FreeFetchOutcome::Fetched(paid_result))
                 }
                 Err(FetchError::PaidFailed(_)) if classify_failure(&free_error).is_some() => {
                     Err(free_error)
                 }
                 Err(FetchError::PaidFailed(reason)) => {
-                    Err(FetchError::PaidFailed(format!("{free_error}; {reason}")))
+                    let detail = match highlights_failure {
+                        Some(hl_err) if fallback_paid_opts.order.is_empty() => {
+                            format!("{free_error}; {hl_err}")
+                        }
+                        Some(hl_err) => format!("{free_error}; {hl_err}; {reason}"),
+                        None => format!("{free_error}; {reason}"),
+                    };
+                    Err(FetchError::PaidFailed(detail))
                 }
                 Err(other) => Err(other),
             }
         }
+    }
+}
+
+enum HighlightsPrewalk {
+    NotApplicable,
+    Fetched(FetchResult),
+    Failed(String),
+}
+
+async fn try_perplexity_highlights(
+    url: &Url,
+    options: &FetchOptions,
+    paid_opts: &LazyPaidFetchOptions<'_>,
+) -> HighlightsPrewalk {
+    if !wants_highlights(options)
+        || paid_opts.paid != PaidMode::Allowed
+        || !paid_opts.order.contains(&PaidFetchProvider::Perplexity)
+    {
+        return HighlightsPrewalk::NotApplicable;
+    }
+    match run_paid_walk(
+        url,
+        options,
+        paid_opts,
+        Some(PaidFetchProvider::Perplexity),
+        None,
+    )
+    .await
+    {
+        Ok(mut result) => {
+            note_missing_highlights(options, None, &mut result);
+            HighlightsPrewalk::Fetched(result)
+        }
+        Err(err) => HighlightsPrewalk::Failed(format!("perplexity highlights failed: {err}")),
+    }
+}
+
+const fn wants_highlights(options: &FetchOptions) -> bool {
+    options.highlights_query.is_some() || options.highlights_max_tokens.is_some()
+}
+
+fn note_missing_highlights(
+    options: &FetchOptions,
+    highlights_failure: Option<String>,
+    result: &mut FetchResult,
+) {
+    if let Some(failure) = highlights_failure {
+        result.notes.push(failure);
+    }
+    if wants_highlights(options) && result.highlights.is_none() {
+        result.notes.push(format!(
+            "highlights unavailable: served by {}",
+            result.method
+        ));
     }
 }
 
@@ -276,7 +366,7 @@ fn is_quality_fallback(result: &FetchResult) -> bool {
 
 async fn run_paid_walk(
     url: &Url,
-    timeout: Duration,
+    options: &FetchOptions,
     paid_opts: &LazyPaidFetchOptions<'_>,
     only: Option<PaidFetchProvider>,
     free_fallback: Option<FetchResult>,
@@ -289,13 +379,22 @@ async fn run_paid_walk(
             &resolved_storage
         }
     };
-    let paid_client = build_paid_client(timeout).map_err(FetchError::ClientInit)?;
+    let paid_client = build_paid_client(options.timeout).map_err(FetchError::ClientInit)?;
     let walk = walk_providers(
         paid_opts.order,
         only,
         paid_opts.paid,
         |var| keys.has_env_var(var),
-        |provider| call_paid_provider(&paid_client, provider, url, keys, paid_opts.endpoints),
+        |provider| {
+            call_paid_provider(
+                &paid_client,
+                provider,
+                url,
+                options,
+                keys,
+                paid_opts.endpoints,
+            )
+        },
     )
     .await;
 
@@ -323,6 +422,7 @@ async fn call_paid_provider(
     client: &Client,
     provider: PaidFetchProvider,
     url: &Url,
+    options: &FetchOptions,
     keys: &PaidKeys,
     endpoints: &PaidEndpoints,
 ) -> Result<FetchResult, String> {
@@ -332,7 +432,15 @@ async fn call_paid_provider(
     match provider {
         PaidFetchProvider::Exa => fetch_via_exa(client, &endpoints.exa, key, url).await,
         PaidFetchProvider::Perplexity => {
-            fetch_via_perplexity(client, &endpoints.perplexity, key, url).await
+            fetch_via_perplexity(
+                client,
+                &endpoints.perplexity,
+                key,
+                url,
+                options.highlights_query.as_deref(),
+                options.highlights_max_tokens,
+            )
+            .await
         }
         PaidFetchProvider::Firecrawl => {
             fetch_via_firecrawl(client, &endpoints.firecrawl, key, url).await
@@ -380,6 +488,7 @@ async fn fetch_via_exa(
         truncated: false,
         notes: Vec::new(),
         body,
+        highlights: None,
         etag: None,
         last_modified: None,
     })
@@ -390,12 +499,43 @@ async fn fetch_via_perplexity(
     base_url: &str,
     key: &str,
     url: &Url,
+    highlights_query: Option<&str>,
+    highlights_max_tokens: Option<u64>,
 ) -> Result<FetchResult, String> {
     let api_key = PerplexityKey::new(key).map_err(|err| err.to_string())?;
     let client = PerplexityClient::new_with_client(base_url, http.clone(), api_key);
+    let highlights_cfg = match highlights_query.map(str::trim).filter(|q| !q.is_empty()) {
+        Some(raw_query) => {
+            let query: pplx_types::ContextHighlightsQuery = raw_query
+                .parse()
+                .map_err(|err| format!("invalid highlights query: {err}"))?;
+            let mut builder = pplx_types::ContextHighlights::builder().query(query);
+            if let Some(raw_tokens) = highlights_max_tokens {
+                let tokens = NonZeroU64::new(raw_tokens)
+                    .ok_or_else(|| "highlights_max_tokens must be at least 1".to_owned())?;
+                builder = builder.max_tokens_per_url(tokens);
+            }
+            let cfg: pplx_types::ContextHighlights = builder
+                .try_into()
+                .map_err(|err: pplx_types::error::ConversionError| err.to_string())?;
+            Some(cfg)
+        }
+        None => None,
+    };
     let response = client
         .context()
-        .body_map(|body| body.urls(vec![url.to_string()]))
+        .body_map(|mut body| {
+            body = body.urls(vec![url.to_string()]);
+            if let Some(cfg) = highlights_cfg {
+                body = body
+                    .formats(vec![
+                        pplx_types::ContextRequestFormatsItem::Markdown,
+                        pplx_types::ContextRequestFormatsItem::Highlights,
+                    ])
+                    .highlights(Some(cfg));
+            }
+            body
+        })
         .send()
         .await
         .map_err(|err| sanitize_error(&err.to_string(), key))?
@@ -416,6 +556,7 @@ async fn fetch_via_perplexity(
         .markdown
         .filter(|text| !text.trim().is_empty())
         .ok_or_else(|| "Perplexity Context returned an empty body".to_owned())?;
+    let highlights = first.highlights.filter(|text| !text.trim().is_empty());
     Ok(FetchResult {
         url: url.to_string(),
         final_url: first.url,
@@ -424,6 +565,7 @@ async fn fetch_via_perplexity(
         truncated: false,
         notes: Vec::new(),
         body,
+        highlights,
         etag: None,
         last_modified: None,
     })
@@ -460,6 +602,7 @@ async fn fetch_via_firecrawl(
         truncated: false,
         notes: Vec::new(),
         body,
+        highlights: None,
         etag: None,
         last_modified: None,
     })

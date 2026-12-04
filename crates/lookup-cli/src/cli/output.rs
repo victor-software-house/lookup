@@ -1,5 +1,6 @@
 //! Presentation types for `lookup` commands (`text`, `json`, `markdown`).
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
@@ -12,7 +13,7 @@ use url::Url;
 
 use crate::answer::{AnswerResult, AnswerSource};
 use crate::fetch::FetchResult;
-use crate::search::{SearchHit, SearchResult};
+use crate::search::{SearchHit, SearchResult, SearchSynthesis};
 
 /// Unified command output rendered by `ctl-core`.
 #[derive(Debug, Serialize)]
@@ -70,6 +71,10 @@ pub struct FetchOutput {
     pub method: String,
     /// Whether the body was truncated.
     pub truncated: bool,
+    /// Optional query-focused highlight excerpts returned alongside
+    /// [`Self::body`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub highlights: Option<String>,
     /// Diagnostic notes.
     pub notes: Vec<String>,
     /// Extracted body content.
@@ -84,6 +89,7 @@ impl From<FetchResult> for FetchOutput {
             content_type: result.content_type,
             method: result.method,
             truncated: result.truncated,
+            highlights: result.highlights,
             notes: result.notes,
             body: result.body,
         }
@@ -103,11 +109,28 @@ impl Present for FetchOutput {
         if !self.notes.is_empty() {
             fields = fields.row("notes", self.notes.join("; "));
         }
-        Document::new().fields(fields).verbatim(&self.body)
+        let body = self.highlights.as_ref().map_or_else(
+            || Cow::Borrowed(self.body.as_str()),
+            |highlights| {
+                Cow::Owned(
+                    [
+                        "## Highlights",
+                        "",
+                        highlights.as_str(),
+                        "",
+                        "## Content",
+                        "",
+                        self.body.as_str(),
+                    ]
+                    .join("\n"),
+                )
+            },
+        );
+        Document::new().fields(fields).verbatim(body.as_ref())
     }
 }
 
-/// Output payload for `lookup search`.
+/// Output payload for `lookup search` and `lookup synthesize`.
 #[derive(Debug, Serialize)]
 pub struct SearchOutput {
     /// Query submitted.
@@ -119,6 +142,10 @@ pub struct SearchOutput {
     /// Exa Decisions answers keyed by question name, when present.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub decisions: BTreeMap<String, String>,
+    /// Structured Exa synthesis output and field-level grounding, when
+    /// present.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub synthesis: Option<SearchSynthesis>,
     /// Diagnostic notes (skipped providers, Exa warnings and notices).
     pub notes: Vec<String>,
 }
@@ -130,6 +157,7 @@ impl From<SearchResult> for SearchOutput {
             method: result.method,
             results: result.results,
             decisions: result.decisions,
+            synthesis: result.synthesis,
             notes: result.notes,
         }
     }
@@ -144,7 +172,7 @@ impl Present for SearchOutput {
         if !self.notes.is_empty() {
             fields = fields.row("notes", self.notes.join("; "));
         }
-        let body = render_search_markdown(&self.results, &self.decisions);
+        let body = render_search_markdown(&self.results, &self.decisions, self.synthesis.as_ref());
         Document::new().fields(fields).verbatim(body)
     }
 }
@@ -163,13 +191,50 @@ fn format_markdown_link(title: &str, url: &str) -> String {
     }
 }
 
-fn render_search_markdown(results: &[SearchHit], decisions: &BTreeMap<String, String>) -> String {
+fn render_search_markdown(
+    results: &[SearchHit],
+    decisions: &BTreeMap<String, String>,
+    synthesis: Option<&SearchSynthesis>,
+) -> String {
     let mut lines = Vec::new();
+    if let Some(syn) = synthesis {
+        lines.push("## Synthesis".to_owned());
+        lines.push(String::new());
+        lines.push(syn.content.clone());
+        if !syn.grounding.is_empty() {
+            lines.push(String::new());
+            lines.push("### Grounding".to_owned());
+            for item in &syn.grounding {
+                let cites = item
+                    .citations
+                    .iter()
+                    .map(|c| format_markdown_link(&c.title, &c.url))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                if cites.is_empty() {
+                    lines.push(format!(
+                        "- `{}` (confidence: {})",
+                        item.field, item.confidence
+                    ));
+                } else {
+                    lines.push(format!(
+                        "- `{}` (confidence: {}): {cites}",
+                        item.field, item.confidence
+                    ));
+                }
+            }
+        }
+        lines.push(String::new());
+    }
     if !decisions.is_empty() {
         lines.push("## Decisions".to_owned());
         for (name, verdict) in decisions {
             lines.push(format!("- {name}: {verdict}"));
         }
+        lines.push(String::new());
+    }
+    if !results.is_empty() && (synthesis.is_some() || !decisions.is_empty()) {
+        lines.push("## Results".to_owned());
         lines.push(String::new());
     }
     for (idx, hit) in results.iter().enumerate() {

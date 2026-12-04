@@ -158,4 +158,33 @@ impl SessionPageStore {
             next_offset,
         }
     }
+
+    /// Resolves the slice character length from optional `length` or exclusive
+    /// `until` end offset, bounded to `1..=max_chars`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error message when both `length` and `until` are supplied, or
+    /// when `until <= offset`.
+    pub fn resolve_slice_length(
+        offset: usize,
+        length: Option<usize>,
+        until: Option<usize>,
+        default_chars: usize,
+        max_chars: usize,
+    ) -> Result<usize, String> {
+        let bound = max_chars.max(1);
+        if length.is_some() && until.is_some() {
+            return Err("provide either `length` or `until`, not both".to_owned());
+        }
+        if let Some(end) = until {
+            if end <= offset {
+                return Err(format!(
+                    "`until` ({end}) must be greater than `offset` ({offset})"
+                ));
+            }
+            return Ok(end.saturating_sub(offset).clamp(1, bound));
+        }
+        Ok(length.unwrap_or(default_chars).clamp(1, bound))
+    }
 }

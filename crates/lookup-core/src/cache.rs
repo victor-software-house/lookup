@@ -124,6 +124,24 @@ pub fn fetch_cache_key_for_order(
     provider: Option<PaidFetchProvider>,
     order: &[PaidFetchProvider],
 ) -> Result<Key, CacheError> {
+    fetch_cache_key_with_highlights(normalized_url, paid, provider, order, None, None)
+}
+
+/// Builds the deterministic cache key for a `fetch` request including an
+/// explicit paid-fallback provider order and optional query-focused highlight
+/// extraction parameters.
+///
+/// # Errors
+///
+/// Returns [`CacheError`] if a key part fails validation.
+pub fn fetch_cache_key_with_highlights(
+    normalized_url: &Url,
+    paid: PaidMode,
+    provider: Option<PaidFetchProvider>,
+    order: &[PaidFetchProvider],
+    highlights_query: Option<&str>,
+    highlights_max_tokens: Option<u64>,
+) -> Result<Key, CacheError> {
     let default_order = default_fetch_paid_order();
     let mode = match (paid, provider) {
         (PaidMode::Disabled, _) => "free".to_owned(),
@@ -140,10 +158,16 @@ pub fn fetch_cache_key_for_order(
             format!("order:{}", names.join(","))
         }
     };
-    Ok(Key::builder("fetch")
+    let mut builder = Key::builder("fetch")
         .part("url", normalized_url.as_str())?
-        .part("mode", mode)?
-        .build())
+        .part("mode", mode)?;
+    if let Some(query) = highlights_query.map(str::trim).filter(|q| !q.is_empty()) {
+        builder = builder.part("highlights_query", query)?;
+        if let Some(tokens) = highlights_max_tokens {
+            builder = builder.part("highlights_max_tokens", tokens.to_string())?;
+        }
+    }
+    Ok(builder.build())
 }
 
 /// Builds the deterministic cache key for a `fetch` request including an
@@ -488,7 +512,14 @@ pub(crate) async fn fetch_cached_with_ttl_lazy(
             ttl,
             stale_note: STALE_FETCH_NOTE,
         },
-        fetch_cache_key_for_order(&url, paid_opts.paid, paid_opts.only, paid_opts.order),
+        fetch_cache_key_with_highlights(
+            &url,
+            paid_opts.paid,
+            paid_opts.only,
+            paid_opts.order,
+            options.highlights_query.as_deref(),
+            options.highlights_max_tokens,
+        ),
         |error| classify_failure(error).is_some_and(CacheFailure::serves_stale),
         |candidate| async move {
             let cond = paid_opts

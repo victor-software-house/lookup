@@ -12,21 +12,6 @@ queue:
       - The published archive runs lookup --version on both platforms
     plan: docs/design/lookup.md
 
-  - id: LKP-016
-    title: MCP parity, Exa synthesis, and Perplexity highlights
-    scope: crates/lookup-core, crates/lookup-mcp, crates/lookup-cli
-    outcome: >-
-      lookup-mcp supports batch urls, resource_link page resources, until pagination,
-      and clean Markdown rendering of search/decisions/notes; Perplexity Context
-      surfaces highlights; Exa deep synthesis parses SynthesisResponse and powers lookup
-      synthesize
-    blocked_by: []
-    acceptance:
-      - lookup-mcp fetch accepts batch urls with bounded concurrency, offset/until pagination, and lookup-page:// resource_link entries
-      - Exa deep search decodes structured synthesis output and lookup synthesize is exposed on CLI and MCP
-      - Perplexity Context returns highlight excerpts alongside full text when requested
-    plan: docs/design/lookup.md
-
   - id: LKP-017
     title: Typed Decisions and custom System 1 decider layer (Jev and Perplexity)
     scope: crates/lookup-core, crates/lookup-mcp, crates/lookup-cli
@@ -55,6 +40,20 @@ queue:
       - Parallel Extract integrates as a paid fetch fallback preserving threaded forum comments
     plan: docs/design/lookup.md
 archive:
+  - id: LKP-016
+    title: MCP parity, Exa synthesis, and Perplexity highlights
+    scope: crates/lookup-core, crates/lookup-mcp, crates/lookup-cli
+    outcome: >-
+      lookup-mcp supports batch urls, resource_link page resources, until pagination,
+      and clean Markdown rendering of search/decisions/notes; Perplexity Context
+      surfaces highlights; Exa deep synthesis parses SynthesisResponse and powers lookup
+      synthesize
+    plan: docs/design/lookup.md
+    completed: 2026-12-04T02:04:36
+    evidence:
+      - Implemented MCP batch fetch, resource_link blocks, until pagination, clean Markdown rendering, Exa synthesis (CLI + MCP), and Perplexity Context highlights with recorded fixture tests.
+    disposition: completed
+
   - id: LKP-015
     title: Forum comments (StackOverflow and Hacker News) and MCP daemon fetch
     scope: crates/lookup-core, crates/lookup-mcp
