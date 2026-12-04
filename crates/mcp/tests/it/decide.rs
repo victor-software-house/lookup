@@ -15,25 +15,8 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 
 const TS_KEY: &str = "mcp-ts-secret-key";
 
-#[tokio::test]
-async fn mcp_decide_and_composed_fetch_and_search_return_markdown_and_typed_structured_content() {
-    let origin = MockServer::start().await;
+async fn mount_typesafe_mock(expected_calls: u64) -> MockServer {
     let ts_server = MockServer::start().await;
-
-    let body = indoc! {"
-        # API Migration Guide
-
-        Legacy API keys expire on 2026-12-31. Migrate to OAuth 2.0 Bearer tokens.
-    "};
-    Mock::given(method("GET"))
-        .and(path("/migration"))
-        .respond_with(
-            ResponseTemplate::new(200).set_body_raw(body.as_bytes().to_vec(), "text/markdown"),
-        )
-        .expect(1)
-        .mount(&origin)
-        .await;
-
     Mock::given(method("POST"))
         .and(path("/v1/systemone"))
         .and(header("authorization", format!("Bearer {TS_KEY}")))
@@ -50,10 +33,13 @@ async fn mcp_decide_and_composed_fetch_and_search_return_markdown_and_typed_stru
                 }
             }
         })))
-        .expect(4)
+        .expect(expected_calls)
         .mount(&ts_server)
         .await;
+    ts_server
+}
 
+fn build_mcp_server(ts_uri: &str) -> LookupMcpServer {
     let mut cfg = Config::default();
     cfg.http.allow_private_hosts = true;
     let client = LookupClient::builder()
@@ -63,20 +49,30 @@ async fn mcp_decide_and_composed_fetch_and_search_return_markdown_and_typed_stru
             ..PaidKeys::default()
         })
         .search_endpoints(SearchEndpoints {
-            exa: ts_server.uri(),
-            perplexity: ts_server.uri(),
-            duckduckgo: ts_server.uri(),
+            exa: ts_uri.to_owned(),
+            perplexity: ts_uri.to_owned(),
+            duckduckgo: ts_uri.to_owned(),
         })
         .decide_endpoints(DecideEndpoints {
-            typesafe: ts_server.uri(),
-            perplexity: ts_server.uri(),
+            typesafe: ts_uri.to_owned(),
+            perplexity: ts_uri.to_owned(),
         })
         .without_cache()
         .build()
         .unwrap();
-    let mcp = LookupMcpServer::new(client);
+    LookupMcpServer::new(client)
+}
 
-    // 1. Standalone MCP `decide` over inline state with JSON object questions.
+#[tokio::test]
+async fn mcp_decide_handles_inline_state_blank_page_id_and_invalid_params() {
+    let ts_server = mount_typesafe_mock(2).await;
+    let mcp = build_mcp_server(&ts_server.uri());
+    let body = indoc! {"
+        # API Migration Guide
+
+        Legacy API keys expire on 2026-12-31. Migrate to OAuth 2.0 Bearer tokens.
+    "};
+
     let inline = mcp
         .execute_decide(DecideToolParams {
             state: Some(body.to_owned()),
@@ -106,8 +102,60 @@ async fn mcp_decide_and_composed_fetch_and_search_return_markdown_and_typed_stru
     assert_eq!(inline_json["answers"]["oauth"]["unsettled"], json!(false));
     assert_eq!(inline_json["answers"]["urgency"]["unsettled"], json!(true));
 
-    // 2. MCP `fetch` with `decide` evaluates against full page and retains
-    //    `page_id`.
+    let blank_page_id = mcp
+        .execute_decide(DecideToolParams {
+            state: Some("Migration guide requires OAuth.".to_owned()),
+            page_id: Some("   ".to_owned()),
+            questions: json!(["oauth=Requires OAuth?"]),
+            provider: None,
+            model: None,
+            timeout_secs: None,
+            no_paid: false,
+            refresh: false,
+        })
+        .await
+        .unwrap();
+    assert_eq!(blank_page_id.is_error, Some(false));
+    assert_eq!(
+        blank_page_id.structured_content.unwrap()["answers"]["oauth"]["verdict"],
+        "yes"
+    );
+
+    let _ = mcp
+        .execute_decide(DecideToolParams {
+            state: None,
+            page_id: None,
+            questions: json!(["ok=Valid?"]),
+            provider: None,
+            model: None,
+            timeout_secs: None,
+            no_paid: false,
+            refresh: false,
+        })
+        .await
+        .unwrap_err();
+    ts_server.verify().await;
+}
+
+#[tokio::test]
+async fn mcp_fetch_and_search_compose_decide_and_retain_page_id() {
+    let origin = MockServer::start().await;
+    let ts_server = mount_typesafe_mock(2).await;
+    let body = indoc! {"
+        # API Migration Guide
+
+        Legacy API keys expire on 2026-12-31. Migrate to OAuth 2.0 Bearer tokens.
+    "};
+    Mock::given(method("GET"))
+        .and(path("/migration"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_raw(body.as_bytes().to_vec(), "text/markdown"),
+        )
+        .expect(1)
+        .mount(&origin)
+        .await;
+
+    let mcp = build_mcp_server(&ts_server.uri());
     let fetched = mcp
         .execute_fetch(FetchToolParams {
             url: Some(format!("{}/migration", origin.uri())),
@@ -128,8 +176,6 @@ async fn mcp_decide_and_composed_fetch_and_search_return_markdown_and_typed_stru
     let page_id = fetched_json["page_id"].as_str().unwrap().to_owned();
     assert_eq!(fetched_json["decisions"]["oauth"]["verdict"], "yes");
 
-    // 3. Standalone MCP `decide` against retained `page_id` with array of spec
-    //    strings (no second upstream fetch!).
     let by_page = mcp
         .execute_decide(DecideToolParams {
             state: None,
@@ -149,43 +195,7 @@ async fn mcp_decide_and_composed_fetch_and_search_return_markdown_and_typed_stru
         "yes"
     );
 
-    // 4. Blank `page_id` does not shadow valid inline `state`.
-    let blank_page_id = mcp
-        .execute_decide(DecideToolParams {
-            state: Some("Migration guide requires OAuth.".to_owned()),
-            page_id: Some("   ".to_owned()),
-            questions: json!(["oauth=Requires OAuth?"]),
-            provider: None,
-            model: None,
-            timeout_secs: None,
-            no_paid: false,
-            refresh: false,
-        })
-        .await
-        .unwrap();
-    assert_eq!(blank_page_id.is_error, Some(false));
-    assert_eq!(
-        blank_page_id.structured_content.unwrap()["answers"]["oauth"]["verdict"],
-        "yes"
-    );
-
-    // 5. Rejects missing/conflicting `state` + `page_id`.
-    let invalid = mcp
-        .execute_decide(DecideToolParams {
-            state: None,
-            page_id: None,
-            questions: json!(["ok=Valid?"]),
-            provider: None,
-            model: None,
-            timeout_secs: None,
-            no_paid: false,
-            refresh: false,
-        })
-        .await;
-    assert!(invalid.is_err());
-
-    // 5. Rejects invalid `decide_provider` on `search`.
-    let bad_provider = mcp
+    let _ = mcp
         .execute_search(SearchToolParams {
             query: "migration".to_owned(),
             limit: Some(5),
@@ -200,8 +210,8 @@ async fn mcp_decide_and_composed_fetch_and_search_return_markdown_and_typed_stru
             no_paid: true,
             refresh: false,
         })
-        .await;
-    assert!(bad_provider.is_err());
+        .await
+        .unwrap_err();
 
     origin.verify().await;
     ts_server.verify().await;
