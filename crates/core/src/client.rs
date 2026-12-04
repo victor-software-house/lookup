@@ -8,6 +8,7 @@
 mod options;
 pub mod render;
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -33,8 +34,8 @@ use crate::config::{Config, SearchProvider, load_config};
 use crate::credentials::SecretBroker;
 use crate::daemon::{DaemonRequest, default_socket_path, try_daemon_fetch};
 use crate::decisions::{
-    DecideEndpoints, DecideError, DecideQuery, DecideResult, DecisionCalibration, decide_cache_key,
-    parse_decision_specs, parse_decision_specs_with_prefix, run_decide,
+    DecideEndpoints, DecideError, DecideQuery, DecideResult, DecisionCalibration, DecisionQuestion,
+    decide_cache_key, parse_decision_specs, parse_decision_specs_with_prefix, run_decide,
 };
 use crate::fetch::crawl::{CrawlError, CrawlOptions, CrawlResult, crawl_site};
 use crate::fetch::map::{MapError, MapOptions, MapResult, map_urls_lazy};
@@ -404,24 +405,7 @@ impl LookupClient {
     /// Returns [`SearchError`] on invalid/unsupported flags or provider
     /// failure.
     pub async fn search(&self, options: SearchCallOptions) -> Result<SearchResult, SearchError> {
-        let post_decide = if options.decide.is_empty() {
-            None
-        } else if options.decisions.is_empty() {
-            Some(parse_decision_specs(&options.decide).map_err(SearchError::UnsupportedFlag)?)
-        } else {
-            let inline =
-                parse_decision_specs(&options.decisions).map_err(SearchError::UnsupportedFlag)?;
-            let post = parse_decision_specs_with_prefix(&options.decide, "decide_q")
-                .map_err(SearchError::UnsupportedFlag)?;
-            for name in post.keys() {
-                if inline.contains_key(name) {
-                    return Err(SearchError::UnsupportedFlag(format!(
-                        "duplicate decision name `{name}` across inline search decisions and post-search decide; give them distinct `NAME=` keys"
-                    )));
-                }
-            }
-            Some(post)
-        };
+        let post_decide = resolve_post_decide_questions(&options.decisions, &options.decide)?;
         let query = SearchQuery {
             query: options.query,
             limit: options.limit,
@@ -784,4 +768,29 @@ impl LookupClient {
         }
         self.inner.secrets.resolve_paid_keys().await
     }
+}
+
+fn resolve_post_decide_questions(
+    decisions: &[String],
+    decide: &[String],
+) -> Result<Option<BTreeMap<String, DecisionQuestion>>, SearchError> {
+    if decide.is_empty() {
+        return Ok(None);
+    }
+    if decisions.is_empty() {
+        return parse_decision_specs(decide)
+            .map(Some)
+            .map_err(SearchError::UnsupportedFlag);
+    }
+    let inline = parse_decision_specs(decisions).map_err(SearchError::UnsupportedFlag)?;
+    let post = parse_decision_specs_with_prefix(decide, "decide_q")
+        .map_err(SearchError::UnsupportedFlag)?;
+    for name in post.keys() {
+        if inline.contains_key(name) {
+            return Err(SearchError::UnsupportedFlag(format!(
+                "duplicate decision name `{name}` across inline search decisions and post-search decide; give them distinct `NAME=` keys"
+            )));
+        }
+    }
+    Ok(Some(post))
 }

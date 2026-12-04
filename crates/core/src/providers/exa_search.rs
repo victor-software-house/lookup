@@ -222,118 +222,127 @@ fn to_exa_decision_question(
         DecisionQuestion::Noul {
             instructions,
             criteria,
-        } => {
-            let prompt = instructions.ok_or_else(|| {
-                format!("Exa noul `--decision` `{name}` requires non-empty `instructions`")
-            })?;
-            let parsed_instr: exa_types::DecisionNoulQuestionInstructions = prompt
-                .parse()
-                .map_err(|err| format!("invalid `--decision` prompt for `{name}`: {err}"))?;
-            let exa_criteria = match criteria {
-                Some(crit) => {
-                    let true_str = crit.true_criteria.ok_or_else(|| {
-                        format!(
-                            "Exa noul `--decision` `{name}` criteria requires both `true` and `false`"
-                        )
-                    })?;
-                    let false_str = crit.false_criteria.ok_or_else(|| {
-                        format!(
-                            "Exa noul `--decision` `{name}` criteria requires both `true` and `false`"
-                        )
-                    })?;
-                    let built: exa_types::DecisionNoulQuestionCriteria =
-                        exa_types::DecisionNoulQuestionCriteria::builder()
-                            .true_(
-                                true_str
-                                    .parse::<exa_types::DecisionNoulQuestionCriteriaTrue>()
-                                    .map_err(|err| {
-                                        format!("invalid `true` criteria for `{name}`: {err}")
-                                    })?,
-                            )
-                            .false_(
-                                false_str
-                                    .parse::<exa_types::DecisionNoulQuestionCriteriaFalse>()
-                                    .map_err(|err| {
-                                        format!("invalid `false` criteria for `{name}`: {err}")
-                                    })?,
-                            )
-                            .try_into()
-                            .map_err(|err: ExaConversionError| err.to_string())?;
-                    Some(built)
-                }
-                None => None,
-            };
-            let built: exa_types::DecisionNoulQuestion = exa_types::DecisionNoulQuestion::builder()
-                .type_(exa_types::DecisionNoulQuestionType::Noul)
-                .instructions(parsed_instr)
-                .criteria(exa_criteria)
-                .try_into()
-                .map_err(|err: ExaConversionError| err.to_string())?;
-            Ok(exa_types::DecisionQuestion::NoulQuestion(built))
-        }
+        } => to_exa_noul_question(name, instructions, criteria),
         DecisionQuestion::Choice {
             instructions,
             criteria,
-        } => {
-            if criteria.len() < 2 {
-                return Err(format!(
-                    "Exa choice `--decision` `{name}` requires at least 2 choices"
-                ));
-            }
-            let prompt =
-                instructions.unwrap_or_else(|| "Select the best matching option.".to_owned());
-            let parsed_instr: exa_types::DecisionChoiceQuestionInstructions = prompt
-                .parse()
-                .map_err(|err| format!("invalid `--decision` prompt for `{name}`: {err}"))?;
-            let mut exa_criteria = HashMap::new();
-            for (choice_label, desc) in criteria {
-                let text = desc.unwrap_or_else(|| choice_label.clone());
-                let val: exa_types::DecisionChoiceQuestionCriteriaValue =
-                    text.parse().map_err(|err| {
-                        format!("invalid choice `{choice_label}` for `{name}`: {err}")
-                    })?;
-                exa_criteria.insert(choice_label, val);
-            }
-            let built: exa_types::DecisionChoiceQuestion =
-                exa_types::DecisionChoiceQuestion::builder()
-                    .type_(exa_types::DecisionChoiceQuestionType::Choice)
-                    .instructions(parsed_instr)
-                    .criteria(exa_criteria)
-                    .try_into()
-                    .map_err(|err: ExaConversionError| err.to_string())?;
-            Ok(exa_types::DecisionQuestion::ChoiceQuestion(built))
-        }
+        } => to_exa_choice_question(name, instructions, criteria),
         DecisionQuestion::Score {
             instructions,
             criteria,
-        } => {
-            if criteria.len() < 2 {
-                return Err(format!(
-                    "Exa score `--decision` `{name}` requires at least 2 rubric levels"
-                ));
-            }
-            let prompt =
-                instructions.unwrap_or_else(|| "Rate against the ordered rubric.".to_owned());
-            let parsed_instr: exa_types::DecisionScoreQuestionInstructions = prompt
-                .parse()
-                .map_err(|err| format!("invalid `--decision` prompt for `{name}`: {err}"))?;
-            let mut exa_criteria = Vec::with_capacity(criteria.len());
-            for level in criteria {
-                let item: exa_types::DecisionScoreQuestionCriteriaItem = level
-                    .parse()
-                    .map_err(|err| format!("invalid rubric level for `{name}`: {err}"))?;
-                exa_criteria.push(item);
-            }
-            let built: exa_types::DecisionScoreQuestion =
-                exa_types::DecisionScoreQuestion::builder()
-                    .type_(exa_types::DecisionScoreQuestionType::Score)
-                    .instructions(parsed_instr)
-                    .criteria(exa_criteria)
+        } => to_exa_score_question(name, instructions, criteria),
+    }
+}
+
+fn to_exa_noul_question(
+    name: &str,
+    instructions: Option<String>,
+    criteria: Option<crate::decisions::NoulCriteria>,
+) -> Result<exa_types::DecisionQuestion, String> {
+    let prompt = instructions.ok_or_else(|| {
+        format!("Exa noul `--decision` `{name}` requires non-empty `instructions`")
+    })?;
+    let parsed_instr: exa_types::DecisionNoulQuestionInstructions = prompt
+        .parse()
+        .map_err(|err| format!("invalid `--decision` prompt for `{name}`: {err}"))?;
+    let exa_criteria = match criteria {
+        Some(crit) => {
+            let true_str = crit.true_criteria.ok_or_else(|| {
+                format!("Exa noul `--decision` `{name}` criteria requires both `true` and `false`")
+            })?;
+            let false_str = crit.false_criteria.ok_or_else(|| {
+                format!("Exa noul `--decision` `{name}` criteria requires both `true` and `false`")
+            })?;
+            let built: exa_types::DecisionNoulQuestionCriteria =
+                exa_types::DecisionNoulQuestionCriteria::builder()
+                    .true_(
+                        true_str
+                            .parse::<exa_types::DecisionNoulQuestionCriteriaTrue>()
+                            .map_err(|err| {
+                                format!("invalid `true` criteria for `{name}`: {err}")
+                            })?,
+                    )
+                    .false_(
+                        false_str
+                            .parse::<exa_types::DecisionNoulQuestionCriteriaFalse>()
+                            .map_err(|err| {
+                                format!("invalid `false` criteria for `{name}`: {err}")
+                            })?,
+                    )
                     .try_into()
                     .map_err(|err: ExaConversionError| err.to_string())?;
-            Ok(exa_types::DecisionQuestion::ScoreQuestion(built))
+            Some(built)
         }
+        None => None,
+    };
+    let built: exa_types::DecisionNoulQuestion = exa_types::DecisionNoulQuestion::builder()
+        .type_(exa_types::DecisionNoulQuestionType::Noul)
+        .instructions(parsed_instr)
+        .criteria(exa_criteria)
+        .try_into()
+        .map_err(|err: ExaConversionError| err.to_string())?;
+    Ok(exa_types::DecisionQuestion::NoulQuestion(built))
+}
+
+fn to_exa_choice_question(
+    name: &str,
+    instructions: Option<String>,
+    criteria: BTreeMap<String, Option<String>>,
+) -> Result<exa_types::DecisionQuestion, String> {
+    if criteria.len() < 2 {
+        return Err(format!(
+            "Exa choice `--decision` `{name}` requires at least 2 choices"
+        ));
     }
+    let prompt = instructions.unwrap_or_else(|| "Select the best matching option.".to_owned());
+    let parsed_instr: exa_types::DecisionChoiceQuestionInstructions = prompt
+        .parse()
+        .map_err(|err| format!("invalid `--decision` prompt for `{name}`: {err}"))?;
+    let mut exa_criteria = HashMap::new();
+    for (choice_label, desc) in criteria {
+        let text = desc.unwrap_or_else(|| choice_label.clone());
+        let val: exa_types::DecisionChoiceQuestionCriteriaValue = text
+            .parse()
+            .map_err(|err| format!("invalid choice `{choice_label}` for `{name}`: {err}"))?;
+        exa_criteria.insert(choice_label, val);
+    }
+    let built: exa_types::DecisionChoiceQuestion = exa_types::DecisionChoiceQuestion::builder()
+        .type_(exa_types::DecisionChoiceQuestionType::Choice)
+        .instructions(parsed_instr)
+        .criteria(exa_criteria)
+        .try_into()
+        .map_err(|err: ExaConversionError| err.to_string())?;
+    Ok(exa_types::DecisionQuestion::ChoiceQuestion(built))
+}
+
+fn to_exa_score_question(
+    name: &str,
+    instructions: Option<String>,
+    criteria: Vec<String>,
+) -> Result<exa_types::DecisionQuestion, String> {
+    if criteria.len() < 2 {
+        return Err(format!(
+            "Exa score `--decision` `{name}` requires at least 2 rubric levels"
+        ));
+    }
+    let prompt = instructions.unwrap_or_else(|| "Rate against the ordered rubric.".to_owned());
+    let parsed_instr: exa_types::DecisionScoreQuestionInstructions = prompt
+        .parse()
+        .map_err(|err| format!("invalid `--decision` prompt for `{name}`: {err}"))?;
+    let mut exa_criteria = Vec::with_capacity(criteria.len());
+    for level in criteria {
+        let item: exa_types::DecisionScoreQuestionCriteriaItem = level
+            .parse()
+            .map_err(|err| format!("invalid rubric level for `{name}`: {err}"))?;
+        exa_criteria.push(item);
+    }
+    let built: exa_types::DecisionScoreQuestion = exa_types::DecisionScoreQuestion::builder()
+        .type_(exa_types::DecisionScoreQuestionType::Score)
+        .instructions(parsed_instr)
+        .criteria(exa_criteria)
+        .try_into()
+        .map_err(|err: ExaConversionError| err.to_string())?;
+    Ok(exa_types::DecisionQuestion::ScoreQuestion(built))
 }
 
 fn decode_exa_decisions(

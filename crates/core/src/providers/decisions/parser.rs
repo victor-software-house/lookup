@@ -59,7 +59,6 @@ pub fn validate_question(name: &str, question: &DecisionQuestion) -> Result<(), 
                     "noul decision `{name}` requires non-empty `instructions` or `criteria`"
                 ));
             }
-            Ok(())
         }
         DecisionQuestion::Choice {
             instructions: _,
@@ -77,7 +76,6 @@ pub fn validate_question(name: &str, question: &DecisionQuestion) -> Result<(), 
                     ));
                 }
             }
-            Ok(())
         }
         DecisionQuestion::Score {
             instructions: _,
@@ -95,9 +93,9 @@ pub fn validate_question(name: &str, question: &DecisionQuestion) -> Result<(), 
                     ));
                 }
             }
-            Ok(())
         }
     }
+    Ok(())
 }
 
 /// Parses one decision spec string (shorthand or JSON object) into

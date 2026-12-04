@@ -98,13 +98,13 @@ fn run() -> Result<(), Box<dyn Error>> {
             .into_stream(),
     )?;
     remove_client_new(&mut file)?;
-    let has_enum_default = has_non_self_default_impl(&file.items);
+    let uses_concrete_self = has_non_self_impl(&file.items);
     let body = file.into_token_stream().to_string();
     let mut extra = String::new();
     if body.contains(". unwrap ()") || body.contains(".unwrap()") {
         extra.push_str(UNWRAP_USED_EXPECT);
     }
-    if has_enum_default {
+    if uses_concrete_self {
         extra.push_str(USE_SELF_EXPECT);
     }
     if body.contains("if let Ok (") || body.contains("if let Ok(") {
@@ -117,31 +117,28 @@ fn run() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// Reports whether any generated `Default` impl names its concrete type
-/// instead of `Self` (which triggers `clippy::use_self` on enum defaults).
-fn has_non_self_default_impl(items: &[syn::Item]) -> bool {
+/// Reports whether any generated `impl` method body constructs or names its
+/// concrete `Self` type (`Type::Variant`, `Type { .. }`, `Type(..)`), which
+/// triggers `clippy::use_self`.
+fn has_non_self_impl(items: &[syn::Item]) -> bool {
     for item in items {
         if let syn::Item::Mod(module) = item {
             if let Some((_, inner)) = &module.content
-                && has_non_self_default_impl(inner)
+                && has_non_self_impl(inner)
             {
                 return true;
             }
         } else if let syn::Item::Impl(block) = item {
-            let is_default = block.trait_.as_ref().is_some_and(|(path, _)| {
-                path.segments
-                    .last()
-                    .is_some_and(|seg| seg.ident == "Default")
-            });
-            if !is_default {
-                continue;
-            }
+            let self_ty = block.self_ty.to_token_stream().to_string();
+            let prefixes = [
+                format!("{self_ty} ::"),
+                format!("{self_ty} {{"),
+                format!("{self_ty} ("),
+            ];
             for member in &block.items {
-                if let syn::ImplItem::Fn(func) = member
-                    && func.sig.ident == "default"
-                {
+                if let syn::ImplItem::Fn(func) = member {
                     let tokens = func.block.to_token_stream().to_string();
-                    if !tokens.contains("Self {") {
+                    if prefixes.iter().any(|prefix| tokens.contains(prefix)) {
                         return true;
                     }
                 }

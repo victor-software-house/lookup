@@ -230,7 +230,7 @@ pub(crate) async fn fetch_with_paid_lazy(
     }
 
     let highlights_failure = match try_perplexity_highlights(&url, options, paid_opts).await {
-        HighlightsPrewalk::Fetched(result) => return Ok(FreeFetchOutcome::Fetched(result)),
+        HighlightsPrewalk::Fetched(result) => return Ok(FreeFetchOutcome::Fetched(*result)),
         HighlightsPrewalk::Failed(reason) => Some(reason),
         HighlightsPrewalk::NotApplicable => None,
     };
@@ -307,7 +307,7 @@ pub(crate) async fn fetch_with_paid_lazy(
 
 enum HighlightsPrewalk {
     NotApplicable,
-    Fetched(FetchResult),
+    Fetched(Box<FetchResult>),
     Failed(String),
 }
 
@@ -333,7 +333,7 @@ async fn try_perplexity_highlights(
     {
         Ok(mut result) => {
             note_missing_highlights(options, None, &mut result);
-            HighlightsPrewalk::Fetched(result)
+            HighlightsPrewalk::Fetched(Box::new(result))
         }
         Err(err) => HighlightsPrewalk::Failed(format!("perplexity highlights failed: {err}")),
     }

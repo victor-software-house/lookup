@@ -169,6 +169,51 @@ async fn run_explicit_typesafe(
     }
 }
 
+enum AutoTypesafeStep {
+    Done(Box<DecideResult>),
+    TokenCap { note: String, error: String },
+    Skipped { note: String, error: String },
+}
+
+async fn try_auto_typesafe(
+    ctx: &ProviderCallContext<'_>,
+    initial_route: DecideRoute,
+) -> AutoTypesafeStep {
+    if initial_route == DecideRoute::Long {
+        if !ctx.config.allow_typesafe_long_context {
+            let reason =
+                "skipped typesafe: `decide.allow_typesafe_long_context` is false".to_owned();
+            return AutoTypesafeStep::Skipped {
+                note: reason.clone(),
+                error: reason,
+            };
+        }
+        return match call_typesafe(ctx, DecideRoute::Long, LongContextHeader::DangerZone).await {
+            Ok(res) => AutoTypesafeStep::Done(Box::new(res)),
+            Err(err) => {
+                let msg = typesafe_err_msg(err);
+                AutoTypesafeStep::Skipped {
+                    note: format!("skipped typesafe: {msg}"),
+                    error: format!("typesafe: {msg}"),
+                }
+            }
+        };
+    }
+    match call_typesafe(ctx, DecideRoute::Short, LongContextHeader::Default).await {
+        Ok(res) => AutoTypesafeStep::Done(Box::new(res)),
+        Err(TypesafeFailure::MaxTokensExceeded(msg)) => AutoTypesafeStep::TokenCap {
+            note: format!(
+                "typesafe hit default token cap ({msg}); failing over to long-context route"
+            ),
+            error: format!("typesafe: {msg}"),
+        },
+        Err(TypesafeFailure::Other(msg)) => AutoTypesafeStep::Skipped {
+            note: format!("skipped typesafe: {msg}"),
+            error: format!("typesafe: {msg}"),
+        },
+    }
+}
+
 async fn run_auto_routed(
     ctx: &ProviderCallContext<'_>,
     initial_route: DecideRoute,
@@ -195,48 +240,21 @@ async fn run_auto_routed(
             continue;
         }
         match provider {
-            DecideProvider::Typesafe => {
-                if initial_route == DecideRoute::Long {
-                    if !ctx.config.allow_typesafe_long_context {
-                        let reason =
-                            "skipped typesafe: `decide.allow_typesafe_long_context` is false"
-                                .to_owned();
-                        last_error = Some(reason.clone());
-                        notes.push(reason);
-                        continue;
-                    }
-                    match call_typesafe(ctx, DecideRoute::Long, LongContextHeader::DangerZone).await
-                    {
-                        Ok(mut res) => {
-                            res.notes.splice(0..0, notes);
-                            return Ok(res);
-                        }
-                        Err(err) => {
-                            let msg = typesafe_err_msg(err);
-                            notes.push(format!("skipped typesafe: {msg}"));
-                            last_error = Some(format!("typesafe: {msg}"));
-                        }
-                    }
-                } else {
-                    match call_typesafe(ctx, DecideRoute::Short, LongContextHeader::Default).await {
-                        Ok(mut res) => {
-                            res.notes.splice(0..0, notes);
-                            return Ok(res);
-                        }
-                        Err(TypesafeFailure::MaxTokensExceeded(msg)) => {
-                            typesafe_hit_token_cap = true;
-                            notes.push(format!(
-                                "typesafe hit default token cap ({msg}); failing over to long-context route"
-                            ));
-                            last_error = Some(format!("typesafe: {msg}"));
-                        }
-                        Err(TypesafeFailure::Other(msg)) => {
-                            notes.push(format!("skipped typesafe: {msg}"));
-                            last_error = Some(format!("typesafe: {msg}"));
-                        }
-                    }
+            DecideProvider::Typesafe => match try_auto_typesafe(ctx, initial_route).await {
+                AutoTypesafeStep::Done(mut res) => {
+                    res.notes.splice(0..0, notes);
+                    return Ok(*res);
                 }
-            }
+                AutoTypesafeStep::TokenCap { note, error } => {
+                    typesafe_hit_token_cap = true;
+                    notes.push(note);
+                    last_error = Some(error);
+                }
+                AutoTypesafeStep::Skipped { note, error } => {
+                    notes.push(note);
+                    last_error = Some(error);
+                }
+            },
             DecideProvider::Perplexity => {
                 let effective_route =
                     if typesafe_hit_token_cap { DecideRoute::Long } else { initial_route };
@@ -430,10 +448,7 @@ fn decode_typesafe_answer(
                 .legend
                 .into_iter()
                 .map(|(k, val)| {
-                    let rendered = match val {
-                        Value::String(s) => s,
-                        other => other.to_string(),
-                    };
+                    let rendered = val.as_str().map_or_else(|| val.to_string(), str::to_owned);
                     (k, rendered)
                 })
                 .collect();

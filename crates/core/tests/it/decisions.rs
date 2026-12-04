@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use indoc::indoc;
 use lookup_core::cache::{CachePolicy, PaidMode, open_cache};
-use lookup_core::client::{DecideCallOptions, FetchCallOptions, LookupClient, SearchCallOptions};
+use lookup_core::client::{FetchCallOptions, LookupClient, SearchCallOptions};
 use lookup_core::config::{Config, DecideConfig, DecideProvider, parse_config};
 use lookup_core::credentials::ProviderKey;
 use lookup_core::decisions::{

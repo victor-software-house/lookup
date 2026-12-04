@@ -329,33 +329,11 @@ impl LookupMcpServer {
                 Err(err) => return Ok(tool_error("fetch_failed", &err.to_string())),
             }
         };
-        if has_page && !params.decide.is_empty() {
-            let decide_provider =
-                parse_optional_decide_provider(params.decide_provider.as_deref())?;
-            let questions = parse_decision_specs(&params.decide)
-                .map_err(|msg| McpError::invalid_params(msg, None))?;
-            let decision_opts = DecideCallOptions {
-                state: stored.result.body.clone(),
-                questions,
-                provider: decide_provider,
-                model: None,
-                timeout: params
-                    .timeout_secs
-                    .map(|secs| Duration::from_secs(secs.clamp(1, 60))),
-                paid: if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed },
-                cache_policy: if params.refresh {
-                    CachePolicy::Refresh
-                } else {
-                    CachePolicy::Normal
-                },
-            };
-            match self.client.decide(decision_opts).await {
-                Ok(res) => {
-                    res.append_notes_into(&mut stored.result.notes);
-                    stored.result.decisions = res.answers;
-                }
-                Err(err) => return Ok(tool_error("decide_failed", &err.to_string())),
-            }
+        if has_page
+            && !params.decide.is_empty()
+            && let Some(err_res) = self.apply_page_decisions(&params, &mut stored).await?
+        {
+            return Ok(err_res);
         }
 
         let resource_link = stored
@@ -483,6 +461,35 @@ impl LookupMcpServer {
         params: DecideToolParams,
     ) -> Result<CallToolResult, McpError> {
         decide::run_decide_tool(&self.client, &self.pages, params).await
+    }
+
+    async fn apply_page_decisions(
+        &self,
+        params: &FetchToolParams,
+        stored: &mut StoredPage,
+    ) -> Result<Option<CallToolResult>, McpError> {
+        let decide_provider = parse_optional_decide_provider(params.decide_provider.as_deref())?;
+        let questions = parse_decision_specs(&params.decide)
+            .map_err(|msg| McpError::invalid_params(msg, None))?;
+        let decision_opts = DecideCallOptions {
+            state: stored.result.body.clone(),
+            questions,
+            provider: decide_provider,
+            model: None,
+            timeout: params
+                .timeout_secs
+                .map(|secs| Duration::from_secs(secs.clamp(1, 60))),
+            paid: if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed },
+            cache_policy: if params.refresh { CachePolicy::Refresh } else { CachePolicy::Normal },
+        };
+        match self.client.decide(decision_opts).await {
+            Ok(res) => {
+                res.append_notes_into(&mut stored.result.notes);
+                stored.result.decisions = res.answers;
+                Ok(None)
+            }
+            Err(err) => Ok(Some(tool_error("decide_failed", &err.to_string()))),
+        }
     }
 }
 
