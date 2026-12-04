@@ -48,6 +48,26 @@ queue:
     plan: docs/design/lookup.md
     notes:
       - 2026-12-04, follows workspace Apple code signing policy (Developer ID arm64 builds with native Data Protection Keychain).
+
+  - id: LKP-021
+    title: >-
+      Strip OpenAPI defaults from optional generated request fields so Exa lite
+      search succeeds
+    scope: >-
+      crates/codegen, crates/exa-api, crates/firecrawl-api, crates/perplexity-api,
+      crates/core
+    outcome: >-
+      Generated request builders omit unset optional fields instead of serializing
+      OpenAPI schema defaults, so default Exa type=lite search succeeds without HTTP 400
+      fallback to Perplexity
+    blocked_by: []
+    acceptance:
+      - Request-body schemas strip OpenAPI default values on optional fields so progenitor emits None defaults with skip_serializing_if = Option::is_none across generated API crates
+      - Wire-level unit test asserts Exa type=lite search omits stream, contents.livecrawlTimeout, and contents.subpages from the serialized JSON body
+      - Live lookup search with default Exa lite mode succeeds directly on exa-lite with zero HTTP 400 fallback notes
+    plan: docs/design/lookup.md
+    notes:
+      - '2026-12-04, found during live MCP verification of lookup v0.0.1-rc.2: Exa returned HTTP 400 INVALID_REQUEST_BODY rejecting stream, contents.livecrawlTimeout, and contents.subpages on type=lite because progenitor populated schema defaults without skip_serializing_if.'
 archive:
   - id: LKP-017
     title: Typed Decisions and custom System 1 decider layer (Jev and Perplexity)
