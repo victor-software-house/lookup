@@ -1,22 +1,8 @@
 # yaml-language-server: $schema=https://github.com/victor-software-house/qctl/releases/download/v0.7.0/tasks.schema.json
 schema_version: 6
 prefix: LKP
-active: LKP-017
+active: LKP-018
 queue:
-  - id: LKP-017
-    title: Typed Decisions and custom System 1 decider layer (Jev and Perplexity)
-    scope: crates/api-auth, crates/typesafe-api, crates/perplexity-api, crates/exa-api, crates/firecrawl-api, crates/core, crates/mcp, crates/cli
-    outcome: >-
-      Expose typed Exa Decisions (noul, choice, score, criteria, dilution guard,
-      calibrated unsettled band) plus standalone lookup decide and --decide on search/fetch
-      backed by TypeSafe System 1 (Jev) and Perplexity decider models
-    blocked_by: []
-    acceptance:
-      - Exa search accepts typed decisions criteria and returns calibrated choice, score, and unsettled flag
-      - lookup decide and search/fetch --decide evaluate criteria over search snippets or fetched pages via TypeSafe System 1 or Perplexity decider with fixture tests
-      - Default decider routes short snippet inputs to fast low-cost System 1 and long fetched documents to long-context decider
-    plan: openspec/changes/typed-decisions-and-deciders/proposal.md
-
   - id: LKP-018
     title: Parallel API generated client for fast search and forum extraction
     scope: crates/parallel-api, crates/codegen, crates/core, crates/cli
@@ -31,6 +17,19 @@ queue:
       - Parallel Extract integrates as a paid fetch fallback preserving threaded forum comments
     plan: docs/design/lookup.md
 archive:
+  - id: LKP-017
+    title: Typed Decisions and custom System 1 decider layer (Jev and Perplexity)
+    scope: crates/api-auth, crates/typesafe-api, crates/perplexity-api, crates/exa-api, crates/firecrawl-api, crates/core, crates/mcp, crates/cli
+    outcome: >-
+      Expose typed Exa Decisions (noul, choice, score, criteria, dilution guard,
+      calibrated unsettled band) plus standalone lookup decide and --decide on search/fetch
+      backed by TypeSafe System 1 (Jev) and Perplexity decider models
+    plan: openspec/changes/archive/2026-12-04-typed-decisions-and-deciders/proposal.md
+    completed: 2026-12-04T19:26:48
+    evidence:
+      - 'Shipped in PR #28 (https://github.com/victor-software-house/lookup/pull/28) and published at v0.0.1-rc.2 across all eight crates on crates.io.'
+    disposition: completed
+
   - id: LKP-007
     title: Release binaries
     scope: repository
