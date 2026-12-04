@@ -28,7 +28,7 @@ lookup-perplexity-api = { path = "crates/perplexity-api", version = "=0.0.0" }
 progenitor-client = "0.17.0"
 regress = "0.12.0"
 reqwest = { version = "0.13.5", default-features = false }
-rmcp = { version = "=3.12.0", default-features = false }
+rmcp = { version = "3.12.1", default-features = false }
 serde = { version = "1.0.229", default-features = false, features = ["std"] }
 serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
 tempfile = "3.27.0"
