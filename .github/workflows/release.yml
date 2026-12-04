@@ -26,10 +26,8 @@ jobs:
       mise-version: 2026.11.16
       mise-env: ci,release
       crates-io-trusted-publishing: true
-      publish-new: true
     secrets:
       app-client-id: ${{ secrets.CHANGESET_VERSION_APP_CLIENT_ID }}
       app-private-key: ${{ secrets.CHANGESET_VERSION_APP_PRIVATE_KEY }}
-      registry-token: ${{ secrets.CARGO_REGISTRY_TOKEN }}
       release-mirror-url: ${{ secrets.RELEASE_MIRROR_URL }}
       release-mirror-ci-key: ${{ secrets.RELEASE_MIRROR_CI_KEY }}
