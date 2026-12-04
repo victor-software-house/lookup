@@ -25,7 +25,7 @@ use progenitor_impl::{GenerationSettings, Generator, HooksMode, InterfaceStyle, 
 use quote::{ToTokens, quote};
 use schemars::schema::{InstanceType, SchemaObject};
 use syn::visit::{self, Visit};
-use syn::{Ident, ImplItem, Item, Path, Type};
+use syn::{ImplItem, Item, Path, Type};
 
 /// Written before the generated items. Each allowance is an `expect`, so a
 /// lint that stops firing after a regeneration fails the build.
@@ -120,40 +120,45 @@ fn run() -> Result<(), Box<dyn Error>> {
 }
 
 struct SelfPathFinder<'a> {
-    leading_colon: bool,
-    segments: &'a [&'a Ident],
+    self_path: &'a Path,
     found: bool,
 }
 
 impl<'ast> Visit<'ast> for SelfPathFinder<'_> {
-    fn visit_path(&mut self, path: &'ast Path) {
+    fn visit_path(&mut self, i: &'ast Path) {
         if self.found {
             return;
         }
-        if path_names_self(path, self.leading_colon, self.segments) {
+        if path_names_self(i, self.self_path) {
             self.found = true;
             return;
         }
-        visit::visit_path(self, path);
+        visit::visit_path(self, i);
     }
 }
 
-fn path_names_self(path: &Path, leading_colon: bool, self_segments: &[&Ident]) -> bool {
-    if path.leading_colon.is_some() != leading_colon {
+fn path_names_self(path: &Path, self_path: &Path) -> bool {
+    if path.leading_colon.is_some() != self_path.leading_colon.is_some() {
         return false;
     }
     let len = path.segments.len();
-    if len != self_segments.len() && len != self_segments.len() + 1 {
+    let self_len = self_path.segments.len();
+    if len != self_len && len != self_len + 1 {
         return false;
     }
     path.segments
         .iter()
-        .zip(self_segments.iter())
-        .all(|(seg, expected)| seg.ident == **expected)
+        .zip(self_path.segments.iter())
+        .all(|(seg, expected)| {
+            seg.ident == expected.ident
+                && (seg.arguments.is_empty()
+                    || seg.arguments.to_token_stream().to_string()
+                        == expected.arguments.to_token_stream().to_string())
+        })
 }
 
 /// Reports whether any generated `impl` method signature or body names its
-/// concrete `Self` type (ignoring generics), which triggers `clippy::use_self`.
+/// concrete `Self` type, which triggers `clippy::use_self`.
 fn has_non_self_impl(items: &[Item]) -> bool {
     for item in items {
         if let Item::Mod(module) = item {
@@ -166,10 +171,8 @@ fn has_non_self_impl(items: &[Item]) -> bool {
             && let Type::Path(self_ty) = &*block.self_ty
             && self_ty.qself.is_none()
         {
-            let segments: Vec<&Ident> = self_ty.path.segments.iter().map(|s| &s.ident).collect();
             let mut finder = SelfPathFinder {
-                leading_colon: self_ty.path.leading_colon.is_some(),
-                segments: &segments,
+                self_path: &self_ty.path,
                 found: false,
             };
             for member in &block.items {
@@ -240,6 +243,9 @@ mod tests {
         ));
         assert!(!detects(
             "impl TryFrom<Asset> for super::Asset { fn try_from(v: Asset) -> Result<Self, ()> { Ok(Self { v }) } }"
+        ));
+        assert!(!detects(
+            "impl<T> Foo<T> { fn other(&self) -> Foo<u8> { todo!() } }"
         ));
         assert!(detects(
             "impl Default for Foo { fn default() -> Self { Foo::A } }"
