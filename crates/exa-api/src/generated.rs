@@ -22,6 +22,10 @@
     reason = "progenitor qualifies generated paths such as ::serde and ::jiff"
 )]
 #![expect(
+    clippy::use_self,
+    reason = "progenitor names the enum type in generated Default impls"
+)]
+#![expect(
     clippy::option_if_let_else,
     reason = "progenitor emits if let Ok(..) else chains in FromStr"
 )]

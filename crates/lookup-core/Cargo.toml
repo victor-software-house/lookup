@@ -6,6 +6,8 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+keywords = ["search", "fetch", "web", "cache", "scrape"]
+categories = ["web-programming::http-client", "caching"]
 autotests = false
 
 [package.metadata.docs.rs]

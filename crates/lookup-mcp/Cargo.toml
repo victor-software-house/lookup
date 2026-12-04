@@ -6,6 +6,8 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+keywords = ["mcp", "search", "fetch", "web", "ai"]
+categories = ["web-programming::http-client", "network-programming"]
 autotests = false
 
 [package.metadata.docs.rs]

@@ -6,6 +6,8 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+keywords = ["firecrawl", "scrape", "openapi", "api-client", "web"]
+categories = ["api-bindings", "web-programming::http-client"]
 autotests = false
 
 [package.metadata.docs.rs]
