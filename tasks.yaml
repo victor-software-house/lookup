@@ -32,6 +32,7 @@ queue:
     plan: docs/design/lookup.md
     notes:
       - 2026-12-04, keep schema checks resilient to upstream provider outages while catching silent API removals early.
+      - 2026-12-04, Exa confirmed https://exa.ai/docs/exa-spec.yaml is the canonical Exa OpenAPI spec today and exa-labs/openapi-spec will be resynced to it.
 
   - id: LKP-020
     title: Native signed macOS Data Protection Keychain with CloudKit sync
@@ -68,6 +69,22 @@ queue:
     plan: docs/design/lookup.md
     notes:
       - '2026-12-04, found during live MCP verification of lookup v0.0.1-rc.2: Exa returned HTTP 400 INVALID_REQUEST_BODY rejecting stream, contents.livecrawlTimeout, and contents.subpages on type=lite because progenitor populated schema defaults without skip_serializing_if.'
+
+  - id: LKP-022
+    title: Exa additionalQueries and multi-claim deep Decisions and survey recall routing
+    scope: crates/core, crates/mcp, crates/cli, docs/design/lookup.md
+    outcome: >-
+      Expose Exa additionalQueries and guide or route multi-claim Decisions and
+      multi-option survey queries toward type=deep with higher numResults to avoid
+      single-pass highlight truncation
+    blocked_by: []
+    acceptance:
+      - lookup search supports Exa additionalQueries and passes them on the wire only when set
+      - Multi-claim Decisions and survey-style queries expose or document type=deep routing and higher result budgets so claims do not miss evidence from single-pass highlights
+      - Recorded fixture tests verify additionalQueries serialization, cache-key isolation, and deep Decisions routing
+    plan: docs/design/lookup.md
+    notes:
+      - "2026-12-04, informed by Exa API guidance: today Decisions runs over a single search pass's highlights (up to 20 results) without per-question steering, and multi-option survey recall improves with type=deep plus additionalQueries."
 archive:
   - id: LKP-017
     title: Typed Decisions and custom System 1 decider layer (Jev and Perplexity)

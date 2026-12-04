@@ -15,12 +15,15 @@
 //! with `x-api-key` still attached, and `progenitor` has no setting that omits
 //! it. `Client::new_with_client` remains.
 
+use std::collections::{BTreeSet, VecDeque};
 use std::error::Error;
 use std::process::ExitCode;
 use std::{env, fs, iter};
 
 use indoc::indoc;
-use openapiv3::OpenAPI;
+use openapiv3::{
+    AdditionalProperties, OpenAPI, ReferenceOr, RequestBody, Schema, SchemaKind, Type as OapiType,
+};
 use progenitor_impl::{GenerationSettings, Generator, HooksMode, InterfaceStyle, TypeImpl};
 use quote::{ToTokens, quote};
 use schemars::schema::{InstanceType, SchemaObject};
@@ -77,7 +80,8 @@ fn run() -> Result<(), Box<dyn Error>> {
             )
         }
     });
-    let spec: OpenAPI = serde_json::from_slice(&fs::read(input)?)?;
+    let mut spec: OpenAPI = serde_json::from_slice(&fs::read(input)?)?;
+    strip_optional_request_defaults(&mut spec);
     let mut settings = GenerationSettings::new();
     settings
         .with_interface(InterfaceStyle::Builder)
@@ -209,6 +213,193 @@ fn string_with_format(format: &str) -> SchemaObject {
     }
 }
 
+const SCHEMA_REF_PREFIX: &str = "#/components/schemas/";
+const REQUEST_BODY_REF_PREFIX: &str = "#/components/requestBodies/";
+
+/// Removes `OpenAPI` `default` values from optional properties of every schema
+/// reachable from an operation `requestBody`.
+///
+/// Progenitor populates builder fields from `OpenAPI` `default` keywords and
+/// omits `skip_serializing_if = "Option::is_none"` on those fields, causing
+/// generated clients to serialize server defaults the caller never asked for.
+/// On strict modes such as Exa `type: "lite"`, sending unsolicited defaults
+/// (`stream`, `contents.livecrawlTimeout`, `contents.subpages`) fails with
+/// HTTP 400.
+fn strip_optional_request_defaults(spec: &mut OpenAPI) {
+    let mut referenced_bodies = Vec::new();
+    let mut pending_schemas = VecDeque::new();
+    let mut visited_schemas = BTreeSet::new();
+
+    for path_item in spec.paths.paths.values_mut() {
+        let ReferenceOr::Item(item) = path_item else {
+            continue;
+        };
+        for op in [
+            item.get.as_mut(),
+            item.put.as_mut(),
+            item.post.as_mut(),
+            item.delete.as_mut(),
+            item.options.as_mut(),
+            item.head.as_mut(),
+            item.patch.as_mut(),
+            item.trace.as_mut(),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            match op.request_body.as_mut() {
+                Some(ReferenceOr::Item(body)) => {
+                    strip_request_body_defaults(body, &mut pending_schemas, &mut visited_schemas);
+                }
+                Some(ReferenceOr::Reference { reference }) => {
+                    if let Some(name) = reference.strip_prefix(REQUEST_BODY_REF_PREFIX) {
+                        referenced_bodies.push(name.to_owned());
+                    }
+                }
+                None => {}
+            }
+        }
+    }
+
+    if let Some(components) = spec.components.as_mut() {
+        for name in referenced_bodies {
+            if let Some(ReferenceOr::Item(body)) = components.request_bodies.get_mut(&name) {
+                strip_request_body_defaults(body, &mut pending_schemas, &mut visited_schemas);
+            }
+        }
+        while let Some(name) = pending_schemas.pop_front() {
+            if let Some(ReferenceOr::Item(schema)) = components.schemas.get_mut(&name) {
+                strip_schema_optional_defaults(schema, &mut pending_schemas, &mut visited_schemas);
+            }
+        }
+    }
+}
+
+fn strip_request_body_defaults(
+    body: &mut RequestBody,
+    pending: &mut VecDeque<String>,
+    visited: &mut BTreeSet<String>,
+) {
+    for media in body.content.values_mut() {
+        if let Some(schema_ref) = media.schema.as_mut() {
+            walk_schema_ref(schema_ref, pending, visited);
+        }
+    }
+}
+
+fn enqueue_schema_ref(
+    reference: &str,
+    pending: &mut VecDeque<String>,
+    visited: &mut BTreeSet<String>,
+) {
+    if let Some(name) = reference.strip_prefix(SCHEMA_REF_PREFIX)
+        && visited.insert(name.to_owned())
+    {
+        pending.push_back(name.to_owned());
+    }
+}
+
+fn walk_schema_ref(
+    schema_ref: &mut ReferenceOr<Schema>,
+    pending: &mut VecDeque<String>,
+    visited: &mut BTreeSet<String>,
+) {
+    match schema_ref {
+        ReferenceOr::Reference { reference } => enqueue_schema_ref(reference, pending, visited),
+        ReferenceOr::Item(schema) => strip_schema_optional_defaults(schema, pending, visited),
+    }
+}
+
+fn walk_boxed_schema_ref(
+    schema_ref: &mut ReferenceOr<Box<Schema>>,
+    pending: &mut VecDeque<String>,
+    visited: &mut BTreeSet<String>,
+) {
+    match schema_ref {
+        ReferenceOr::Reference { reference } => enqueue_schema_ref(reference, pending, visited),
+        ReferenceOr::Item(schema) => strip_schema_optional_defaults(schema, pending, visited),
+    }
+}
+
+fn strip_properties_defaults<'a>(
+    properties: impl IntoIterator<Item = (&'a String, &'a mut ReferenceOr<Box<Schema>>)>,
+    required: &[String],
+    pending: &mut VecDeque<String>,
+    visited: &mut BTreeSet<String>,
+) {
+    for (name, prop) in properties {
+        let is_required = required.iter().any(|req| req == name);
+        match prop {
+            ReferenceOr::Reference { reference } => enqueue_schema_ref(reference, pending, visited),
+            ReferenceOr::Item(schema) => {
+                if !is_required {
+                    schema.schema_data.default = None;
+                }
+                strip_schema_optional_defaults(schema, pending, visited);
+            }
+        }
+    }
+}
+
+fn strip_schema_optional_defaults(
+    schema: &mut Schema,
+    pending: &mut VecDeque<String>,
+    visited: &mut BTreeSet<String>,
+) {
+    match &mut schema.schema_kind {
+        SchemaKind::Type(OapiType::Object(obj)) => {
+            strip_properties_defaults(&mut obj.properties, &obj.required, pending, visited);
+            if let Some(AdditionalProperties::Schema(boxed)) = obj.additional_properties.as_mut() {
+                walk_schema_ref(boxed, pending, visited);
+            }
+        }
+        SchemaKind::Type(OapiType::Array(arr)) => {
+            if let Some(items) = arr.items.as_mut() {
+                walk_boxed_schema_ref(items, pending, visited);
+            }
+        }
+        SchemaKind::Type(
+            OapiType::String(_) | OapiType::Number(_) | OapiType::Integer(_) | OapiType::Boolean(_),
+        ) => {}
+        SchemaKind::OneOf { one_of } => {
+            for member in one_of {
+                walk_schema_ref(member, pending, visited);
+            }
+        }
+        SchemaKind::AllOf { all_of } => {
+            for member in all_of {
+                walk_schema_ref(member, pending, visited);
+            }
+        }
+        SchemaKind::AnyOf { any_of } => {
+            for member in any_of {
+                walk_schema_ref(member, pending, visited);
+            }
+        }
+        SchemaKind::Not { not } => walk_schema_ref(not, pending, visited),
+        SchemaKind::Any(any) => {
+            strip_properties_defaults(&mut any.properties, &any.required, pending, visited);
+            if let Some(AdditionalProperties::Schema(boxed)) = any.additional_properties.as_mut() {
+                walk_schema_ref(boxed, pending, visited);
+            }
+            if let Some(items) = any.items.as_mut() {
+                walk_boxed_schema_ref(items, pending, visited);
+            }
+            for member in any
+                .one_of
+                .iter_mut()
+                .chain(any.all_of.iter_mut())
+                .chain(any.any_of.iter_mut())
+            {
+                walk_schema_ref(member, pending, visited);
+            }
+            if let Some(not) = any.not.as_mut() {
+                walk_schema_ref(not, pending, visited);
+            }
+        }
+    }
+}
+
 /// Removes `new` from the inherent `impl Client`, and fails when there is no
 /// such function, so a `progenitor` release that renames it stops generation.
 fn remove_client_new(file: &mut syn::File) -> Result<(), Box<dyn Error>> {
@@ -233,39 +424,4 @@ fn remove_client_new(file: &mut syn::File) -> Result<(), Box<dyn Error>> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::has_non_self_impl;
-
-    fn detects(src: &str) -> bool {
-        let file: syn::File = syn::parse_str(src).unwrap();
-        has_non_self_impl(&file.items)
-    }
-
-    #[test]
-    fn detects_concrete_self_and_ignores_lookalikes() {
-        assert!(!detects(
-            "impl Default for Foo { fn default() -> Self { Self::A } }"
-        ));
-        assert!(!detects(
-            "impl Default for Foo { fn default() -> Self { BarFoo::A } }"
-        ));
-        assert!(!detects(
-            "impl TryFrom<Asset> for super::Asset { fn try_from(v: Asset) -> Result<Self, ()> { Ok(Self { v }) } }"
-        ));
-        assert!(!detects(
-            "impl<T> Foo<T> { fn f(&self) -> Foo<u8> { Foo::<u8>::n() } }"
-        ));
-        assert!(detects(
-            "impl<T> Foo<T> { fn f(&self) -> Self { Foo::<T>::n() } }"
-        ));
-        assert!(detects(
-            "impl Default for Foo { fn default() -> Self { Foo::A } }"
-        ));
-        assert!(detects(
-            "impl Default for Foo { fn default() -> Self { Foo(1) } }"
-        ));
-        assert!(detects(
-            "impl<T> Foo<T> { fn mk(&self) -> Foo<T> { todo!() } }"
-        ));
-    }
-}
+mod tests;

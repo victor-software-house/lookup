@@ -21,10 +21,6 @@
     clippy::unwrap_used,
     reason = "progenitor unwraps constant patterns and defaults"
 )]
-#![expect(
-    clippy::use_self,
-    reason = "progenitor names the enum type in generated Default impls"
-)]
 #![cfg_attr(
     doc,
     expect(
@@ -232,16 +228,16 @@ pub mod types {
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub country: ::std::option::Option<ApiSearchRequestCountry>,
         ///When `true`, the response includes `server_time`.
-        #[serde(default)]
-        pub display_server_time: bool,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub display_server_time: ::std::option::Option<bool>,
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub last_updated_after_filter: ::std::option::Option<Date>,
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub last_updated_before_filter: ::std::option::Option<Date>,
         ///Maximum number of results in the response, across all queries in the
         /// request. 1 to 20 for `web` and `fast`, 1 to 50 for `people`.
-        #[serde(default = "defaults::default_nzu64::<::std::num::NonZeroU64, 10>")]
-        pub max_results: ::std::num::NonZeroU64,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub max_results: ::std::option::Option<::std::num::NonZeroU64>,
         ///One search query, or an array of 1 to 5 queries. Each query is 1 to
         /// 8192 bytes of UTF-8; the limit counts bytes, not characters.
         /// `max_results` applies to the combined results of all queries.
@@ -263,8 +259,8 @@ pub mod types {
         ///Search type: `web` for general web search, `fast` for lower-latency
         /// web search, or `people` for people search. `max_results` above 20 is
         /// only supported for `people`.
-        #[serde(default = "defaults::api_search_request_search_type")]
-        pub search_type: ApiSearchRequestSearchType,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub search_type: ::std::option::Option<ApiSearchRequestSearchType>,
         ///Search the web as of this RFC 3339 time with a time zone, such as
         /// `2026-11-01T00:00:00Z`. Each result comes from the copy of the page
         /// saved at or before this time. It must not be in the future or more
@@ -490,11 +486,6 @@ pub mod types {
             value: ::std::string::String,
         ) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
-        }
-    }
-    impl ::std::default::Default for ApiSearchRequestSearchType {
-        fn default() -> Self {
-            ApiSearchRequestSearchType::Web
         }
     }
     ///`ApiSearchResponse`
@@ -1675,8 +1666,8 @@ pub mod types {
     #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
     pub struct ContextHighlights {
         ///Maximum length of each page's highlights, in tokens.
-        #[serde(default = "defaults::default_nzu64::<::std::num::NonZeroU64, 1024>")]
-        pub max_tokens_per_url: ::std::num::NonZeroU64,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub max_tokens_per_url: ::std::option::Option<::std::num::NonZeroU64>,
         ///What to look for in each page, 1 to 1024 characters. It must contain
         /// a non-whitespace character.
         pub query: ContextHighlightsQuery,
@@ -1860,8 +1851,8 @@ pub mod types {
         /// old and never fetch live. A URL without one has status.type
         /// no_content. Requires max_age_seconds above 0. Cannot be combined
         /// with snapshot_as_of.
-        #[serde(default)]
-        pub cache_only: bool,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub cache_only: ::std::option::Option<bool>,
         ///Decision questions to score each page with, keyed by question ID. 1
         /// to 5 questions. IDs must match [A-Za-z0-9_-]{1,64}, and query is
         /// reserved. Scoring never filters, reorders, or drops results.
@@ -1870,7 +1861,7 @@ pub mod types {
         ///What to return besides metadata, which is always returned for a page
         /// with content. highlights requires the highlights object. [] returns
         /// metadata only.
-        #[serde(default = "defaults::context_request_formats")]
+        #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
         pub formats: ::std::vec::Vec<ContextRequestFormatsItem>,
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub highlights: ::std::option::Option<ContextHighlights>,
@@ -1884,8 +1875,8 @@ pub mod types {
         ///Maximum age of a stored copy to accept, up to 63072000 (two years).
         /// 0 always fetches the page live. Cannot be combined with
         /// snapshot_as_of.
-        #[serde(default = "defaults::default_u64::<i64, 172800>")]
-        pub max_age_seconds: i64,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub max_age_seconds: ::std::option::Option<i64>,
         ///Return each URL as stored at or before this RFC 3339 time with a
         /// time zone, such as 2026-11-01T00:00:00Z. It must not be in the
         /// future or more than 365 days ago. Never fetches live: a URL with no
@@ -1899,8 +1890,8 @@ pub mod types {
         /// while the rest keep their content. The response can take slightly
         /// longer than this budget. With criteria, scoring may add up to 15
         /// seconds.
-        #[serde(default = "defaults::default_u64::<i64, 110000>")]
-        pub timeout_ms: i64,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub timeout_ms: ::std::option::Option<i64>,
         ///1 to 50 http or https URLs. Your usage tier can lower the maximum. A
         /// string that is not an absolute http or https URL does not fail the
         /// request: its result has status.type invalid_url.
@@ -3428,23 +3419,14 @@ pub mod types {
         }
     }
     ///`ImageSearchFilters`
-    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+    #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, Default)]
     pub struct ImageSearchFilters {
         #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
         pub domain_filter: ::std::vec::Vec<::std::string::String>,
         #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
         pub format_filter: ::std::vec::Vec<ImageSearchFiltersFormatFilterItem>,
-        #[serde(default = "defaults::default_bool::<true>")]
-        pub safe_search: bool,
-    }
-    impl ::std::default::Default for ImageSearchFilters {
-        fn default() -> Self {
-            Self {
-                domain_filter: Default::default(),
-                format_filter: Default::default(),
-                safe_search: defaults::default_bool::<true>(),
-            }
-        }
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub safe_search: ::std::option::Option<bool>,
     }
     impl ImageSearchFilters {
         pub fn builder() -> builder::ImageSearchFilters {
@@ -3589,8 +3571,8 @@ pub mod types {
         pub allowed_callers: ::std::option::Option<AllowedToolCallers>,
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub filters: ::std::option::Option<ImageSearchFilters>,
-        #[serde(default = "defaults::default_nzu64::<::std::num::NonZeroU32, 5>")]
-        pub max_results: ::std::num::NonZeroU32,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        pub max_results: ::std::option::Option<::std::num::NonZeroU32>,
         #[serde(rename = "type")]
         pub type_: ImageSearchToolType,
     }
@@ -8965,12 +8947,16 @@ pub mod types {
                 ::std::option::Option<super::ApiSearchRequestCountry>,
                 ::std::string::String,
             >,
-            display_server_time: ::std::result::Result<bool, ::std::string::String>,
+            display_server_time:
+                ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
             last_updated_after_filter:
                 ::std::result::Result<::std::option::Option<super::Date>, ::std::string::String>,
             last_updated_before_filter:
                 ::std::result::Result<::std::option::Option<super::Date>, ::std::string::String>,
-            max_results: ::std::result::Result<::std::num::NonZeroU64, ::std::string::String>,
+            max_results: ::std::result::Result<
+                ::std::option::Option<::std::num::NonZeroU64>,
+                ::std::string::String,
+            >,
             query: ::std::result::Result<super::Query, ::std::string::String>,
             search_after_date_filter:
                 ::std::result::Result<::std::option::Option<super::Date>, ::std::string::String>,
@@ -8988,8 +8974,10 @@ pub mod types {
                 ::std::option::Option<super::SearchRecencyFilter>,
                 ::std::string::String,
             >,
-            search_type:
-                ::std::result::Result<super::ApiSearchRequestSearchType, ::std::string::String>,
+            search_type: ::std::result::Result<
+                ::std::option::Option<super::ApiSearchRequestSearchType>,
+                ::std::string::String,
+            >,
             snapshot_as_of: ::std::result::Result<
                 ::std::option::Option<::std::string::String>,
                 ::std::string::String,
@@ -9002,14 +8990,14 @@ pub mod types {
                     display_server_time: Ok(Default::default()),
                     last_updated_after_filter: Ok(Default::default()),
                     last_updated_before_filter: Ok(Default::default()),
-                    max_results: Ok(super::defaults::default_nzu64::<::std::num::NonZeroU64, 10>()),
+                    max_results: Ok(Default::default()),
                     query: Err("no value supplied for query".to_string()),
                     search_after_date_filter: Ok(Default::default()),
                     search_before_date_filter: Ok(Default::default()),
                     search_domain_filter: Ok(Default::default()),
                     search_language_filter: Ok(Default::default()),
                     search_recency_filter: Ok(Default::default()),
-                    search_type: Ok(super::defaults::api_search_request_search_type()),
+                    search_type: Ok(Default::default()),
                     snapshot_as_of: Ok(Default::default()),
                 }
             }
@@ -9027,7 +9015,7 @@ pub mod types {
             }
             pub fn display_server_time<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.display_server_time = value.try_into().map_err(|e| {
@@ -9057,7 +9045,7 @@ pub mod types {
             }
             pub fn max_results<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<::std::num::NonZeroU64>,
+                T: ::std::convert::TryInto<::std::option::Option<::std::num::NonZeroU64>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.max_results = value
@@ -9131,7 +9119,9 @@ pub mod types {
             }
             pub fn search_type<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<super::ApiSearchRequestSearchType>,
+                T: ::std::convert::TryInto<
+                        ::std::option::Option<super::ApiSearchRequestSearchType>,
+                    >,
                 T::Error: ::std::fmt::Display,
             {
                 self.search_type = value
@@ -10408,17 +10398,16 @@ pub mod types {
         }
         #[derive(Clone, Debug)]
         pub struct ContextHighlights {
-            max_tokens_per_url:
-                ::std::result::Result<::std::num::NonZeroU64, ::std::string::String>,
+            max_tokens_per_url: ::std::result::Result<
+                ::std::option::Option<::std::num::NonZeroU64>,
+                ::std::string::String,
+            >,
             query: ::std::result::Result<super::ContextHighlightsQuery, ::std::string::String>,
         }
         impl ::std::default::Default for ContextHighlights {
             fn default() -> Self {
                 Self {
-                    max_tokens_per_url: Ok(super::defaults::default_nzu64::<
-                        ::std::num::NonZeroU64,
-                        1024,
-                    >()),
+                    max_tokens_per_url: Ok(Default::default()),
                     query: Err("no value supplied for query".to_string()),
                 }
             }
@@ -10426,7 +10415,7 @@ pub mod types {
         impl ContextHighlights {
             pub fn max_tokens_per_url<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<::std::num::NonZeroU64>,
+                T: ::std::convert::TryInto<::std::option::Option<::std::num::NonZeroU64>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.max_tokens_per_url = value.try_into().map_err(|e| {
@@ -10684,7 +10673,7 @@ pub mod types {
         }
         #[derive(Clone, Debug)]
         pub struct ContextRequest {
-            cache_only: ::std::result::Result<bool, ::std::string::String>,
+            cache_only: ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
             criteria: ::std::result::Result<
                 ::std::collections::HashMap<::std::string::String, super::ContextCriteriaQuestion>,
                 ::std::string::String,
@@ -10701,12 +10690,13 @@ pub mod types {
                 ::std::option::Option<::std::string::String>,
                 ::std::string::String,
             >,
-            max_age_seconds: ::std::result::Result<i64, ::std::string::String>,
+            max_age_seconds:
+                ::std::result::Result<::std::option::Option<i64>, ::std::string::String>,
             snapshot_as_of: ::std::result::Result<
                 ::std::option::Option<::std::string::String>,
                 ::std::string::String,
             >,
-            timeout_ms: ::std::result::Result<i64, ::std::string::String>,
+            timeout_ms: ::std::result::Result<::std::option::Option<i64>, ::std::string::String>,
             urls: ::std::result::Result<
                 ::std::vec::Vec<::std::string::String>,
                 ::std::string::String,
@@ -10717,12 +10707,12 @@ pub mod types {
                 Self {
                     cache_only: Ok(Default::default()),
                     criteria: Ok(Default::default()),
-                    formats: Ok(super::defaults::context_request_formats()),
+                    formats: Ok(Default::default()),
                     highlights: Ok(Default::default()),
                     if_modified_since: Ok(Default::default()),
-                    max_age_seconds: Ok(super::defaults::default_u64::<i64, 172800>()),
+                    max_age_seconds: Ok(Default::default()),
                     snapshot_as_of: Ok(Default::default()),
-                    timeout_ms: Ok(super::defaults::default_u64::<i64, 110000>()),
+                    timeout_ms: Ok(Default::default()),
                     urls: Err("no value supplied for urls".to_string()),
                 }
             }
@@ -10730,7 +10720,7 @@ pub mod types {
         impl ContextRequest {
             pub fn cache_only<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.cache_only = value
@@ -10785,7 +10775,7 @@ pub mod types {
             }
             pub fn max_age_seconds<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<i64>,
+                T: ::std::convert::TryInto<::std::option::Option<i64>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.max_age_seconds = value.try_into().map_err(|e| {
@@ -10805,7 +10795,7 @@ pub mod types {
             }
             pub fn timeout_ms<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<i64>,
+                T: ::std::convert::TryInto<::std::option::Option<i64>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.timeout_ms = value
@@ -13128,14 +13118,14 @@ pub mod types {
                 ::std::vec::Vec<super::ImageSearchFiltersFormatFilterItem>,
                 ::std::string::String,
             >,
-            safe_search: ::std::result::Result<bool, ::std::string::String>,
+            safe_search: ::std::result::Result<::std::option::Option<bool>, ::std::string::String>,
         }
         impl ::std::default::Default for ImageSearchFilters {
             fn default() -> Self {
                 Self {
                     domain_filter: Ok(Default::default()),
                     format_filter: Ok(Default::default()),
-                    safe_search: Ok(super::defaults::default_bool::<true>()),
+                    safe_search: Ok(Default::default()),
                 }
             }
         }
@@ -13164,7 +13154,7 @@ pub mod types {
             }
             pub fn safe_search<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<bool>,
+                T: ::std::convert::TryInto<::std::option::Option<bool>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.safe_search = value
@@ -13296,7 +13286,10 @@ pub mod types {
                 ::std::option::Option<super::ImageSearchFilters>,
                 ::std::string::String,
             >,
-            max_results: ::std::result::Result<::std::num::NonZeroU32, ::std::string::String>,
+            max_results: ::std::result::Result<
+                ::std::option::Option<::std::num::NonZeroU32>,
+                ::std::string::String,
+            >,
             type_: ::std::result::Result<super::ImageSearchToolType, ::std::string::String>,
         }
         impl ::std::default::Default for ImageSearchTool {
@@ -13304,7 +13297,7 @@ pub mod types {
                 Self {
                     allowed_callers: Ok(Default::default()),
                     filters: Ok(Default::default()),
-                    max_results: Ok(super::defaults::default_nzu64::<::std::num::NonZeroU32, 5>()),
+                    max_results: Ok(Default::default()),
                     type_: Err("no value supplied for type_".to_string()),
                 }
             }
@@ -13332,7 +13325,7 @@ pub mod types {
             }
             pub fn max_results<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<::std::num::NonZeroU32>,
+                T: ::std::convert::TryInto<::std::option::Option<::std::num::NonZeroU32>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.max_results = value
@@ -19235,33 +19228,6 @@ pub mod types {
                     user_location: Ok(value.user_location),
                 }
             }
-        }
-    }
-    /// Generation of default values for serde.
-    pub mod defaults {
-        pub(super) fn default_bool<const V: bool>() -> bool {
-            V
-        }
-        pub(super) fn default_u64<T, const V: u64>() -> T
-        where
-            T: ::std::convert::TryFrom<u64>,
-            <T as ::std::convert::TryFrom<u64>>::Error: ::std::fmt::Debug,
-        {
-            T::try_from(V).unwrap()
-        }
-        pub(super) fn default_nzu64<T, const V: u64>() -> T
-        where
-            T: ::std::convert::TryFrom<::std::num::NonZeroU64>,
-            <T as ::std::convert::TryFrom<::std::num::NonZeroU64>>::Error: ::std::fmt::Debug,
-        {
-            T::try_from(::std::num::NonZeroU64::try_from(V).unwrap()).unwrap()
-        }
-        pub(super) fn api_search_request_search_type() -> super::ApiSearchRequestSearchType {
-            super::ApiSearchRequestSearchType::Web
-        }
-        pub(super) fn context_request_formats() -> ::std::vec::Vec<super::ContextRequestFormatsItem>
-        {
-            vec![super::ContextRequestFormatsItem::Markdown]
         }
     }
     /// Error types.
