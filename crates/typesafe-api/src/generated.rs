@@ -9,10 +9,6 @@
     reason = "the description documents some fields and variants, not all"
 )]
 #![expect(
-    clippy::unwrap_used,
-    reason = "progenitor unwraps constant patterns and defaults"
-)]
-#![expect(
     clippy::allow_attributes,
     clippy::allow_attributes_without_reason,
     reason = "progenitor writes #[allow] on its imports and modules"
@@ -22,8 +18,8 @@
     reason = "progenitor qualifies generated paths such as ::serde and ::jiff"
 )]
 #![expect(
-    clippy::use_self,
-    reason = "progenitor names the enum type in generated Default impls"
+    clippy::map_err_ignore,
+    reason = "progenitor emits map_err(|_| ...) on header parameter setters"
 )]
 #[allow(unused_imports)]
 pub use progenitor_client::{ByteStream, ClientInfo, Error, ResponseValue};

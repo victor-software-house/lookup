@@ -1,4 +1,4 @@
-//! Decider provider adapters (TypeSafe System One and Perplexity Decisions)
+//! Decider provider adapters (`TypeSafe` System One and Perplexity Decisions)
 //! and empirically calibrated short-vs-long context routing.
 
 use std::collections::{BTreeMap, HashMap};

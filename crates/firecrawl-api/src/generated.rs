@@ -9,10 +9,6 @@
     reason = "the description documents some fields and variants, not all"
 )]
 #![expect(
-    clippy::unwrap_used,
-    reason = "progenitor unwraps constant patterns and defaults"
-)]
-#![expect(
     clippy::allow_attributes,
     clippy::allow_attributes_without_reason,
     reason = "progenitor writes #[allow] on its imports and modules"
@@ -20,6 +16,10 @@
 #![expect(
     clippy::absolute_paths,
     reason = "progenitor qualifies generated paths such as ::serde and ::jiff"
+)]
+#![expect(
+    clippy::unwrap_used,
+    reason = "progenitor unwraps constant patterns and defaults"
 )]
 #![expect(
     clippy::use_self,

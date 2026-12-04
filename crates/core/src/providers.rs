@@ -186,7 +186,7 @@ impl FromStr for AnswerProvider {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DecideProvider {
-    /// TypeSafe System One (`POST /v1/systemone`).
+    /// `TypeSafe` System One (`POST /v1/systemone`).
     Typesafe,
     /// Perplexity Decisions (`POST /v1/decisions`).
     Perplexity,

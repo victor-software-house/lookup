@@ -35,7 +35,7 @@ pub struct DecideConfig {
     /// Byte threshold separating short-context and long-context routing
     /// (default `98_304` bytes / 96 KiB).
     pub long_context_bytes: usize,
-    /// TypeSafe System One model name or alias (default `jev-latest`).
+    /// `TypeSafe` System One model name or alias (default `jev-latest`).
     pub typesafe_model: String,
     /// Perplexity Decisions model used on short states (default
     /// `pplx-decider-flash-latest`).
@@ -43,7 +43,7 @@ pub struct DecideConfig {
     /// Perplexity Decisions model used on long states (default
     /// `pplx-decider-latest`).
     pub perplexity_long_model: String,
-    /// Allow sending `TypeSafe-Danger-Zone-Long-Context: true` when TypeSafe
+    /// Allow sending `TypeSafe-Danger-Zone-Long-Context: true` when `TypeSafe`
     /// serves a long-context or `400 max_tokens_exceeded` retry (default
     /// `true`).
     pub allow_typesafe_long_context: bool,

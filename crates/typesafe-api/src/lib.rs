@@ -1,5 +1,5 @@
-//! Typed client for the [TypeSafe API](https://api.typesafe.ai/docs),
-//! generated from TypeSafe's `OpenAPI` description by `progenitor` for
+//! Typed client for the [`TypeSafe` API](https://api.typesafe.ai/docs),
+//! generated from `TypeSafe`'s `OpenAPI` description by `progenitor` for
 //! `GET /v1/models` and `POST /v1/systemone`.
 //!
 //! The caller supplies the `reqwest::Client`, so timeouts and TLS stay with
@@ -31,7 +31,7 @@
 //!   /v1/systemone`.
 //! - [`ApiKey`]: sensitive wrapper for the `Authorization: Bearer` header that
 //!   omits the key from `Debug` and error output.
-//! - [`BASE_URL`]: TypeSafe's production endpoint (`https://api.typesafe.ai`).
+//! - [`BASE_URL`]: `TypeSafe`'s production endpoint (`https://api.typesafe.ai`).
 //! - [`types`] and [`builder`]: generated request/response models and fluent
 //!   request builders.
 
@@ -41,7 +41,7 @@ mod generated;
 
 pub use generated::{Client, Error, ResponseValue, builder, prelude, types};
 
-/// TypeSafe's production base URL.
+/// `TypeSafe`'s production base URL.
 pub const BASE_URL: &str = "https://api.typesafe.ai";
 
 lookup_api_auth::define_api_auth!(

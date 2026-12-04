@@ -32,13 +32,14 @@ const PRELUDE: &str = indoc! {r#"
     // Do not edit; run `mise run generate`.
     #![expect(clippy::pedantic, reason = "generated code; progenitor allows only clippy::all")]
     #![expect(missing_docs, reason = "the description documents some fields and variants, not all")]
-    #![expect(clippy::unwrap_used, reason = "progenitor unwraps constant patterns and defaults")]
     #![expect(clippy::allow_attributes, clippy::allow_attributes_without_reason, reason = "progenitor writes #[allow] on its imports and modules")]
     #![expect(clippy::absolute_paths, reason = "progenitor qualifies generated paths such as ::serde and ::jiff")]
-    #![expect(clippy::use_self, reason = "progenitor names the enum type in generated Default impls")]
 "#};
 
+const UNWRAP_USED_EXPECT: &str = "#![expect(clippy::unwrap_used, reason = \"progenitor unwraps constant patterns and defaults\")]\n";
+const USE_SELF_EXPECT: &str = "#![expect(clippy::use_self, reason = \"progenitor names the enum type in generated Default impls\")]\n";
 const OPTION_IF_LET_ELSE_EXPECT: &str = "#![expect(clippy::option_if_let_else, reason = \"progenitor emits if let Ok(..) else chains in FromStr\")]\n";
+const MAP_ERR_IGNORE_EXPECT: &str = "#![expect(clippy::map_err_ignore, reason = \"progenitor emits map_err(|_| ...) on header parameter setters\")]\n";
 
 fn main() -> ExitCode {
     match run() {
@@ -97,14 +98,57 @@ fn run() -> Result<(), Box<dyn Error>> {
             .into_stream(),
     )?;
     remove_client_new(&mut file)?;
+    let has_enum_default = has_non_self_default_impl(&file.items);
     let body = file.into_token_stream().to_string();
-    let extra = if body.contains("if let Ok (") || body.contains("if let Ok(") {
-        OPTION_IF_LET_ELSE_EXPECT
-    } else {
-        ""
-    };
+    let mut extra = String::new();
+    if body.contains(". unwrap ()") || body.contains(".unwrap()") {
+        extra.push_str(UNWRAP_USED_EXPECT);
+    }
+    if has_enum_default {
+        extra.push_str(USE_SELF_EXPECT);
+    }
+    if body.contains("if let Ok (") || body.contains("if let Ok(") {
+        extra.push_str(OPTION_IF_LET_ELSE_EXPECT);
+    }
+    if body.contains(". map_err (| _ |") || body.contains(".map_err(|_|") {
+        extra.push_str(MAP_ERR_IGNORE_EXPECT);
+    }
     fs::write(output, format!("{PRELUDE}{extra}{doc_expect}{body}"))?;
     Ok(())
+}
+
+/// Reports whether any generated `Default` impl names its concrete type
+/// instead of `Self` (which triggers `clippy::use_self` on enum defaults).
+fn has_non_self_default_impl(items: &[syn::Item]) -> bool {
+    for item in items {
+        if let syn::Item::Mod(module) = item {
+            if let Some((_, inner)) = &module.content
+                && has_non_self_default_impl(inner)
+            {
+                return true;
+            }
+        } else if let syn::Item::Impl(block) = item {
+            let is_default = block.trait_.as_ref().is_some_and(|(path, _)| {
+                path.segments
+                    .last()
+                    .is_some_and(|seg| seg.ident == "Default")
+            });
+            if !is_default {
+                continue;
+            }
+            for member in &block.items {
+                if let syn::ImplItem::Fn(func) = member
+                    && func.sig.ident == "default"
+                {
+                    let tokens = func.block.to_token_stream().to_string();
+                    if !tokens.contains("Self {") {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
 }
 
 /// A string schema with `format` and nothing else. `typify` applies a

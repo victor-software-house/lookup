@@ -62,7 +62,7 @@ pub enum ProviderKey {
     Perplexity,
     /// Firecrawl (`FIRECRAWL_API_KEY`).
     Firecrawl,
-    /// TypeSafe System One (`TYPESAFE_API_KEY`).
+    /// `TypeSafe` System One (`TYPESAFE_API_KEY`).
     Typesafe,
 }
 

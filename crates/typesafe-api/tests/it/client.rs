@@ -1,4 +1,4 @@
-//! Replay tests for TypeSafe `/v1/models`, `/v1/systemone`, long-context
+//! Replay tests for `TypeSafe` `/v1/models`, `/v1/systemone`, long-context
 //! opt-in header, `400 max_tokens_exceeded` error decoding, and key redaction.
 
 use std::collections::HashMap;

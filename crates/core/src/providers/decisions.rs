@@ -1,7 +1,7 @@
 //! Typed System-1 Decisions domain, calibrated `unsettled` detection,
-//! context-aware routing (`<= 96 KiB` TypeSafe -> Perplexity flash; `> 96 KiB`
-//! Perplexity standard -> TypeSafe long-context), and `unixd-cache` support
-//! (`LKP-017`).
+//! context-aware routing (`<= 96 KiB` `TypeSafe` -> Perplexity flash; `> 96
+//! KiB` Perplexity standard -> `TypeSafe` long-context), and `unixd-cache`
+//! support (`LKP-017`).
 
 mod parser;
 mod providers;
@@ -346,7 +346,8 @@ pub struct DecisionWarning {
 pub enum DecideRoute {
     /// Input fit within `long_context_bytes` (default `<= 96 KiB`).
     Short,
-    /// Input exceeded `long_context_bytes` or hit TypeSafe's default token cap.
+    /// Input exceeded `long_context_bytes` or hit `TypeSafe`'s default token
+    /// cap.
     Long,
 }
 
@@ -371,7 +372,7 @@ pub struct DecideUsage {
 /// Base URLs for decider providers (production defaults or wiremock servers).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DecideEndpoints {
-    /// Base URL for TypeSafe (`https://api.typesafe.ai`).
+    /// Base URL for `TypeSafe` (`https://api.typesafe.ai`).
     pub typesafe: String,
     /// Base URL for Perplexity (`https://api.perplexity.ai`).
     pub perplexity: String,

@@ -1,7 +1,7 @@
 //! Integration tests for `LKP-017`: typed System-1 Decisions (`noul`, `choice`,
 //! `score`), shorthand and JSON parsers, calibrated `unsettled` detection,
-//! short-vs-long context routing (`<= 96 KiB` TypeSafe -> Perplexity; `> 96
-//! KiB` Perplexity -> TypeSafe long-context), `400 max_tokens_exceeded`
+//! short-vs-long context routing (`<= 96 KiB` `TypeSafe` -> Perplexity; `> 96
+//! KiB` Perplexity -> `TypeSafe` long-context), `400 max_tokens_exceeded`
 //! automatic failover, secret-free caching, Exa inline typed Decisions +
 //! dilution warning, and `fetch`/`search` `--decide` composition.
 
@@ -617,9 +617,15 @@ async fn client_fetch_and_search_compose_decide_and_exa_emits_typed_decisions_an
     Mock::given(method("POST"))
         .and(path("/search"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-            "results": [{ "title": "Docs", "url": "https://docs.example/v2", "text": "OAuth." }],
+            "results": [{
+                "title": "Docs",
+                "url": "https://docs.example/v2",
+                "highlights": ["OAuth."]
+            }],
             "decisions": {
-                "q1": { "type": "noul", "noul": 0.94 }
+                "answers": {
+                    "q1": { "type": "noul", "noul": 0.94 }
+                }
             }
         })))
         .expect(1)
