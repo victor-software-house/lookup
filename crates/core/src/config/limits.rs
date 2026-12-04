@@ -453,7 +453,7 @@ pub struct SecretsConfig {
     #[serde(deserialize_with = "deserialize_duration")]
     pub sweep_every: Duration,
     /// Optional command argv invoked to fetch missing provider keys (for
-    /// example `["fnox", "get"]`).
+    /// example `["secret-helper", "get"]`).
     pub command: Option<Vec<String>>,
     /// Timeout for one secret command invocation (default `5s`).
     #[serde(deserialize_with = "deserialize_duration")]

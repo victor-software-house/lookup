@@ -115,7 +115,7 @@ fn custom_toml_overrides_providers_caches_http_crawl_daemon_secrets_and_mcp() {
     assert_eq!(config.secrets.limits().max_age, Duration::from_hours(1));
     assert_eq!(
         config.secrets.command.as_deref(),
-        Some(["fnox".to_owned(), "get".to_owned()].as_slice())
+        Some(["secret-helper".to_owned(), "get".to_owned()].as_slice())
     );
     assert_eq!(config.mcp.tools, vec!["fetch", "search"]);
     assert_eq!(config.mcp.default_read_chars, 10_000);
