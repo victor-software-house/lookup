@@ -405,7 +405,10 @@ async fn highlights_query_routes_to_perplexity_and_notes_when_paid_disabled() {
         .await;
     Mock::given(method("POST"))
         .and(path("/v1/context"))
-        .respond_with(ResponseTemplate::new(200).set_body_string(CONTEXT_HIGHLIGHTS_JSON))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(
+            include_str!("fixtures/context-highlights.json"),
+            "application/json",
+        ))
         .expect(1)
         .mount(&pplx)
         .await;
@@ -455,4 +458,79 @@ async fn highlights_query_routes_to_perplexity_and_notes_when_paid_disabled() {
             .any(|note| note.contains("highlights unavailable: served by direct-markdown"))
     );
     pplx.verify().await;
+}
+
+#[tokio::test]
+async fn highlights_prewalk_failure_is_noted_and_not_retried() {
+    let origin = MockServer::start().await;
+    let pplx = MockServer::start().await;
+    let firecrawl = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/down"))
+        .respond_with(ResponseTemplate::new(500))
+        .mount(&origin)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/v1/context"))
+        .respond_with(ResponseTemplate::new(502))
+        .expect(1)
+        .mount(&pplx)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/scrape"))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(
+            include_str!("fixtures/firecrawl-scrape.json"),
+            "application/json",
+        ))
+        .expect(1)
+        .mount(&firecrawl)
+        .await;
+
+    let order = [PaidFetchProvider::Perplexity, PaidFetchProvider::Firecrawl];
+    let keys = PaidKeys {
+        perplexity: Some(PPLX_SECRET.to_owned()),
+        firecrawl: Some(FC_SECRET.to_owned()),
+        ..PaidKeys::default()
+    };
+    let endpoints = PaidEndpoints {
+        perplexity: pplx.uri(),
+        firecrawl: firecrawl.uri(),
+        ..PaidEndpoints::default()
+    };
+    let fetch_opts = FetchOptions {
+        highlights_query: Some("key technical details".to_owned()),
+        ..local_fetch_options()
+    };
+    let paid_opts = PaidFetchOptions {
+        order: &order,
+        only: None,
+        paid: PaidMode::Allowed,
+        keys: &keys,
+        endpoints: &endpoints,
+    };
+
+    let result = fetch_with_paid(
+        &local_client(),
+        &format!("{}/down", origin.uri()),
+        &fetch_opts,
+        &paid_opts,
+    )
+    .await
+    .unwrap();
+    assert_eq!(result.method, "firecrawl-scrape");
+    assert!(result.highlights.is_none());
+    assert!(
+        result
+            .notes
+            .iter()
+            .any(|note| note.contains("perplexity highlights failed:"))
+    );
+    assert!(
+        result
+            .notes
+            .iter()
+            .any(|note| note.contains("highlights unavailable: served by firecrawl-scrape"))
+    );
+    pplx.verify().await;
+    firecrawl.verify().await;
 }

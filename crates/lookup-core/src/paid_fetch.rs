@@ -223,24 +223,32 @@ pub(crate) async fn fetch_with_paid_lazy(
 
     if let Some(provider) = paid_opts.only {
         let mut result = run_paid_walk(&url, options, paid_opts, Some(provider), None).await?;
-        note_missing_highlights(options, &mut result);
+        note_missing_highlights(options, None, &mut result);
         return Ok(FreeFetchOutcome::Fetched(result));
     }
 
-    if wants_highlights(options)
-        && paid_opts.paid == PaidMode::Allowed
-        && let Ok(mut result) = run_paid_walk(
-            &url,
-            options,
-            paid_opts,
-            Some(PaidFetchProvider::Perplexity),
-            None,
-        )
-        .await
-    {
-        note_missing_highlights(options, &mut result);
-        return Ok(FreeFetchOutcome::Fetched(result));
-    }
+    let highlights_failure = match try_perplexity_highlights(&url, options, paid_opts).await {
+        HighlightsPrewalk::Fetched(result) => return Ok(FreeFetchOutcome::Fetched(result)),
+        HighlightsPrewalk::Failed(reason) => Some(reason),
+        HighlightsPrewalk::NotApplicable => None,
+    };
+    let remaining_order: Vec<PaidFetchProvider> = if highlights_failure.is_some() {
+        paid_opts
+            .order
+            .iter()
+            .copied()
+            .filter(|provider| *provider != PaidFetchProvider::Perplexity)
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let fallback_paid_opts = LazyPaidFetchOptions {
+        order: if highlights_failure.is_some() { &remaining_order } else { paid_opts.order },
+        only: paid_opts.only,
+        paid: paid_opts.paid,
+        keys: paid_opts.keys,
+        endpoints: paid_opts.endpoints,
+    };
 
     match fetch_free_conditional(free_client, url.as_str(), options, conditional).await {
         Ok(FreeFetchOutcome::NotModified {
@@ -251,36 +259,43 @@ pub(crate) async fn fetch_with_paid_lazy(
             validators,
         }),
         Ok(FreeFetchOutcome::Fetched(mut result)) if !is_quality_fallback(&result) => {
-            note_missing_highlights(options, &mut result);
+            note_missing_highlights(options, highlights_failure, &mut result);
             Ok(FreeFetchOutcome::Fetched(result))
         }
         Ok(FreeFetchOutcome::Fetched(mut low_quality)) => {
             if paid_opts.paid == PaidMode::Disabled {
-                note_missing_highlights(options, &mut low_quality);
+                note_missing_highlights(options, highlights_failure, &mut low_quality);
                 return Ok(FreeFetchOutcome::Fetched(low_quality));
             }
             let mut result =
-                run_paid_walk(&url, options, paid_opts, None, Some(low_quality)).await?;
-            note_missing_highlights(options, &mut result);
+                run_paid_walk(&url, options, &fallback_paid_opts, None, Some(low_quality)).await?;
+            note_missing_highlights(options, highlights_failure, &mut result);
             Ok(FreeFetchOutcome::Fetched(result))
         }
         Err(free_error) => {
             if paid_opts.paid == PaidMode::Disabled {
                 return Err(free_error);
             }
-            match run_paid_walk(&url, options, paid_opts, None, None).await {
+            match run_paid_walk(&url, options, &fallback_paid_opts, None, None).await {
                 Ok(mut paid_result) => {
                     paid_result
                         .notes
                         .insert(0, format!("free fetch failed: {free_error}"));
-                    note_missing_highlights(options, &mut paid_result);
+                    note_missing_highlights(options, highlights_failure, &mut paid_result);
                     Ok(FreeFetchOutcome::Fetched(paid_result))
                 }
                 Err(FetchError::PaidFailed(_)) if classify_failure(&free_error).is_some() => {
                     Err(free_error)
                 }
                 Err(FetchError::PaidFailed(reason)) => {
-                    Err(FetchError::PaidFailed(format!("{free_error}; {reason}")))
+                    let detail = match highlights_failure {
+                        Some(hl_err) if fallback_paid_opts.order.is_empty() => {
+                            format!("{free_error}; {hl_err}")
+                        }
+                        Some(hl_err) => format!("{free_error}; {hl_err}; {reason}"),
+                        None => format!("{free_error}; {reason}"),
+                    };
+                    Err(FetchError::PaidFailed(detail))
                 }
                 Err(other) => Err(other),
             }
@@ -288,11 +303,52 @@ pub(crate) async fn fetch_with_paid_lazy(
     }
 }
 
+enum HighlightsPrewalk {
+    NotApplicable,
+    Fetched(FetchResult),
+    Failed(String),
+}
+
+async fn try_perplexity_highlights(
+    url: &Url,
+    options: &FetchOptions,
+    paid_opts: &LazyPaidFetchOptions<'_>,
+) -> HighlightsPrewalk {
+    if !wants_highlights(options)
+        || paid_opts.paid != PaidMode::Allowed
+        || !paid_opts.order.contains(&PaidFetchProvider::Perplexity)
+    {
+        return HighlightsPrewalk::NotApplicable;
+    }
+    match run_paid_walk(
+        url,
+        options,
+        paid_opts,
+        Some(PaidFetchProvider::Perplexity),
+        None,
+    )
+    .await
+    {
+        Ok(mut result) => {
+            note_missing_highlights(options, None, &mut result);
+            HighlightsPrewalk::Fetched(result)
+        }
+        Err(err) => HighlightsPrewalk::Failed(format!("perplexity highlights failed: {err}")),
+    }
+}
+
 const fn wants_highlights(options: &FetchOptions) -> bool {
     options.highlights_query.is_some() || options.highlights_max_tokens.is_some()
 }
 
-fn note_missing_highlights(options: &FetchOptions, result: &mut FetchResult) {
+fn note_missing_highlights(
+    options: &FetchOptions,
+    highlights_failure: Option<String>,
+    result: &mut FetchResult,
+) {
+    if let Some(failure) = highlights_failure {
+        result.notes.push(failure);
+    }
     if wants_highlights(options) && result.highlights.is_none() {
         result.notes.push(format!(
             "highlights unavailable: served by {}",
