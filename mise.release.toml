@@ -2,4 +2,4 @@
 # `ver` task the release workflow runs is in mise.toml.
 
 [tools]
-"packslip:victor-software-house/verctl" = "0.9.5"
+"packslip:victor-software-house/verctl" = "0.9.7"
