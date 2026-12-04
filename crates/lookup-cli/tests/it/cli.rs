@@ -176,3 +176,32 @@ fn auth_status_json_has_no_ansi_and_never_leaks_secret_values() {
     assert_eq!(exa["configured"], Value::Bool(true));
     assert_eq!(exa["source"], "env");
 }
+
+#[test]
+fn fetch_rejects_highlights_flags_combined_with_subpages() {
+    let with_query = lookup_cmd()
+        .args([
+            "fetch",
+            "https://example.com",
+            "--subpages",
+            "2",
+            "--highlights-query",
+            "key details",
+        ])
+        .output()
+        .unwrap();
+    assert!(!with_query.status.success());
+
+    let with_budget = lookup_cmd()
+        .args([
+            "fetch",
+            "https://example.com",
+            "--subpages",
+            "2",
+            "--highlights-max-tokens",
+            "256",
+        ])
+        .output()
+        .unwrap();
+    assert!(!with_budget.status.success());
+}

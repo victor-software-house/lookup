@@ -142,10 +142,14 @@ pub struct FetchArgs {
     pub subpages: Option<u64>,
     /// Optional query-focused highlight prompt forwarded to providers that
     /// extract passages alongside full Markdown (such as Perplexity Context).
-    #[arg(long = "highlights-query")]
+    #[arg(long = "highlights-query", conflicts_with = "subpages")]
     pub highlights_query: Option<String>,
     /// Optional per-URL token budget for highlight extraction (1 to 16,384).
-    #[arg(long = "highlights-max-tokens", value_parser = clap::value_parser!(u64).range(1..=16_384))]
+    #[arg(
+        long = "highlights-max-tokens",
+        conflicts_with = "subpages",
+        value_parser = clap::value_parser!(u64).range(1..=16_384)
+    )]
     pub highlights_max_tokens: Option<u64>,
     /// Shared paid-mode and cache flags.
     #[command(flatten)]
@@ -536,7 +540,7 @@ fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
 }
 
 fn run_synthesize_cmd(args: &SynthesizeArgs, config: &Config) -> Result<SearchOutput> {
-    let client = build_sdk_client(config, false)?;
+    let client = build_sdk_client(config, DaemonRouting::Direct)?;
     let opts = SynthesizeCallOptions {
         query: args.query.clone(),
         limit: args.limit,
