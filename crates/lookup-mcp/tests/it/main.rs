@@ -293,6 +293,15 @@ async fn spawn_test_daemon(
         time::sleep(Duration::from_millis(10)).await;
     }
     if !socket_path.exists() {
+        if daemon_task.is_finished() {
+            return match daemon_task.await {
+                Ok(Err(err)) => Err(format!("daemon exited before socket appeared: {err}")),
+                Ok(Ok(())) => Err("daemon exited before socket appeared".to_owned()),
+                Err(join_err) => Err(join_err.to_string()),
+            };
+        }
+        shutdown.request();
+        daemon_task.abort();
         return Err("daemon socket failed to appear".to_owned());
     }
     Ok((socket_path, shutdown, daemon_task))
