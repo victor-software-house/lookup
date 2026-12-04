@@ -285,7 +285,8 @@ impl SecretsConfig {
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct McpConfig {
-    /// Enabled MCP tools (`fetch`, `search`, `answer`, `map`, `crawl`).
+    /// Enabled MCP tools (`fetch`, `search`, `synthesize`, `answer`, `map`,
+    /// `crawl`).
     pub tools: Vec<String>,
     /// Default character budget returned by one MCP `fetch` call (default
     /// 20,000).
@@ -306,6 +307,7 @@ impl Default for McpConfig {
             tools: vec![
                 "fetch".to_owned(),
                 "search".to_owned(),
+                "synthesize".to_owned(),
                 "answer".to_owned(),
                 "map".to_owned(),
                 "crawl".to_owned(),

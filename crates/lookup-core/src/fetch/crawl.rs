@@ -266,6 +266,7 @@ async fn run_crawl_batch(
             provider: options.provider,
             paid: options.paid,
             cache_policy: options.cache_policy,
+            ..FetchCallOptions::default()
         };
         set.spawn(async move {
             let Ok(_permit) = sem.acquire_owned().await else {

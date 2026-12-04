@@ -89,6 +89,7 @@ pub(crate) async fn search_perplexity(
         method: format!("perplexity-{}", request.perplexity_type),
         results: hits,
         decisions: BTreeMap::new(),
+        synthesis: None,
         notes: Vec::new(),
     })
 }

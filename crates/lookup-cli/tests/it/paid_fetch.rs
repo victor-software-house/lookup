@@ -3,12 +3,24 @@
 //! keys, `--provider`, and API-key redaction across outputs, errors, and cache
 //! keys.
 
-use lookup_cli::cache::{PaidMode, classify_failure, fetch_cache_key_for};
+use ctl_core::prelude::{Block, Present as _};
+use lookup_cli::cache::{
+    PaidMode, classify_failure, fetch_cache_key_for, fetch_cache_key_with_highlights,
+};
 use lookup_cli::config::{HttpConfig, PaidFetchProvider, default_fetch_paid_order};
 use lookup_cli::fetch::FetchOptions;
 use lookup_cli::http::{HttpClient, build_fetch_client_with};
+use lookup_cli::output::FetchOutput;
 use lookup_cli::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys, fetch_with_paid};
 use lookup_cli::ssrf::HostPolicy;
+use serde_json::json;
+use url::Url;
+use wiremock::matchers::{body_partial_json, header, method, path};
+use wiremock::{Mock, MockServer, ResponseTemplate};
+
+const EXA_SECRET: &str = "exa-secret-fetch-test-111";
+const PPLX_SECRET: &str = "pplx-secret-fetch-test-222";
+const FC_SECRET: &str = "fc-secret-fetch-test-333";
 
 fn local_client() -> HttpClient {
     build_fetch_client_with(&HttpConfig {
@@ -24,13 +36,6 @@ fn local_fetch_options() -> FetchOptions {
         ..FetchOptions::default()
     }
 }
-use url::Url;
-use wiremock::matchers::{header, method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
-
-const EXA_SECRET: &str = "exa-secret-fetch-test-111";
-const PPLX_SECRET: &str = "pplx-secret-fetch-test-222";
-const FC_SECRET: &str = "fc-secret-fetch-test-333";
 
 #[tokio::test]
 async fn paid_steps_do_not_run_when_free_step_succeeds_or_no_paid_is_set() {
@@ -290,4 +295,94 @@ async fn paid_fetch_preserves_transient_error_for_stale_fallback() {
         classify_failure(&error).is_some(),
         "expected transient free error to remain stale-eligible, got: {error}"
     );
+}
+
+#[tokio::test]
+async fn perplexity_context_highlights_returns_passages_and_full_markdown() {
+    let pplx = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/context"))
+        .and(header("authorization", format!("Bearer {PPLX_SECRET}")))
+        .and(body_partial_json(json!({
+            "formats": ["markdown", "highlights"],
+            "highlights": {
+                "query": "key technical details",
+                "max_tokens_per_url": 256
+            }
+        })))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(
+            include_str!("fixtures/context-highlights.json"),
+            "application/json",
+        ))
+        .expect(1)
+        .mount(&pplx)
+        .await;
+
+    let order = default_fetch_paid_order();
+    let keys = PaidKeys {
+        perplexity: Some(PPLX_SECRET.to_owned()),
+        ..PaidKeys::default()
+    };
+    let endpoints = PaidEndpoints {
+        exa: pplx.uri(),
+        perplexity: pplx.uri(),
+        firecrawl: pplx.uri(),
+    };
+    let paid_opts = PaidFetchOptions {
+        order: &order,
+        only: Some(PaidFetchProvider::Perplexity),
+        paid: PaidMode::Allowed,
+        keys: &keys,
+        endpoints: &endpoints,
+    };
+    let fetch_opts = FetchOptions {
+        highlights_query: Some("key technical details".to_owned()),
+        highlights_max_tokens: Some(256),
+        ..local_fetch_options()
+    };
+    let result = fetch_with_paid(
+        &local_client(),
+        "https://example.com/blocked",
+        &fetch_opts,
+        &paid_opts,
+    )
+    .await
+    .unwrap();
+    assert_eq!(result.method, "perplexity-context");
+    assert!(result.body.contains("Full page Markdown"));
+    assert_eq!(
+        result.highlights.as_deref(),
+        Some("Perplexity Context returns query-focused passages alongside full Markdown.")
+    );
+
+    let output = FetchOutput::from(result);
+    let rendered = output
+        .present()
+        .blocks()
+        .iter()
+        .find_map(
+            |block| {
+                if let Block::Verbatim(text) = block { Some(text.as_str()) } else { None }
+            },
+        )
+        .unwrap();
+    assert!(rendered.contains("## Highlights") && rendered.contains("## Content"));
+
+    let url = Url::parse("https://example.com/blocked").unwrap();
+    let only = Some(PaidFetchProvider::Perplexity);
+    let plain_key = fetch_cache_key_for(&url, PaidMode::Allowed, only).unwrap();
+    let same_key =
+        fetch_cache_key_with_highlights(&url, PaidMode::Allowed, only, &order, None, None).unwrap();
+    let hl_key = fetch_cache_key_with_highlights(
+        &url,
+        PaidMode::Allowed,
+        only,
+        &order,
+        Some("key technical details"),
+        Some(256),
+    )
+    .unwrap();
+    assert_eq!(plain_key.digest(), same_key.digest());
+    assert_ne!(plain_key.digest(), hl_key.digest());
+    pplx.verify().await;
 }

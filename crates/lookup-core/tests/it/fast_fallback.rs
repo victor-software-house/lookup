@@ -441,6 +441,7 @@ async fn host_capability_cache_and_daemon_memory_hot_tier_skip_repeat_work() {
         content_type: "text/markdown".to_owned(),
         method: "direct-markdown".to_owned(),
         body: format!("body-{label}"),
+        highlights: None,
         truncated: false,
         notes: Vec::new(),
         etag: None,

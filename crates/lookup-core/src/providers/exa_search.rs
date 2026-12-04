@@ -9,8 +9,11 @@ use jiff::civil::Date as CivilDate;
 use lookup_exa_api::types::error::ConversionError as ExaConversionError;
 use lookup_exa_api::{ApiKey as ExaKey, Client as ExaClient, types as exa_types};
 use reqwest::Client;
+use serde_json::Value;
 
-use super::search::{SearchHit, SearchQuery, SearchResult};
+use super::search::{
+    SearchHit, SearchQuery, SearchResult, SearchSynthesis, SynthesisCitation, SynthesisGrounding,
+};
 use crate::config::ExaSearchMode;
 use crate::paid_fetch::redact_secret;
 
@@ -44,6 +47,15 @@ pub(crate) async fn search_exa(
         .try_into()
         .map_err(|err: ExaConversionError| err.to_string())?;
     let decisions_input = build_exa_decisions(&request.decisions)?;
+    let output_schema = if request.synthesize {
+        let text_schema: exa_types::OutputSchemaText = exa_types::OutputSchemaText::builder()
+            .type_(exa_types::OutputSchemaTextType::Text)
+            .try_into()
+            .map_err(|err: ExaConversionError| err.to_string())?;
+        Some(exa_types::SearchRequestOutputSchema::Text(text_schema))
+    } else {
+        None
+    };
 
     let response = client
         .search()
@@ -65,6 +77,9 @@ pub(crate) async fn search_exa(
             if let Some(decisions) = decisions_input {
                 body = body.decisions(Some(decisions));
             }
+            if let Some(schema) = output_schema {
+                body = body.output_schema(Some(schema));
+            }
             body
         })
         .send()
@@ -72,27 +87,46 @@ pub(crate) async fn search_exa(
         .map_err(|err| redact_secret(&err.to_string(), key))?
         .into_inner();
 
-    let exa_types::SearchResponse::ResultsResponse(res) = response else {
-        return Err(
-            "Exa returned a synthesis response where search results were expected".to_owned(),
-        );
+    decode_exa_search_response(request, response)
+}
+
+fn decode_exa_search_response(
+    request: &SearchQuery,
+    response: exa_types::SearchResponse,
+) -> Result<SearchResult, String> {
+    let (raw_results, raw_decisions, raw_warnings, raw_notices, synthesis) = match response {
+        exa_types::SearchResponse::ResultsResponse(res) => {
+            (res.results, res.decisions, res.warnings, res.notices, None)
+        }
+        exa_types::SearchResponse::SynthesisResponse(res) => (
+            res.results,
+            res.decisions,
+            res.warnings,
+            res.notices,
+            Some(decode_exa_synthesis(res.output)),
+        ),
     };
     let mut notes = Vec::new();
-    for warning in res.warnings {
+    for warning in raw_warnings {
         notes.push(format!(
             "exa warning ({}): {}",
             warning.code, warning.message
         ));
     }
-    for notice in res.notices {
+    for notice in raw_notices {
         notes.push(format!("exa notice ({}): {}", notice.code, notice.message));
     }
-    if res.results.is_empty() && res.decisions.is_none() {
+    if request.synthesize && synthesis.is_none() {
+        notes.push("exa returned ranked results without synthesis output".to_owned());
+    }
+    let has_synthesis = synthesis
+        .as_ref()
+        .is_some_and(|syn| !syn.content.trim().is_empty());
+    if raw_results.is_empty() && raw_decisions.is_none() && !has_synthesis {
         return Err("Exa returned no results".to_owned());
     }
-    let decisions = format_exa_decisions(res.decisions);
-    let hits = res
-        .results
+    let decisions = format_exa_decisions(raw_decisions);
+    let hits = raw_results
         .into_iter()
         .map(|item| {
             let snippet = if item.highlights.is_empty() {
@@ -108,13 +142,46 @@ pub(crate) async fn search_exa(
             }
         })
         .collect();
+    let method = if request.synthesize {
+        format!("exa-{}-synthesis", request.exa_mode)
+    } else {
+        format!("exa-{}", request.exa_mode)
+    };
     Ok(SearchResult {
         query: request.query.clone(),
-        method: format!("exa-{}", request.exa_mode),
+        method,
         results: hits,
         decisions,
+        synthesis,
         notes,
     })
+}
+
+fn decode_exa_synthesis(output: exa_types::SearchSynthesisOutputOutput) -> SearchSynthesis {
+    let content = match output.content {
+        exa_types::SearchSynthesisOutputOutputContent::String(text) => text,
+        exa_types::SearchSynthesisOutputOutputContent::Object(map) => {
+            let ordered: BTreeMap<String, Value> = map.into_iter().collect();
+            serde_json::to_string_pretty(&ordered).unwrap_or_default()
+        }
+    };
+    let grounding = output
+        .grounding
+        .into_iter()
+        .map(|item| SynthesisGrounding {
+            field: item.field,
+            confidence: item.confidence.to_string(),
+            citations: item
+                .citations
+                .into_iter()
+                .map(|cite| SynthesisCitation {
+                    title: cite.title,
+                    url: cite.url,
+                })
+                .collect(),
+        })
+        .collect();
+    SearchSynthesis { content, grounding }
 }
 
 pub(crate) fn validate_decisions(raw: &[String]) -> Result<(), String> {

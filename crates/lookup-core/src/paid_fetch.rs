@@ -8,6 +8,7 @@
 //! redirects, and no API key ever appears in logs, notes, errors, or cache
 //! keys.
 
+use std::num::NonZeroU64;
 use std::time::Duration;
 use std::{env, fmt};
 
@@ -221,7 +222,7 @@ pub(crate) async fn fetch_with_paid_lazy(
     let url = normalize_url(raw_url)?;
 
     if let Some(provider) = paid_opts.only {
-        let result = run_paid_walk(&url, options.timeout, paid_opts, Some(provider), None).await?;
+        let result = run_paid_walk(&url, options, paid_opts, Some(provider), None).await?;
         return Ok(FreeFetchOutcome::Fetched(result));
     }
 
@@ -240,15 +241,14 @@ pub(crate) async fn fetch_with_paid_lazy(
             if paid_opts.paid == PaidMode::Disabled {
                 return Ok(FreeFetchOutcome::Fetched(low_quality));
             }
-            let result =
-                run_paid_walk(&url, options.timeout, paid_opts, None, Some(low_quality)).await?;
+            let result = run_paid_walk(&url, options, paid_opts, None, Some(low_quality)).await?;
             Ok(FreeFetchOutcome::Fetched(result))
         }
         Err(free_error) => {
             if paid_opts.paid == PaidMode::Disabled {
                 return Err(free_error);
             }
-            match run_paid_walk(&url, options.timeout, paid_opts, None, None).await {
+            match run_paid_walk(&url, options, paid_opts, None, None).await {
                 Ok(mut paid_result) => {
                     paid_result
                         .notes
@@ -276,7 +276,7 @@ fn is_quality_fallback(result: &FetchResult) -> bool {
 
 async fn run_paid_walk(
     url: &Url,
-    timeout: Duration,
+    options: &FetchOptions,
     paid_opts: &LazyPaidFetchOptions<'_>,
     only: Option<PaidFetchProvider>,
     free_fallback: Option<FetchResult>,
@@ -289,13 +289,22 @@ async fn run_paid_walk(
             &resolved_storage
         }
     };
-    let paid_client = build_paid_client(timeout).map_err(FetchError::ClientInit)?;
+    let paid_client = build_paid_client(options.timeout).map_err(FetchError::ClientInit)?;
     let walk = walk_providers(
         paid_opts.order,
         only,
         paid_opts.paid,
         |var| keys.has_env_var(var),
-        |provider| call_paid_provider(&paid_client, provider, url, keys, paid_opts.endpoints),
+        |provider| {
+            call_paid_provider(
+                &paid_client,
+                provider,
+                url,
+                options,
+                keys,
+                paid_opts.endpoints,
+            )
+        },
     )
     .await;
 
@@ -323,6 +332,7 @@ async fn call_paid_provider(
     client: &Client,
     provider: PaidFetchProvider,
     url: &Url,
+    options: &FetchOptions,
     keys: &PaidKeys,
     endpoints: &PaidEndpoints,
 ) -> Result<FetchResult, String> {
@@ -332,7 +342,15 @@ async fn call_paid_provider(
     match provider {
         PaidFetchProvider::Exa => fetch_via_exa(client, &endpoints.exa, key, url).await,
         PaidFetchProvider::Perplexity => {
-            fetch_via_perplexity(client, &endpoints.perplexity, key, url).await
+            fetch_via_perplexity(
+                client,
+                &endpoints.perplexity,
+                key,
+                url,
+                options.highlights_query.as_deref(),
+                options.highlights_max_tokens,
+            )
+            .await
         }
         PaidFetchProvider::Firecrawl => {
             fetch_via_firecrawl(client, &endpoints.firecrawl, key, url).await
@@ -380,6 +398,7 @@ async fn fetch_via_exa(
         truncated: false,
         notes: Vec::new(),
         body,
+        highlights: None,
         etag: None,
         last_modified: None,
     })
@@ -390,12 +409,43 @@ async fn fetch_via_perplexity(
     base_url: &str,
     key: &str,
     url: &Url,
+    highlights_query: Option<&str>,
+    highlights_max_tokens: Option<u64>,
 ) -> Result<FetchResult, String> {
     let api_key = PerplexityKey::new(key).map_err(|err| err.to_string())?;
     let client = PerplexityClient::new_with_client(base_url, http.clone(), api_key);
+    let highlights_cfg = match highlights_query.map(str::trim).filter(|q| !q.is_empty()) {
+        Some(raw_query) => {
+            let query: pplx_types::ContextHighlightsQuery = raw_query
+                .parse()
+                .map_err(|err| format!("invalid highlights query: {err}"))?;
+            let mut builder = pplx_types::ContextHighlights::builder().query(query);
+            if let Some(raw_tokens) = highlights_max_tokens {
+                let tokens = NonZeroU64::new(raw_tokens)
+                    .ok_or_else(|| "highlights_max_tokens must be at least 1".to_owned())?;
+                builder = builder.max_tokens_per_url(tokens);
+            }
+            let cfg: pplx_types::ContextHighlights = builder
+                .try_into()
+                .map_err(|err: pplx_types::error::ConversionError| err.to_string())?;
+            Some(cfg)
+        }
+        None => None,
+    };
     let response = client
         .context()
-        .body_map(|body| body.urls(vec![url.to_string()]))
+        .body_map(|mut body| {
+            body = body.urls(vec![url.to_string()]);
+            if let Some(cfg) = highlights_cfg {
+                body = body
+                    .formats(vec![
+                        pplx_types::ContextRequestFormatsItem::Markdown,
+                        pplx_types::ContextRequestFormatsItem::Highlights,
+                    ])
+                    .highlights(Some(cfg));
+            }
+            body
+        })
         .send()
         .await
         .map_err(|err| sanitize_error(&err.to_string(), key))?
@@ -416,6 +466,7 @@ async fn fetch_via_perplexity(
         .markdown
         .filter(|text| !text.trim().is_empty())
         .ok_or_else(|| "Perplexity Context returned an empty body".to_owned())?;
+    let highlights = first.highlights.filter(|text| !text.trim().is_empty());
     Ok(FetchResult {
         url: url.to_string(),
         final_url: first.url,
@@ -424,6 +475,7 @@ async fn fetch_via_perplexity(
         truncated: false,
         notes: Vec::new(),
         body,
+        highlights,
         etag: None,
         last_modified: None,
     })
@@ -460,6 +512,7 @@ async fn fetch_via_firecrawl(
         truncated: false,
         notes: Vec::new(),
         body,
+        highlights: None,
         etag: None,
         last_modified: None,
     })

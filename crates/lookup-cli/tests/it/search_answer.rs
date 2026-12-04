@@ -6,14 +6,15 @@
 
 use std::time::Duration;
 
-use ctl_core::prelude::Present as _;
+use ctl_core::prelude::{Block, Present as _};
 use lookup_cli::answer::{
     AnswerEndpoints, AnswerQuery, answer_cache_key, answer_cached, run_answer,
 };
 use lookup_cli::cache::{CachePolicy, PaidMode, open_cache};
+use lookup_cli::client::{LookupClient, SynthesizeCallOptions};
 use lookup_cli::config::{
-    AnswerProvider, ExaSearchMode, PerplexityEffort, PerplexitySearchType, PerplexityTarget,
-    SearchProvider, default_answer_order, default_search_order,
+    AnswerProvider, Config, ExaSearchMode, PerplexityEffort, PerplexitySearchType,
+    PerplexityTarget, SearchProvider, default_answer_order, default_search_order,
 };
 use lookup_cli::output::{AnswerOutput, SearchOutput};
 use lookup_cli::paid_fetch::PaidKeys;
@@ -39,6 +40,7 @@ fn base_search_query(query: &str) -> SearchQuery {
         explicit_exa_type: None,
         perplexity_type: PerplexitySearchType::Fast,
         decisions: Vec::new(),
+        synthesize: false,
         timeout: Duration::from_secs(10),
     }
 }
@@ -465,5 +467,89 @@ async fn answer_falls_back_to_exa_and_redacts_secrets() {
     let dump = format!("{json_val} {default_key}");
     assert!(!dump.contains(EXA_SECRET));
     assert!(!dump.contains(PPLX_SECRET));
+    exa.verify().await;
+}
+
+#[tokio::test]
+async fn synthesize_exa_deep_decodes_grounding_and_rejects_lite() {
+    let exa = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/search"))
+        .and(header("x-api-key", EXA_SECRET))
+        .and(body_partial_json(json!({
+            "query": "rust 1.100 workspace lints",
+            "type": "deep",
+            "outputSchema": { "type": "text" }
+        })))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(
+            include_str!("fixtures/exa-synthesis.json"),
+            "application/json",
+        ))
+        .expect(1)
+        .mount(&exa)
+        .await;
+
+    let client = LookupClient::builder()
+        .config(Config::default())
+        .keys(PaidKeys {
+            exa: Some(EXA_SECRET.to_owned()),
+            perplexity: None,
+            firecrawl: None,
+        })
+        .without_cache()
+        .search_endpoints(SearchEndpoints {
+            exa: exa.uri(),
+            perplexity: exa.uri(),
+            duckduckgo: exa.uri(),
+        })
+        .build()
+        .unwrap();
+
+    let result = client
+        .synthesize(SynthesizeCallOptions::new("rust 1.100 workspace lints"))
+        .await
+        .unwrap();
+    assert_eq!(result.method, "exa-deep-synthesis");
+    assert_eq!(result.results.len(), 2);
+    let syn = result.synthesis.as_ref().unwrap();
+    assert!(syn.content.contains("workspace-level lints"));
+    assert_eq!(syn.grounding.len(), 1);
+    assert_eq!(syn.grounding[0].field, "content");
+    assert_eq!(syn.grounding[0].confidence, "high");
+    assert_eq!(syn.grounding[0].citations.len(), 2);
+
+    let output = SearchOutput::from(result);
+    let rendered = output
+        .present()
+        .blocks()
+        .iter()
+        .find_map(
+            |block| {
+                if let Block::Verbatim(text) = block { Some(text.as_str()) } else { None }
+            },
+        )
+        .unwrap();
+    assert!(rendered.contains("## Synthesis"));
+    assert!(rendered.contains("### Grounding"));
+    assert!(rendered.contains("Rust 1.100 Workspace Lints"));
+
+    let mut lite_opts = SynthesizeCallOptions::new("rust 1.100 workspace lints");
+    lite_opts.search_type = ExaSearchMode::Lite;
+    let err = client.synthesize(lite_opts).await.unwrap_err();
+    assert!(matches!(err, SearchError::UnsupportedFlag(_)));
+
+    let plain_q = base_search_query("rust 1.100 workspace lints");
+    let mut synth_q = base_search_query("rust 1.100 workspace lints");
+    synth_q.synthesize = true;
+    let order = default_search_order();
+    let plain_key = search_cache_key(&plain_q, &order, PaidMode::Allowed, None)
+        .unwrap()
+        .digest()
+        .to_owned();
+    let synth_key = search_cache_key(&synth_q, &order, PaidMode::Allowed, None)
+        .unwrap()
+        .digest()
+        .to_owned();
+    assert_ne!(plain_key, synth_key);
     exa.verify().await;
 }

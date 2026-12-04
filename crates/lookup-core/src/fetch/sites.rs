@@ -328,6 +328,7 @@ impl SiteContext<'_> {
             content_type: output.content_type.to_owned(),
             method: output.method.to_owned(),
             body: output.body,
+            highlights: None,
             truncated: output.truncated,
             notes: Vec::new(),
             etag: None,

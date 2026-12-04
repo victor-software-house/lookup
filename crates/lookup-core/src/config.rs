@@ -558,12 +558,12 @@ fn validate_limits(raw: &RawConfig) -> Result<(), ConfigError> {
     for tool in &raw.mcp.tools {
         if !matches!(
             tool.as_str(),
-            "fetch" | "search" | "answer" | "map" | "crawl"
+            "fetch" | "search" | "synthesize" | "answer" | "map" | "crawl"
         ) {
             return Err(ConfigError::Invalid {
                 key: "mcp.tools",
                 message: format!(
-                    "unknown MCP tool `{tool}`; expected fetch, search, answer, map, or crawl"
+                    "unknown MCP tool `{tool}`; expected fetch, search, synthesize, answer, map, or crawl"
                 ),
             });
         }

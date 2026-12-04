@@ -75,6 +75,7 @@ pub(crate) async fn search_duckduckgo(
         method: "duckduckgo".to_owned(),
         results: hits,
         decisions: BTreeMap::new(),
+        synthesis: None,
         notes: Vec::new(),
     })
 }

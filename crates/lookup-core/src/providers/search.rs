@@ -78,6 +78,9 @@ pub struct SearchQuery {
     pub perplexity_type: PerplexitySearchType,
     /// Optional Exa Decisions yes/no questions (`QUESTION` or `NAME=QUESTION`).
     pub decisions: Vec<String>,
+    /// Request Exa synthesized output (`outputSchema: { type: "text" }`)
+    /// alongside ranked hits.
+    pub synthesize: bool,
     /// Request timeout.
     pub timeout: Duration,
 }
@@ -96,7 +99,39 @@ pub struct SearchHit {
     pub published_date: Option<String>,
 }
 
-/// Structured result of `lookup search`.
+/// One supporting citation inside Exa synthesis field-level grounding.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SynthesisCitation {
+    /// Source page title.
+    pub title: String,
+    /// Source page URL.
+    pub url: String,
+}
+
+/// Field-level grounding item returned by Exa deep/schema synthesis.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SynthesisGrounding {
+    /// Field path inside synthesized output (for example `content`).
+    pub field: String,
+    /// Model-reported reliability (`low`, `medium`, or `high`).
+    pub confidence: String,
+    /// Supporting source citations for this field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub citations: Vec<SynthesisCitation>,
+}
+
+/// Structured synthesis payload decoded from Exa `SearchSynthesisResponse`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SearchSynthesis {
+    /// Synthesized Markdown prose (or formatted JSON when an object schema was
+    /// returned).
+    pub content: String,
+    /// Field-level grounding citations and confidence values.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub grounding: Vec<SynthesisGrounding>,
+}
+
+/// Structured result of `lookup search` and `lookup synthesize`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SearchResult {
     /// Query string submitted.
@@ -108,6 +143,10 @@ pub struct SearchResult {
     /// Exa Decisions answers keyed by question name, when `--decision` was set.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub decisions: BTreeMap<String, String>,
+    /// Structured Exa synthesis output and field-level grounding, when
+    /// returned.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub synthesis: Option<SearchSynthesis>,
     /// Diagnostic notes (skipped providers, Exa warnings and notices).
     pub notes: Vec<String>,
 }
@@ -155,7 +194,7 @@ pub fn search_cache_key(
         PaidMode::Allowed => "default",
         PaidMode::Disabled => "free",
     };
-    Ok(Key::builder("search")
+    let mut builder = Key::builder("search")
         .part("schema", CACHE_SCHEMA_VERSION.to_string())?
         .part("query", request.query.trim())?
         .part("limit", request.limit.to_string())?
@@ -166,8 +205,11 @@ pub fn search_cache_key(
         .part("pplx_type", request.perplexity_type.as_str())?
         .part("decisions", request.decisions.join("\u{1f}"))?
         .part("paid", paid_part)?
-        .part("only", provider_part)?
-        .build())
+        .part("only", provider_part)?;
+    if request.synthesize {
+        builder = builder.part("synthesize", "true")?;
+    }
+    Ok(builder.build())
 }
 
 /// Runs `lookup search` walking `order` (or `only` alone) with `unixd-cache`
@@ -321,9 +363,20 @@ pub(crate) fn validate_provider_flags(
 ) -> Result<(), SearchError> {
     match provider {
         SearchProvider::Exa => {
+            if request.synthesize && request.exa_mode == ExaSearchMode::Lite {
+                return Err(SearchError::UnsupportedFlag(
+                    "Exa synthesis requires `--type deep` or `--type auto` (not `lite`)".to_owned(),
+                ));
+            }
             validate_decisions(&request.decisions).map_err(SearchError::UnsupportedFlag)
         }
         SearchProvider::Perplexity => {
+            if request.synthesize {
+                return Err(SearchError::UnsupportedFlag(
+                    "provider `perplexity` does not support synthesis; use Exa or `lookup answer`"
+                        .to_owned(),
+                ));
+            }
             if request.explicit_exa_type.is_some() {
                 return Err(SearchError::UnsupportedFlag(
                     "provider `perplexity` does not support `--type`".to_owned(),
@@ -337,6 +390,11 @@ pub(crate) fn validate_provider_flags(
             Ok(())
         }
         SearchProvider::DuckDuckGo => {
+            if request.synthesize {
+                return Err(SearchError::UnsupportedFlag(
+                    "provider `duckduckgo` does not support synthesis".to_owned(),
+                ));
+            }
             if request.explicit_exa_type.is_some() {
                 return Err(SearchError::UnsupportedFlag(
                     "provider `duckduckgo` does not support `--type`".to_owned(),
