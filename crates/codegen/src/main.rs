@@ -25,7 +25,7 @@ use progenitor_impl::{GenerationSettings, Generator, HooksMode, InterfaceStyle, 
 use quote::{ToTokens, quote};
 use schemars::schema::{InstanceType, SchemaObject};
 use syn::visit::{self, Visit};
-use syn::{ImplItem, Item, Path, Type};
+use syn::{ImplItem, Item, Path, PathArguments, Type};
 
 /// Written before the generated items. Each allowance is an `expect`, so a
 /// lint that stops firing after a regeneration fails the build.
@@ -137,6 +137,14 @@ impl<'ast> Visit<'ast> for SelfPathFinder<'_> {
     }
 }
 
+fn generic_args_tokens(args: &PathArguments) -> String {
+    match args {
+        PathArguments::AngleBracketed(angle) => angle.args.to_token_stream().to_string(),
+        PathArguments::Parenthesized(parens) => parens.to_token_stream().to_string(),
+        PathArguments::None => String::new(),
+    }
+}
+
 fn path_names_self(path: &Path, self_path: &Path) -> bool {
     if path.leading_colon.is_some() != self_path.leading_colon.is_some() {
         return false;
@@ -152,8 +160,8 @@ fn path_names_self(path: &Path, self_path: &Path) -> bool {
         .all(|(seg, expected)| {
             seg.ident == expected.ident
                 && (seg.arguments.is_empty()
-                    || seg.arguments.to_token_stream().to_string()
-                        == expected.arguments.to_token_stream().to_string())
+                    || generic_args_tokens(&seg.arguments)
+                        == generic_args_tokens(&expected.arguments))
         })
 }
 
@@ -245,7 +253,10 @@ mod tests {
             "impl TryFrom<Asset> for super::Asset { fn try_from(v: Asset) -> Result<Self, ()> { Ok(Self { v }) } }"
         ));
         assert!(!detects(
-            "impl<T> Foo<T> { fn other(&self) -> Foo<u8> { todo!() } }"
+            "impl<T> Foo<T> { fn f(&self) -> Foo<u8> { Foo::<u8>::n() } }"
+        ));
+        assert!(detects(
+            "impl<T> Foo<T> { fn f(&self) -> Self { Foo::<T>::n() } }"
         ));
         assert!(detects(
             "impl Default for Foo { fn default() -> Self { Foo::A } }"

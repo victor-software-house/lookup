@@ -494,13 +494,12 @@ impl LookupMcpServer {
 }
 
 fn parse_optional_decide_provider(raw: Option<&str>) -> Result<Option<DecideProvider>, McpError> {
-    match raw {
-        Some(value) => value
+    raw.map_or(Ok(None), |value| {
+        value
             .parse::<DecideProvider>()
             .map(Some)
-            .map_err(|err| McpError::invalid_params(err.to_string(), None)),
-        None => Ok(None),
-    }
+            .map_err(|err| McpError::invalid_params(err.to_string(), None))
+    })
 }
 
 fn build_fetch_call_opts(params: &FetchToolParams) -> Result<FetchCallOptions, McpError> {
