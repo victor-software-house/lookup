@@ -149,7 +149,7 @@ max_concurrent_rpc = 64
 [secrets]
 idle = "10m"
 max_age = "2h"
-# command = ["fnox", "get"]        # optional live secret command broker
+# command = ["secret-helper", "get"]  # optional live secret command broker
 # command_timeout = "5s"
 
 [mcp]
@@ -252,7 +252,7 @@ When a dense input under `96 KiB` still hits TypeSafe's HTTP 400 `max_tokens_exc
 Credentials resolve in strict precedence so both interactive shells and socket-activated background daemons work with zero plaintext keys on disk:
 
 1. **Process environment:** `EXA_API_KEY`, `PERPLEXITY_API_KEY`, `FIRECRAWL_API_KEY`, `TYPESAFE_API_KEY` (and optional `GITHUB_TOKEN`).
-2. **Configured secret command (`secrets.command`):** Spawns an operator-supplied command (such as `fnox get` or `op read`) with bounded timeout and single-flight coalescing so a burst of requests calls the broker once.
+2. **Configured secret command (`secrets.command`):** Spawns an operator-supplied command (such as `op read` or a local secret helper) with bounded timeout and single-flight coalescing so a burst of requests calls the broker once.
 3. **Native OS credential store (`lookup auth set|status|delete`):**
    - **macOS:** Uses the Data Protection Keychain (`kSecUseDataProtectionKeychain`, `kSecAttrAccessibleAfterFirstUnlock`, private access group, optional `kSecAttrSynchronizable` iCloud sync) when running as a Developer ID signed `.pkg`/helper bundle — zero prompts across updates and readable while the screen is locked — and falls back to the Legacy Login Keychain (`apple-native-keyring-store`) for unsigned/Homebrew CLI binaries.
    - **Linux:** Checks `$CREDENTIALS_DIRECTORY` (`systemd` `LoadCredential` / `LoadCredentialEncrypted`), then pure-Rust D-Bus Secret Service ([`oo7`](https://crates.io/crates/oo7), zero `libdbus`/`openssl-sys` C link dependencies so static musl builds stay clean), then Linux kernel `keyutils` (`linux-keyutils-keyring-store`) on headless hosts without D-Bus.

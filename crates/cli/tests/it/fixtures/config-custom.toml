@@ -69,7 +69,7 @@ max_concurrent_rpc = 32
 idle = "5m"
 max_age = "1h"
 sweep_every = "30s"
-command = ["fnox", "get"]
+command = ["secret-helper", "get"]
 command_timeout = "3s"
 
 [mcp]
