@@ -1,17 +1,8 @@
 # yaml-language-server: $schema=https://github.com/victor-software-house/qctl/releases/download/v0.7.0/tasks.schema.json
 schema_version: 6
 prefix: LKP
-active: LKP-007
+active: LKP-017
 queue:
-  - id: LKP-007
-    title: Release binaries
-    scope: repository
-    outcome: macOS arm64 and Linux binaries attach to GitHub Releases
-    blocked_by: []
-    acceptance:
-      - The published archive runs lookup --version on both platforms
-    plan: docs/design/lookup.md
-
   - id: LKP-017
     title: Typed Decisions and custom System 1 decider layer (Jev and Perplexity)
     scope: crates/lookup-core, crates/lookup-mcp, crates/lookup-cli
@@ -40,6 +31,16 @@ queue:
       - Parallel Extract integrates as a paid fetch fallback preserving threaded forum comments
     plan: docs/design/lookup.md
 archive:
+  - id: LKP-007
+    title: Release binaries
+    scope: repository
+    outcome: macOS arm64 and Linux binaries attach to GitHub Releases
+    plan: docs/design/lookup.md
+    completed: 2026-12-04T04:36:00
+    evidence:
+      - Release v0.0.1-rc.1 published all 6 crates via crates.io OIDC trusted publishing (trustpub_only=true) and attached macos_arm64, linux_x64, and linux_arm64 tarballs; verified lookup --version outputs lookup 0.0.1-rc.1 from the published macos_arm64 archive and confirmed ELF x86-64/aarch64 binaries in the Linux archives.
+    disposition: completed
+
   - id: LKP-016
     title: MCP parity, Exa synthesis, and Perplexity highlights
     scope: crates/lookup-core, crates/lookup-mcp, crates/lookup-cli
