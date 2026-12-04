@@ -3,7 +3,7 @@
 //! `page_id`), and `search` with `decide`.
 
 use indoc::indoc;
-use lookup_core::client::LookupClient;
+use lookup_core::client::{ClientBuildError, LookupClient};
 use lookup_core::config::Config;
 use lookup_core::decisions::DecideEndpoints;
 use lookup_core::paid_fetch::PaidKeys;
@@ -39,7 +39,7 @@ async fn mount_typesafe_mock(expected_calls: u64) -> MockServer {
     ts_server
 }
 
-fn build_mcp_server(ts_uri: &str) -> LookupMcpServer {
+fn build_mcp_server(ts_uri: &str) -> Result<LookupMcpServer, ClientBuildError> {
     let mut cfg = Config::default();
     cfg.http.allow_private_hosts = true;
     let client = LookupClient::builder()
@@ -58,15 +58,14 @@ fn build_mcp_server(ts_uri: &str) -> LookupMcpServer {
             perplexity: ts_uri.to_owned(),
         })
         .without_cache()
-        .build()
-        .unwrap();
-    LookupMcpServer::new(client)
+        .build()?;
+    Ok(LookupMcpServer::new(client))
 }
 
 #[tokio::test]
 async fn mcp_decide_handles_inline_state_blank_page_id_and_invalid_params() {
     let ts_server = mount_typesafe_mock(2).await;
-    let mcp = build_mcp_server(&ts_server.uri());
+    let mcp = build_mcp_server(&ts_server.uri()).unwrap();
     let body = indoc! {"
         # API Migration Guide
 
@@ -155,7 +154,7 @@ async fn mcp_fetch_and_search_compose_decide_and_retain_page_id() {
         .mount(&origin)
         .await;
 
-    let mcp = build_mcp_server(&ts_server.uri());
+    let mcp = build_mcp_server(&ts_server.uri()).unwrap();
     let fetched = mcp
         .execute_fetch(FetchToolParams {
             url: Some(format!("{}/migration", origin.uri())),

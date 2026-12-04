@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use indoc::indoc;
 use lookup_core::cache::{CachePolicy, PaidMode, open_cache};
-use lookup_core::client::{FetchCallOptions, LookupClient, SearchCallOptions};
+use lookup_core::client::{ClientBuildError, FetchCallOptions, LookupClient, SearchCallOptions};
 use lookup_core::config::{Config, DecideConfig, DecideProvider, parse_config};
 use lookup_core::credentials::ProviderKey;
 use lookup_core::decisions::{
@@ -508,7 +508,10 @@ async fn client_fetch_composes_decide_over_full_page_body() {
     ts_server.verify().await;
 }
 
-fn build_search_decide_client(exa_uri: &str, ts_uri: &str) -> LookupClient {
+fn build_search_decide_client(
+    exa_uri: &str,
+    ts_uri: &str,
+) -> Result<LookupClient, ClientBuildError> {
     LookupClient::builder()
         .keys(PaidKeys {
             exa: Some(EXA_SECRET.to_owned()),
@@ -526,7 +529,6 @@ fn build_search_decide_client(exa_uri: &str, ts_uri: &str) -> LookupClient {
         })
         .without_cache()
         .build()
-        .unwrap()
 }
 
 #[tokio::test]
@@ -576,7 +578,7 @@ async fn client_search_composes_decide_and_exa_emits_typed_decisions_and_dilutio
         .mount(&exa_server)
         .await;
 
-    let client = build_search_decide_client(&exa_server.uri(), &ts_server.uri());
+    let client = build_search_decide_client(&exa_server.uri(), &ts_server.uri()).unwrap();
     let mut search_opts = SearchCallOptions::new("service changelog");
     search_opts.limit = 8;
     search_opts.decisions = vec![
@@ -658,7 +660,7 @@ async fn search_rejects_duplicate_decision_keys_and_prefixes_unnamed_post_search
         .mount(&unnamed_ts)
         .await;
 
-    let client = build_search_decide_client(&unnamed_exa.uri(), &unnamed_ts.uri());
+    let client = build_search_decide_client(&unnamed_exa.uri(), &unnamed_ts.uri()).unwrap();
 
     let mut dup_opts = SearchCallOptions::new("service changelog");
     dup_opts.decisions = vec!["dup=Is v2 active?".to_owned()];
