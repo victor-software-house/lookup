@@ -97,6 +97,7 @@ fn decide_cli_enforces_flag_validation_plain_json_errors_and_lists_typesafe_in_a
             message: "Long-context danger zone enabled.".to_owned(),
         }],
         notes: Vec::new(),
+        telemetry: None,
     });
     let json_val = serde_json::to_value(&output).unwrap();
     assert_eq!(json_val["provider"], "typesafe");

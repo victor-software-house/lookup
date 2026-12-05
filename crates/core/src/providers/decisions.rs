@@ -20,7 +20,8 @@ pub use self::parser::{
 };
 pub use self::providers::run_decide;
 use crate::cache::{
-    CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheableResult, PaidMode, cached_request,
+    CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheStatus, CacheableResult, CallTelemetry,
+    PaidMode, cached_request,
 };
 use crate::config::{DecideConfig, DecideProvider};
 use crate::paid_fetch::PaidKeys;
@@ -423,6 +424,9 @@ pub struct DecideResult {
     /// Diagnostic notes (skipped providers, automatic failover notices).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
+    /// Per-call cache, latency, and real upstream cost telemetry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub telemetry: Option<CallTelemetry>,
 }
 
 impl DecideResult {
@@ -444,6 +448,10 @@ impl DecideResult {
 impl CacheableResult for DecideResult {
     fn push_note(&mut self, note: String) {
         self.notes.push(note);
+    }
+
+    fn apply_cache_outcome(&mut self, status: CacheStatus) {
+        CallTelemetry::apply_cache_outcome(&mut self.telemetry, status);
     }
 }
 

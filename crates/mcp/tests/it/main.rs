@@ -1,9 +1,10 @@
-//! Integration tests for `lookup-mcp` (`LKP-011`): bounded LRU
-//! `SessionPageStore`, UTF-8 pagination, `[mcp].tools` filtering, SSRF refusal,
-//! `fetch`/`search`/`answer` tool calls, and `lookup-page://<id>` resources.
+//! Integration tests for `lookup-mcp`: bounded LRU `SessionPageStore`, UTF-8
+//! pagination, `[mcp].tools` filtering, SSRF refusal, `fetch`/`search`/`answer`
+//! tool calls, and `lookup://pages/<id>` resources.
 
 use std::path::{Path, PathBuf};
 mod decide;
+mod protocol;
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -43,6 +44,7 @@ fn sample_page(label: &str, body_len: usize) -> FetchResult {
         notes: Vec::new(),
         etag: None,
         last_modified: None,
+        telemetry: None,
     }
 }
 
@@ -568,8 +570,17 @@ async fn mcp_fetch_supports_until_pagination_and_resource_links() {
         .iter()
         .filter_map(|block| block.as_resource_link().map(|res| res.uri.as_str()))
         .collect();
-    assert_eq!(single_links.len(), 1);
-    assert!(single_links[0].starts_with("lookup-page://"));
+    assert_eq!(single_links.len(), 2);
+    assert!(
+        single_links
+            .iter()
+            .any(|uri| uri.starts_with("lookup://pages/"))
+    );
+    assert!(
+        single_links
+            .iter()
+            .any(|uri| uri.starts_with("lookup://artifacts/"))
+    );
     assert_eq!(single.structured_content.unwrap()["body"], "First Page");
 
     let _conflict = mcp
@@ -647,12 +658,25 @@ async fn mcp_fetch_supports_batch_urls_preserving_order() {
         .await
         .unwrap();
     assert_eq!(batch.is_error, Some(false));
-    let link_count = batch
+    let batch_links: Vec<&str> = batch
         .content
         .iter()
-        .filter(|block| block.as_resource_link().is_some())
-        .count();
-    assert_eq!(link_count, 2);
+        .filter_map(|block| block.as_resource_link().map(|res| res.uri.as_str()))
+        .collect();
+    assert_eq!(
+        batch_links
+            .iter()
+            .filter(|uri| uri.starts_with("lookup://pages/"))
+            .count(),
+        2
+    );
+    assert_eq!(
+        batch_links
+            .iter()
+            .filter(|uri| uri.starts_with("lookup://artifacts/"))
+            .count(),
+        1
+    );
     let json = batch.structured_content.unwrap();
     assert_eq!(json["succeeded"], 2);
     assert_eq!(json["failed"], 0);

@@ -13,12 +13,12 @@ use std::time::Duration;
 use std::{error, fmt};
 
 use serde::{Deserialize, Serialize};
-use tokio::sync::Semaphore;
+use tokio::sync::{Semaphore, mpsc};
 use tokio::task::JoinSet;
 use url::Url;
 
 use super::map::{SubdomainScope, extract_markdown_links, host_matches};
-use crate::cache::{CachePolicy, PaidMode};
+use crate::cache::{CachePolicy, CallTelemetry, PaidMode};
 use crate::client::{FetchCallOptions, LookupClient};
 use crate::config::{CrawlConfig, PaidFetchProvider};
 use crate::fetch::normalize_url;
@@ -107,7 +107,7 @@ pub struct CrawledPage {
 }
 
 /// Result of one bounded `lookup crawl` run.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CrawlResult {
     /// Normalized seed URL.
     pub seed_url: String,
@@ -117,6 +117,24 @@ pub struct CrawlResult {
     pub failed_pages: usize,
     /// Diagnostic notes covering budget cutoffs or failed pages.
     pub notes: Vec<String>,
+    /// Per-call cache, latency, and real upstream cost telemetry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub telemetry: Option<CallTelemetry>,
+}
+
+/// Incremental progress update emitted after each crawl wave completes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CrawlProgress {
+    /// Total fetch attempts completed so far (fetched plus failed).
+    pub completed: usize,
+    /// Configured `max_pages` ceiling for this crawl.
+    pub total: usize,
+    /// Number of usable pages fetched so far.
+    pub fetched_pages: usize,
+    /// Number of failed or skipped pages so far.
+    pub failed_pages: usize,
+    /// Most recently fetched URL in the completed wave, when available.
+    pub last_url: Option<String>,
 }
 
 /// Failure starting a bounded crawl.
@@ -176,6 +194,22 @@ pub async fn crawl_site(
     raw_url: &str,
     options: &CrawlOptions,
 ) -> Result<CrawlResult, CrawlError> {
+    crawl_site_with_progress(client, raw_url, options, None).await
+}
+
+/// Executes a strictly bounded BFS crawl starting from `raw_url`, optionally
+/// sending a [`CrawlProgress`] snapshot after each completed batch.
+///
+/// # Errors
+///
+/// Returns [`CrawlError`] when the seed URL is invalid or blocked by SSRF
+/// policy, or when zero pages (including the seed) could be fetched.
+pub async fn crawl_site_with_progress(
+    client: &LookupClient,
+    raw_url: &str,
+    options: &CrawlOptions,
+    progress: Option<&mpsc::UnboundedSender<CrawlProgress>>,
+) -> Result<CrawlResult, CrawlError> {
     let seed = normalize_url(raw_url).map_err(|err| CrawlError::InvalidUrl(err.to_string()))?;
     let host_policy = HostPolicy::from_http(&client.config().http);
     check_public_url(&seed, host_policy)
@@ -226,6 +260,15 @@ pub async fn crawl_site(
             client, options, &scope, max_depth, batch_size, &semaphore, &mut state,
         )
         .await;
+        if let Some(tx) = progress {
+            let _ = tx.send(CrawlProgress {
+                completed: state.attempts,
+                total: max_pages,
+                fetched_pages: state.pages.len(),
+                failed_pages: state.failed_pages,
+                last_url: state.pages.last().map(|page| page.final_url.clone()),
+            });
+        }
     }
 
     if state.pages.is_empty() {
@@ -242,6 +285,7 @@ pub async fn crawl_site(
         pages: state.pages,
         failed_pages: state.failed_pages,
         notes: state.notes,
+        telemetry: None,
     })
 }
 

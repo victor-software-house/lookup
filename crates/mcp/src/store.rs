@@ -1,21 +1,44 @@
-//! Bounded LRU session page store for `lookup-mcp` (`LKP-011`).
+//! Bounded LRU session resource stores for `lookup-mcp`.
 //!
-//! Stores full fetched pages in memory capped by `max_session_pages` and
-//! `max_session_bytes` so MCP `fetch` calls return compact UTF-8 slices while
-//! `lookup-page://<id>` resources and `offset` continuations avoid re-fetching.
+//! Retains:
+//! - Full fetched Markdown pages under RFC 3986 `lookup://pages/{id}` URIs
+//!   (also accepting legacy `lookup-page://{id}` and bare `{id}` on lookup).
+//! - Secret-free structured JSON snapshots of MCP tool calls under
+//!   `lookup://artifacts/{id}` URIs capped by `max_session_artifacts` and
+//!   `max_session_artifact_bytes`.
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Mutex, PoisonError};
 
 use lookup_core::fetch::FetchResult;
+use rmcp::model::Annotations;
+use serde_json::Value;
+
+/// Canonical RFC 3986 URI prefix for retained session pages.
+pub const PAGE_URI_PREFIX: &str = "lookup://pages/";
+
+/// Legacy URI prefix still accepted on `page_id` and `resources/read` inputs.
+pub const LEGACY_PAGE_URI_PREFIX: &str = "lookup-page://";
+
+/// Canonical RFC 3986 URI prefix for retained session JSON call artifacts.
+pub const ARTIFACT_URI_PREFIX: &str = "lookup://artifacts/";
+
+fn now_rfc3339() -> String {
+    Annotations::default()
+        .with_timestamp_now()
+        .last_modified
+        .unwrap_or_default()
+}
 
 /// One page retained in an MCP session's bounded LRU store.
 #[derive(Clone, Debug)]
 pub struct StoredPage {
     /// Stable session-scoped page identifier (`p1`, `p2`, ...).
     pub id: String,
-    /// Resource URI (`lookup-page://<id>`).
+    /// Canonical RFC 3986 resource URI (`lookup://pages/<id>`).
     pub uri: String,
+    /// RFC 3339 UTC timestamp recorded when this page was stored.
+    pub created_at: String,
     /// Full fetch result.
     pub result: FetchResult,
     /// Approximate UTF-8 byte footprint.
@@ -75,12 +98,14 @@ impl SessionPageStore {
         let mut state = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         state.next_id = state.next_id.saturating_add(1);
         let id = format!("p{}", state.next_id);
-        let uri = format!("lookup-page://{id}");
+        let uri = format!("{PAGE_URI_PREFIX}{id}");
+        let created_at = now_rfc3339();
         let bytes = result.body.len() + result.url.len() + result.final_url.len();
         let retained = bytes <= self.max_bytes;
         let entry = StoredPage {
             id: id.clone(),
             uri,
+            created_at,
             result,
             bytes,
             retained,
@@ -104,12 +129,13 @@ impl SessionPageStore {
         entry
     }
 
-    /// Retrieves a stored page by `id` (or `lookup-page://<id>` URI) and marks
-    /// it most recently used.
+    /// Retrieves a stored page by `id`, `lookup://pages/<id>`, or legacy
+    /// `lookup-page://<id>` URI and marks it most recently used.
     #[must_use]
     pub fn get(&self, id_or_uri: &str) -> Option<StoredPage> {
         let id = id_or_uri
-            .strip_prefix("lookup-page://")
+            .strip_prefix(PAGE_URI_PREFIX)
+            .or_else(|| id_or_uri.strip_prefix(LEGACY_PAGE_URI_PREFIX))
             .unwrap_or(id_or_uri);
         let mut state = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         let page = state.pages.get(id)?.clone();
@@ -186,5 +212,150 @@ impl SessionPageStore {
             return Ok(end.saturating_sub(offset).clamp(1, bound));
         }
         Ok(length.unwrap_or(default_chars).clamp(1, bound))
+    }
+}
+
+/// One secret-free structured JSON snapshot retained for inspection via
+/// `lookup://artifacts/<id>`.
+#[derive(Clone, Debug)]
+pub struct StoredArtifact {
+    /// Stable session-scoped artifact identifier (`a1`, `a2`, ...).
+    pub id: String,
+    /// Canonical RFC 3986 resource URI (`lookup://artifacts/<id>`).
+    pub uri: String,
+    /// MCP tool name that produced this artifact.
+    pub tool: String,
+    /// Short human-readable title describing the call.
+    pub title: String,
+    /// RFC 3339 UTC timestamp recorded when this artifact was stored.
+    pub created_at: String,
+    /// Serialized JSON payload (always free of credentials or headers).
+    pub json: String,
+    /// UTF-8 byte footprint of `json`.
+    pub bytes: usize,
+    /// Whether the artifact fit within `max_bytes` and was retained.
+    pub retained: bool,
+}
+
+/// Thread-safe bounded LRU artifact store for one `lookup-mcp` server session.
+#[derive(Debug)]
+pub struct SessionArtifactStore {
+    enabled: bool,
+    max_artifacts: usize,
+    max_bytes: usize,
+    inner: Mutex<ArtifactStoreState>,
+}
+
+#[derive(Debug, Default)]
+struct ArtifactStoreState {
+    next_id: u64,
+    total_bytes: usize,
+    order: VecDeque<String>,
+    artifacts: HashMap<String, StoredArtifact>,
+}
+
+impl SessionArtifactStore {
+    /// Creates a bounded session artifact store (`enabled` controls whether
+    /// artifacts are retained at all).
+    #[must_use]
+    pub fn new(enabled: bool, max_artifacts: usize, max_bytes: usize) -> Self {
+        Self {
+            enabled,
+            max_artifacts: max_artifacts.max(1),
+            max_bytes: max_bytes.max(1),
+            inner: Mutex::new(ArtifactStoreState::default()),
+        }
+    }
+
+    /// Returns whether artifact retention is enabled for this session.
+    #[must_use]
+    pub const fn is_enabled(&self) -> bool {
+        self.enabled
+    }
+
+    /// Serializes `payload` as formatted JSON and stores it when enabled and
+    /// within `max_bytes`, evicting the least recently used artifacts as
+    /// needed.
+    #[must_use]
+    pub fn insert(
+        &self,
+        tool: &str,
+        title: impl Into<String>,
+        payload: &Value,
+    ) -> Option<StoredArtifact> {
+        if !self.enabled {
+            return None;
+        }
+        let json = serde_json::to_string_pretty(payload).ok()?;
+        let bytes = json.len();
+        let retained = bytes <= self.max_bytes;
+        let mut state = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
+        state.next_id = state.next_id.saturating_add(1);
+        let id = format!("a{}", state.next_id);
+        let uri = format!("{ARTIFACT_URI_PREFIX}{id}");
+        let entry = StoredArtifact {
+            id: id.clone(),
+            uri,
+            tool: tool.to_owned(),
+            title: title.into(),
+            created_at: now_rfc3339(),
+            json,
+            bytes,
+            retained,
+        };
+        if !retained {
+            return Some(entry);
+        }
+        while state.artifacts.len() >= self.max_artifacts
+            || state.total_bytes.saturating_add(bytes) > self.max_bytes
+        {
+            let Some(oldest) = state.order.pop_front() else {
+                break;
+            };
+            if let Some(removed) = state.artifacts.remove(&oldest) {
+                state.total_bytes = state.total_bytes.saturating_sub(removed.bytes);
+            }
+        }
+        state.total_bytes = state.total_bytes.saturating_add(bytes);
+        state.order.push_back(id.clone());
+        state.artifacts.insert(id, entry.clone());
+        Some(entry)
+    }
+
+    /// Retrieves a retained artifact by `id` or `lookup://artifacts/<id>` URI
+    /// and marks it most recently used.
+    #[must_use]
+    pub fn get(&self, id_or_uri: &str) -> Option<StoredArtifact> {
+        let id = id_or_uri
+            .strip_prefix(ARTIFACT_URI_PREFIX)
+            .unwrap_or(id_or_uri);
+        let mut state = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
+        let artifact = state.artifacts.get(id)?.clone();
+        if let Some(pos) = state.order.iter().position(|item| item == id) {
+            state.order.remove(pos);
+            state.order.push_back(id.to_owned());
+        }
+        Some(artifact)
+    }
+
+    /// Lists all currently retained artifacts ordered from newest to oldest.
+    #[must_use]
+    pub fn list(&self) -> Vec<StoredArtifact> {
+        let state = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
+        state
+            .order
+            .iter()
+            .rev()
+            .filter_map(|id| state.artifacts.get(id).cloned())
+            .collect()
+    }
+
+    /// Current total retained bytes across stored artifacts.
+    #[must_use]
+    pub fn total_bytes(&self) -> usize {
+        self.inner
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .total_bytes
     }
 }

@@ -112,5 +112,6 @@ pub(crate) async fn search_parallel(
         decisions: BTreeMap::new(),
         synthesis: None,
         notes,
+        telemetry: None,
     })
 }

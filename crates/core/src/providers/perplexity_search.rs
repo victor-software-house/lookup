@@ -91,5 +91,6 @@ pub(crate) async fn search_perplexity(
         decisions: BTreeMap::new(),
         synthesis: None,
         notes: Vec::new(),
+        telemetry: None,
     })
 }

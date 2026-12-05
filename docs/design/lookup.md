@@ -163,6 +163,9 @@ default_read_chars = 20000
 max_read_chars = 40000
 max_session_pages = 64
 max_session_bytes = 33554432       # 32 MiB LRU session store
+retain_artifacts = true
+max_session_artifacts = 64
+max_session_artifact_bytes = 16777216 # 16 MiB LRU session artifact store
 ```
 
 Provider ordering rules:
@@ -277,13 +280,15 @@ Cache keys include the command, normalized URL or query, provider selection or o
 
 ## Embedded MCP server (`lookup mcp`)
 
-`lookup-mcp` builds on the official [`rmcp`](https://crates.io/crates/rmcp) crate (stdio transport, `schemars` input schemas) and embeds into the `lookup` binary as `lookup mcp`.
+`lookup-mcp` builds on the official [`rmcp`](https://crates.io/crates/rmcp) crate (MCP `2026-07-28`, stdio transport, `schemars` input and output schemas) and embeds into the `lookup` binary as `lookup mcp`.
 It shares `lookup-core`, `config.toml`, the daemon/cache tiers, and `unixd-secrets`, never writes non-protocol bytes to stdout, and serves:
 
-- `fetch` (stores full page in a bounded LRU session store capped by `[mcp].max_session_pages` and `max_session_bytes`, returning a bounded slice with `offset`/`length` or `offset`/`until` pagination, optional `decide` specs evaluated against the full page, and a `lookup-page://<id>` resource URI),
-- `decide` (evaluates typed `noul`/`choice`/`score` questions over inline `state` or a retained `lookup-page://<id>` resource in one batched call),
-- `search`, `synthesize`, `answer`, `map`, and `crawl` (filterable via `[mcp].tools`),
-- both clean human/model text and typed `structuredContent`, with explicit provider `method`, `notes`, and degradation warnings.
+- `Implementation` metadata (`title`, `description`, `websiteUrl`), tool `title`, semantic `ToolAnnotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), and typed root-object `outputSchema` on every tool,
+- `fetch` (stores full page in a bounded LRU session store capped by `[mcp].max_session_pages` and `max_session_bytes`, returning a bounded slice with `offset`/`length` or `offset`/`until` pagination, optional `decide` specs evaluated against the full page, and a canonical `lookup://pages/{id}` resource URI while still accepting legacy `lookup-page://{id}` on read),
+- `decide` (evaluates typed `noul`/`choice`/`score` questions over inline `state` or a retained `lookup://pages/{id}` resource in one batched call),
+- `search`, `synthesize`, `answer`, `map`, and `crawl` (filterable via `[mcp].tools`), with `notifications/progress` on batch `fetch` and `crawl` when the caller supplies `_meta.progressToken`,
+- bounded, secret-free session artifact snapshots at `lookup://artifacts/{id}` (capped by `[mcp].retain_artifacts`, `max_session_artifacts`, and `max_session_artifact_bytes`, or disabled per run via `lookup mcp --no-artifacts`) plus `list_resource_templates` and resource `Annotations` (`audience`, `priority`, `lastModified`),
+- both clean human/model text and typed `structuredContent`, with explicit provider `method`, `notes`, degradation warnings, and honest per-call `telemetry` (`cache_status`, `duration_ms`, and real upstream `cost_usd` / `avoided_cost_usd` when providers report spend, never fabricated estimates).
 
 ## Generated API clients
 

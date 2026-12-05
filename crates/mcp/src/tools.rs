@@ -1,7 +1,7 @@
 //! MCP `synthesize`, batch `fetch`, `map`, and `crawl` tool schemas and
-//! handlers (`LKP-014`, `LKP-016`).
+//! handlers.
 
-use std::fmt::Write as _;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use lookup_core::cache::{CachePolicy, PaidMode};
@@ -9,18 +9,27 @@ use lookup_core::client::{
     CrawlCallOptions, FetchCallOptions, LookupClient, MapCallOptions, SynthesizeCallOptions,
 };
 use lookup_core::config::ExaSearchMode;
+use lookup_core::crawl::CrawlProgress;
+use lookup_core::decisions::DecisionAnswer;
 use lookup_core::fetch::FetchResult;
 use rmcp::ErrorData as McpError;
 use rmcp::model::{CallToolResult, ContentBlock};
 use rmcp::schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
-use tokio::sync::Semaphore;
+use serde::Deserialize;
+use serde_json::Value;
+use tokio::sync::{Semaphore, mpsc};
 use tokio::task::JoinSet;
 
-use crate::render::{page_resource, render_batch_fetch_markdown, render_search_markdown};
-use crate::store::SessionPageStore;
-use crate::{FetchToolOutput, structured_success, structured_success_with_blocks, tool_error};
+use crate::render::{
+    page_resource, render_batch_fetch_markdown, render_crawl_markdown, render_map_markdown,
+    render_search_markdown,
+};
+use crate::schema::{
+    BatchFetchItem, BatchFetchToolOutput, CrawlToolOutput, FetchToolOutput, MapToolOutput,
+    SearchToolOutput,
+};
+use crate::store::{SessionArtifactStore, SessionPageStore};
+use crate::{ProgressReporter, record_artifact_block, structured_success_with_blocks, tool_error};
 
 /// Maximum URLs accepted in one batch `fetch` (`urls: [...]`) call.
 pub const MAX_BATCH_FETCH_URLS: usize = 20;
@@ -127,28 +136,19 @@ pub struct CrawlToolParams {
     pub refresh: bool,
 }
 
-/// One entry in a batch `fetch` (`urls: [...]`) structured result.
-#[derive(Serialize)]
-#[serde(tag = "status", rename_all = "lowercase")]
-pub(crate) enum BatchFetchItem {
-    /// Page fetched and sliced cleanly.
-    Page(Box<FetchToolOutput>),
-    /// Per-URL fetch failure.
-    Error {
-        /// Original requested URL.
-        url: String,
-        /// Human-readable error message.
-        error: String,
-    },
-}
-
+#[expect(
+    clippy::too_many_arguments,
+    reason = "internal helper forwards client, stores, slice bounds, and optional progress reporter"
+)]
 pub(crate) async fn run_batch_fetch(
     client: &LookupClient,
     pages: &SessionPageStore,
+    artifacts: &SessionArtifactStore,
     urls: Vec<String>,
     call_opts: FetchCallOptions,
     offset: usize,
     length: usize,
+    progress: Option<ProgressReporter>,
 ) -> Result<CallToolResult, McpError> {
     if urls.len() > MAX_BATCH_FETCH_URLS {
         return Err(McpError::invalid_params(
@@ -165,6 +165,7 @@ pub(crate) async fn run_batch_fetch(
         }
     }
 
+    let total = urls.len();
     let concurrency = client
         .config()
         .crawl
@@ -179,26 +180,36 @@ pub(crate) async fn run_batch_fetch(
         let target = url.clone();
         set.spawn(async move {
             let Ok(_permit) = sem.acquire_owned().await else {
-                return (idx, Err("batch fetch worker cancelled".to_owned()));
+                return (idx, target, Err("batch fetch worker cancelled".to_owned()));
             };
             let outcome = sdk
                 .fetch(&target, opts)
                 .await
                 .map_err(|err| err.to_string());
-            (idx, outcome)
+            (idx, target, outcome)
         });
     }
 
-    let mut slots: Vec<Option<Result<FetchResult, String>>> = vec![None; urls.len()];
+    let mut slots: Vec<Option<Result<FetchResult, String>>> = vec![None; total];
+    let mut completed = 0usize;
     while let Some(joined) = set.join_next().await {
-        if let Ok((idx, outcome)) = joined
-            && let Some(slot) = slots.get_mut(idx)
-        {
-            *slot = Some(outcome);
+        if let Ok((idx, target, outcome)) = joined {
+            completed = completed.saturating_add(1);
+            let status_word = if outcome.is_ok() { "fetched" } else { "failed" };
+            if let Some(slot) = slots.get_mut(idx) {
+                *slot = Some(outcome);
+            }
+            if let Some(reporter) = &progress {
+                reporter
+                    .report(completed, total, format!("{status_word} {target}"))
+                    .await;
+            }
         }
     }
 
-    let mut items = Vec::with_capacity(urls.len());
+    let mut render_items: Vec<(BatchFetchItem, Option<BTreeMap<String, DecisionAnswer>>)> =
+        Vec::with_capacity(total);
+    let mut results = Vec::with_capacity(total);
     let mut resource_links = Vec::new();
     let mut succeeded = 0usize;
     for (url, slot) in urls.into_iter().zip(slots) {
@@ -207,26 +218,45 @@ pub(crate) async fn run_batch_fetch(
         match outcome {
             Ok(result) => {
                 succeeded += 1;
+                let raw_decisions = result.decisions.clone();
                 let stored = pages.insert(result);
                 if stored.retained {
                     resource_links.push(ContentBlock::resource_link(page_resource(&stored)));
                 }
                 let output = FetchToolOutput::from_stored(stored, offset, length);
-                items.push(BatchFetchItem::Page(Box::new(output)));
+                let item = BatchFetchItem::Page(Box::new(output));
+                render_items.push((item.clone(), Some(raw_decisions)));
+                results.push(item);
             }
-            Err(error) => items.push(BatchFetchItem::Error { url, error }),
+            Err(error) => {
+                let item = BatchFetchItem::Error { url, error };
+                render_items.push((item.clone(), None));
+                results.push(item);
+            }
         }
     }
 
-    let text = render_batch_fetch_markdown(&items);
-    let structured = json!({
-        "succeeded": succeeded,
-        "failed": items.len().saturating_sub(succeeded),
-        "results": items,
-    });
-    let mut blocks = Vec::with_capacity(1 + resource_links.len());
+    let failed = results.len().saturating_sub(succeeded);
+    let payload = BatchFetchToolOutput {
+        succeeded,
+        failed,
+        results,
+        artifact_uri: None,
+    };
+    let mut structured = serde_json::to_value(&payload).unwrap_or(Value::Null);
+    let (artifact_uri, artifact_link) = record_artifact_block(
+        artifacts,
+        "fetch",
+        format!("batch fetch ({total} urls)"),
+        &mut structured,
+    );
+    let text = render_batch_fetch_markdown(&render_items, artifact_uri.as_deref());
+    let mut blocks = Vec::with_capacity(2 + resource_links.len());
     blocks.push(ContentBlock::text(text));
     blocks.extend(resource_links);
+    if let Some(link) = artifact_link {
+        blocks.push(link);
+    }
     if succeeded == 0 {
         let mut res = CallToolResult::error(blocks);
         res.structured_content = Some(structured);
@@ -238,6 +268,7 @@ pub(crate) async fn run_batch_fetch(
 
 pub(crate) async fn run_synthesize_tool(
     client: &LookupClient,
+    artifacts: &SessionArtifactStore,
     params: SynthesizeToolParams,
 ) -> Result<CallToolResult, McpError> {
     let search_type = match params.search_type.as_deref() {
@@ -258,15 +289,27 @@ pub(crate) async fn run_synthesize_tool(
 
     match client.synthesize(opts).await {
         Ok(result) => {
-            let text = render_search_markdown(&result);
-            let structured = serde_json::to_value(&result).unwrap_or(Value::Null);
-            Ok(structured_success(text, structured))
+            let title = format!("synthesize: {}", result.query);
+            let output = SearchToolOutput::from(result.clone());
+            let mut structured = serde_json::to_value(&output).unwrap_or(Value::Null);
+            let (artifact_uri, artifact_link) =
+                record_artifact_block(artifacts, "synthesize", title, &mut structured);
+            let text = render_search_markdown(&result, artifact_uri.as_deref());
+            let mut blocks = vec![ContentBlock::text(text)];
+            if let Some(link) = artifact_link {
+                blocks.push(link);
+            }
+            Ok(structured_success_with_blocks(blocks, structured))
         }
         Err(err) => Ok(tool_error("synthesize_failed", &err.to_string())),
     }
 }
 
-pub(crate) async fn run_map_tool(client: &LookupClient, params: MapToolParams) -> CallToolResult {
+pub(crate) async fn run_map_tool(
+    client: &LookupClient,
+    artifacts: &SessionArtifactStore,
+    params: MapToolParams,
+) -> CallToolResult {
     let opts = MapCallOptions {
         search: params.search,
         include_paths: params.include_paths,
@@ -279,28 +322,17 @@ pub(crate) async fn run_map_tool(client: &LookupClient, params: MapToolParams) -
     };
     match client.map(&params.url, opts).await {
         Ok(result) => {
-            let mut lines = vec![format!(
-                "method: {} ({} urls)",
-                result.method,
-                result.links.len()
-            )];
-            if !result.notes.is_empty() {
-                lines.push(format!("notes: {}", result.notes.join("; ")));
+            let title = format!("map: {}", result.url);
+            let output = MapToolOutput::from(result.clone());
+            let mut structured = serde_json::to_value(&output).unwrap_or(Value::Null);
+            let (artifact_uri, artifact_link) =
+                record_artifact_block(artifacts, "map", title, &mut structured);
+            let text = render_map_markdown(&result, artifact_uri.as_deref());
+            let mut blocks = vec![ContentBlock::text(text)];
+            if let Some(link) = artifact_link {
+                blocks.push(link);
             }
-            for (idx, link) in result.links.iter().enumerate() {
-                match link.title.as_deref() {
-                    Some(title) => lines.push(format!(
-                        "{}. {} — {} ({})",
-                        idx + 1,
-                        title,
-                        link.url,
-                        link.source
-                    )),
-                    None => lines.push(format!("{}. {} ({})", idx + 1, link.url, link.source)),
-                }
-            }
-            let structured = serde_json::to_value(&result).unwrap_or(Value::Null);
-            structured_success(lines.join("\n"), structured)
+            structured_success_with_blocks(blocks, structured)
         }
         Err(err) => tool_error("map_failed", &err.to_string()),
     }
@@ -308,7 +340,9 @@ pub(crate) async fn run_map_tool(client: &LookupClient, params: MapToolParams) -
 
 pub(crate) async fn run_crawl_tool(
     client: &LookupClient,
+    artifacts: &SessionArtifactStore,
     params: CrawlToolParams,
+    progress: Option<ProgressReporter>,
 ) -> CallToolResult {
     let opts = CrawlCallOptions {
         max_pages: params.max_pages,
@@ -322,32 +356,53 @@ pub(crate) async fn run_crawl_tool(
         paid: if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed },
         cache_policy: if params.refresh { CachePolicy::Refresh } else { CachePolicy::Normal },
     };
-    match client.crawl(&params.url, opts).await {
-        Ok(result) => {
-            let mut out = String::new();
-            let _ = writeln!(
-                out,
-                "seed: {} ({} pages fetched, {} failed)",
-                result.seed_url,
-                result.pages.len(),
-                result.failed_pages
-            );
-            for (idx, page) in result.pages.iter().enumerate() {
-                out.push('\n');
-                let _ = writeln!(
-                    out,
-                    "## Page {} (depth {}, {}): {}",
-                    idx + 1,
-                    page.depth,
-                    page.method,
-                    page.final_url,
+
+    let crawl_res = if let Some(reporter) = progress {
+        let (tx, mut rx) = mpsc::unbounded_channel::<CrawlProgress>();
+        let forwarder = tokio::spawn(async move {
+            while let Some(update) = rx.recv().await {
+                let detail = update.last_url.map_or_else(
+                    || {
+                        format!(
+                            "crawled {} pages ({} failed)",
+                            update.fetched_pages, update.failed_pages
+                        )
+                    },
+                    |url| {
+                        format!(
+                            "crawled {} pages ({} failed): {url}",
+                            update.fetched_pages, update.failed_pages
+                        )
+                    },
                 );
-                out.push('\n');
-                out.push_str(&page.body);
-                out.push('\n');
+                reporter
+                    .report(update.completed, update.total, detail)
+                    .await;
             }
-            let structured = serde_json::to_value(&result).unwrap_or(Value::Null);
-            structured_success(out, structured)
+        });
+        let outcome = client
+            .crawl_with_progress(&params.url, opts, Some(&tx))
+            .await;
+        drop(tx);
+        let _ = forwarder.await;
+        outcome
+    } else {
+        client.crawl(&params.url, opts).await
+    };
+
+    match crawl_res {
+        Ok(result) => {
+            let title = format!("crawl: {}", result.seed_url);
+            let output = CrawlToolOutput::from(result.clone());
+            let mut structured = serde_json::to_value(&output).unwrap_or(Value::Null);
+            let (artifact_uri, artifact_link) =
+                record_artifact_block(artifacts, "crawl", title, &mut structured);
+            let text = render_crawl_markdown(&result, artifact_uri.as_deref());
+            let mut blocks = vec![ContentBlock::text(text)];
+            if let Some(link) = artifact_link {
+                blocks.push(link);
+            }
+            structured_success_with_blocks(blocks, structured)
         }
         Err(err) => tool_error("crawl_failed", &err.to_string()),
     }

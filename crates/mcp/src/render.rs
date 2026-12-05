@@ -1,41 +1,152 @@
-//! Clean Markdown and MCP `Resource` renderers for `lookup-mcp` tool responses.
+//! Clean Markdown, telemetry, and MCP `2026-07-28` `Resource` /
+//! `ResourceTemplate` renderers for `lookup-mcp` tool responses.
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
 
 use lookup_core::answer::AnswerResult;
-use lookup_core::decisions::DecideResult;
+use lookup_core::cache::CallTelemetry;
+use lookup_core::crawl::CrawlResult;
+use lookup_core::decisions::{DecideResult, DecisionAnswer};
+use lookup_core::map::MapResult;
 use lookup_core::render::{
     append_decisions_section, render_answer_body_markdown, render_decide_body_markdown,
     render_search_body_markdown,
 };
 use lookup_core::search::SearchResult;
-use rmcp::model::Resource;
+use rmcp::model::{Annotations, Resource, ResourceTemplate, Role};
 
-use crate::FetchToolOutput;
-use crate::store::StoredPage;
-use crate::tools::BatchFetchItem;
+use crate::schema::{BatchFetchItem, FetchToolOutput, TelemetryOutput};
+use crate::store::{ARTIFACT_URI_PREFIX, PAGE_URI_PREFIX, StoredArtifact, StoredPage};
 
 /// Builds the MCP [`Resource`] metadata representing a retained session page
-/// (`lookup-page://<id>`), shared by `resources/list` and `resource_link`
+/// (`lookup://pages/<id>`), shared by `resources/list` and `resource_link`
 /// blocks in `fetch` responses.
 #[must_use]
 pub(crate) fn page_resource(page: &StoredPage) -> Resource {
-    let mut res = Resource::new(page.uri.clone(), page.id.clone());
-    res.title = Some(page.result.final_url.clone());
-    res.mime_type = Some("text/markdown".to_owned());
-    res.size = u64::try_from(page.result.body.len()).ok();
+    let mut annotations = Annotations::default()
+        .with_audience(vec![Role::Assistant, Role::User])
+        .with_priority(0.8);
+    if !page.created_at.is_empty() {
+        annotations.last_modified = Some(page.created_at.clone());
+    }
+    let mut res = Resource::new(page.uri.clone(), page.id.clone())
+        .with_title(page.result.final_url.clone())
+        .with_description("Full fetched Markdown body retained for this MCP session")
+        .with_mime_type("text/markdown")
+        .with_annotations(annotations);
+    if let Ok(size) = u64::try_from(page.result.body.len()) {
+        res = res.with_size(size);
+    }
     res
 }
 
-/// Renders one `fetch` payload into concise Markdown text (header metadata,
-/// continuation hint, optional `## Decisions`, optional `## Highlights`, and
-/// body slice).
+/// Builds the MCP [`Resource`] metadata representing a retained JSON call
+/// artifact (`lookup://artifacts/<id>`), shared by `resources/list` and
+/// `resource_link` blocks.
 #[must_use]
-pub(crate) fn render_fetch_markdown(payload: &FetchToolOutput) -> String {
+pub(crate) fn artifact_resource(artifact: &StoredArtifact) -> Resource {
+    let mut annotations = Annotations::default()
+        .with_audience(vec![Role::Assistant])
+        .with_priority(0.3);
+    if !artifact.created_at.is_empty() {
+        annotations.last_modified = Some(artifact.created_at.clone());
+    }
+    let mut res = Resource::new(artifact.uri.clone(), artifact.id.clone())
+        .with_title(artifact.title.clone())
+        .with_description(format!(
+            "Structured JSON snapshot for MCP `{}` call",
+            artifact.tool
+        ))
+        .with_mime_type("application/json")
+        .with_annotations(annotations);
+    if let Ok(size) = u64::try_from(artifact.bytes) {
+        res = res.with_size(size);
+    }
+    res
+}
+
+/// Builds the MCP `2026-07-28` [`ResourceTemplate`] definitions advertised by
+/// `resources/templates/list`.
+#[must_use]
+pub(crate) fn resource_templates(retain_artifacts: bool) -> Vec<ResourceTemplate> {
+    let mut templates = vec![
+        ResourceTemplate::new(format!("{PAGE_URI_PREFIX}{{id}}"), "session-page")
+            .with_title("Session Page")
+            .with_description(
+                "Full fetched Markdown page retained in the bounded session LRU store",
+            )
+            .with_mime_type("text/markdown")
+            .with_annotations(
+                Annotations::default()
+                    .with_audience(vec![Role::Assistant, Role::User])
+                    .with_priority(0.8),
+            ),
+    ];
+    if retain_artifacts {
+        templates.push(
+            ResourceTemplate::new(format!("{ARTIFACT_URI_PREFIX}{{id}}"), "call-artifact")
+                .with_title("Call Artifact")
+                .with_description(
+                    "Bounded secret-free structured JSON snapshot of a completed lookup tool call",
+                )
+                .with_mime_type("application/json")
+                .with_annotations(
+                    Annotations::default()
+                        .with_audience(vec![Role::Assistant])
+                        .with_priority(0.3),
+                ),
+        );
+    }
+    templates
+}
+
+/// Formats one honest telemetry metadata line for Markdown headers.
+#[must_use]
+pub(crate) fn format_telemetry_line(telemetry: &TelemetryOutput) -> String {
+    let mut parts = vec![format!("cache={}", telemetry.cache_status)];
+    if let Some(ms) = telemetry.duration_ms {
+        parts.push(format!("{ms}ms"));
+    }
+    match (telemetry.cost_usd, telemetry.avoided_cost_usd) {
+        (Some(cost), Some(avoided)) => {
+            parts.push(format!("cost=${cost:.4} (avoided ${avoided:.4})"));
+        }
+        (Some(cost), None) => {
+            parts.push(format!("cost=${cost:.4}"));
+        }
+        (None, Some(avoided)) => {
+            parts.push(format!("avoided=${avoided:.4}"));
+        }
+        (None, None) => {}
+    }
+    format!("telemetry: {}", parts.join(", "))
+}
+
+fn format_core_telemetry(telemetry: Option<CallTelemetry>) -> Option<String> {
+    telemetry.map(|value| format_telemetry_line(&TelemetryOutput::from(value)))
+}
+
+/// Renders one `fetch` payload into concise Markdown text (header metadata,
+/// telemetry, continuation hint, optional `## Decisions`, optional
+/// `## Highlights`, and body slice).
+#[must_use]
+pub(crate) fn render_fetch_markdown(
+    payload: &FetchToolOutput,
+    decisions: &BTreeMap<String, DecisionAnswer>,
+) -> String {
     let mut lines = vec![
         format!("url: {}", payload.final_url),
         format!("method: {}", payload.method),
     ];
+    if let Some(telemetry) = &payload.telemetry {
+        lines.push(format_telemetry_line(telemetry));
+    }
     if let Some(uri) = &payload.resource_uri {
         lines.push(format!("resource: {uri}"));
+    }
+    if let Some(artifact_uri) = &payload.artifact_uri {
+        lines.push(format!("artifact: {artifact_uri}"));
     }
     if !payload.notes.is_empty() {
         lines.push(format!("notes: {}", payload.notes.join("; ")));
@@ -52,14 +163,14 @@ pub(crate) fn render_fetch_markdown(payload: &FetchToolOutput) -> String {
             ));
         }
     }
-    append_decisions_section(&mut lines, &payload.decisions);
+    append_decisions_section(&mut lines, decisions);
     if let Some(highlights) = &payload.highlights {
         lines.push(String::new());
         lines.push("## Highlights".to_owned());
         lines.push(String::new());
         lines.push(highlights.clone());
     }
-    if !payload.decisions.is_empty() || payload.highlights.is_some() {
+    if !decisions.is_empty() || payload.highlights.is_some() {
         lines.push(String::new());
         lines.push("## Content".to_owned());
     }
@@ -71,23 +182,33 @@ pub(crate) fn render_fetch_markdown(payload: &FetchToolOutput) -> String {
 /// Renders a batch `fetch` (`urls: [...]`) response into structured Markdown
 /// preserving caller URL order.
 #[must_use]
-pub(crate) fn render_batch_fetch_markdown(items: &[BatchFetchItem]) -> String {
+pub(crate) fn render_batch_fetch_markdown(
+    items: &[(BatchFetchItem, Option<BTreeMap<String, DecisionAnswer>>)],
+    artifact_uri: Option<&str>,
+) -> String {
     let succeeded = items
         .iter()
-        .filter(|item| matches!(item, BatchFetchItem::Page(_)))
+        .filter(|(item, _)| matches!(item, BatchFetchItem::Page(_)))
         .count();
     let failed = items.len().saturating_sub(succeeded);
     let mut lines = vec![format!(
         "batch fetch: {succeeded} succeeded, {failed} failed ({} total)",
         items.len()
     )];
-    for (idx, item) in items.iter().enumerate() {
+    if let Some(uri) = artifact_uri {
+        lines.push(format!("artifact: {uri}"));
+    }
+    let empty_decisions = BTreeMap::new();
+    for (idx, (item, decisions)) in items.iter().enumerate() {
         lines.push(String::new());
         match item {
             BatchFetchItem::Page(page) => {
                 lines.push(format!("## {}. {}", idx + 1, page.final_url));
                 lines.push(String::new());
-                lines.push(render_fetch_markdown(page));
+                lines.push(render_fetch_markdown(
+                    page,
+                    decisions.as_ref().unwrap_or(&empty_decisions),
+                ));
             }
             BatchFetchItem::Error { url, error } => {
                 lines.push(format!("## {}. {url} (error)", idx + 1));
@@ -100,15 +221,21 @@ pub(crate) fn render_batch_fetch_markdown(items: &[BatchFetchItem]) -> String {
 }
 
 /// Renders a `search` or `synthesize` result into clean Markdown covering
-/// method, notes/warnings, optional synthesis + grounding, optional Decisions,
-/// and ranked hits with Markdown links.
+/// method, telemetry, notes/warnings, optional synthesis + grounding, optional
+/// Decisions, and ranked hits with Markdown links.
 #[must_use]
-pub(crate) fn render_search_markdown(result: &SearchResult) -> String {
+pub(crate) fn render_search_markdown(result: &SearchResult, artifact_uri: Option<&str>) -> String {
     let mut lines = vec![format!(
         "method: {} ({} results)",
         result.method,
         result.results.len()
     )];
+    if let Some(line) = format_core_telemetry(result.telemetry) {
+        lines.push(line);
+    }
+    if let Some(uri) = artifact_uri {
+        lines.push(format!("artifact: {uri}"));
+    }
     if !result.notes.is_empty() {
         lines.push(format!("notes: {}", result.notes.join("; ")));
     }
@@ -124,11 +251,17 @@ pub(crate) fn render_search_markdown(result: &SearchResult) -> String {
     lines.join("\n")
 }
 
-/// Renders an `answer` result into clean Markdown with notes and Markdown
-/// source links.
+/// Renders an `answer` result into clean Markdown with telemetry, notes, and
+/// Markdown source links.
 #[must_use]
-pub(crate) fn render_answer_markdown(result: &AnswerResult) -> String {
+pub(crate) fn render_answer_markdown(result: &AnswerResult, artifact_uri: Option<&str>) -> String {
     let mut lines = vec![format!("method: {}", result.method)];
+    if let Some(line) = format_core_telemetry(result.telemetry) {
+        lines.push(line);
+    }
+    if let Some(uri) = artifact_uri {
+        lines.push(format!("artifact: {uri}"));
+    }
     if !result.notes.is_empty() {
         lines.push(format!("notes: {}", result.notes.join("; ")));
     }
@@ -137,14 +270,91 @@ pub(crate) fn render_answer_markdown(result: &AnswerResult) -> String {
     lines.join("\n")
 }
 
-/// Renders a `decide` result into clean Markdown with provider/route metadata,
-/// calibrated answers, and warnings.
+/// Renders a `map` result into clean Markdown with telemetry and discovered
+/// URLs.
 #[must_use]
-pub(crate) fn render_decide_markdown(result: &DecideResult) -> String {
+pub(crate) fn render_map_markdown(result: &MapResult, artifact_uri: Option<&str>) -> String {
+    let mut lines = vec![format!(
+        "method: {} ({} urls)",
+        result.method,
+        result.links.len()
+    )];
+    if let Some(line) = format_core_telemetry(result.telemetry) {
+        lines.push(line);
+    }
+    if let Some(uri) = artifact_uri {
+        lines.push(format!("artifact: {uri}"));
+    }
+    if !result.notes.is_empty() {
+        lines.push(format!("notes: {}", result.notes.join("; ")));
+    }
+    for (idx, link) in result.links.iter().enumerate() {
+        match link.title.as_deref() {
+            Some(title) => lines.push(format!(
+                "{}. {} — {} ({})",
+                idx + 1,
+                title,
+                link.url,
+                link.source
+            )),
+            None => lines.push(format!("{}. {} ({})", idx + 1, link.url, link.source)),
+        }
+    }
+    lines.join("\n")
+}
+
+/// Renders a `crawl` result into clean Markdown with telemetry and ordered
+/// pages.
+#[must_use]
+pub(crate) fn render_crawl_markdown(result: &CrawlResult, artifact_uri: Option<&str>) -> String {
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "seed: {} ({} pages fetched, {} failed)",
+        result.seed_url,
+        result.pages.len(),
+        result.failed_pages
+    );
+    if let Some(line) = format_core_telemetry(result.telemetry) {
+        let _ = writeln!(out, "{line}");
+    }
+    if let Some(uri) = artifact_uri {
+        let _ = writeln!(out, "artifact: {uri}");
+    }
+    if !result.notes.is_empty() {
+        let _ = writeln!(out, "notes: {}", result.notes.join("; "));
+    }
+    for (idx, page) in result.pages.iter().enumerate() {
+        out.push('\n');
+        let _ = writeln!(
+            out,
+            "## Page {} (depth {}, {}): {}",
+            idx + 1,
+            page.depth,
+            page.method,
+            page.final_url,
+        );
+        out.push('\n');
+        out.push_str(&page.body);
+        out.push('\n');
+    }
+    out
+}
+
+/// Renders a `decide` result into clean Markdown with provider/route metadata,
+/// telemetry, calibrated answers, and warnings.
+#[must_use]
+pub(crate) fn render_decide_markdown(result: &DecideResult, artifact_uri: Option<&str>) -> String {
     let mut lines = vec![format!(
         "provider: {} ({}, {} route, {} bytes)",
         result.provider, result.model, result.route, result.state_bytes
     )];
+    if let Some(line) = format_core_telemetry(result.telemetry) {
+        lines.push(line);
+    }
+    if let Some(uri) = artifact_uri {
+        lines.push(format!("artifact: {uri}"));
+    }
     if let Some(usage) = result.usage {
         lines.push(format!(
             "usage: {} input tokens, {} output tokens",

@@ -357,6 +357,7 @@ async fn call_typesafe(
         }),
         warnings,
         notes: Vec::new(),
+        telemetry: None,
     })
 }
 
@@ -511,6 +512,7 @@ async fn call_perplexity(
         }),
         warnings: Vec::new(),
         notes: Vec::new(),
+        telemetry: None,
     })
 }
 

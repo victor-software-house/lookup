@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 use yolowhtml::{Options as YoloOptions, process as yolo_process};
 
-use crate::cache::PaidMode;
+use crate::cache::{CallTelemetry, PaidMode};
 use crate::credentials::ProviderKey;
 use crate::fetch::normalize_url;
 use crate::http::{
@@ -101,7 +101,7 @@ pub struct MapLink {
 }
 
 /// Result of one `lookup map` run.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MapResult {
     /// Normalized seed URL.
     pub url: String,
@@ -111,6 +111,9 @@ pub struct MapResult {
     pub links: Vec<MapLink>,
     /// Diagnostic notes (fallback notices, skipped sources).
     pub notes: Vec<String>,
+    /// Per-call cache, latency, and real upstream cost telemetry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub telemetry: Option<CallTelemetry>,
 }
 
 /// Failure during `lookup map`.
@@ -203,6 +206,7 @@ pub(crate) async fn map_urls_lazy(
             method: "free-map".to_owned(),
             links,
             notes,
+            telemetry: None,
         });
     }
 
@@ -228,6 +232,7 @@ pub(crate) async fn map_urls_lazy(
                             method: "firecrawl-map".to_owned(),
                             links,
                             notes,
+                            telemetry: None,
                         });
                     }
                 }
@@ -243,6 +248,7 @@ pub(crate) async fn map_urls_lazy(
         method: "free-map".to_owned(),
         links: Vec::new(),
         notes,
+        telemetry: None,
     })
 }
 
