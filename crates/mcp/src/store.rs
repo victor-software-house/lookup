@@ -215,6 +215,24 @@ impl SessionPageStore {
     }
 }
 
+/// Lightweight metadata view of a retained session artifact used when
+/// listing MCP resources without cloning the JSON payload.
+#[derive(Clone, Debug)]
+pub struct ArtifactMeta {
+    /// Stable session-scoped artifact identifier (`a1`, `a2`, ...).
+    pub id: String,
+    /// Canonical RFC 3986 resource URI (`lookup://artifacts/<id>`).
+    pub uri: String,
+    /// MCP tool name that produced this artifact.
+    pub tool: String,
+    /// Short human-readable title describing the call.
+    pub title: String,
+    /// RFC 3339 UTC timestamp recorded when this artifact was stored.
+    pub created_at: String,
+    /// UTF-8 byte footprint of the serialized JSON payload.
+    pub bytes: usize,
+}
+
 /// One secret-free structured JSON snapshot retained for inspection via
 /// `lookup://artifacts/<id>`.
 #[derive(Clone, Debug)]
@@ -237,6 +255,21 @@ pub struct StoredArtifact {
     pub retained: bool,
 }
 
+impl StoredArtifact {
+    /// Clones only the resource metadata fields without copying `json`.
+    #[must_use]
+    pub fn meta(&self) -> ArtifactMeta {
+        ArtifactMeta {
+            id: self.id.clone(),
+            uri: self.uri.clone(),
+            tool: self.tool.clone(),
+            title: self.title.clone(),
+            created_at: self.created_at.clone(),
+            bytes: self.bytes,
+        }
+    }
+}
+
 /// Thread-safe bounded LRU artifact store for one `lookup-mcp` server session.
 #[derive(Debug)]
 pub struct SessionArtifactStore {
@@ -255,14 +288,24 @@ struct ArtifactStoreState {
 }
 
 impl SessionArtifactStore {
-    /// Creates a bounded session artifact store (`enabled` controls whether
-    /// artifacts are retained at all).
+    /// Creates an enabled bounded session artifact store.
     #[must_use]
-    pub fn new(enabled: bool, max_artifacts: usize, max_bytes: usize) -> Self {
+    pub fn new(max_artifacts: usize, max_bytes: usize) -> Self {
         Self {
-            enabled,
+            enabled: true,
             max_artifacts: max_artifacts.max(1),
             max_bytes: max_bytes.max(1),
+            inner: Mutex::new(ArtifactStoreState::default()),
+        }
+    }
+
+    /// Creates a disabled artifact store that retains nothing.
+    #[must_use]
+    pub fn disabled() -> Self {
+        Self {
+            enabled: false,
+            max_artifacts: 1,
+            max_bytes: 1,
             inner: Mutex::new(ArtifactStoreState::default()),
         }
     }
@@ -338,15 +381,16 @@ impl SessionArtifactStore {
         Some(artifact)
     }
 
-    /// Lists all currently retained artifacts ordered from newest to oldest.
+    /// Lists metadata for all currently retained artifacts ordered from newest
+    /// to oldest without copying serialized JSON bodies.
     #[must_use]
-    pub fn list(&self) -> Vec<StoredArtifact> {
+    pub fn list(&self) -> Vec<ArtifactMeta> {
         let state = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         state
             .order
             .iter()
             .rev()
-            .filter_map(|id| state.artifacts.get(id).cloned())
+            .filter_map(|id| state.artifacts.get(id).map(StoredArtifact::meta))
             .collect()
     }
 

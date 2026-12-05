@@ -18,7 +18,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
-use lookup_core::cache::{CachePolicy, PaidMode};
+use lookup_core::cache::{CachePolicy, CacheStatus, CallTelemetry, PaidMode};
 use lookup_core::client::{
     AnswerCallOptions, DecideCallOptions, FetchCallOptions, LookupClient, SearchCallOptions,
 };
@@ -47,8 +47,8 @@ use self::schema::{
     MapToolOutput, SearchToolOutput,
 };
 pub use self::store::{
-    ARTIFACT_URI_PREFIX, LEGACY_PAGE_URI_PREFIX, PAGE_URI_PREFIX, PageSlice, SessionArtifactStore,
-    SessionPageStore, StoredArtifact, StoredPage,
+    ARTIFACT_URI_PREFIX, ArtifactMeta, LEGACY_PAGE_URI_PREFIX, PAGE_URI_PREFIX, PageSlice,
+    SessionArtifactStore, SessionPageStore, StoredArtifact, StoredPage,
 };
 pub use self::tools::{CrawlToolParams, MapToolParams, SynthesizeToolParams};
 
@@ -221,11 +221,11 @@ impl LookupMcpServer {
             mcp.max_session_pages,
             mcp.max_session_bytes,
         ));
-        let artifacts = Arc::new(SessionArtifactStore::new(
-            mcp.retain_artifacts,
-            mcp.max_session_artifacts,
-            mcp.max_session_artifact_bytes,
-        ));
+        let artifacts = Arc::new(if mcp.retain_artifacts {
+            SessionArtifactStore::new(mcp.max_session_artifacts, mcp.max_session_artifact_bytes)
+        } else {
+            SessionArtifactStore::disabled()
+        });
         let enabled_tools = Arc::new(mcp.tools.iter().cloned().collect());
         Self {
             client,
@@ -256,130 +256,60 @@ impl LookupMcpServer {
     pub fn advertised_tools(&self) -> Vec<Tool> {
         let mut tools = Vec::new();
         if self.enabled_tools.contains("fetch") {
-            tools.push(
-                Tool::new(
-                    "fetch",
-                    "Fetch one URL or a bounded batch of URLs through free-first steps (then optional paid fallbacks), store full pages in the session LRU store, and return paginated Markdown slices (offset/length or offset/until) plus lookup://pages/{id} resource_link entries.",
-                    schema_for_type::<FetchToolParams>(),
-                )
-                .with_title("Fetch Web Page")
-                .annotate(
-                    ToolAnnotations::with_title("Fetch Web Page")
-                        .read_only(true)
-                        .destructive(false)
-                        .idempotent(true)
-                        .open_world(true),
-                )
-                .with_output_schema::<FetchOutputSchema>(),
-            );
+            tools.push(build_tool::<FetchToolParams, FetchOutputSchema>(
+                "fetch",
+                "Fetch Web Page",
+                "Fetch one URL or a bounded batch of URLs through free-first steps (then optional paid fallbacks), store full pages in the session LRU store, and return paginated Markdown slices (offset/length or offset/until) plus lookup://pages/{id} resource_link entries.",
+                ToolBehavior::IdempotentOpenWorld,
+            ));
         }
         if self.enabled_tools.contains("search") {
-            tools.push(
-                Tool::new(
-                    "search",
-                    "Search the web using Exa (lite/auto/deep + decisions), Perplexity (fast/web), Parallel, or DuckDuckGo fallback, returning ranked hits, decisions, telemetry, notes, and warnings.",
-                    schema_for_type::<SearchToolParams>(),
-                )
-                .with_title("Web Search")
-                .annotate(
-                    ToolAnnotations::with_title("Web Search")
-                        .read_only(true)
-                        .destructive(false)
-                        .idempotent(true)
-                        .open_world(true),
-                )
-                .with_output_schema::<SearchToolOutput>(),
-            );
+            tools.push(build_tool::<SearchToolParams, SearchToolOutput>(
+                "search",
+                "Web Search",
+                "Search the web using Exa (lite/auto/deep + decisions), Perplexity (fast/web), Parallel, or DuckDuckGo fallback, returning ranked hits, decisions, telemetry, notes, and warnings.",
+                ToolBehavior::IdempotentOpenWorld,
+            ));
         }
         if self.enabled_tools.contains("synthesize") {
-            tools.push(
-                Tool::new(
-                    "synthesize",
-                    "Synthesize a grounded Markdown brief across Exa deep (or auto) search results, returning synthesis prose, field-level grounding citations, telemetry, and supporting hits.",
-                    schema_for_type::<SynthesizeToolParams>(),
-                )
-                .with_title("Synthesize Research Brief")
-                .annotate(
-                    ToolAnnotations::with_title("Synthesize Research Brief")
-                        .read_only(true)
-                        .destructive(false)
-                        .idempotent(false)
-                        .open_world(true),
-                )
-                .with_output_schema::<SearchToolOutput>(),
-            );
+            tools.push(build_tool::<SynthesizeToolParams, SearchToolOutput>(
+                "synthesize",
+                "Synthesize Research Brief",
+                "Synthesize a grounded Markdown brief across Exa deep (or auto) search results, returning synthesis prose, field-level grounding citations, telemetry, and supporting hits.",
+                ToolBehavior::NonIdempotentOpenWorld,
+            ));
         }
         if self.enabled_tools.contains("answer") {
-            tools.push(
-                Tool::new(
-                    "answer",
-                    "Synthesize a cited answer to a factual question via Perplexity Agent or Exa /answer.",
-                    schema_for_type::<AnswerToolParams>(),
-                )
-                .with_title("Cited Web Answer")
-                .annotate(
-                    ToolAnnotations::with_title("Cited Web Answer")
-                        .read_only(true)
-                        .destructive(false)
-                        .idempotent(false)
-                        .open_world(true),
-                )
-                .with_output_schema::<AnswerToolOutput>(),
-            );
+            tools.push(build_tool::<AnswerToolParams, AnswerToolOutput>(
+                "answer",
+                "Cited Web Answer",
+                "Synthesize a cited answer to a factual question via Perplexity Agent or Exa /answer.",
+                ToolBehavior::NonIdempotentOpenWorld,
+            ));
         }
         if self.enabled_tools.contains("map") {
-            tools.push(
-                Tool::new(
-                    "map",
-                    "Discover candidate URLs on a site from llms.txt, sitemap.xml, and 1-hop HTML links (with optional Firecrawl /v2/map fallback).",
-                    schema_for_type::<MapToolParams>(),
-                )
-                .with_title("Map Site URLs")
-                .annotate(
-                    ToolAnnotations::with_title("Map Site URLs")
-                        .read_only(true)
-                        .destructive(false)
-                        .idempotent(true)
-                        .open_world(true),
-                )
-                .with_output_schema::<MapToolOutput>(),
-            );
+            tools.push(build_tool::<MapToolParams, MapToolOutput>(
+                "map",
+                "Map Site URLs",
+                "Discover candidate URLs on a site from llms.txt, sitemap.xml, and 1-hop HTML links (with optional Firecrawl /v2/map fallback).",
+                ToolBehavior::IdempotentOpenWorld,
+            ));
         }
         if self.enabled_tools.contains("crawl") {
-            tools.push(
-                Tool::new(
-                    "crawl",
-                    "Fetch a seed URL and bounded child pages (capped by max_pages, max_depth, child_prefix_only, and concurrency) through the free-first fetch pipeline.",
-                    schema_for_type::<CrawlToolParams>(),
-                )
-                .with_title("Bounded Site Crawl")
-                .annotate(
-                    ToolAnnotations::with_title("Bounded Site Crawl")
-                        .read_only(true)
-                        .destructive(false)
-                        .idempotent(true)
-                        .open_world(true),
-                )
-                .with_output_schema::<CrawlToolOutput>(),
-            );
+            tools.push(build_tool::<CrawlToolParams, CrawlToolOutput>(
+                "crawl",
+                "Bounded Site Crawl",
+                "Fetch a seed URL and bounded child pages (capped by max_pages, max_depth, child_prefix_only, and concurrency) through the free-first fetch pipeline.",
+                ToolBehavior::IdempotentOpenWorld,
+            ));
         }
         if self.enabled_tools.contains("decide") {
-            tools.push(
-                Tool::new(
-                    "decide",
-                    "Evaluate typed System-1 decision questions (noul, choice, score) over inline state text or a retained lookup://pages/{id} resource in one batched call with short-vs-long context routing and calibrated unsettled detection.",
-                    schema_for_type::<DecideToolParams>(),
-                )
-                .with_title("Evaluate Typed Decisions")
-                .annotate(
-                    ToolAnnotations::with_title("Evaluate Typed Decisions")
-                        .read_only(true)
-                        .destructive(false)
-                        .idempotent(false)
-                        .open_world(false),
-                )
-                .with_output_schema::<DecideToolOutput>(),
-            );
+            tools.push(build_tool::<DecideToolParams, DecideToolOutput>(
+                "decide",
+                "Evaluate Typed Decisions",
+                "Evaluate typed System-1 decision questions (noul, choice, score) over inline state text or a retained lookup://pages/{id} resource in one batched call with short-vs-long context routing and calibrated unsettled detection.",
+                ToolBehavior::NonIdempotentClosedWorld,
+            ));
         }
         tools
     }
@@ -441,7 +371,7 @@ impl LookupMcpServer {
         }
 
         let mut stored = if let Some(page_id) = params.page_id.as_deref() {
-            let Some(found) = self.pages.get(page_id) else {
+            let Some(mut found) = self.pages.get(page_id) else {
                 return Ok(tool_error(
                     "page_not_found",
                     &format!(
@@ -449,6 +379,12 @@ impl LookupMcpServer {
                     ),
                 ));
             };
+            CallTelemetry::apply_cache_outcome(&mut found.result.telemetry, CacheStatus::Hit);
+            CallTelemetry::set_duration(
+                &mut found.result.telemetry,
+                Duration::ZERO,
+                CacheStatus::Hit,
+            );
             found
         } else {
             let url = params.url.as_deref().unwrap_or_default();
@@ -691,8 +627,38 @@ pub(crate) fn record_artifact_block(
     if let Some(obj) = structured.as_object_mut() {
         obj.insert("artifact_uri".to_owned(), Value::String(stored.uri.clone()));
     }
-    let link = ContentBlock::resource_link(artifact_resource(&stored));
+    let link = ContentBlock::resource_link(artifact_resource(&stored.meta()));
     (Some(stored.uri), Some(link))
+}
+
+#[derive(Clone, Copy)]
+enum ToolBehavior {
+    IdempotentOpenWorld,
+    NonIdempotentOpenWorld,
+    NonIdempotentClosedWorld,
+}
+
+fn build_tool<In: JsonSchema, Out: JsonSchema + 'static>(
+    name: &'static str,
+    title: &'static str,
+    description: &'static str,
+    behavior: ToolBehavior,
+) -> Tool {
+    let (idempotent, open_world) = match behavior {
+        ToolBehavior::IdempotentOpenWorld => (true, true),
+        ToolBehavior::NonIdempotentOpenWorld => (false, true),
+        ToolBehavior::NonIdempotentClosedWorld => (false, false),
+    };
+    Tool::new(name, description, schema_for_type::<In>())
+        .with_title(title)
+        .annotate(
+            ToolAnnotations::with_title(title)
+                .read_only(true)
+                .destructive(false)
+                .idempotent(idempotent)
+                .open_world(open_world),
+        )
+        .with_output_schema::<Out>()
 }
 
 pub(crate) fn structured_success_with_blocks(

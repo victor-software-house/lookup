@@ -166,46 +166,7 @@ pub(crate) async fn run_batch_fetch(
     }
 
     let total = urls.len();
-    let concurrency = client
-        .config()
-        .crawl
-        .concurrency
-        .clamp(1, MAX_BATCH_FETCH_CONCURRENCY);
-    let semaphore = Arc::new(Semaphore::new(concurrency));
-    let mut set = JoinSet::new();
-    for (idx, url) in urls.iter().enumerate() {
-        let sem = Arc::clone(&semaphore);
-        let sdk = client.clone();
-        let opts = call_opts.clone();
-        let target = url.clone();
-        set.spawn(async move {
-            let Ok(_permit) = sem.acquire_owned().await else {
-                return (idx, target, Err("batch fetch worker cancelled".to_owned()));
-            };
-            let outcome = sdk
-                .fetch(&target, opts)
-                .await
-                .map_err(|err| err.to_string());
-            (idx, target, outcome)
-        });
-    }
-
-    let mut slots: Vec<Option<Result<FetchResult, String>>> = vec![None; total];
-    let mut completed = 0usize;
-    while let Some(joined) = set.join_next().await {
-        if let Ok((idx, target, outcome)) = joined {
-            completed = completed.saturating_add(1);
-            let status_word = if outcome.is_ok() { "fetched" } else { "failed" };
-            if let Some(slot) = slots.get_mut(idx) {
-                *slot = Some(outcome);
-            }
-            if let Some(reporter) = &progress {
-                reporter
-                    .report(completed, total, format!("{status_word} {target}"))
-                    .await;
-            }
-        }
-    }
+    let slots = fetch_batch_concurrent(client, &urls, &call_opts, progress).await;
 
     let mut render_items: Vec<(BatchFetchItem, Option<BTreeMap<String, DecisionAnswer>>)> =
         Vec::with_capacity(total);
@@ -264,6 +225,56 @@ pub(crate) async fn run_batch_fetch(
     } else {
         Ok(structured_success_with_blocks(blocks, structured))
     }
+}
+
+async fn fetch_batch_concurrent(
+    client: &LookupClient,
+    urls: &[String],
+    call_opts: &FetchCallOptions,
+    progress: Option<ProgressReporter>,
+) -> Vec<Option<Result<FetchResult, String>>> {
+    let total = urls.len();
+    let concurrency = client
+        .config()
+        .crawl
+        .concurrency
+        .clamp(1, MAX_BATCH_FETCH_CONCURRENCY);
+    let semaphore = Arc::new(Semaphore::new(concurrency));
+    let mut set = JoinSet::new();
+    for (idx, url) in urls.iter().enumerate() {
+        let sem = Arc::clone(&semaphore);
+        let sdk = client.clone();
+        let opts = call_opts.clone();
+        let target = url.clone();
+        set.spawn(async move {
+            let Ok(_permit) = sem.acquire_owned().await else {
+                return (idx, target, Err("batch fetch worker cancelled".to_owned()));
+            };
+            let outcome = sdk
+                .fetch(&target, opts)
+                .await
+                .map_err(|err| err.to_string());
+            (idx, target, outcome)
+        });
+    }
+
+    let mut slots: Vec<Option<Result<FetchResult, String>>> = vec![None; total];
+    let mut completed = 0usize;
+    while let Some(joined) = set.join_next().await {
+        if let Ok((idx, target, outcome)) = joined {
+            completed = completed.saturating_add(1);
+            let status_word = if outcome.is_ok() { "fetched" } else { "failed" };
+            if let Some(slot) = slots.get_mut(idx) {
+                *slot = Some(outcome);
+            }
+            if let Some(reporter) = &progress {
+                reporter
+                    .report(completed, total, format!("{status_word} {target}"))
+                    .await;
+            }
+        }
+    }
+    slots
 }
 
 pub(crate) async fn run_synthesize_tool(

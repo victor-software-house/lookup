@@ -17,7 +17,9 @@ use lookup_core::search::SearchResult;
 use rmcp::model::{Annotations, Resource, ResourceTemplate, Role};
 
 use crate::schema::{BatchFetchItem, FetchToolOutput, TelemetryOutput};
-use crate::store::{ARTIFACT_URI_PREFIX, PAGE_URI_PREFIX, StoredArtifact, StoredPage};
+use crate::store::{
+    ARTIFACT_URI_PREFIX, ArtifactMeta, PAGE_URI_PREFIX, SessionArtifactStore, StoredPage,
+};
 
 /// Builds the MCP [`Resource`] metadata representing a retained session page
 /// (`lookup://pages/<id>`), shared by `resources/list` and `resource_link`
@@ -25,7 +27,7 @@ use crate::store::{ARTIFACT_URI_PREFIX, PAGE_URI_PREFIX, StoredArtifact, StoredP
 #[must_use]
 pub(crate) fn page_resource(page: &StoredPage) -> Resource {
     let mut annotations = Annotations::default()
-        .with_audience(vec![Role::Assistant, Role::User])
+        .with_audience(vec![Role::User, Role::Assistant])
         .with_priority(0.8);
     if !page.created_at.is_empty() {
         annotations.last_modified = Some(page.created_at.clone());
@@ -45,7 +47,7 @@ pub(crate) fn page_resource(page: &StoredPage) -> Resource {
 /// artifact (`lookup://artifacts/<id>`), shared by `resources/list` and
 /// `resource_link` blocks.
 #[must_use]
-pub(crate) fn artifact_resource(artifact: &StoredArtifact) -> Resource {
+pub(crate) fn artifact_resource(artifact: &ArtifactMeta) -> Resource {
     let mut annotations = Annotations::default()
         .with_audience(vec![Role::Assistant])
         .with_priority(0.3);
@@ -69,7 +71,7 @@ pub(crate) fn artifact_resource(artifact: &StoredArtifact) -> Resource {
 /// Builds the MCP `2026-07-28` [`ResourceTemplate`] definitions advertised by
 /// `resources/templates/list`.
 #[must_use]
-pub(crate) fn resource_templates(retain_artifacts: bool) -> Vec<ResourceTemplate> {
+pub(crate) fn resource_templates(artifacts: &SessionArtifactStore) -> Vec<ResourceTemplate> {
     let mut templates = vec![
         ResourceTemplate::new(format!("{PAGE_URI_PREFIX}{{id}}"), "session-page")
             .with_title("Session Page")
@@ -79,11 +81,11 @@ pub(crate) fn resource_templates(retain_artifacts: bool) -> Vec<ResourceTemplate
             .with_mime_type("text/markdown")
             .with_annotations(
                 Annotations::default()
-                    .with_audience(vec![Role::Assistant, Role::User])
+                    .with_audience(vec![Role::User, Role::Assistant])
                     .with_priority(0.8),
             ),
     ];
-    if retain_artifacts {
+    if artifacts.is_enabled() {
         templates.push(
             ResourceTemplate::new(format!("{ARTIFACT_URI_PREFIX}{{id}}"), "call-artifact")
                 .with_title("Call Artifact")

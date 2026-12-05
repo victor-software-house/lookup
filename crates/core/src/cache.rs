@@ -375,6 +375,27 @@ where
         .map(|outcome| outcome.value)
 }
 
+fn uncached_outcome<T: CacheableResult>(mut value: T, status: CacheStatus) -> CachedOutcome<T> {
+    value.apply_cache_outcome(status);
+    CachedOutcome {
+        value,
+        remaining_fresh: None,
+    }
+}
+
+fn fresh_hit_outcome<T: CacheableResult>(
+    mut value: T,
+    age_ms: u64,
+    fresh_ttl: Duration,
+) -> CachedOutcome<T> {
+    let remaining_fresh = fresh_ttl.saturating_sub(Duration::from_millis(age_ms));
+    value.apply_cache_outcome(CacheStatus::Hit);
+    CachedOutcome {
+        value,
+        remaining_fresh: (!remaining_fresh.is_zero()).then_some(remaining_fresh),
+    }
+}
+
 /// Like [`cached_request`], passing any existing stale or refreshable entry
 /// into `produce` so callers can perform conditional HTTP 304 revalidation and
 /// returning the exact remaining freshness duration.
@@ -390,53 +411,37 @@ where
     Fut: Future<Output = Result<T, E>>,
 {
     if spec.policy == CachePolicy::Bypass {
-        return produce(None).await.map(|mut value| {
-            value.apply_cache_outcome(CacheStatus::Bypass);
-            CachedOutcome {
-                value,
-                remaining_fresh: None,
-            }
-        });
+        return produce(None)
+            .await
+            .map(|value| uncached_outcome(value, CacheStatus::Bypass));
     }
 
     let Ok(key) = key else {
-        return produce(None).await.map(|mut value| {
-            value.apply_cache_outcome(CacheStatus::Miss);
-            CachedOutcome {
-                value,
-                remaining_fresh: None,
-            }
-        });
+        return produce(None)
+            .await
+            .map(|value| uncached_outcome(value, CacheStatus::Miss));
     };
 
     if spec.policy == CachePolicy::Normal {
         let lookup_cache = spec.cache.clone();
         let lookup_key = key.clone();
-        if let Ok(Ok(Lookup::Fresh(mut cached))) =
+        if let Ok(Ok(Lookup::Fresh(cached))) =
             task::spawn_blocking(move || lookup_cache.lookup::<T>(&lookup_key)).await
         {
-            let remaining_fresh = spec
-                .ttl
-                .fresh
-                .saturating_sub(Duration::from_millis(cached.age_ms));
-            cached.value.apply_cache_outcome(CacheStatus::Hit);
-            return Ok(CachedOutcome {
-                value: cached.value,
-                remaining_fresh: (!remaining_fresh.is_zero()).then_some(remaining_fresh),
-            });
+            return Ok(fresh_hit_outcome(
+                cached.value,
+                cached.age_ms,
+                spec.ttl.fresh,
+            ));
         }
     }
 
     let lock_cache = spec.cache.clone();
     let lock_key = key.clone();
     let Ok(Ok(lock)) = task::spawn_blocking(move || lock_cache.lock(&lock_key)).await else {
-        return produce(None).await.map(|mut value| {
-            value.apply_cache_outcome(CacheStatus::Miss);
-            CachedOutcome {
-                value,
-                remaining_fresh: None,
-            }
-        });
+        return produce(None)
+            .await
+            .map(|value| uncached_outcome(value, CacheStatus::Miss));
     };
 
     let Ok((lock, under_lock)) = task::spawn_blocking(move || {
@@ -445,26 +450,18 @@ where
     })
     .await
     else {
-        return produce(None).await.map(|mut value| {
-            value.apply_cache_outcome(CacheStatus::Miss);
-            CachedOutcome {
-                value,
-                remaining_fresh: None,
-            }
-        });
+        return produce(None)
+            .await
+            .map(|value| uncached_outcome(value, CacheStatus::Miss));
     };
 
     let stale_candidate = match under_lock {
-        Ok(Lookup::Fresh(mut cached)) if spec.policy == CachePolicy::Normal => {
-            let remaining_fresh = spec
-                .ttl
-                .fresh
-                .saturating_sub(Duration::from_millis(cached.age_ms));
-            cached.value.apply_cache_outcome(CacheStatus::Hit);
-            return Ok(CachedOutcome {
-                value: cached.value,
-                remaining_fresh: (!remaining_fresh.is_zero()).then_some(remaining_fresh),
-            });
+        Ok(Lookup::Fresh(cached)) if spec.policy == CachePolicy::Normal => {
+            return Ok(fresh_hit_outcome(
+                cached.value,
+                cached.age_ms,
+                spec.ttl.fresh,
+            ));
         }
         Ok(Lookup::Fresh(cached) | Lookup::Stale(cached)) => Some(cached.value),
         Ok(Lookup::Miss) | Err(_) => None,

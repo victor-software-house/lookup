@@ -298,8 +298,7 @@ impl LookupClient {
         options: FetchCallOptions,
     ) -> Result<FetchResult, FetchError> {
         let started = Instant::now();
-        let uncached_status =
-            uncached_cache_status(options.cache_policy, self.inner.cache.is_some());
+        let uncached_status = self.uncached_cache_status(options.cache_policy);
         let url = normalize_url(raw_url)?;
         let host_policy = HostPolicy::from_http(&self.inner.config.http);
         check_url_syntax(&url, host_policy)
@@ -328,61 +327,8 @@ impl LookupClient {
         {
             daemon_hit
         } else {
-            let key_source = self.inner.explicit_keys.as_ref().map_or_else(
-                || LazyPaidKeys::Broker(&self.inner.secrets),
-                LazyPaidKeys::Explicit,
-            );
-            let paid_opts = LazyPaidFetchOptions {
-                order: &self.inner.config.fetch.paid,
-                only: options.provider,
-                paid: options.paid,
-                keys: key_source,
-                endpoints: &self.inner.paid_endpoints,
-            };
-            let ttl = Policy::new(
-                self.inner.config.cache.ttl.fetch.fresh,
-                self.inner.config.cache.ttl.fetch.stale,
-            );
-
-            if options.cache_policy != CachePolicy::Bypass
-                && let Some(cache) = &self.inner.cache
-            {
-                fetch_cached_with_ttl_lazy(
-                    &self.inner.free_client,
-                    cache,
-                    url.as_str(),
-                    &fetch_opts,
-                    options.cache_policy,
-                    ttl,
-                    &paid_opts,
-                )
-                .await
-                .map(|outcome| outcome.value)?
-            } else {
-                match fetch_with_paid_lazy(
-                    &self.inner.free_client,
-                    url.as_str(),
-                    &fetch_opts,
-                    &paid_opts,
-                    None,
-                )
+            self.fetch_direct_or_cached(&url, &fetch_opts, &options, uncached_status)
                 .await?
-                {
-                    FreeFetchOutcome::Fetched(mut fetched) => {
-                        CallTelemetry::apply_cache_outcome(&mut fetched.telemetry, uncached_status);
-                        fetched
-                    }
-                    FreeFetchOutcome::NotModified {
-                        final_url,
-                        validators: _,
-                    } => {
-                        return Err(FetchError::Http(HttpError::Status {
-                            status: StatusCode::NOT_MODIFIED,
-                            url: final_url,
-                        }));
-                    }
-                }
-            }
         };
         if let Some(questions) = post_decide {
             let decision_res = self
@@ -404,6 +350,68 @@ impl LookupClient {
         Ok(result)
     }
 
+    async fn fetch_direct_or_cached(
+        &self,
+        url: &Url,
+        fetch_opts: &FetchOptions,
+        options: &FetchCallOptions,
+        uncached_status: CacheStatus,
+    ) -> Result<FetchResult, FetchError> {
+        let key_source = self.inner.explicit_keys.as_ref().map_or_else(
+            || LazyPaidKeys::Broker(&self.inner.secrets),
+            LazyPaidKeys::Explicit,
+        );
+        let paid_opts = LazyPaidFetchOptions {
+            order: &self.inner.config.fetch.paid,
+            only: options.provider,
+            paid: options.paid,
+            keys: key_source,
+            endpoints: &self.inner.paid_endpoints,
+        };
+        let ttl = Policy::new(
+            self.inner.config.cache.ttl.fetch.fresh,
+            self.inner.config.cache.ttl.fetch.stale,
+        );
+
+        if options.cache_policy != CachePolicy::Bypass
+            && let Some(cache) = &self.inner.cache
+        {
+            return fetch_cached_with_ttl_lazy(
+                &self.inner.free_client,
+                cache,
+                url.as_str(),
+                fetch_opts,
+                options.cache_policy,
+                ttl,
+                &paid_opts,
+            )
+            .await
+            .map(|outcome| outcome.value);
+        }
+
+        match fetch_with_paid_lazy(
+            &self.inner.free_client,
+            url.as_str(),
+            fetch_opts,
+            &paid_opts,
+            None,
+        )
+        .await?
+        {
+            FreeFetchOutcome::Fetched(mut fetched) => {
+                CallTelemetry::apply_cache_outcome(&mut fetched.telemetry, uncached_status);
+                Ok(fetched)
+            }
+            FreeFetchOutcome::NotModified {
+                final_url,
+                validators: _,
+            } => Err(FetchError::Http(HttpError::Status {
+                status: StatusCode::NOT_MODIFIED,
+                url: final_url,
+            })),
+        }
+    }
+
     /// Executes a web search walking `config.search.order` (or
     /// `options.provider` alone) with configured TTL caching.
     ///
@@ -413,8 +421,7 @@ impl LookupClient {
     /// failure.
     pub async fn search(&self, options: SearchCallOptions) -> Result<SearchResult, SearchError> {
         let started = Instant::now();
-        let uncached_status =
-            uncached_cache_status(options.cache_policy, self.inner.cache.is_some());
+        let uncached_status = self.uncached_cache_status(options.cache_policy);
         let post_decide = resolve_post_decide_questions(&options.decisions, &options.decide)?;
         let query = SearchQuery {
             query: options.query,
@@ -546,8 +553,7 @@ impl LookupClient {
     /// or provider failure.
     pub async fn decide(&self, options: DecideCallOptions) -> Result<DecideResult, DecideError> {
         let started = Instant::now();
-        let uncached_status =
-            uncached_cache_status(options.cache_policy, self.inner.cache.is_some());
+        let uncached_status = self.uncached_cache_status(options.cache_policy);
         if options.model.is_some() && options.provider.is_none() {
             return Err(DecideError::InvalidInput(
                 "`--model` requires an explicit `--provider` (`typesafe` or `perplexity`)"
@@ -623,8 +629,7 @@ impl LookupClient {
     /// fails.
     pub async fn answer(&self, options: AnswerCallOptions) -> Result<AnswerResult, AnswerError> {
         let started = Instant::now();
-        let uncached_status =
-            uncached_cache_status(options.cache_policy, self.inner.cache.is_some());
+        let uncached_status = self.uncached_cache_status(options.cache_policy);
         let query = AnswerQuery {
             question: options.question,
             perplexity_target: self.inner.config.perplexity.target.clone(),
@@ -732,13 +737,12 @@ impl LookupClient {
         }
         self.inner.secrets.resolve_paid_keys().await
     }
-}
-
-fn uncached_cache_status(policy: CachePolicy, has_cache: bool) -> CacheStatus {
-    if policy == CachePolicy::Bypass || !has_cache {
-        CacheStatus::Bypass
-    } else {
-        CacheStatus::Miss
+    pub(super) fn uncached_cache_status(&self, policy: CachePolicy) -> CacheStatus {
+        if policy == CachePolicy::Bypass || self.inner.cache.is_none() {
+            CacheStatus::Bypass
+        } else {
+            CacheStatus::Miss
+        }
     }
 }
 

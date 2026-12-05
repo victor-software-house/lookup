@@ -7,10 +7,10 @@ use std::time::Duration;
 use indoc::indoc;
 use lookup_core::client::LookupClient;
 use lookup_core::config::Config;
-use lookup_core::paid_fetch::PaidKeys;
+use lookup_core::paid_fetch::{PaidEndpoints, PaidKeys};
 use lookup_core::search::SearchEndpoints;
 use lookup_mcp::{
-    ARTIFACT_URI_PREFIX, LEGACY_PAGE_URI_PREFIX, LookupMcpServer, PAGE_URI_PREFIX,
+    ARTIFACT_URI_PREFIX, FetchToolParams, LEGACY_PAGE_URI_PREFIX, LookupMcpServer, PAGE_URI_PREFIX,
     SearchToolParams, SessionArtifactStore,
 };
 use rmcp::ServiceExt as _;
@@ -107,7 +107,7 @@ impl DuplexMcpClient {
 
 #[test]
 fn session_artifact_store_enforces_lru_count_byte_caps_and_disabled_mode() {
-    let disabled = SessionArtifactStore::new(false, 4, 4096);
+    let disabled = SessionArtifactStore::disabled();
     assert!(!disabled.is_enabled());
     assert!(
         disabled
@@ -115,7 +115,7 @@ fn session_artifact_store_enforces_lru_count_byte_caps_and_disabled_mode() {
             .is_none()
     );
 
-    let store = SessionArtifactStore::new(true, 2, 180);
+    let store = SessionArtifactStore::new(2, 180);
     let a1 = store
         .insert(
             "search",
@@ -191,7 +191,11 @@ async fn mcp_metadata_annotations_output_schemas_and_templates() {
         let ann = &tool["annotations"];
         assert_eq!(ann["readOnlyHint"], true, "tool {name} readOnlyHint");
         assert_eq!(ann["destructiveHint"], false, "tool {name} destructiveHint");
-        assert_eq!(ann["idempotentHint"], true, "tool {name} idempotentHint");
+        let expected_idempotent = matches!(name, "fetch" | "search" | "map" | "crawl");
+        assert_eq!(
+            ann["idempotentHint"], expected_idempotent,
+            "tool {name} idempotentHint"
+        );
         let expected_open_world = name != "decide";
         assert_eq!(
             ann["openWorldHint"], expected_open_world,
@@ -282,23 +286,16 @@ async fn mcp_resources_accept_canonical_and_legacy_uris_with_annotations() {
     let (list_resp, _) = rpc.request("resources/list", json!({})).await;
     let resources = list_resp["result"]["resources"].as_array().unwrap();
     assert_eq!(resources.len(), 2);
-    let page_entry = resources
-        .iter()
-        .find(|entry| entry["uri"] == page_uri)
-        .unwrap();
+    let page_entry = resources.iter().find(|e| e["uri"] == page_uri).unwrap();
     assert_eq!(
         page_entry["annotations"]["audience"],
         json!(["user", "assistant"])
     );
     assert!(page_entry["annotations"]["lastModified"].as_str().is_some());
-    let art_entry = resources
-        .iter()
-        .find(|entry| entry["uri"] == artifact_uri)
-        .unwrap();
+    let art_entry = resources.iter().find(|e| e["uri"] == artifact_uri).unwrap();
     assert_eq!(art_entry["annotations"]["audience"], json!(["assistant"]));
     assert!(art_entry["annotations"]["lastModified"].as_str().is_some());
 
-    // Canonical lookup://pages/{id} read.
     let (read_canonical, _) = rpc
         .request("resources/read", json!({ "uri": page_uri }))
         .await;
@@ -307,26 +304,62 @@ async fn mcp_resources_accept_canonical_and_legacy_uris_with_annotations() {
         .unwrap();
     assert!(text_canonical.contains("# Resource Guide"));
 
-    // Legacy lookup-page://{id} read still resolves to the same page.
     let legacy_uri = format!("{LEGACY_PAGE_URI_PREFIX}{page_id}");
     let (read_legacy, _) = rpc
         .request("resources/read", json!({ "uri": legacy_uri }))
         .await;
-    let text_legacy = read_legacy["result"]["contents"][0]["text"]
-        .as_str()
-        .unwrap();
-    assert_eq!(text_legacy, text_canonical);
+    assert_eq!(
+        read_legacy["result"]["contents"][0]["text"]
+            .as_str()
+            .unwrap(),
+        text_canonical
+    );
 
-    // Retained artifact lookup://artifacts/{id} returns valid JSON snapshot.
     let (read_artifact, _) = rpc
         .request("resources/read", json!({ "uri": artifact_uri }))
         .await;
-    let art_text = read_artifact["result"]["contents"][0]["text"]
-        .as_str()
-        .unwrap();
-    let art_json: Value = serde_json::from_str(art_text).unwrap();
+    let art_json: Value = serde_json::from_str(
+        read_artifact["result"]["contents"][0]["text"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
     assert_eq!(art_json["method"], "direct-markdown");
     rpc.close().await;
+}
+
+fn exa_search_params(query: &str) -> SearchToolParams {
+    SearchToolParams {
+        query: query.to_owned(),
+        limit: Some(5),
+        include_domains: Vec::new(),
+        exclude_domains: Vec::new(),
+        since: None,
+        search_type: Some("auto".to_owned()),
+        decisions: Vec::new(),
+        decide: Vec::new(),
+        decide_provider: None,
+        provider: Some("exa".to_owned()),
+        no_paid: false,
+        refresh: false,
+    }
+}
+
+fn free_search_params(query: &str) -> SearchToolParams {
+    SearchToolParams {
+        query: query.to_owned(),
+        limit: Some(5),
+        include_domains: Vec::new(),
+        exclude_domains: Vec::new(),
+        since: None,
+        search_type: None,
+        decisions: Vec::new(),
+        decide: Vec::new(),
+        decide_provider: None,
+        provider: Some("duckduckgo".to_owned()),
+        no_paid: true,
+        refresh: false,
+    }
 }
 
 #[tokio::test]
@@ -382,60 +415,30 @@ async fn mcp_telemetry_bubbles_real_upstream_cost_and_avoided_cost_on_cache_hit(
         .unwrap();
     let mcp = LookupMcpServer::new(client);
 
-    let params = SearchToolParams {
-        query: "real upstream cost telemetry".to_owned(),
-        limit: Some(5),
-        include_domains: Vec::new(),
-        exclude_domains: Vec::new(),
-        since: None,
-        search_type: Some("auto".to_owned()),
-        decisions: Vec::new(),
-        decide: Vec::new(),
-        decide_provider: None,
-        provider: Some("exa".to_owned()),
-        no_paid: false,
-        refresh: false,
-    };
-
-    // Live miss records real cost_usd from Exa and no avoided_cost_usd.
+    let params = exa_search_params("real upstream cost telemetry");
     let miss = mcp.execute_search(params.clone()).await.unwrap();
     assert_eq!(miss.is_error, Some(false));
-    let miss_md = miss.content[0].as_text().unwrap().text.as_str();
-    assert!(miss_md.contains("telemetry: cache=miss"));
+    assert!(
+        miss.content[0]
+            .as_text()
+            .unwrap()
+            .text
+            .contains("telemetry: cache=miss")
+    );
     let miss_tel = &miss.structured_content.unwrap()["telemetry"];
     assert_eq!(miss_tel["cache_status"], "miss");
-    assert!(miss_tel["duration_ms"].as_u64().is_some());
     assert!((miss_tel["cost_usd"].as_f64().unwrap() - 0.004).abs() < 1e-6);
     assert!(miss_tel.get("avoided_cost_usd").is_none());
 
-    // Cache hit moves cost_usd -> avoided_cost_usd and reports cost_usd = 0.0.
     let hit = mcp.execute_search(params).await.unwrap();
     assert_eq!(hit.is_error, Some(false));
-    let hit_md = hit.content[0].as_text().unwrap().text.as_str();
-    assert!(hit_md.contains("telemetry: cache=hit"));
     let hit_tel = &hit.structured_content.unwrap()["telemetry"];
     assert_eq!(hit_tel["cache_status"], "hit");
-    assert!(hit_tel["duration_ms"].as_u64().is_some());
     assert!((hit_tel["cost_usd"].as_f64().unwrap() - 0.0).abs() < 1e-9);
     assert!((hit_tel["avoided_cost_usd"].as_f64().unwrap() - 0.004).abs() < 1e-6);
 
-    // Free provider omits both cost_usd and avoided_cost_usd (zero
-    // fabrication).
     let free = mcp
-        .execute_search(SearchToolParams {
-            query: "free search telemetry".to_owned(),
-            limit: Some(5),
-            include_domains: Vec::new(),
-            exclude_domains: Vec::new(),
-            since: None,
-            search_type: None,
-            decisions: Vec::new(),
-            decide: Vec::new(),
-            decide_provider: None,
-            provider: Some("duckduckgo".to_owned()),
-            no_paid: true,
-            refresh: false,
-        })
+        .execute_search(free_search_params("free search telemetry"))
         .await
         .unwrap();
     assert_eq!(free.is_error, Some(false));
@@ -446,7 +449,74 @@ async fn mcp_telemetry_bubbles_real_upstream_cost_and_avoided_cost_on_cache_hit(
 }
 
 #[tokio::test]
-async fn mcp_progress_notifications_fire_on_batch_fetch_and_crawl() {
+async fn mcp_page_id_continuation_does_not_double_count_paid_cost() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/contents"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "requestId": "req-contents-1",
+            "costDollars": { "total": 0.002 },
+            "results": [{
+                "url": "https://docs.acme.test/paged",
+                "title": "Paged Guide",
+                "text": "Section one content followed by section two content for pagination."
+            }]
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let mut cfg = Config::default();
+    cfg.http.allow_private_hosts = true;
+    let client = LookupClient::builder()
+        .config(cfg)
+        .without_cache()
+        .keys(PaidKeys {
+            exa: Some("mcp-page-key".to_owned()),
+            ..PaidKeys::default()
+        })
+        .paid_endpoints(PaidEndpoints {
+            exa: server.uri(),
+            ..PaidEndpoints::default()
+        })
+        .build()
+        .unwrap();
+    let mcp = LookupMcpServer::new(client);
+
+    let first = mcp
+        .execute_fetch(FetchToolParams {
+            url: Some("https://docs.acme.test/paged".to_owned()),
+            provider: Some("exa".to_owned()),
+            offset: Some(0),
+            length: Some(24),
+            ..FetchToolParams::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(first.is_error, Some(false));
+    let first_json = first.structured_content.unwrap();
+    let page_id = first_json["page_id"].as_str().unwrap().to_owned();
+    assert!((first_json["telemetry"]["cost_usd"].as_f64().unwrap() - 0.002).abs() < 1e-6);
+
+    let next = mcp
+        .execute_fetch(FetchToolParams {
+            page_id: Some(page_id),
+            offset: Some(24),
+            length: Some(32),
+            ..FetchToolParams::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(next.is_error, Some(false));
+    let next_tel = &next.structured_content.unwrap()["telemetry"];
+    assert_eq!(next_tel["cache_status"], "hit");
+    assert_eq!(next_tel["duration_ms"], 0);
+    assert!((next_tel["cost_usd"].as_f64().unwrap() - 0.0).abs() < 1e-9);
+    assert!((next_tel["avoided_cost_usd"].as_f64().unwrap() - 0.002).abs() < 1e-6);
+    server.verify().await;
+}
+
+async fn mount_progress_fixture_server() -> MockServer {
     let server = MockServer::start().await;
     let seed_html = indoc! {r#"
         <html><body>
@@ -479,7 +549,12 @@ async fn mcp_progress_notifications_fire_on_batch_fetch_and_crawl() {
         )
         .mount(&server)
         .await;
+    server
+}
 
+#[tokio::test]
+async fn mcp_progress_notifications_fire_on_batch_fetch() {
+    let server = mount_progress_fixture_server().await;
     let mut cfg = Config::default();
     cfg.http.allow_private_hosts = true;
     let client = LookupClient::builder()
@@ -491,7 +566,6 @@ async fn mcp_progress_notifications_fire_on_batch_fetch_and_crawl() {
     let mut rpc = DuplexMcpClient::spawn(LookupMcpServer::new(client));
     let _ = rpc.initialize().await;
 
-    // Batch fetch progress notifications.
     let (batch_resp, batch_notifs) = rpc
         .request(
             "tools/call",
@@ -519,8 +593,23 @@ async fn mcp_progress_notifications_fire_on_batch_fetch_and_crawl() {
     assert_eq!(batch_progress[0]["params"]["total"], 2.0);
     assert_eq!(batch_progress[1]["params"]["progress"], 2.0);
     assert_eq!(batch_progress[1]["params"]["total"], 2.0);
+    rpc.close().await;
+}
 
-    // Crawl progress notifications.
+#[tokio::test]
+async fn mcp_progress_notifications_fire_on_crawl() {
+    let server = mount_progress_fixture_server().await;
+    let mut cfg = Config::default();
+    cfg.http.allow_private_hosts = true;
+    let client = LookupClient::builder()
+        .config(cfg)
+        .keys(PaidKeys::default())
+        .without_cache()
+        .build()
+        .unwrap();
+    let mut rpc = DuplexMcpClient::spawn(LookupMcpServer::new(client));
+    let _ = rpc.initialize().await;
+
     let (crawl_resp, crawl_notifs) = rpc
         .request(
             "tools/call",

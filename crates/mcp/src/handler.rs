@@ -121,7 +121,7 @@ impl ServerHandler for LookupMcpServer {
         _request: Option<PaginatedRequestParams>,
         _context: RequestContext<RoleServer>,
     ) -> impl Future<Output = Result<ListResourceTemplatesResult, McpError>> + Send + '_ {
-        let templates = resource_templates(self.artifacts.is_enabled());
+        let templates = resource_templates(&self.artifacts);
         future::ready(Ok(ListResourceTemplatesResult::with_all_items(templates)))
     }
 

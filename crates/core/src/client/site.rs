@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use tokio::sync::mpsc;
 
-use super::{LookupClient, uncached_cache_status};
+use super::LookupClient;
 use crate::cache::{CacheStatus, CallTelemetry};
 use crate::client::{CrawlCallOptions, MapCallOptions};
 use crate::fetch::crawl::{
@@ -87,8 +87,7 @@ impl LookupClient {
         progress: Option<&mpsc::UnboundedSender<CrawlProgress>>,
     ) -> Result<CrawlResult, CrawlError> {
         let started = Instant::now();
-        let uncached_status =
-            uncached_cache_status(options.cache_policy, self.inner.cache.is_some());
+        let uncached_status = self.uncached_cache_status(options.cache_policy);
         let defaults = &self.inner.config.crawl;
         let crawl_opts = CrawlOptions {
             max_pages: options.max_pages.unwrap_or(defaults.max_pages),

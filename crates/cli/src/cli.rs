@@ -23,7 +23,7 @@ use lookup_core::config::{
     load_config,
 };
 use lookup_core::credentials::{ProviderKey, SecretBroker};
-use lookup_core::daemon::DaemonFetchError;
+use lookup_core::daemon::{DaemonFetchError, default_socket_path};
 use lookup_core::fetch::FetchError;
 use lookup_core::search::SearchError;
 use tokio::runtime::Builder;
