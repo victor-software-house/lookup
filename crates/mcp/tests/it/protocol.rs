@@ -48,14 +48,17 @@ impl DuplexMcpClient {
         }
     }
 
-    async fn send_message(&mut self, msg: &Value) {
-        let mut line = serde_json::to_string(msg).unwrap();
+    async fn send_message(&mut self, msg: &Value) -> Result<(), String> {
+        let mut line = serde_json::to_string(msg).map_err(|err| err.to_string())?;
         line.push('\n');
-        self.writer.write_all(line.as_bytes()).await.unwrap();
-        self.writer.flush().await.unwrap();
+        self.writer
+            .write_all(line.as_bytes())
+            .await
+            .map_err(|err| err.to_string())?;
+        self.writer.flush().await.map_err(|err| err.to_string())
     }
 
-    async fn initialize(&mut self) -> Value {
+    async fn initialize(&mut self) -> Result<Value, String> {
         let (resp, _) = self
             .request(
                 "initialize",
@@ -65,16 +68,20 @@ impl DuplexMcpClient {
                     "clientInfo": { "name": "lookup-test-client", "version": "0.1.0" }
                 }),
             )
-            .await;
+            .await?;
         self.send_message(&json!({
             "jsonrpc": "2.0",
             "method": "notifications/initialized"
         }))
-        .await;
-        resp
+        .await?;
+        Ok(resp)
     }
 
-    async fn request(&mut self, method_name: &str, params: Value) -> (Value, Vec<Value>) {
+    async fn request(
+        &mut self,
+        method_name: &str,
+        params: Value,
+    ) -> Result<(Value, Vec<Value>), String> {
         let id = self.next_id;
         self.next_id += 1;
         self.send_message(&json!({
@@ -83,16 +90,22 @@ impl DuplexMcpClient {
             "method": method_name,
             "params": params,
         }))
-        .await;
+        .await?;
 
         let mut notifications = Vec::new();
         loop {
             let mut line = String::new();
-            let read = self.reader.read_line(&mut line).await.unwrap();
-            assert!(read > 0, "MCP server closed stream before response {id}");
-            let msg: Value = serde_json::from_str(line.trim()).unwrap();
+            let read = self
+                .reader
+                .read_line(&mut line)
+                .await
+                .map_err(|err| err.to_string())?;
+            if read == 0 {
+                return Err(format!("MCP server closed stream before response {id}"));
+            }
+            let msg: Value = serde_json::from_str(line.trim()).map_err(|err| err.to_string())?;
             if msg.get("id").and_then(Value::as_u64) == Some(id) {
-                return (msg, notifications);
+                return Ok((msg, notifications));
             }
             notifications.push(msg);
         }
@@ -168,7 +181,7 @@ async fn mcp_metadata_annotations_output_schemas_and_templates() {
         .build()
         .unwrap();
     let mut rpc = DuplexMcpClient::spawn(LookupMcpServer::new(client));
-    let init = rpc.initialize().await;
+    let init = rpc.initialize().await.unwrap();
     let server_info = &init["result"]["serverInfo"];
     assert_eq!(server_info["name"], "lookup");
     assert_eq!(server_info["title"], "lookup");
@@ -179,7 +192,7 @@ async fn mcp_metadata_annotations_output_schemas_and_templates() {
     );
     assert_eq!(server_info["websiteUrl"], env!("CARGO_PKG_REPOSITORY"));
 
-    let (tools_resp, _) = rpc.request("tools/list", json!({})).await;
+    let (tools_resp, _) = rpc.request("tools/list", json!({})).await.unwrap();
     let tools = tools_resp["result"]["tools"].as_array().unwrap();
     assert_eq!(tools.len(), 7);
     for tool in tools {
@@ -208,7 +221,10 @@ async fn mcp_metadata_annotations_output_schemas_and_templates() {
         );
     }
 
-    let (tpl_resp, _) = rpc.request("resources/templates/list", json!({})).await;
+    let (tpl_resp, _) = rpc
+        .request("resources/templates/list", json!({}))
+        .await
+        .unwrap();
     let templates = tpl_resp["result"]["resourceTemplates"].as_array().unwrap();
     let uris: Vec<&str> = templates
         .iter()
@@ -226,10 +242,11 @@ async fn mcp_metadata_annotations_output_schemas_and_templates() {
         .build()
         .unwrap();
     let mut rpc_no_art = DuplexMcpClient::spawn(LookupMcpServer::new(no_art_client));
-    let _ = rpc_no_art.initialize().await;
+    let _ = rpc_no_art.initialize().await.unwrap();
     let (tpl_resp2, _) = rpc_no_art
         .request("resources/templates/list", json!({}))
-        .await;
+        .await
+        .unwrap();
     let uris2: Vec<&str> = tpl_resp2["result"]["resourceTemplates"]
         .as_array()
         .unwrap()
@@ -265,7 +282,7 @@ async fn mcp_resources_accept_canonical_and_legacy_uris_with_annotations() {
         .build()
         .unwrap();
     let mut rpc = DuplexMcpClient::spawn(LookupMcpServer::new(client));
-    let _ = rpc.initialize().await;
+    let _ = rpc.initialize().await.unwrap();
 
     let (call_resp, _) = rpc
         .request(
@@ -275,7 +292,8 @@ async fn mcp_resources_accept_canonical_and_legacy_uris_with_annotations() {
                 "arguments": { "url": format!("{}/guide", server.uri()), "no_paid": true }
             }),
         )
-        .await;
+        .await
+        .unwrap();
     let structured = &call_resp["result"]["structuredContent"];
     let page_id = structured["page_id"].as_str().unwrap();
     let page_uri = structured["resource_uri"].as_str().unwrap();
@@ -283,7 +301,7 @@ async fn mcp_resources_accept_canonical_and_legacy_uris_with_annotations() {
     assert!(page_uri.starts_with(PAGE_URI_PREFIX));
     assert!(artifact_uri.starts_with(ARTIFACT_URI_PREFIX));
 
-    let (list_resp, _) = rpc.request("resources/list", json!({})).await;
+    let (list_resp, _) = rpc.request("resources/list", json!({})).await.unwrap();
     let resources = list_resp["result"]["resources"].as_array().unwrap();
     assert_eq!(resources.len(), 2);
     let page_entry = resources.iter().find(|e| e["uri"] == page_uri).unwrap();
@@ -298,7 +316,8 @@ async fn mcp_resources_accept_canonical_and_legacy_uris_with_annotations() {
 
     let (read_canonical, _) = rpc
         .request("resources/read", json!({ "uri": page_uri }))
-        .await;
+        .await
+        .unwrap();
     let text_canonical = read_canonical["result"]["contents"][0]["text"]
         .as_str()
         .unwrap();
@@ -307,7 +326,8 @@ async fn mcp_resources_accept_canonical_and_legacy_uris_with_annotations() {
     let legacy_uri = format!("{LEGACY_PAGE_URI_PREFIX}{page_id}");
     let (read_legacy, _) = rpc
         .request("resources/read", json!({ "uri": legacy_uri }))
-        .await;
+        .await
+        .unwrap();
     assert_eq!(
         read_legacy["result"]["contents"][0]["text"]
             .as_str()
@@ -317,7 +337,8 @@ async fn mcp_resources_accept_canonical_and_legacy_uris_with_annotations() {
 
     let (read_artifact, _) = rpc
         .request("resources/read", json!({ "uri": artifact_uri }))
-        .await;
+        .await
+        .unwrap();
     let art_json: Value = serde_json::from_str(
         read_artifact["result"]["contents"][0]["text"]
             .as_str()
@@ -564,7 +585,7 @@ async fn mcp_progress_notifications_fire_on_batch_fetch() {
         .build()
         .unwrap();
     let mut rpc = DuplexMcpClient::spawn(LookupMcpServer::new(client));
-    let _ = rpc.initialize().await;
+    let _ = rpc.initialize().await.unwrap();
 
     let (batch_resp, batch_notifs) = rpc
         .request(
@@ -581,7 +602,8 @@ async fn mcp_progress_notifications_fire_on_batch_fetch() {
                 "_meta": { "progressToken": "batch-tok-1" }
             }),
         )
-        .await;
+        .await
+        .unwrap();
     assert_eq!(batch_resp["result"]["isError"], false);
     let batch_progress: Vec<&Value> = batch_notifs
         .iter()
@@ -608,7 +630,7 @@ async fn mcp_progress_notifications_fire_on_crawl() {
         .build()
         .unwrap();
     let mut rpc = DuplexMcpClient::spawn(LookupMcpServer::new(client));
-    let _ = rpc.initialize().await;
+    let _ = rpc.initialize().await.unwrap();
 
     let (crawl_resp, crawl_notifs) = rpc
         .request(
@@ -624,7 +646,8 @@ async fn mcp_progress_notifications_fire_on_crawl() {
                 "_meta": { "progressToken": "crawl-tok-1" }
             }),
         )
-        .await;
+        .await
+        .unwrap();
     assert_eq!(crawl_resp["result"]["isError"], false);
     let crawl_progress: Vec<&Value> = crawl_notifs
         .iter()

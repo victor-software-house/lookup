@@ -192,8 +192,8 @@ async fn decide_routes_short_to_typesafe_and_caches_secret_free() {
     let second_t = second.telemetry.as_ref().unwrap();
     assert_eq!(first_t.cache_status, CacheStatus::Miss);
     assert_eq!(second_t.cache_status, CacheStatus::Hit);
-    assert_eq!(first_t.input_tokens, Some(120));
-    assert_eq!(second_t.input_tokens, Some(120));
+    assert!(first_t.cost_usd.is_none());
+    assert!(second_t.cost_usd.is_none());
     let mut first_body = first.clone();
     let mut second_body = second;
     first_body.telemetry = None;

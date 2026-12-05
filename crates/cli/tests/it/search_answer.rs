@@ -59,8 +59,8 @@ fn assert_cached_cost_hit(
     second: Option<&CallTelemetry>,
     expected_cost: f64,
 ) {
-    let first_t = first.expect("miss telemetry");
-    let second_t = second.expect("hit telemetry");
+    let first_t = first.unwrap();
+    let second_t = second.unwrap();
     assert_eq!(first_t.cache_status, CacheStatus::Miss);
     assert!((first_t.cost_usd.unwrap() - expected_cost).abs() < 1e-9);
     assert_eq!(second_t.cache_status, CacheStatus::Hit);

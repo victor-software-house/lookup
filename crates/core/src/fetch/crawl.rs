@@ -261,15 +261,13 @@ pub async fn crawl_site_with_progress(
         )
         .await;
         if let Some(tx) = progress {
-            let _ = tx
-                .send(CrawlProgress {
-                    completed: state.attempts,
-                    total: max_pages,
-                    fetched_pages: state.pages.len(),
-                    failed_pages: state.failed_pages,
-                    last_url: state.pages.last().map(|page| page.final_url.clone()),
-                })
-                .await;
+            let _ = tx.try_send(CrawlProgress {
+                completed: state.attempts,
+                total: max_pages,
+                fetched_pages: state.pages.len(),
+                failed_pages: state.failed_pages,
+                last_url: state.pages.last().map(|page| page.final_url.clone()),
+            });
         }
     }
 
