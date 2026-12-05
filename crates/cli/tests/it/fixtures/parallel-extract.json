@@ -1,0 +1,25 @@
+{
+  "extract_id": "extract_parallel_cli_01",
+  "session_id": "session_parallel_cli_01",
+  "results": [
+    {
+      "url": "https://forum.acme.test/item?id=42000001",
+      "title": "Acme 2.4 release discussion",
+      "publish_date": "2026-11-12",
+      "acquired_at": "2026-11-23T00:00:00Z",
+      "excerpts": [
+        "Top comment: Workspace lints caught stale manifest pins."
+      ],
+      "full_content": "# Acme 2.4 release discussion\n\n## Comments\n\n- alice: Workspace lints caught stale manifest pins.\n  - bob: Cooldown settings also reduced CI supply-chain churn."
+    }
+  ],
+  "errors": [],
+  "warnings": null,
+  "usage": [
+    {
+      "name": "sku_extract_excerpts",
+      "count": 1
+    }
+  ],
+  "metadata": null
+}

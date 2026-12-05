@@ -7,9 +7,9 @@ use std::time::Duration;
 use indoc::indoc;
 use lookup_cli::cache::{PaidMode, open_cache_with_limits};
 use lookup_cli::config::{
-    AnswerProvider, Config, ConfigError, ExaSearchMode, PaidFetchProvider, PerplexityEffort,
-    PerplexitySearchType, PerplexityTarget, SearchProvider, load_config, parse_config,
-    walk_providers,
+    AnswerProvider, Config, ConfigError, ExaSearchMode, PaidFetchProvider, ParallelSearchMode,
+    PerplexityEffort, PerplexitySearchType, PerplexityTarget, SearchProvider, load_config,
+    parse_config, walk_providers,
 };
 use tempfile::TempDir;
 
@@ -242,7 +242,7 @@ async fn walk_skips_missing_keys_and_failures_and_honors_provider_and_no_paid() 
             match provider {
                 SearchProvider::Perplexity => Err("HTTP 503"),
                 SearchProvider::DuckDuckGo => Ok("ddg-results"),
-                SearchProvider::Exa => Err("should have been skipped"),
+                SearchProvider::Exa | SearchProvider::Parallel => Err("should have been skipped"),
             }
         },
     )
@@ -264,4 +264,43 @@ async fn walk_skips_missing_keys_and_failures_and_honors_provider_and_no_paid() 
     .await
     .unwrap_err();
     assert!(err.message.contains("--no-paid"));
+}
+
+#[test]
+fn parallel_config_parses_providers_mode_and_validates_max_age_seconds() {
+    let cfg = parse_config(indoc! {"
+        [fetch]
+        paid = ['exa', 'parallel']
+
+        [search]
+        order = ['parallel', 'exa']
+
+        [parallel]
+        search = 'advanced'
+        max_age_seconds = 600
+    "})
+    .unwrap();
+    assert_eq!(
+        cfg.fetch.paid,
+        vec![PaidFetchProvider::Exa, PaidFetchProvider::Parallel]
+    );
+    assert_eq!(
+        cfg.search.order,
+        vec![SearchProvider::Parallel, SearchProvider::Exa]
+    );
+    assert_eq!(cfg.parallel.search, ParallelSearchMode::Advanced);
+    assert_eq!(cfg.parallel.max_age_seconds, Some(600));
+
+    let too_low = parse_config(indoc! {"
+        [parallel]
+        max_age_seconds = 300
+    "})
+    .unwrap_err();
+    assert!(matches!(
+        too_low,
+        ConfigError::Invalid {
+            key: "parallel.max_age_seconds",
+            message: _,
+        }
+    ));
 }

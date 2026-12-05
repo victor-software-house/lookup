@@ -131,6 +131,9 @@ pub fn fetch_cache_key_for_order(
 /// explicit paid-fallback provider order and optional query-focused highlight
 /// extraction parameters.
 ///
+/// Omits Parallel Extract `max_age_seconds`; use
+/// [`fetch_cache_key_for_options`] when full [`FetchOptions`] are available.
+///
 /// # Errors
 ///
 /// Returns [`CacheError`] if a key part fails validation.
@@ -141,6 +144,60 @@ pub fn fetch_cache_key_with_highlights(
     order: &[PaidFetchProvider],
     highlights_query: Option<&str>,
     highlights_max_tokens: Option<u64>,
+) -> Result<Key, CacheError> {
+    build_fetch_cache_key(
+        normalized_url,
+        paid,
+        provider,
+        order,
+        FetchKeyExtras {
+            highlights_query,
+            highlights_max_tokens,
+            parallel_max_age_seconds: None,
+        },
+    )
+}
+
+/// Builds the deterministic cache key for a `fetch` request from the full
+/// [`FetchOptions`], isolating highlights settings and Parallel Extract
+/// freshness routing (`parallel_max_age_seconds`) whenever Parallel can run.
+///
+/// # Errors
+///
+/// Returns [`CacheError`] if a key part fails validation.
+pub fn fetch_cache_key_for_options(
+    normalized_url: &Url,
+    paid: PaidMode,
+    provider: Option<PaidFetchProvider>,
+    order: &[PaidFetchProvider],
+    options: &FetchOptions,
+) -> Result<Key, CacheError> {
+    build_fetch_cache_key(
+        normalized_url,
+        paid,
+        provider,
+        order,
+        FetchKeyExtras {
+            highlights_query: options.highlights_query.as_deref(),
+            highlights_max_tokens: options.highlights_max_tokens,
+            parallel_max_age_seconds: options.parallel_max_age_seconds,
+        },
+    )
+}
+
+#[derive(Clone, Copy)]
+struct FetchKeyExtras<'a> {
+    highlights_query: Option<&'a str>,
+    highlights_max_tokens: Option<u64>,
+    parallel_max_age_seconds: Option<u64>,
+}
+
+fn build_fetch_cache_key(
+    normalized_url: &Url,
+    paid: PaidMode,
+    provider: Option<PaidFetchProvider>,
+    order: &[PaidFetchProvider],
+    extras: FetchKeyExtras<'_>,
 ) -> Result<Key, CacheError> {
     let default_order = default_fetch_paid_order();
     let mode = match (paid, provider) {
@@ -161,11 +218,30 @@ pub fn fetch_cache_key_with_highlights(
     let mut builder = Key::builder("fetch")
         .part("url", normalized_url.as_str())?
         .part("mode", mode)?;
-    if let Some(query) = highlights_query.map(str::trim).filter(|q| !q.is_empty()) {
+    if let Some(query) = extras
+        .highlights_query
+        .map(str::trim)
+        .filter(|q| !q.is_empty())
+    {
         builder = builder.part("highlights_query", query)?;
-        if let Some(tokens) = highlights_max_tokens {
+        if let Some(tokens) = extras.highlights_max_tokens {
             builder = builder.part("highlights_max_tokens", tokens.to_string())?;
         }
+    }
+    let paid_enabled = match paid {
+        PaidMode::Disabled => false,
+        PaidMode::Allowed => true,
+    };
+    let parallel_participates = paid_enabled
+        && provider.map_or_else(
+            || {
+                let effective = if order.is_empty() { default_order.as_slice() } else { order };
+                effective.contains(&PaidFetchProvider::Parallel)
+            },
+            |p| p == PaidFetchProvider::Parallel,
+        );
+    if parallel_participates && let Some(max_age) = extras.parallel_max_age_seconds {
+        builder = builder.part("parallel_max_age", max_age.to_string())?;
     }
     Ok(builder.build())
 }
@@ -513,13 +589,12 @@ pub(crate) async fn fetch_cached_with_ttl_lazy(
             ttl,
             stale_note: STALE_FETCH_NOTE,
         },
-        fetch_cache_key_with_highlights(
+        fetch_cache_key_for_options(
             &url,
             paid_opts.paid,
             paid_opts.only,
             paid_opts.order,
-            options.highlights_query.as_deref(),
-            options.highlights_max_tokens,
+            options,
         ),
         |error| classify_failure(error).is_some_and(CacheFailure::serves_stale),
         |candidate| async move {

@@ -18,13 +18,15 @@ use unixd::cache::{Cache, Error as CacheError, Key, Policy};
 use super::duckduckgo::search_duckduckgo;
 pub use super::duckduckgo::{DUCKDUCKGO_URL, parse_duckduckgo_html};
 use super::exa_search::{search_exa, validate_decisions};
+use super::parallel_search::search_parallel;
 use super::perplexity_search::search_perplexity;
 use super::provider_cache_part;
 use crate::cache::{
     CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheableResult, PaidMode, cached_request,
 };
 use crate::config::{
-    ExaSearchMode, HttpConfig, PerplexitySearchType, SearchProvider, walk_providers,
+    ExaSearchMode, HttpConfig, ParallelSearchMode, PerplexitySearchType, SearchProvider,
+    walk_providers,
 };
 use crate::decisions::{DecisionAnswer, DecisionCalibration};
 use crate::http::build_fetch_client_with;
@@ -43,6 +45,8 @@ pub struct SearchEndpoints {
     pub exa: String,
     /// Base URL for Perplexity `/search`.
     pub perplexity: String,
+    /// Base URL for Parallel `/v1/search`.
+    pub parallel: String,
     /// Endpoint URL for `DuckDuckGo` HTML search.
     pub duckduckgo: String,
 }
@@ -52,6 +56,7 @@ impl Default for SearchEndpoints {
         Self {
             exa: lookup_exa_api::BASE_URL.to_owned(),
             perplexity: lookup_perplexity_api::BASE_URL.to_owned(),
+            parallel: lookup_parallel_api::BASE_URL.to_owned(),
             duckduckgo: DUCKDUCKGO_URL.to_owned(),
         }
     }
@@ -77,6 +82,10 @@ pub struct SearchQuery {
     pub explicit_exa_type: Option<ExaSearchMode>,
     /// Perplexity search type (`fast`, `web`).
     pub perplexity_type: PerplexitySearchType,
+    /// Parallel search mode (`turbo`, `fast`, `basic`, `advanced`).
+    pub parallel_mode: ParallelSearchMode,
+    /// Optional Parallel `fetch_policy.max_age_seconds` freshness ceiling.
+    pub parallel_max_age_seconds: Option<u64>,
     /// Optional Exa Decisions specs (`noul`, `choice`, `score`, or JSON).
     pub decisions: Vec<String>,
     /// Calibration thresholds for Exa inline Decisions answers.
@@ -220,6 +229,14 @@ pub fn search_cache_key(
     }
     if request.synthesize {
         builder = builder.part("synthesize", "true")?;
+    }
+    let uses_parallel = only == Some(SearchProvider::Parallel)
+        || (only.is_none() && order.contains(&SearchProvider::Parallel));
+    if uses_parallel {
+        builder = builder.part("parallel_mode", request.parallel_mode.as_str())?;
+        if let Some(max_age) = request.parallel_max_age_seconds {
+            builder = builder.part("parallel_max_age", max_age.to_string())?;
+        }
     }
     Ok(builder.build())
 }
@@ -401,6 +418,25 @@ pub(crate) fn validate_provider_flags(
             }
             Ok(())
         }
+        SearchProvider::Parallel => {
+            if request.synthesize {
+                return Err(SearchError::UnsupportedFlag(
+                    "provider `parallel` does not support synthesis; use Exa or `lookup answer`"
+                        .to_owned(),
+                ));
+            }
+            if request.explicit_exa_type.is_some() {
+                return Err(SearchError::UnsupportedFlag(
+                    "provider `parallel` does not support `--type`".to_owned(),
+                ));
+            }
+            if !request.decisions.is_empty() {
+                return Err(SearchError::UnsupportedFlag(
+                    "provider `parallel` does not support `--decision`".to_owned(),
+                ));
+            }
+            Ok(())
+        }
         SearchProvider::DuckDuckGo => {
             if request.synthesize {
                 return Err(SearchError::UnsupportedFlag(
@@ -455,6 +491,10 @@ async fn call_search_provider(
         SearchProvider::Perplexity => {
             let key = keys.require("PERPLEXITY_API_KEY")?;
             search_perplexity(paid_client, &endpoints.perplexity, key, request, since_date).await
+        }
+        SearchProvider::Parallel => {
+            let key = keys.require("PARALLEL_API_KEY")?;
+            search_parallel(paid_client, &endpoints.parallel, key, request, since_date).await
         }
         SearchProvider::DuckDuckGo => {
             search_duckduckgo(free_client, &endpoints.duckduckgo, request).await

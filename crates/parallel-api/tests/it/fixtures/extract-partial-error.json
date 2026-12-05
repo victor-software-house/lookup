@@ -1,0 +1,32 @@
+{
+  "extract_id": "extract_9254f1b310552acb958efe36051a7a72",
+  "session_id": "session_9254f1b310552acb958efe36051a7a72",
+  "results": [
+    {
+      "url": "https://forum.acme.test/item?id=42000001",
+      "title": "Acme 2.4 release discussion",
+      "publish_date": null,
+      "acquired_at": "2026-11-28T00:00:00Z",
+      "excerpts": [
+        "# Acme 2.4 release discussion\n\nTop comment: Workspace lints caught four stale dependencies and unified compiler policies across every crate in the monorepo.\n\nReply (bob): Cooldown rules prevented accidental pulls of unverified registry releases."
+      ],
+      "full_content": "# Acme 2.4 release discussion\n\n## Summary\n\nRelease 2.4.0 introduces shared `[workspace.lints]` inheritance and registry publish-age cooldowns.\n\n## Comments\n\n- alice: Workspace lints caught four stale dependencies and unified compiler policies across every crate in the monorepo.\n  - bob: Cooldown rules prevented accidental pulls of unverified registry releases.\n  - carol: Keeping `--locked` in CI verified that every workspace member builds against the same dependency graph.\n\n## Links\n\n- [Release Announcement](https://blog.acme.test/2026/11/12/acme-2.4.0/)\n- [Reference Documentation](https://docs.acme.test/2.4.0/releases.html)\n"
+    }
+  ],
+  "errors": [
+    {
+      "url": "https://nonexistent.invalid/missing-page",
+      "error_type": "connect_error",
+      "http_status_code": null,
+      "content": null
+    }
+  ],
+  "warnings": null,
+  "usage": [
+    {
+      "name": "sku_extract_excerpts",
+      "count": 1
+    }
+  ],
+  "metadata": null
+}

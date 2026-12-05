@@ -1,0 +1,10 @@
+{
+  "type": "error",
+  "error": {
+    "ref_id": "err_0123456789abcdef",
+    "message": "Invalid search_queries: must contain at least one query",
+    "detail": {
+      "field": "search_queries"
+    }
+  }
+}

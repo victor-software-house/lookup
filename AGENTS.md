@@ -19,6 +19,7 @@ crates/cli/             # `lookup-cli` (`lookup` binary)
 crates/api-auth/        # `lookup-api-auth` shared sensitive header auth macro
 crates/exa-api/         # `lookup-exa-api` generated Exa OpenAPI client
 crates/firecrawl-api/   # `lookup-firecrawl-api` generated Firecrawl OpenAPI client
+crates/parallel-api/    # `lookup-parallel-api` generated Parallel OpenAPI client
 crates/perplexity-api/  # `lookup-perplexity-api` generated Perplexity OpenAPI client
 crates/typesafe-api/    # `lookup-typesafe-api` generated TypeSafe OpenAPI client
 crates/codegen/         # generates the API clients; `mise run generate`

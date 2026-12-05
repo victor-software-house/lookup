@@ -139,8 +139,8 @@ pub struct FetchArgs {
     /// Request timeout in seconds (1 to 45; defaults to `[http].timeout`).
     #[arg(long, value_parser = clap::value_parser!(u64).range(1..=45))]
     pub timeout: Option<u64>,
-    /// Run one explicit paid fetch provider (`exa`, `perplexity`, `firecrawl`)
-    /// with no fallback.
+    /// Run one explicit paid fetch provider (`exa`, `perplexity`, `firecrawl`,
+    /// `parallel`) with no fallback.
     #[arg(long)]
     pub provider: Option<PaidFetchProvider>,
     /// Also fetch up to N bounded child subpages under the seed URL's path
@@ -259,8 +259,8 @@ pub struct SearchArgs {
     /// `--decide`.
     #[arg(long = "decide-provider")]
     pub decide_provider: Option<DecideProvider>,
-    /// Run one explicit search provider (`exa`, `perplexity`, `duckduckgo`)
-    /// with no fallback.
+    /// Run one explicit search provider (`exa`, `perplexity`, `parallel`,
+    /// `duckduckgo`) with no fallback.
     #[arg(long)]
     pub provider: Option<SearchProvider>,
     /// Request timeout in seconds (1 to 45; defaults to `[http].timeout`).

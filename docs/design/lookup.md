@@ -29,6 +29,7 @@ api-auth ──► exa-api        ┐
 | `crates/exa-api` | `lookup-exa-api` | The [Exa](https://exa.ai/docs) client, generated from Exa's OpenAPI description |
 | `crates/perplexity-api` | `lookup-perplexity-api` | The [Perplexity](https://docs.perplexity.ai) Search, Context, Agent, and Decisions API client, generated from Perplexity's OpenAPI description |
 | `crates/firecrawl-api` | `lookup-firecrawl-api` | The optional [Firecrawl](https://docs.firecrawl.dev) client, generated from Firecrawl's v2 OpenAPI description |
+| `crates/parallel-api` | `lookup-parallel-api` | The optional [Parallel](https://docs.parallel.ai) Search and Extract client, generated from Parallel's OpenAPI description |
 | `crates/typesafe-api` | `lookup-typesafe-api` | The [TypeSafe](https://api.typesafe.ai/docs) System One client, generated from TypeSafe's OpenAPI description |
 | `crates/codegen` | `codegen` | The program that generates those API clients; it is not shipped |
 
@@ -36,8 +37,8 @@ api-auth ──► exa-api        ┐
 
 | # | Command | Free path | Paid path |
 |--:|:--|:--|:--|
-| 1 | `lookup fetch URL` | fast-fallback free order below | [Exa contents](https://exa.ai/docs/contents/quickstart), then [Perplexity Context](https://docs.perplexity.ai/docs/context/quickstart.md) ([Firecrawl scrape](https://docs.firecrawl.dev/features/scrape) optional); optional `--decide` post-fetch evaluation |
-| 2 | `lookup search QUERY` | [DuckDuckGo](https://html.duckduckgo.com/html/), last resort | [Exa search](https://exa.ai/docs/search/quickstart) (`lite` default, `--type auto\|deep`, typed `--decision`), then [Perplexity Search](https://docs.perplexity.ai/docs/search/fast-search.md) (`fast` default); optional `--decide` post-search evaluation |
+| 1 | `lookup fetch URL` | fast-fallback free order below | [Exa contents](https://exa.ai/docs/contents/quickstart), then [Perplexity Context](https://docs.perplexity.ai/docs/context/quickstart.md) ([Firecrawl scrape](https://docs.firecrawl.dev/features/scrape) and [Parallel extract](https://docs.parallel.ai/api-reference/extract) optional); optional `--decide` post-fetch evaluation |
+| 2 | `lookup search QUERY` | [DuckDuckGo](https://html.duckduckgo.com/html/), last resort | [Exa search](https://exa.ai/docs/search/quickstart) (`lite` default, `--type auto\|deep`, typed `--decision`), then [Perplexity Search](https://docs.perplexity.ai/docs/search/fast-search.md) (`fast` default) ([Parallel search](https://docs.parallel.ai/api-reference/search) optional); optional `--decide` post-search evaluation |
 | 3 | `lookup answer QUESTION` | none | [Perplexity Agent](https://docs.perplexity.ai/docs/agent-api/quickstart.md), then [Exa answer](https://exa.ai/docs/reference/answer.md) |
 | 4 | `lookup decide` | none | Short context (`<= 96 KiB`): [TypeSafe System One](https://api.typesafe.ai/docs) (`jev-latest`), then [Perplexity Decisions](https://docs.perplexity.ai/api-reference/decisions-post) (`pplx-decider-flash-latest`); long context (`> 96 KiB`): Perplexity (`pplx-decider-latest`), then TypeSafe long-context opt-in |
 | 5 | `lookup map URL` | `llms.txt`, `sitemap.xml` (including indexes), and optional 1-hop links | [Firecrawl map](https://docs.firecrawl.dev/features/map) |
@@ -64,10 +65,10 @@ The daemon watches `config.toml` and reloads valid changes live while keeping th
 
 ```toml
 [fetch]
-paid = ["exa", "perplexity"]       # firecrawl is also supported
+paid = ["exa", "perplexity"]       # firecrawl and parallel are also supported
 
 [search]
-order = ["exa", "perplexity", "duckduckgo"]
+order = ["exa", "perplexity", "duckduckgo"] # parallel is also supported
 
 [answer]
 order = ["perplexity", "exa"]
@@ -87,6 +88,10 @@ exa_dilution_limit = 5             # warn when Exa inline --decision runs with l
 
 [exa]
 search = "lite"                    # lite, auto, or deep
+
+[parallel]
+search = "fast"                    # turbo, fast, basic, or advanced
+# max_age_seconds = 600            # optional fetch_policy freshness ceiling (>= 600)
 
 [perplexity]
 effort = "fast"                    # fast, low, medium, or high; or profile = "ID"
@@ -251,7 +256,7 @@ When a dense input under `96 KiB` still hits TypeSafe's HTTP 400 `max_tokens_exc
 
 Credentials resolve in strict precedence so both interactive shells and socket-activated background daemons work with zero plaintext keys on disk:
 
-1. **Process environment:** `EXA_API_KEY`, `PERPLEXITY_API_KEY`, `FIRECRAWL_API_KEY`, `TYPESAFE_API_KEY` (and optional `GITHUB_TOKEN`).
+1. **Process environment:** `EXA_API_KEY`, `PERPLEXITY_API_KEY`, `FIRECRAWL_API_KEY`, `TYPESAFE_API_KEY`, `PARALLEL_API_KEY` (and optional `GITHUB_TOKEN`).
 2. **Configured secret command (`secrets.command`):** Spawns an operator-supplied command (such as `op read` or a local secret helper) with bounded timeout and single-flight coalescing so a burst of requests calls the broker once.
 3. **Native OS credential store (`lookup auth set|status|delete`):**
    - **macOS:** Uses the Data Protection Keychain (`kSecUseDataProtectionKeychain`, `kSecAttrAccessibleAfterFirstUnlock`, private access group, optional `kSecAttrSynchronizable` iCloud sync) when running as a Developer ID signed `.pkg`/helper bundle — zero prompts across updates and readable while the screen is locked — and falls back to the Legacy Login Keychain (`apple-native-keyring-store`) for unsigned/Homebrew CLI binaries.

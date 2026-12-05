@@ -244,6 +244,70 @@ pub struct ExaConfig {
     pub search: ExaSearchMode,
 }
 
+/// Parallel `/v1/search` mode (`turbo`, `fast`, `basic`, or `advanced`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ParallelSearchMode {
+    /// Fastest response tier.
+    Turbo,
+    /// High-quality search within a 1-second latency budget.
+    #[default]
+    Fast,
+    /// Low-latency search tuned for keyword queries.
+    Basic,
+    /// Highest quality retrieval and compression.
+    Advanced,
+}
+
+impl ParallelSearchMode {
+    /// Wire value sent to Parallel `/v1/search`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Turbo => "turbo",
+            Self::Fast => "fast",
+            Self::Basic => "basic",
+            Self::Advanced => "advanced",
+        }
+    }
+}
+
+impl fmt::Display for ParallelSearchMode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl FromStr for ParallelSearchMode {
+    type Err = ParseProviderError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "turbo" => Ok(Self::Turbo),
+            "fast" => Ok(Self::Fast),
+            "basic" => Ok(Self::Basic),
+            "advanced" => Ok(Self::Advanced),
+            other => Err(ParseProviderError {
+                command: "parallel.search",
+                value: other.to_owned(),
+                allowed: "turbo, fast, basic, advanced",
+            }),
+        }
+    }
+}
+
+/// Parallel-specific configuration (`[parallel]`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ParallelConfig {
+    /// Default Parallel `/v1/search` mode (`turbo`, `fast`, `basic`, or
+    /// `advanced`).
+    pub search: ParallelSearchMode,
+    /// Optional `fetch_policy.max_age_seconds` freshness ceiling sent to
+    /// Parallel Search and Extract (minimum `600` seconds when set).
+    pub max_age_seconds: Option<u64>,
+}
+
 /// Perplexity-specific configuration (`[perplexity]`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PerplexityConfig {
@@ -266,6 +330,8 @@ pub struct Config {
     pub decide: DecideConfig,
     /// Exa provider settings.
     pub exa: ExaConfig,
+    /// Parallel provider settings.
+    pub parallel: ParallelConfig,
     /// Perplexity provider settings.
     pub perplexity: PerplexityConfig,
     /// HTTP transport and fallback timing limits.
@@ -290,6 +356,7 @@ struct RawConfig {
     answer: RawAnswerConfig,
     decide: RawDecideConfig,
     exa: ExaConfig,
+    parallel: ParallelConfig,
     perplexity: RawPerplexityConfig,
     http: HttpConfig,
     cache: CacheConfig,
@@ -472,6 +539,7 @@ pub fn parse_config(toml_text: &str) -> Result<Config, ConfigError> {
         },
         decide,
         exa: raw.exa,
+        parallel: raw.parallel,
         perplexity: PerplexityConfig {
             target,
             search: perplexity_search,
@@ -516,6 +584,14 @@ fn resolve_perplexity_target(raw: RawPerplexityConfig) -> Result<PerplexityTarge
 }
 
 fn validate_limits(raw: &RawConfig) -> Result<(), ConfigError> {
+    if let Some(max_age) = raw.parallel.max_age_seconds
+        && max_age < 600
+    {
+        return Err(ConfigError::Invalid {
+            key: "parallel.max_age_seconds",
+            message: "must be at least 600 seconds".to_owned(),
+        });
+    }
     if raw.http.timeout.is_zero() {
         return Err(ConfigError::Invalid {
             key: "http.timeout",

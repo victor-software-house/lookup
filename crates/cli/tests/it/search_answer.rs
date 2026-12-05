@@ -14,8 +14,9 @@ use lookup_cli::answer::{
 use lookup_cli::cache::{CachePolicy, PaidMode, open_cache};
 use lookup_cli::client::{LookupClient, SynthesizeCallOptions};
 use lookup_cli::config::{
-    AnswerProvider, Config, ExaSearchMode, PerplexityEffort, PerplexitySearchType,
-    PerplexityTarget, SearchProvider, default_answer_order, default_search_order,
+    AnswerProvider, Config, ExaSearchMode, ParallelSearchMode, PerplexityEffort,
+    PerplexitySearchType, PerplexityTarget, SearchProvider, default_answer_order,
+    default_search_order,
 };
 use lookup_cli::decisions::{DecisionAnswer, DecisionCalibration, NoulVerdict};
 use lookup_cli::output::{AnswerOutput, SearchOutput};
@@ -31,6 +32,7 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 
 const EXA_SECRET: &str = "exa-search-answer-secret-777";
 const PPLX_SECRET: &str = "pplx-search-answer-secret-888";
+const PARALLEL_SECRET: &str = "parallel-search-secret-999";
 
 fn base_search_query(query: &str) -> SearchQuery {
     SearchQuery {
@@ -42,6 +44,8 @@ fn base_search_query(query: &str) -> SearchQuery {
         exa_mode: ExaSearchMode::Lite,
         explicit_exa_type: None,
         perplexity_type: PerplexitySearchType::Fast,
+        parallel_mode: ParallelSearchMode::Fast,
+        parallel_max_age_seconds: None,
         decisions: Vec::new(),
         calibration: DecisionCalibration::default(),
         exa_dilution_limit: 5,
@@ -104,6 +108,7 @@ async fn search_exa_lite_with_decisions_warnings_and_caching() {
         exa: exa.uri(),
         perplexity: exa.uri(),
         duckduckgo: exa.uri(),
+        ..SearchEndpoints::default()
     };
     let dir = TempDir::new().unwrap();
     let cache = open_cache(dir.path()).unwrap();
@@ -201,6 +206,7 @@ async fn search_falls_back_to_perplexity_and_duckduckgo() {
         exa: pplx.uri(),
         perplexity: pplx.uri(),
         duckduckgo: format!("{}/html/", ddg.uri()),
+        ..SearchEndpoints::default()
     };
     let pplx_keys = PaidKeys {
         perplexity: Some(PPLX_SECRET.to_owned()),
@@ -533,6 +539,7 @@ async fn synthesize_exa_deep_decodes_grounding_and_rejects_lite() {
             exa: exa.uri(),
             perplexity: exa.uri(),
             duckduckgo: exa.uri(),
+            ..SearchEndpoints::default()
         })
         .build()
         .unwrap();
@@ -584,4 +591,131 @@ async fn synthesize_exa_deep_decodes_grounding_and_rejects_lite() {
         .to_owned();
     assert_ne!(plain_key, synth_key);
     exa.verify().await;
+}
+
+#[tokio::test]
+async fn search_parallel_sends_policy_surfaces_warnings_and_isolates_cache() {
+    let parallel = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/search"))
+        .and(header("x-api-key", PARALLEL_SECRET))
+        .and(body_partial_json(json!({
+            "objective": "acme workspace lints",
+            "search_queries": ["acme workspace lints"],
+            "mode": "fast",
+            "advanced_settings": {
+                "max_results": 5,
+                "source_policy": {
+                    "include_domains": ["acme.test"],
+                    "exclude_domains": ["spam.example"],
+                    "after_date": "2026-11-01"
+                },
+                "fetch_policy": {
+                    "max_age_seconds": 600
+                }
+            }
+        })))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(
+            include_str!("fixtures/parallel-search.json"),
+            "application/json",
+        ))
+        .expect(1)
+        .mount(&parallel)
+        .await;
+
+    let mut query = base_search_query("acme workspace lints");
+    query.include_domains.push("acme.test".to_owned());
+    query.exclude_domains.push("spam.example".to_owned());
+    query.since = Some("2026-11-01".to_owned());
+    query.parallel_max_age_seconds = Some(600);
+
+    let keys = PaidKeys {
+        parallel: Some(PARALLEL_SECRET.to_owned()),
+        ..PaidKeys::default()
+    };
+    let endpoints = SearchEndpoints {
+        parallel: parallel.uri(),
+        ..SearchEndpoints::default()
+    };
+    let order = default_search_order();
+    let result = run_search(
+        &query,
+        &order,
+        Some(SearchProvider::Parallel),
+        PaidMode::Allowed,
+        &keys,
+        &endpoints,
+    )
+    .await
+    .unwrap();
+    assert_eq!(result.method, "parallel-fast");
+    assert_eq!(result.results.len(), 1);
+    assert!(
+        result
+            .notes
+            .iter()
+            .any(|note| note.contains("parallel warning (source_policy_conflict)"))
+    );
+    assert!(!format!("{result:?}").contains(PARALLEL_SECRET));
+
+    let mut adv_query = query.clone();
+    adv_query.parallel_mode = ParallelSearchMode::Advanced;
+    let fast_key = search_cache_key(
+        &query,
+        &order,
+        PaidMode::Allowed,
+        Some(SearchProvider::Parallel),
+    )
+    .unwrap()
+    .digest()
+    .to_owned();
+    let adv_key = search_cache_key(
+        &adv_query,
+        &order,
+        PaidMode::Allowed,
+        Some(SearchProvider::Parallel),
+    )
+    .unwrap()
+    .digest()
+    .to_owned();
+    assert_ne!(fast_key, adv_key);
+    parallel.verify().await;
+}
+
+#[tokio::test]
+async fn search_parallel_rejects_exa_only_flags() {
+    let keys = PaidKeys {
+        parallel: Some(PARALLEL_SECRET.to_owned()),
+        ..PaidKeys::default()
+    };
+    let endpoints = SearchEndpoints::default();
+    let order = default_search_order();
+
+    let mut bad_type = base_search_query("rust 1.100 cargo lints");
+    bad_type.explicit_exa_type = Some(ExaSearchMode::Deep);
+    let err = run_search(
+        &bad_type,
+        &order,
+        Some(SearchProvider::Parallel),
+        PaidMode::Allowed,
+        &keys,
+        &endpoints,
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(err, SearchError::UnsupportedFlag(_)));
+
+    let mut bad_decision = base_search_query("rust 1.100 cargo lints");
+    bad_decision.decisions.push("q=Is this true?".to_owned());
+    let err = run_search(
+        &bad_decision,
+        &order,
+        Some(SearchProvider::Parallel),
+        PaidMode::Allowed,
+        &keys,
+        &endpoints,
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(err, SearchError::UnsupportedFlag(_)));
 }

@@ -13,6 +13,7 @@ ignores:
   - "crates/perplexity-api/src/generated.rs"
   - "crates/firecrawl-api/src/generated.rs"
   - "crates/typesafe-api/src/generated.rs"
+  - "crates/parallel-api/src/generated.rs"
 rule:
   all:
     - kind: match_arm

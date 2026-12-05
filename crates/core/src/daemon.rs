@@ -27,7 +27,7 @@ use unixd::tokio::{
 };
 
 use crate::cache::{
-    CachePolicy, MemoryHotCache, PaidMode, fetch_cache_key_for_order, fetch_cached_with_ttl_lazy,
+    CachePolicy, MemoryHotCache, PaidMode, fetch_cache_key_for_options, fetch_cached_with_ttl_lazy,
     open_cache, open_cache_with_limits,
 };
 use crate::config::{Config, HttpConfig, PaidFetchProvider, TtlWindow};
@@ -201,6 +201,7 @@ pub struct LookupRpcHandler {
     default_paid_order: Vec<PaidFetchProvider>,
     http: HttpConfig,
     fetch_ttl: TtlWindow,
+    parallel_max_age_seconds: Option<u64>,
     flights: Arc<AsyncSingleFlight<String, FetchResult, DaemonFetchError>>,
 }
 
@@ -259,6 +260,7 @@ impl LookupRpcHandler {
             default_paid_order: config.fetch.paid.clone(),
             http: config.http.clone(),
             fetch_ttl: config.cache.ttl.fetch,
+            parallel_max_age_seconds: config.parallel.max_age_seconds,
             flights: Arc::new(AsyncSingleFlight::new()),
         }
     }
@@ -307,15 +309,17 @@ impl LookupRpcHandler {
             message: err.to_string(),
             retryable: false,
         })?;
-        let digest = fetch_cache_key_for_order(&normalized, paid, only, &order).map_or_else(
-            |_| normalized.as_str().to_owned(),
-            |k| k.digest().to_owned(),
-        );
         let max_timeout = self.http.timeout.max(Duration::from_secs(45));
         let caller_timeout = Duration::from_millis(request.timeout_ms.max(1)).min(max_timeout);
         let mut options =
             FetchOptions::from_http_config(&self.http, Some(Arc::clone(&self.host_cache)));
         options.timeout = caller_timeout.max(self.http.timeout);
+        options.parallel_max_age_seconds = self.parallel_max_age_seconds;
+        let digest = fetch_cache_key_for_options(&normalized, paid, only, &order, &options)
+            .map_or_else(
+                |_| normalized.as_str().to_owned(),
+                |k| k.digest().to_owned(),
+            );
         Ok(ResolvedDaemonRequest {
             paid,
             only,

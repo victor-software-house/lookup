@@ -13,6 +13,9 @@
   "jq --indent 2 -f crates/typesafe-api/openapi/to-3.0.jq crates/typesafe-api/openapi/typesafe.json > crates/typesafe-api/openapi/typesafe-3.0.json",
   "cargo run --quiet --package codegen -- crates/typesafe-api/openapi/typesafe-3.0.json crates/typesafe-api/src/generated.rs",
   "rustfmt ${RUSTFMT_TOOLCHAIN} --config-path rustfmt.toml crates/typesafe-api/src/generated.rs",
+  "jq --indent 2 -f crates/parallel-api/openapi/to-3.0.jq crates/parallel-api/openapi/parallel.json > crates/parallel-api/openapi/parallel-3.0.json",
+  "cargo run --quiet --package codegen -- crates/parallel-api/openapi/parallel-3.0.json crates/parallel-api/src/generated.rs bare_urls",
+  "rustfmt ${RUSTFMT_TOOLCHAIN} --config-path rustfmt.toml crates/parallel-api/src/generated.rs",
 ] }
 "generate:check" = { description = "Fail when any committed conversion or generated client differs from a fresh run", shell = "bash -o pipefail -c", run = [
   "mkdir -p target/generate-check",
@@ -36,4 +39,9 @@
   "rustfmt ${RUSTFMT_TOOLCHAIN} --config-path rustfmt.toml target/generate-check/typesafe.rs",
   "diff -u crates/typesafe-api/openapi/typesafe-3.0.json target/generate-check/typesafe-3.0.json",
   "diff -u crates/typesafe-api/src/generated.rs target/generate-check/typesafe.rs",
+  "jq --indent 2 -f crates/parallel-api/openapi/to-3.0.jq crates/parallel-api/openapi/parallel.json > target/generate-check/parallel-3.0.json",
+  "cargo run --quiet --package codegen -- target/generate-check/parallel-3.0.json target/generate-check/parallel.rs bare_urls",
+  "rustfmt ${RUSTFMT_TOOLCHAIN} --config-path rustfmt.toml target/generate-check/parallel.rs",
+  "diff -u crates/parallel-api/openapi/parallel-3.0.json target/generate-check/parallel-3.0.json",
+  "diff -u crates/parallel-api/src/generated.rs target/generate-check/parallel.rs",
 ] }

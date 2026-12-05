@@ -144,6 +144,7 @@ async fn mcp_server_paginates_fetch_and_runs_search_with_structured_content() {
             exa: server.uri(),
             perplexity: server.uri(),
             duckduckgo: format!("{}/ddg/", server.uri()),
+            ..SearchEndpoints::default()
         })
         .build()
         .unwrap();
@@ -689,15 +690,14 @@ async fn mcp_synthesize_renders_grounding_markdown_and_rejects_lite() {
         .config(cfg)
         .keys(PaidKeys {
             exa: Some("mcp-synth-key".to_owned()),
-            perplexity: None,
-            firecrawl: None,
-            typesafe: None,
+            ..PaidKeys::default()
         })
         .without_cache()
         .search_endpoints(SearchEndpoints {
             exa: exa.uri(),
             perplexity: exa.uri(),
             duckduckgo: exa.uri(),
+            ..SearchEndpoints::default()
         })
         .build()
         .unwrap();

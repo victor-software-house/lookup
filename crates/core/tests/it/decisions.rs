@@ -522,6 +522,7 @@ fn build_search_decide_client(
             exa: exa_uri.to_owned(),
             perplexity: exa_uri.to_owned(),
             duckduckgo: exa_uri.to_owned(),
+            ..SearchEndpoints::default()
         })
         .decide_endpoints(DecideEndpoints {
             typesafe: ts_uri.to_owned(),

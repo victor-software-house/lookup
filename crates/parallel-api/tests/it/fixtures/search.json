@@ -1,0 +1,37 @@
+{
+  "search_id": "search_3350e892403fb12400458010aa466537",
+  "session_id": "session_3350e892403fb12400458010aa466537",
+  "results": [
+    {
+      "url": "https://blog.acme.test/2026/11/12/acme-2.4.0/",
+      "title": "Announcing Acme 2.4.0 | Acme Blog",
+      "publish_date": "2026-11-12",
+      "excerpts": [
+        "The Acme team announces version 2.4.0.\n\nThis release stabilizes workspace lint inheritance, dependency cooldowns, and deterministic manifest verification across multi-crate repositories.\n\n### Workspace Lints\n\nConfigure shared compiler and clippy lints once in `[workspace.lints]` and inherit them from each member crate with `[lints] workspace = true`.\n\n```toml\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\nmissing_docs = \"deny\"\n```",
+        "This release adds workspace lints and manifest cooldowns.\n\nCooldown rules enforce a minimum publish age for new registry releases so unexpected supply-chain uploads are skipped automatically during dependency resolution."
+      ]
+    },
+    {
+      "url": "https://docs.acme.test/2.4.0/releases.html",
+      "title": "Acme Release Notes",
+      "publish_date": null,
+      "excerpts": [
+        "Version 2.4.0 (2026-11-12) stabilizes workspace lint checks and custom allocators.\n\n### Highlights\n\n- Centralized lint policies across workspace members without duplicating crate attributes.\n- Tighter lockfile checks for offline builds and repeatable CI caching.\n- Improved diagnostic spans when member manifests diverge from inherited workspace package metadata.\n\n### Migration Notes\n\nNo breaking manifest changes are required; existing workspaces can opt in incrementally by adding `[lints] workspace = true` to member manifests."
+      ]
+    }
+  ],
+  "warnings": [
+    {
+      "type": "future_warning_kind",
+      "message": "Notice about query normalization",
+      "detail": null
+    }
+  ],
+  "usage": [
+    {
+      "name": "sku_search",
+      "count": 1
+    }
+  ],
+  "metadata": null
+}
