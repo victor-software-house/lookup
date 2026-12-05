@@ -1,25 +1,8 @@
 # yaml-language-server: $schema=https://github.com/victor-software-house/qctl/releases/download/v0.7.0/tasks.schema.json
 schema_version: 6
 prefix: LKP
-active: LKP-019
+active: LKP-020
 queue:
-  - id: LKP-019
-    title: Automated OpenAPI schema freshness and outage-resilient drift checks
-    scope: .github/workflows, crates/codegen, docs/design/lookup.md
-    outcome: >-
-      A scheduled workflow checks pinned upstream OpenAPI specs with outage-resilient
-      retry and backoff, flags removed endpoints or broken refs, and opens a pull
-      request or issue on drift
-    blocked_by: []
-    acceptance:
-      - Scheduled workflow checks pinned upstream provider specs with retry and backoff on transient HTTP or outage errors
-      - Breaking upstream schema changes (removed endpoints or unresolved refs) fail loudly and open or update an actionable issue without breaking main
-      - Additive upstream schema updates open an automated pull request that passes mise run generate:check
-    plan: docs/design/lookup.md
-    notes:
-      - 2026-12-04, keep schema checks resilient to upstream provider outages while catching silent API removals early.
-      - 2026-12-04, Exa confirmed https://exa.ai/docs/exa-spec.yaml is the canonical Exa OpenAPI spec today and exa-labs/openapi-spec will be resynced to it.
-
   - id: LKP-020
     title: Native signed macOS Data Protection Keychain with CloudKit sync
     scope: crates/lookup-core, crates/lookup-cli
@@ -36,22 +19,37 @@ queue:
     notes:
       - 2026-12-04, follows workspace Apple code signing policy (Developer ID arm64 builds with native Data Protection Keychain).
 
-  - id: LKP-022
-    title: Exa additionalQueries and multi-claim deep Decisions and survey recall routing
-    scope: crates/core, crates/mcp, crates/cli, docs/design/lookup.md
+  - id: LKP-029
+    title: Raise CLI, daemon, and SSRF test coverage to default 80/75 workspace floors
+    scope: crates/cli, crates/core
     outcome: >-
-      Expose Exa additionalQueries and guide or route multi-claim Decisions and
-      multi-option survey queries toward type=deep with higher numResults to avoid
-      single-pass highlight truncation
+      Expand offline CLI, daemon, and SSRF test coverage past 80 percent workspace
+      lines and 75 percent regions so lookup uses the default template coverage floors
     blocked_by: []
     acceptance:
-      - lookup search supports Exa additionalQueries and passes them on the wire only when set
-      - Multi-claim Decisions and survey-style queries expose or document type=deep routing and higher result budgets so claims do not miss evidence from single-pass highlights
-      - Recorded fixture tests verify additionalQueries serialization, cache-key isolation, and deep Decisions routing
+      - Non-generated workspace line coverage reaches at least 80 percent under verify:coverage
+      - Non-generated workspace region coverage reaches at least 75 percent under verify:coverage
+      - rust_coverage_min_lines and rust_coverage_min_regions return to the template defaults (80 and 75) in .copier-answers.yml
     plan: docs/design/lookup.md
     notes:
-      - "2026-12-04, informed by Exa API guidance: today Decisions runs over a single search pass's highlights (up to 20 results) without per-question steering, and multi-option survey recall improves with type=deep plus additionalQueries."
+      - 2026-12-05, current non-generated baseline measured with cargo-llvm-cov is 75.14 percent lines and 72.08 percent regions; biggest gaps are cli.rs, cli/daemon.rs, cli/decide.rs, cli/output.rs, core/daemon.rs, and core/ssrf.rs.
 
+  - id: LKP-030
+    title: >-
+      Rewrite OpenAPI freshness check to Nushell, declarative config, and
+      workflow-native CI reporting
+    scope: ci, openapi, mise
+    outcome: >-
+      OpenAPI provider definitions live in .config/openapi-providers.toml, upstream
+      spec checks run in Nushell without Python, and CI creates update pull requests and
+      failure issues with workflow-native GitHub Actions and a Jinja2 report template
+      instead of shelling out to gh.
+    blocked_by: []
+    acceptance:
+      - Provider URLs, output paths, jq filters, and required endpoints are declared in .config/openapi-providers.toml with no hardcoded provider table in scripts.
+      - mise-tasks/generate/check-upstream.nu replaces check-upstream.py with the same size, Retry-After, YAML/JSON, and JSON Pointer checks.
+      - openapi-freshness.yml uses workflow-native PR/issue creation and a .j2 report template, removing report-ci.py and all gh shell-outs.
+archive:
   - id: LKP-023
     title: Adopt insta snapshots for rendered CLI, MCP, and site-handler outputs
     scope: Cargo.toml, .config/insta.yaml, crates/*/tests/it
@@ -59,12 +57,42 @@ queue:
       CLI Markdown and JSON outputs, MCP tool responses, and site-handler Markdown
       renders are asserted through insta snapshots while upstream wiremock inputs stay
       minimal fictional JSON and HTML fixtures on reserved domains.
-    blocked_by: []
-    acceptance:
-      - Cargo.toml pins insta with .config/insta.yaml rejecting unreferenced snapshots (from the latest templates tag).
-      - Brittle substring chains across CLI, MCP, and site-handler integration tests are replaced with insta snapshots checked under INSTA_UPDATE=no.
-      - Upstream HTTP mock inputs remain minimal fictional JSON and HTML files under tests/it/fixtures/ and pass mise run check:test-domains.
-archive:
+    completed: 2026-12-05T05:21:06
+    evidence:
+      - 'Adopted insta 1.49.0 with .config/insta.yaml (unreferenced: reject), updated Copier template and verctl 0.10.0-rc.2 layout, migrated imperative test FS helpers to common.rs, and replaced brittle substring chains across CLI, MCP, and site-handler tests with insta snapshots passing under INSTA_UPDATE=no and check:test-domains.'
+    disposition: completed
+
+  - id: LKP-022
+    title: Exa additionalQueries and multi-claim deep Decisions and survey recall routing
+    scope: crates/core, crates/mcp, crates/cli, docs/design/lookup.md
+    outcome: >-
+      Expose Exa additionalQueries and guide or route multi-claim Decisions and
+      multi-option survey queries toward type=deep with higher numResults to avoid
+      single-pass highlight truncation
+    plan: docs/design/lookup.md
+    notes:
+      - "2026-12-04, informed by Exa API guidance: today Decisions runs over a single search pass's highlights (up to 20 results) without per-question steering, and multi-option survey recall improves with type=deep plus additionalQueries."
+    completed: 2026-12-05T05:20:58
+    evidence:
+      - 'Shipped in PR #47 (https://github.com/victor-software-house/lookup/pull/47) and published at v0.0.1-rc.6 with Exa additionalQueries forwarding, cache-key isolation, and multi-claim deep Decisions routing.'
+    disposition: completed
+
+  - id: LKP-019
+    title: Automated OpenAPI schema freshness and outage-resilient drift checks
+    scope: .github/workflows, crates/codegen, docs/design/lookup.md
+    outcome: >-
+      A scheduled workflow checks pinned upstream OpenAPI specs with outage-resilient
+      retry and backoff, flags removed endpoints or broken refs, and opens a pull
+      request or issue on drift
+    plan: docs/design/lookup.md
+    notes:
+      - 2026-12-04, keep schema checks resilient to upstream provider outages while catching silent API removals early.
+      - 2026-12-04, Exa confirmed https://exa.ai/docs/exa-spec.yaml is the canonical Exa OpenAPI spec today and exa-labs/openapi-spec will be resynced to it.
+    completed: 2026-12-05T05:20:58
+    evidence:
+      - 'Shipped in PR #46 (https://github.com/victor-software-house/lookup/pull/46) and published at v0.0.1-rc.6 with weekly outage-resilient OpenAPI freshness checks, retry/backoff, and PR/issue drift reporting.'
+    disposition: completed
+
   - id: LKP-025
     title: >-
       Full MCP 2026-07-28 compliance, upstream telemetry, and unified lookup://

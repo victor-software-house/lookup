@@ -161,25 +161,25 @@ url = "https://packslip.dev/v1.11.5/packslip-v1.11.5-darwin-arm64.tar.xz"
 signer = "sigstore-oidc:https://github.com/jdx/packslip/.github/workflows/release.yml"
 
 [[tools."packslip:victor-software-house/verctl"]]
-version = "0.9.8"
+version = "0.10.0-rc.2"
 backend = "packslip:victor-software-house/verctl"
-specifiers = ["0.9.8"]
+specifiers = ["0.10.0-rc.2"]
 
 [tools."packslip:victor-software-house/verctl"."platforms.linux-arm64"]
-checksum = "sha256:ce51bf871954b462ad04adddd4c23aaf59387b0b4419cb55ff375156617170e2"
-url = "https://github.com/victor-software-house/verctl/releases/download/v0.9.8/verctl_0.9.8_linux_arm64.tar.gz"
+checksum = "sha256:0beacba80e7c323a430037082a651f7281b73b6e942630fe4ac2536762161332"
+url = "https://github.com/victor-software-house/verctl/releases/download/v0.10.0-rc.2/verctl_0.10.0-rc.2_linux_arm64.tar.gz"
 signer = "sigstore-oidc:https://github.com/victor-software-house/verctl/.github/workflows/release.yml"
 repository_ids = { repository = "1336420517" }
 
 [tools."packslip:victor-software-house/verctl"."platforms.linux-x64"]
-checksum = "sha256:0611d9effd19be912f01b387f800eb289bb311f6c6c4f72462c5b1ee65fd6636"
-url = "https://github.com/victor-software-house/verctl/releases/download/v0.9.8/verctl_0.9.8_linux_x64.tar.gz"
+checksum = "sha256:36a56d742dca418fe4bf482666225e3980c1395f21fb6d5c6e5a09d5e403e724"
+url = "https://github.com/victor-software-house/verctl/releases/download/v0.10.0-rc.2/verctl_0.10.0-rc.2_linux_x64.tar.gz"
 signer = "sigstore-oidc:https://github.com/victor-software-house/verctl/.github/workflows/release.yml"
 repository_ids = { repository = "1336420517" }
 
 [tools."packslip:victor-software-house/verctl"."platforms.macos-arm64"]
-checksum = "sha256:937772d875516e42f00c6c1df41a0c74df004777793373d303001326ef30ef27"
-url = "https://github.com/victor-software-house/verctl/releases/download/v0.9.8/verctl_0.9.8_macos_arm64.tar.gz"
+checksum = "sha256:c12a86366ade849130fdc7951f41ed67ab39eee9bb5416a9008146447079dd01"
+url = "https://github.com/victor-software-house/verctl/releases/download/v0.10.0-rc.2/verctl_0.10.0-rc.2_macos_arm64.tar.gz"
 signer = "sigstore-oidc:https://github.com/victor-software-house/verctl/.github/workflows/release.yml"
 repository_ids = { repository = "1336420517" }
 
