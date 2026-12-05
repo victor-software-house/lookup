@@ -611,22 +611,41 @@ export def check-provider [
     }
 }
 
-# Render a `{{placeholder}}` template file with strict unresolved-placeholder checking.
+# Render a `{{placeholder}}` template file in a single pass with strict pre-substitution validation.
 export def render-template [template_path: string, vars: record]: nothing -> string {
     if not ($template_path | path exists) {
         error make { msg: $"template file not found: ($template_path)" }
     }
-    mut out = (open --raw $template_path)
-    for entry in ($vars | transpose key value) {
-        let token = $"{{($entry.key)}}"
-        $out = ($out | str replace --all $token ($entry.value | into string))
+    let raw = (open --raw $template_path)
+    let var_keys = ($vars | columns)
+    # Single-pass scan over `{{`-delimited chunks so multiple placeholders on one line
+    # are all validated and literal `{{...}}` tokens inside substituted values are preserved verbatim.
+    let chunks = ($raw | split row "{{")
+    mut missing = []
+    mut parts = []
+    for item in ($chunks | enumerate) {
+        if $item.index == 0 {
+            $parts = ($parts | append $item.item)
+        } else {
+            let parsed = ($item.item | parse --regex '^(?P<name>[A-Za-z0-9_]+)\}\}(?P<rest>(?s).*)$')
+            if ($parsed | is-empty) {
+                $parts = ($parts | append ("{{" + $item.item))
+            } else {
+                let name = ($parsed | first | get name)
+                let rest = ($parsed | first | get rest)
+                if ($name in $var_keys) {
+                    $parts = ($parts | append (($vars | get $name | into string) + $rest))
+                } else {
+                    $missing = ($missing | append $name)
+                }
+            }
+        }
     }
-    let leftover = ($out | parse --regex '\{\{(?P<name>[A-Za-z0-9_]+)\}\}')
-    if not ($leftover | is-empty) {
-        let names = ($leftover | get name | uniq | str join ", ")
-        error make { msg: $"unresolved template placeholder(s) in ($template_path): ($names)" }
+    if not ($missing | is-empty) {
+        let names = ($missing | uniq | str join ", ")
+        error make { msg: $"unresolved template placeholders in ($template_path): ($names)" }
     }
-    $out
+    $parts | str join ""
 }
 
 def escape-md-cell [text: string]: nothing -> string {

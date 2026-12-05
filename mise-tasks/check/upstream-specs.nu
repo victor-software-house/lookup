@@ -265,19 +265,20 @@ def test-checker-scenarios [cfg: record]: nothing -> nothing {
         let yaml_formatted = (openapi format-spec-for-write ("# Upstream: old\n# Retrieved: old\n" + ($additive_doc | to yaml)) $yaml_provider "2026-12-05")
         assert-true ($yaml_formatted | str starts-with "# Upstream: https://api.example.test/spec.yaml\n# Retrieved: 2026-12-05\n") "YAML header refreshed"
 
-        # 9. Programmatic template rendering produces valid summary, PR, and issue bodies.
+        # 9. Programmatic template rendering produces valid summary, PR, and issue bodies,
+        #    and preserves literal `{{...}}` tokens inside substituted values without failing.
         let sample_report = {
             checked_at: "2026-12-05T12:00:00Z"
             counts: { unchanged: 1, additive_drift: 1, breaking: 1, outage: 0 }
             results: [
                 { provider: "exa", status: "unchanged", attempts: 1, details: [] }
                 { provider: "parallel", status: "additive_drift", attempts: 1, details: [ "spec content changed (info.version 1.0.0 -> 1.1.0)" ] }
-                { provider: "mock", status: "breaking", attempts: 1, details: [ "required path removed: /search | extra" ] }
+                { provider: "mock", status: "breaking", attempts: 1, details: [ "required path removed: /search | extra {{upstream_token}} {{checked_at}}" ] }
             ]
         }
         let summary_md = (openapi render-summary-markdown $sample_report)
         assert-true ($summary_md | str contains "| `exa` | `unchanged` | 1 | up to date |") "summary table row rendered"
-        assert-true ($summary_md | str contains 'required path removed: /search \| extra') "pipe escaped in Markdown cell"
+        assert-true ($summary_md | str contains 'required path removed: /search \| extra {{upstream_token}} {{checked_at}}') "pipe escaped and literal braces preserved verbatim"
 
         let pr_md = (openapi render-pr-markdown $sample_report $summary_md)
         assert-true ($pr_md | str contains "Refreshed pinned specs and regenerated Rust API clients for: parallel.") "PR template rendered"
@@ -286,6 +287,17 @@ def test-checker-scenarios [cfg: record]: nothing -> nothing {
         let issue_md = (openapi render-issue-markdown $summary_md $cfg.settings.issue_marker --run-url "https://github.example.test/run/1")
         assert-true ($issue_md | str starts-with $cfg.settings.issue_marker) "issue starts with dedup marker"
         assert-true ($issue_md | str contains "Workflow run: https://github.example.test/run/1") "issue includes run URL"
+
+        # 10. Missing template placeholder in raw template still fails before substitution.
+        let bad_tmpl = ($tmp_dir | path join "bad.md.tmpl")
+        "Header {{known}} and {{missing_var}}" | save --force $bad_tmpl
+        let failed_missing = (try {
+            let _ = (openapi render-template $bad_tmpl { known: "ok" })
+            false
+        } catch {|err|
+            ($err.msg | str contains "missing_var")
+        })
+        assert-true $failed_missing "raw template unresolved placeholder fails fast"
     } catch {|err|
         rm --recursive --force $tmp_dir
         error make $err
