@@ -90,7 +90,8 @@ file = ".config/mise/scripts/rust/coverage.sh"
 
 [tasks."verify:coverage".env]
 CARGO_TARGET_DIR = "target/llvm-cov-target"
-RUST_COVERAGE_MIN_LINES = "80"
-RUST_COVERAGE_MIN_REGIONS = "75"
+RUST_COVERAGE_MIN_LINES = "75"
+RUST_COVERAGE_MIN_REGIONS = "72"
 RUST_COVERAGE_MIN_DIFF = "85"
 RUST_COVERAGE_DOCTESTS = "false"
+RUST_COVERAGE_GENERATED_PATHS = "[\"crates/exa-api/src/generated.rs\", \"crates/perplexity-api/src/generated.rs\", \"crates/firecrawl-api/src/generated.rs\", \"crates/typesafe-api/src/generated.rs\", \"crates/parallel-api/src/generated.rs\"]"

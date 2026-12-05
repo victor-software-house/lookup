@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+
 if ! command -v cargo-llvm-cov >/dev/null 2>&1; then
   printf '%s\n' \
     "cargo-llvm-cov is not on PATH; run with MISE_ENV=dev,coverage (or ci,coverage in CI)" >&2
@@ -12,6 +14,52 @@ min_regions="${RUST_COVERAGE_MIN_REGIONS:-75}"
 min_diff="${RUST_COVERAGE_MIN_DIFF:-85}"
 run_doctests="${RUST_COVERAGE_DOCTESTS:-false}"
 diff_base="${COVERAGE_DIFF_BASE:-}"
+generated_paths_json="${RUST_COVERAGE_GENERATED_PATHS:-[]}"
+
+has_generated_header() {
+  local file="$1"
+  local count=0
+  local line
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      "// @generated"*) return 0 ;;
+      "//"*) ;;
+      *) return 1 ;;
+    esac
+    count=$((count + 1))
+    if [ "$count" -ge 12 ]; then
+      return 1
+    fi
+  done <"$file"
+  return 1
+}
+
+collect_generated_header_paths() {
+  local file
+  if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    return 0
+  fi
+  while IFS= read -r -d '' file; do
+    if [ -f "$file" ] && has_generated_header "$file"; then
+      printf '%s\0' "$file"
+    fi
+  done < <(if git grep -z --untracked -l '^// @generated' -- '*.rs' 2>/dev/null; then :; fi)
+}
+
+build_ignore_regex() {
+  local root pwd_dir
+  root=$(pwd -P)
+  pwd_dir=$(pwd)
+  collect_generated_header_paths | jq -Rrs \
+    -f "$script_dir/coverage-ignore.jq" \
+    --argjson globs "$generated_paths_json" \
+    --arg root "$root" \
+    --arg pwd "$pwd_dir"
+}
+
+below_floor() {
+  jq -ne --argjson p "$1" --argjson m "$2" '$p < $m' >/dev/null
+}
 
 out_dir="target/llvm-cov"
 mkdir -p "$out_dir"
@@ -26,18 +74,35 @@ fi
 cargo ${toolchain[@]+"${toolchain[@]}"} llvm-cov clean --workspace
 
 if command -v cargo-nextest >/dev/null 2>&1; then
-  cargo ${toolchain[@]+"${toolchain[@]}"} llvm-cov nextest --locked --workspace --all-features --no-report
+  cargo ${toolchain[@]+"${toolchain[@]}"} llvm-cov nextest \
+    --locked --workspace --all-features --no-report
 else
-  cargo ${toolchain[@]+"${toolchain[@]}"} llvm-cov test --locked --workspace --all-features --tests --no-report
+  cargo ${toolchain[@]+"${toolchain[@]}"} llvm-cov test \
+    --locked --workspace --all-features --tests --no-report
 fi
 
 if [ "$run_doctests" = "true" ]; then
-  cargo ${toolchain[@]+"${toolchain[@]}"} llvm-cov --locked --workspace --all-features --doctests --no-report
+  cargo ${toolchain[@]+"${toolchain[@]}"} llvm-cov \
+    --locked --workspace --all-features --doctests --no-report
 fi
 
-cargo ${toolchain[@]+"${toolchain[@]}"} llvm-cov report --lcov --output-path "$lcov_file"
-cargo ${toolchain[@]+"${toolchain[@]}"} llvm-cov report --json --summary-only --output-path "$summary_file"
-cargo ${toolchain[@]+"${toolchain[@]}"} llvm-cov report --summary-only
+ignore_args=()
+ignore_regex=$(build_ignore_regex)
+if [ "${#ignore_regex}" -gt 65536 ]; then
+  printf '%s\n' \
+    "coverage ignore regex exceeds 64 KiB; list generated directories in generated_paths" >&2
+  exit 1
+fi
+if [ -n "$ignore_regex" ]; then
+  ignore_args=(--ignore-filename-regex "$ignore_regex")
+fi
+
+cargo ${toolchain[@]+"${toolchain[@]}"} llvm-cov report \
+  ${ignore_args[@]+"${ignore_args[@]}"} --lcov --output-path "$lcov_file"
+cargo ${toolchain[@]+"${toolchain[@]}"} llvm-cov report \
+  ${ignore_args[@]+"${ignore_args[@]}"} --json --summary-only --output-path "$summary_file"
+cargo ${toolchain[@]+"${toolchain[@]}"} llvm-cov report \
+  ${ignore_args[@]+"${ignore_args[@]}"} --summary-only
 
 read -r lines_pct lines_cov lines_tot < <(
   jq -r '.data[0].totals.lines | "\(.percent) \(.covered) \(.count)"' "$summary_file"
@@ -60,54 +125,10 @@ if [ -n "$diff_base" ] &&
   diff_checked=true
   repo_root=$(pwd -P)
   diff_file="$out_dir/pr.diff"
-  git diff --relative -U0 "$diff_base" HEAD -- '*.rs' >"$diff_file"
-  diff_report=$(awk -v root="$repo_root/" '
-    FNR == NR {
-      if (substr($0, 1, 3) == "SF:") {
-        sf = substr($0, 4)
-        if (index(sf, root) == 1) {
-          sf = substr(sf, length(root) + 1)
-        }
-      } else if (substr($0, 1, 3) == "DA:") {
-        split(substr($0, 4), a, ",")
-        key = sf ":" a[1]
-        exec_line[key] = 1
-        hits[key] = a[2] + 0
-      }
-      next
-    }
-    /^\+\+\+ b\// {
-      cur = substr($0, 7)
-      next
-    }
-    /^@@ / {
-      if (match($0, /\+[0-9]+(,[0-9]+)?/)) {
-        spec = substr($0, RSTART + 1, RLENGTH - 1)
-        n = split(spec, p, ",")
-        start = p[1] + 0
-        count = (n == 2) ? (p[2] + 0) : 1
-        for (i = 0; i < count; i++) {
-          ln = start + i
-          key = cur ":" ln
-          if (key in exec_line) {
-            tot++
-            if (hits[key] > 0) {
-              cov++
-            } else if (uncov_n < 25) {
-              uncov[uncov_n++] = key
-            }
-          }
-        }
-      }
-    }
-    END {
-      pct = (tot > 0) ? (cov * 100.0 / tot) : 100.0
-      printf "%d %d %.2f\n", cov + 0, tot + 0, pct
-      for (i = 0; i < uncov_n; i++) {
-        printf "UNCOV %s\n", uncov[i]
-      }
-    }
-  ' "$lcov_file" "$diff_file")
+  git diff --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ \
+    --relative -U0 "$diff_base" HEAD -- '*.rs' >"$diff_file"
+  diff_report=$(awk -v root="$repo_root/" -f "$script_dir/coverage-diff.awk" \
+    "$lcov_file" "$diff_file")
   read -r diff_cov diff_tot diff_pct <<<"$(printf '%s\n' "$diff_report" | head -n 1)"
   diff_uncovered=$(printf '%s\n' "$diff_report" | sed -n 's/^UNCOV //p')
 fi
@@ -117,25 +138,8 @@ summary_md=$(awk \
   -v rp="$regions_pct" -v rc="$regions_cov" -v rt="$regions_tot" -v rm="$min_regions" \
   -v fp="$funcs_pct" -v fc="$funcs_cov" -v ft="$funcs_tot" \
   -v dc="$diff_checked" -v dcov="$diff_cov" -v dtot="$diff_tot" \
-  -v dpct="$diff_pct" -v dm="$min_diff" 'BEGIN {
-    lfloor = (lm > 0 ? lm "%" : "off")
-    rfloor = (rm > 0 ? rm "%" : "off")
-    dfloor = (dm > 0 ? dm "%" : "off")
-    print "### Rust Coverage Summary"
-    print ""
-    print "| Metric | Covered | Total | Coverage | Floor |"
-    print "|:--|--:|--:|--:|--:|"
-    printf "| Workspace lines | %d | %d | %.2f%% | %s |\n", lc, lt, lp, lfloor
-    printf "| Workspace regions | %d | %d | %.2f%% | %s |\n", rc, rt, rp, rfloor
-    printf "| Workspace functions | %d | %d | %.2f%% | info |\n", fc, ft, fp
-    if (dc == "true") {
-      if (dtot > 0) {
-        printf "| PR changed lines | %d | %d | %.2f%% | %s |\n", dcov, dtot, dpct, dfloor
-      } else {
-        printf "| PR changed lines | 0 | 0 | n/a | %s |\n", dfloor
-      }
-    }
-  }')
+  -v dpct="$diff_pct" -v dm="$min_diff" \
+  -f "$script_dir/coverage-summary.awk" </dev/null)
 
 printf '\n%s\n' "$summary_md"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
@@ -150,22 +154,20 @@ fi
 
 failed=0
 
-if [ "$min_lines" -gt 0 ] &&
-  awk -v p="$lines_pct" -v m="$min_lines" 'BEGIN { exit !(p < m) }'; then
+if [ "$min_lines" -gt 0 ] && below_floor "$lines_pct" "$min_lines"; then
   printf 'coverage failure: workspace lines %.2f%% is below minimum %s%%\n' \
     "$lines_pct" "$min_lines" >&2
   failed=1
 fi
 
-if [ "$min_regions" -gt 0 ] &&
-  awk -v p="$regions_pct" -v m="$min_regions" 'BEGIN { exit !(p < m) }'; then
+if [ "$min_regions" -gt 0 ] && below_floor "$regions_pct" "$min_regions"; then
   printf 'coverage failure: workspace regions %.2f%% is below minimum %s%%\n' \
     "$regions_pct" "$min_regions" >&2
   failed=1
 fi
 
 if [ "$diff_checked" = "true" ] && [ "$diff_tot" -gt 0 ] && [ "$min_diff" -gt 0 ] &&
-  awk -v p="$diff_pct" -v m="$min_diff" 'BEGIN { exit !(p < m) }'; then
+  below_floor "$diff_pct" "$min_diff"; then
   printf 'coverage failure: PR changed lines %.2f%% (%d/%d) is below minimum %s%%\n' \
     "$diff_pct" "$diff_cov" "$diff_tot" "$min_diff" >&2
   if [ -n "$diff_uncovered" ]; then
