@@ -33,7 +33,7 @@ queue:
     plan: docs/design/lookup.md
     notes:
       - 2026-12-05, current non-generated baseline measured with cargo-llvm-cov is 75.14 percent lines and 72.08 percent regions; biggest gaps are cli.rs, cli/daemon.rs, cli/decide.rs, cli/output.rs, core/daemon.rs, and core/ssrf.rs.
-
+archive:
   - id: LKP-030
     title: >-
       Rewrite OpenAPI freshness check to Nushell, declarative config, and
@@ -41,12 +41,11 @@ queue:
     scope: ci, openapi, mise
     outcome: >-
       OpenAPI provider definitions live in .config/openapi-providers.toml, upstream spec checks run in Nushell without Python, and CI creates update pull requests and failure issues with workflow-native GitHub Actions and programmatic template rendering instead of shelling out to gh.
-    blocked_by: []
-    acceptance:
-      - Provider URLs, output paths, jq filters, and required endpoints are declared in .config/openapi-providers.toml with no hardcoded provider table in scripts.
-      - mise-tasks/generate/check-upstream.nu replaces check-upstream.py with the same size, Retry-After, YAML/JSON, and JSON Pointer checks.
-      - openapi-freshness.yml uses workflow-native PR/issue creation and programmatic template rendering, removing report-ci.py and all gh shell-outs.
-archive:
+    completed: 2026-12-05T09:31:13
+    evidence:
+      - Moved OpenAPI provider specs and freshness settings into .config/openapi-providers.toml, replaced check-upstream.py, report-ci.py, upstream-specs.py, and hardcoded generate.toml commands with Nushell tasks over mise-tasks/lib/openapi.nu and .config/openapi-templates/*.md.tmpl, and switched openapi-freshness.yml to peter-evans/create-pull-request and actions/github-script.
+    disposition: completed
+
   - id: LKP-023
     title: Adopt insta snapshots for rendered CLI, MCP, and site-handler outputs
     scope: Cargo.toml, .config/insta.yaml, crates/*/tests/it
