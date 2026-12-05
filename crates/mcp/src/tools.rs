@@ -369,7 +369,7 @@ pub(crate) async fn run_crawl_tool(
     };
 
     let crawl_res = if let Some(reporter) = progress {
-        let (tx, mut rx) = mpsc::unbounded_channel::<CrawlProgress>();
+        let (tx, mut rx) = mpsc::channel::<CrawlProgress>(64);
         let forwarder = tokio::spawn(async move {
             while let Some(update) = rx.recv().await {
                 let detail = update.last_url.map_or_else(

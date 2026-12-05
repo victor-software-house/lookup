@@ -260,7 +260,7 @@ impl LookupMcpServer {
                 "fetch",
                 "Fetch Web Page",
                 "Fetch one URL or a bounded batch of URLs through free-first steps (then optional paid fallbacks), store full pages in the session LRU store, and return paginated Markdown slices (offset/length or offset/until) plus lookup://pages/{id} resource_link entries.",
-                ToolBehavior::IdempotentOpenWorld,
+                ToolBehavior::IdempotentWeb,
             ));
         }
         if self.enabled_tools.contains("search") {
@@ -268,7 +268,7 @@ impl LookupMcpServer {
                 "search",
                 "Web Search",
                 "Search the web using Exa (lite/auto/deep + decisions), Perplexity (fast/web), Parallel, or DuckDuckGo fallback, returning ranked hits, decisions, telemetry, notes, and warnings.",
-                ToolBehavior::IdempotentOpenWorld,
+                ToolBehavior::IdempotentWeb,
             ));
         }
         if self.enabled_tools.contains("synthesize") {
@@ -276,7 +276,7 @@ impl LookupMcpServer {
                 "synthesize",
                 "Synthesize Research Brief",
                 "Synthesize a grounded Markdown brief across Exa deep (or auto) search results, returning synthesis prose, field-level grounding citations, telemetry, and supporting hits.",
-                ToolBehavior::NonIdempotentOpenWorld,
+                ToolBehavior::DynamicWeb,
             ));
         }
         if self.enabled_tools.contains("answer") {
@@ -284,7 +284,7 @@ impl LookupMcpServer {
                 "answer",
                 "Cited Web Answer",
                 "Synthesize a cited answer to a factual question via Perplexity Agent or Exa /answer.",
-                ToolBehavior::NonIdempotentOpenWorld,
+                ToolBehavior::DynamicWeb,
             ));
         }
         if self.enabled_tools.contains("map") {
@@ -292,7 +292,7 @@ impl LookupMcpServer {
                 "map",
                 "Map Site URLs",
                 "Discover candidate URLs on a site from llms.txt, sitemap.xml, and 1-hop HTML links (with optional Firecrawl /v2/map fallback).",
-                ToolBehavior::IdempotentOpenWorld,
+                ToolBehavior::IdempotentWeb,
             ));
         }
         if self.enabled_tools.contains("crawl") {
@@ -300,7 +300,7 @@ impl LookupMcpServer {
                 "crawl",
                 "Bounded Site Crawl",
                 "Fetch a seed URL and bounded child pages (capped by max_pages, max_depth, child_prefix_only, and concurrency) through the free-first fetch pipeline.",
-                ToolBehavior::IdempotentOpenWorld,
+                ToolBehavior::IdempotentWeb,
             ));
         }
         if self.enabled_tools.contains("decide") {
@@ -308,7 +308,7 @@ impl LookupMcpServer {
                 "decide",
                 "Evaluate Typed Decisions",
                 "Evaluate typed System-1 decision questions (noul, choice, score) over inline state text or a retained lookup://pages/{id} resource in one batched call with short-vs-long context routing and calibrated unsettled detection.",
-                ToolBehavior::NonIdempotentClosedWorld,
+                ToolBehavior::LocalOnly,
             ));
         }
         tools
@@ -633,9 +633,9 @@ pub(crate) fn record_artifact_block(
 
 #[derive(Clone, Copy)]
 enum ToolBehavior {
-    IdempotentOpenWorld,
-    NonIdempotentOpenWorld,
-    NonIdempotentClosedWorld,
+    IdempotentWeb,
+    DynamicWeb,
+    LocalOnly,
 }
 
 fn build_tool<In: JsonSchema + 'static, Out: JsonSchema + 'static>(
@@ -645,9 +645,9 @@ fn build_tool<In: JsonSchema + 'static, Out: JsonSchema + 'static>(
     behavior: ToolBehavior,
 ) -> Tool {
     let (idempotent, open_world) = match behavior {
-        ToolBehavior::IdempotentOpenWorld => (true, true),
-        ToolBehavior::NonIdempotentOpenWorld => (false, true),
-        ToolBehavior::NonIdempotentClosedWorld => (false, false),
+        ToolBehavior::IdempotentWeb => (true, true),
+        ToolBehavior::DynamicWeb => (false, true),
+        ToolBehavior::LocalOnly => (false, false),
     };
     Tool::new(name, description, schema_for_type::<In>())
         .with_title(title)

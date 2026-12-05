@@ -278,7 +278,7 @@ async fn mcp_resources_accept_canonical_and_legacy_uris_with_annotations() {
         .await;
     let structured = &call_resp["result"]["structuredContent"];
     let page_id = structured["page_id"].as_str().unwrap();
-    let page_uri = structured["page_uri"].as_str().unwrap();
+    let page_uri = structured["resource_uri"].as_str().unwrap();
     let artifact_uri = structured["artifact_uri"].as_str().unwrap();
     assert!(page_uri.starts_with(PAGE_URI_PREFIX));
     assert!(artifact_uri.starts_with(ARTIFACT_URI_PREFIX));

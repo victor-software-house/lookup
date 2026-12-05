@@ -11,7 +11,7 @@ use ctl_core::prelude::Present as _;
 use lookup_cli::answer::{
     AnswerEndpoints, AnswerQuery, answer_cache_key, answer_cached, run_answer,
 };
-use lookup_cli::cache::{CachePolicy, PaidMode, open_cache};
+use lookup_cli::cache::{CachePolicy, CacheStatus, CallTelemetry, PaidMode, open_cache};
 use lookup_cli::client::{LookupClient, SynthesizeCallOptions};
 use lookup_cli::config::{
     AnswerProvider, Config, ExaSearchMode, ParallelSearchMode, PerplexityEffort,
@@ -52,6 +52,20 @@ fn base_search_query(query: &str) -> SearchQuery {
         synthesize: false,
         timeout: Duration::from_secs(10),
     }
+}
+
+fn assert_cached_cost_hit(
+    first: Option<&CallTelemetry>,
+    second: Option<&CallTelemetry>,
+    expected_cost: f64,
+) {
+    let first_t = first.expect("miss telemetry");
+    let second_t = second.expect("hit telemetry");
+    assert_eq!(first_t.cache_status, CacheStatus::Miss);
+    assert!((first_t.cost_usd.unwrap() - expected_cost).abs() < 1e-9);
+    assert_eq!(second_t.cache_status, CacheStatus::Hit);
+    assert!(second_t.cost_usd.unwrap().abs() < 1e-12);
+    assert!((second_t.avoided_cost_usd.unwrap() - expected_cost).abs() < 1e-9);
 }
 
 async fn assert_exa_lite_wire_body(exa: &MockServer) {
@@ -138,7 +152,10 @@ async fn search_exa_lite_with_decisions_warnings_and_caching() {
     )
     .await
     .unwrap();
-    assert_eq!(first, second);
+    assert_cached_cost_hit(first.telemetry.as_ref(), second.telemetry.as_ref(), 0.007);
+    let (mut first_body, mut second_body) = (first.clone(), second);
+    (first_body.telemetry, second_body.telemetry) = (None, None);
+    assert_eq!(first_body, second_body);
     assert_eq!(first.method, "exa-lite");
     assert_eq!(
         first.decisions.get("workspace_lints"),
@@ -418,7 +435,14 @@ async fn answer_perplexity_effort_and_profile_reach_request_and_cache() {
     )
     .await
     .unwrap();
-    assert_eq!(first, second);
+    assert_cached_cost_hit(
+        first.telemetry.as_ref(),
+        second.telemetry.as_ref(),
+        0.001_61,
+    );
+    let (mut first_body, mut second_body) = (first.clone(), second);
+    (first_body.telemetry, second_body.telemetry) = (None, None);
+    assert_eq!(first_body, second_body);
     assert_eq!(first.method, "perplexity-agent");
     assert!(first.answer.contains("[workspace.lints]"));
 

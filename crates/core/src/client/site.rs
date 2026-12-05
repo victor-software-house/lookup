@@ -84,7 +84,7 @@ impl LookupClient {
         &self,
         raw_url: &str,
         options: CrawlCallOptions,
-        progress: Option<&mpsc::UnboundedSender<CrawlProgress>>,
+        progress: Option<&mpsc::Sender<CrawlProgress>>,
     ) -> Result<CrawlResult, CrawlError> {
         let started = Instant::now();
         let uncached_status = self.uncached_cache_status(options.cache_policy);

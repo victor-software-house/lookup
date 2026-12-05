@@ -208,7 +208,7 @@ pub async fn crawl_site_with_progress(
     client: &LookupClient,
     raw_url: &str,
     options: &CrawlOptions,
-    progress: Option<&mpsc::UnboundedSender<CrawlProgress>>,
+    progress: Option<&mpsc::Sender<CrawlProgress>>,
 ) -> Result<CrawlResult, CrawlError> {
     let seed = normalize_url(raw_url).map_err(|err| CrawlError::InvalidUrl(err.to_string()))?;
     let host_policy = HostPolicy::from_http(&client.config().http);
@@ -261,13 +261,15 @@ pub async fn crawl_site_with_progress(
         )
         .await;
         if let Some(tx) = progress {
-            let _ = tx.send(CrawlProgress {
-                completed: state.attempts,
-                total: max_pages,
-                fetched_pages: state.pages.len(),
-                failed_pages: state.failed_pages,
-                last_url: state.pages.last().map(|page| page.final_url.clone()),
-            });
+            let _ = tx
+                .send(CrawlProgress {
+                    completed: state.attempts,
+                    total: max_pages,
+                    fetched_pages: state.pages.len(),
+                    failed_pages: state.failed_pages,
+                    last_url: state.pages.last().map(|page| page.final_url.clone()),
+                })
+                .await;
         }
     }
 
