@@ -40,12 +40,19 @@ jobs:
       contents: read
       id-token: write
       pull-requests: read
-    uses: victor-software-house/actions/.github/workflows/rust-ci.yml@a7e4a0dcd28f7f2d41916d838088817bcef7f35c # main, 2026-12-05
+    uses: victor-software-house/actions/.github/workflows/rust-ci.yml@a2d093f28f3eee5b8a578390160140a45836a485 # main, 2026-12-05
     with:
       mise-version: 2026.12.2
       advisories: true
       semver: true
       coverage: true
+      coverage-min-lines: "75"
+      coverage-min-regions: "72"
+      coverage-min-diff: "85"
+      coverage-generated-paths: >-
+        ["crates/exa-api/src/generated.rs", "crates/perplexity-api/src/generated.rs",
+        "crates/firecrawl-api/src/generated.rs", "crates/typesafe-api/src/generated.rs",
+        "crates/parallel-api/src/generated.rs"]
       timeout-minutes: 15
       verify-tasks: '["verify:lint", "verify:test", "verify:doc"]'
       build-runner: '["ubuntu-26.04"]'
