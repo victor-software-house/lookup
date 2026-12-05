@@ -9,7 +9,9 @@ use std::time::Duration;
 use std::{env, io};
 
 use anyhow::{Error, Result};
+use ctl_core::completion::CompletionCommand;
 use ctl_core::prelude::*;
+use ctl_core::shell;
 use lookup_core::cache::{CachePolicy, PaidMode, open_cache_with_limits, resolve_cache_root};
 use lookup_core::client::{
     AnswerCallOptions, CrawlCallOptions, FetchCallOptions, LookupClient, MapCallOptions,
@@ -101,6 +103,10 @@ pub enum Command {
         #[command(subcommand)]
         action: DaemonAction,
     },
+    /// Print shell completion scripts (`bash`, `zsh`, `fish`, `powershell`,
+    /// `elvish`).
+    #[command(flatten)]
+    Completion(CompletionCommand),
 }
 
 /// Shared execution flags flattened into `fetch`, `search`, and `answer`.
@@ -384,8 +390,16 @@ where
 
 fn build_app() -> App<Cli> {
     App::<Cli>::new("lookup")
+        .mounted_as("lookup")
+        .completion()
         .formats(formats())
-        .view(|cli| cli.output.view())
+        .view(|cli| {
+            if matches!(cli.command, Command::Completion(_)) {
+                shell::view(cli.output.format)
+            } else {
+                cli.output.view()
+            }
+        })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -402,23 +416,31 @@ fn dispatch(cli: Cli) -> Result<CommandOutput> {
     } else {
         DaemonRouting::DefaultSocket
     };
-    let config = load_config(cli.config.as_deref())
-        .map_err(|err| command_error("invalid_config".to_owned(), err.to_string()))?;
+    let load = || {
+        load_config(cli.config.as_deref())
+            .map_err(|err| command_error("invalid_config".to_owned(), err.to_string()))
+    };
     match cli.command {
-        Command::Fetch(args) => args.subpages.map_or_else(
-            || run_fetch_cmd(&args, &config, daemon).map(CommandOutput::Fetch),
-            |subpages| run_subpages_cmd(&args, subpages, &config, daemon).map(CommandOutput::Crawl),
-        ),
-        Command::Map(args) => run_map_cmd(&args, &config).map(CommandOutput::Map),
-        Command::Crawl(args) => run_crawl_cmd(&args, &config, daemon).map(CommandOutput::Crawl),
-        Command::Search(args) => run_search_cmd(&args, &config).map(CommandOutput::Search),
-        Command::Synthesize(args) => run_synthesize_cmd(&args, &config).map(CommandOutput::Search),
-        Command::Answer(args) => run_answer_cmd(&args, &config).map(CommandOutput::Answer),
-        Command::Decide(args) => run_decide_cmd(&args, &config, daemon).map(CommandOutput::Decide),
-        Command::Mcp => run_mcp_cmd(&config, daemon),
-        Command::Auth { action } => run_auth(&action, &config),
-        Command::Cache { action } => run_cache(&action, &config),
-        Command::Daemon { action } => run_daemon(&action, &config),
+        Command::Completion(command) => Ok(CommandOutput::Script(command.script("lookup")?)),
+        Command::Fetch(args) => {
+            let config = load()?;
+            args.subpages.map_or_else(
+                || run_fetch_cmd(&args, &config, daemon).map(CommandOutput::Fetch),
+                |subpages| {
+                    run_subpages_cmd(&args, subpages, &config, daemon).map(CommandOutput::Crawl)
+                },
+            )
+        }
+        Command::Map(args) => run_map_cmd(&args, &load()?).map(CommandOutput::Map),
+        Command::Crawl(args) => run_crawl_cmd(&args, &load()?, daemon).map(CommandOutput::Crawl),
+        Command::Search(args) => run_search_cmd(&args, &load()?).map(CommandOutput::Search),
+        Command::Synthesize(args) => run_synthesize_cmd(&args, &load()?).map(CommandOutput::Search),
+        Command::Answer(args) => run_answer_cmd(&args, &load()?).map(CommandOutput::Answer),
+        Command::Decide(args) => run_decide_cmd(&args, &load()?, daemon).map(CommandOutput::Decide),
+        Command::Mcp => run_mcp_cmd(&load()?, daemon),
+        Command::Auth { action } => run_auth(&action, &load()?),
+        Command::Cache { action } => run_cache(&action, &load()?),
+        Command::Daemon { action } => run_daemon(&action, &load()?),
     }
 }
 

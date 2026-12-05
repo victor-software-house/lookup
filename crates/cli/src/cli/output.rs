@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use ctl_core::prelude::*;
+use ctl_core::shell::Script;
 use lookup_core::crawl::CrawlResult;
 use lookup_core::credentials::ProviderStatus;
 use lookup_core::decisions::{DecideResult, DecisionAnswer};
@@ -42,6 +43,8 @@ pub enum CommandOutput {
     CachePrune(CachePruneOutput),
     /// Short status reply (`auth set/delete`, `cache clear`, `daemon`).
     Message(StatusOutput),
+    /// Shell completion script emitted by `lookup completion <shell>`.
+    Script(Script),
     /// Empty output used when stdio was owned by `lookup mcp`.
     Empty,
 }
@@ -59,6 +62,7 @@ impl Present for CommandOutput {
             Self::CachePath(out) => out.present(),
             Self::CachePrune(out) => out.present(),
             Self::Message(out) => out.present(),
+            Self::Script(script) => script.present(),
             Self::Empty => Document::new(),
         }
     }

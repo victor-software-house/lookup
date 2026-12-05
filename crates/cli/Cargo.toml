@@ -37,7 +37,7 @@ clap = { version = "4.6.10", default-features = false, features = [
   "std",
   "string",
 ] }
-ctl-core = "0.8.0-rc.5"
+ctl-core = { version = "0.8.0-rc.5", features = ["completion", "usage"] }
 lookup-core.workspace = true
 lookup-mcp.workspace = true
 serde = { workspace = true, features = ["derive"] }

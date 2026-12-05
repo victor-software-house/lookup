@@ -64,6 +64,35 @@ queue:
       - Cargo.toml pins insta with .config/insta.yaml rejecting unreferenced snapshots (from the latest templates tag).
       - Brittle substring chains across CLI, MCP, and site-handler integration tests are replaced with insta snapshots checked under INSTA_UPDATE=no.
       - Upstream HTTP mock inputs remain minimal fictional JSON and HTML files under tests/it/fixtures/ and pass mise run check:test-domains.
+
+  - id: LKP-024
+    title: Packslip release manifest, usage spec, and shell completions
+    scope: .ctl, crates/cli
+    outcome: >-
+      GitHub Releases ship a signed packslip.sigstore.json manifest with usage spec
+      KDL and ctl-core shell completions for bash, zsh, fish, powershell, and elvish
+    blocked_by: []
+    acceptance:
+      - lookup completion <shell> outputs dynamic completion scripts and lookup --usage-spec outputs the KDL CLI spec
+      - GitHub Releases attach packslip.sigstore.json generated from .ctl/packslip.toml alongside the platform tarballs
+    plan: docs/design/lookup.md
+
+  - id: LKP-025
+    title: >-
+      Full MCP 2026-07-28 compliance, upstream telemetry, and unified lookup://
+      resources
+    scope: crates/core, crates/mcp, crates/cli, docs/design/lookup.md
+    outcome: >-
+      lookup-mcp exposes full MCP 2026-07-28 ToolAnnotations, typed outputSchema on
+      every tool, list_resource_templates for unified lookup://pages/{id} and bounded
+      redacted lookup://artifacts/{id}, Resource annotations, progress notifications, and
+      real upstream cost_usd, duration_ms, and cache_status telemetry
+    blocked_by: []
+    acceptance:
+      - Every advertised MCP tool carries title, semantic ToolAnnotations, and typed outputSchema matching structuredContent
+      - list_resource_templates and read_resource serve both lookup://pages/{id} and secret-redacted lookup://artifacts/{id} with configurable session caps
+      - Fetch, search, synthesize, and answer surface real upstream cost_usd when supplied, duration_ms, and cache_status in structuredContent
+    plan: docs/design/lookup.md
 archive:
   - id: LKP-018
     title: Parallel API generated client for fast search and forum extraction
@@ -292,4 +321,45 @@ archive:
     evidence:
       - Bootstrapped from rust-crate workspace template v0.0.171 with fresh Exa OpenAPI spec (2026-12-02, including lite, decisions, and warnings) and jiff timestamps.
     disposition: completed
-horizon: []
+horizon:
+  - id: LKP-026
+    title: Ephemeral per-query evidence extraction spike
+    scope: crates/core, crates/mcp, docs/design/lookup.md
+    outcome: >-
+      Evaluate whether verbatim quote-checked fact extraction with source_date and
+      primary_source flags over a per-query page lake improves on fetch, decide, and
+      synthesize without unbounded per-page LLM cost
+    reason: evaluation
+    open: >-
+      Run bounded cost-and-accuracy evaluations comparing fetch plus decide and
+      synthesize against quote-verified extraction over an ephemeral per-query corpus
+    notes:
+      - 2026-12-04, avoid per-page hosted LLM cost blowup; leverage the ephemeral per-query page store and evaluate after provider parity stabilizes.
+
+  - id: LKP-027
+    title: Lifetime savings stats and session-isolated cache introspection
+    scope: crates/core, crates/cli, crates/mcp, docs/design/lookup.md
+    outcome: >-
+      lookup stats tracks lifetime free-first wins, cache and 304 hits, coalesced
+      daemon fetches, and avoided spend and latency with configurable presentation styles,
+      plus strictly opt-in session-safe cache introspection without context pollution
+      or cross-session leakage
+    reason: deferred
+    open: >-
+      Ship core MCP telemetry and polish first, then design opt-in savings tallying
+      and session-isolated cache introspection
+    notes:
+      - 2026-12-04, inspired by mr-boxington lifetime savings reports; defaults must stay quiet in MCP responses and configurable via config.toml and LOOKUP_* env variables.
+
+  - id: LKP-028
+    title: Optional in-repo Claude Code plugin marketplace
+    scope: .claude-plugin, docs/design/lookup.md
+    outcome: >-
+      Evaluate hosting a self-contained Claude Code plugin and marketplace manifest
+      inside the repository alongside the client-agnostic CLI and MCP binary
+    reason: deferred
+    open: >-
+      Revisit after lookup reaches stable 0.0.1 and external thin plugin wrapper
+      parity is proven
+    notes:
+      - 2026-12-04, deferred until after core polish and stable release; keep lookup itself client-agnostic first.

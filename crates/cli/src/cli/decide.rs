@@ -36,7 +36,7 @@ pub struct DecideArgs {
     /// Decision question spec (`[NAME=]QUESTION`, `[NAME=]noul:PROMPT`,
     /// `[NAME=]choice:a,b|PROMPT`, `[NAME=]score:low,high|PROMPT`, or JSON;
     /// repeatable).
-    #[arg(short = 'q', long = "question")]
+    #[arg(long = "question")]
     pub questions: Vec<String>,
     /// Path to a JSON file containing a `{ "name": { "type": ... } }` question
     /// map.
