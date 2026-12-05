@@ -70,9 +70,18 @@ runners:
   arm64:
     labels: [ubuntu-26.04-arm]
 
+# Signed packslip manifest attached to every GitHub Release for mise's
+# `packslip:` backend, with build-provenance attestations for each tarball.
+packslip:
+  manifest: .ctl/packslip.toml
+  attest: true
+
 # Native GitHub Release tarballs for the `lookup` binary (`crates/cli`).
 assets:
   bin: lookup
+  generated:
+    - path: share/usage/{bin}.kdl
+      run: ["{binary}", "--usage-spec"]
   darwin-arm64: {}
   linux-x64: {}
   linux-arm64:

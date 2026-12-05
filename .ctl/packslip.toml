@@ -1,0 +1,14 @@
+# Packslip release manifest for `lookup`: executable, dynamic shell completions,
+# and generated KDL usage specification packed into every release tarball.
+bin = ["lookup"]
+
+[[resource]]
+kind = "completion"
+exec = ["lookup", "completion", "{shell}"]
+shells = ["bash", "zsh", "fish", "powershell", "elvish"]
+
+[[resource]]
+kind = "cli-spec"
+format = "usage"
+bin = "lookup"
+archive = "share/usage/lookup.kdl"

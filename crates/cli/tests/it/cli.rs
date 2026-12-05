@@ -210,3 +210,51 @@ fn fetch_rejects_highlights_flags_combined_with_subpages() {
         .unwrap();
     assert!(!with_budget.status.success());
 }
+
+#[test]
+fn usage_spec_and_shell_completions_render_cleanly() {
+    let spec_out = lookup_cmd().arg("--usage-spec").output().unwrap();
+    assert!(
+        spec_out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&spec_out.stderr)
+    );
+    let spec = String::from_utf8(spec_out.stdout).unwrap();
+    assert!(spec.contains("bin \"lookup\""));
+    assert!(spec.contains("cmd \"fetch\""));
+    assert!(spec.contains("cmd \"mcp\""));
+
+    let comp_out = lookup_cmd()
+        .env("CLICOLOR_FORCE", "1")
+        .args(["completion", "zsh"])
+        .output()
+        .unwrap();
+    assert!(
+        comp_out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&comp_out.stderr)
+    );
+    assert!(
+        !comp_out.stdout.contains(&0x1b),
+        "completion script must never contain ANSI escapes"
+    );
+    let script = String::from_utf8(comp_out.stdout).unwrap();
+    assert!(script.contains("COMPLETE=zsh"));
+
+    let json_out = lookup_cmd()
+        .env("CLICOLOR_FORCE", "1")
+        .args(["completion", "zsh", "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(
+        json_out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&json_out.stderr)
+    );
+    assert!(
+        !json_out.stdout.contains(&0x1b),
+        "JSON completion output must never contain ANSI escapes"
+    );
+    let parsed: Value = serde_json::from_slice(&json_out.stdout).unwrap();
+    assert!(parsed.is_object());
+}

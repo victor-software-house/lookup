@@ -9,7 +9,9 @@ use std::time::Duration;
 use std::{env, io};
 
 use anyhow::{Error, Result};
+use ctl_core::completion::CompletionCommand;
 use ctl_core::prelude::*;
+use ctl_core::shell;
 use lookup_core::cache::{CachePolicy, PaidMode, open_cache_with_limits, resolve_cache_root};
 use lookup_core::client::{
     AnswerCallOptions, CrawlCallOptions, FetchCallOptions, LookupClient, MapCallOptions,
@@ -101,6 +103,10 @@ pub enum Command {
         #[command(subcommand)]
         action: DaemonAction,
     },
+    /// Print shell completion scripts (`bash`, `zsh`, `fish`, `powershell`,
+    /// `elvish`).
+    #[command(flatten)]
+    Completion(CompletionCommand),
 }
 
 /// Shared execution flags flattened into `fetch`, `search`, and `answer`.
@@ -384,8 +390,15 @@ where
 
 fn build_app() -> App<Cli> {
     App::<Cli>::new("lookup")
+        .completion()
         .formats(formats())
-        .view(|cli| cli.output.view())
+        .view(|cli| {
+            if matches!(cli.command, Command::Completion(_)) {
+                shell::view(cli.output.format)
+            } else {
+                cli.output.view()
+            }
+        })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -419,6 +432,7 @@ fn dispatch(cli: Cli) -> Result<CommandOutput> {
         Command::Auth { action } => run_auth(&action, &config),
         Command::Cache { action } => run_cache(&action, &config),
         Command::Daemon { action } => run_daemon(&action, &config),
+        Command::Completion(command) => Ok(CommandOutput::Script(command.script("lookup")?)),
     }
 }
 
