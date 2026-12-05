@@ -21,4 +21,7 @@ extend-exclude = [
   "crates/typesafe-api/openapi/**",
   "crates/typesafe-api/src/generated.rs",
   "crates/typesafe-api/tests/it/fixtures/**",
+  "crates/parallel-api/openapi/**",
+  "crates/parallel-api/src/generated.rs",
+  "crates/parallel-api/tests/it/fixtures/**",
 ]
