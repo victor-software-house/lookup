@@ -1,61 +1,83 @@
-//! Model Context Protocol (MCP) server over [`lookup_core`] (`LKP-011`,
-//! `LKP-016`).
+//! Model Context Protocol (MCP `2026-07-28`) server over [`lookup_core`].
 //!
-//! Serves `fetch` (single URL, batch `urls`, `offset`/`until` pagination,
-//! bounded LRU [`SessionPageStore`], and `lookup-page://<id>` `resource_link`
-//! content blocks), `search`, `synthesize`, `answer`, `map`, and `crawl` over
-//! stdio via [`rmcp`], returning clean Markdown text and typed
-//! `structuredContent`.
+//! Serves `fetch`, `search`, `synthesize`, `answer`, `map`, `crawl`, and
+//! `decide` over stdio via [`rmcp`], advertising semantic `ToolAnnotations`,
+//! typed `outputSchema`, RFC 3986 `lookup://pages/{id}` and
+//! `lookup://artifacts/{id}` resources and templates with `Annotations`,
+//! real upstream cost/cache/latency telemetry, and `notifications/progress` on
+//! multi-page `fetch` and `crawl` operations.
 
 pub mod decide;
+mod handler;
 pub mod render;
+pub mod schema;
 pub mod store;
 pub mod tools;
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
-use std::{error, fmt, future};
 
-use lookup_core::cache::{CachePolicy, PaidMode};
+use lookup_core::cache::{CachePolicy, CacheStatus, CallTelemetry, PaidMode};
 use lookup_core::client::{
     AnswerCallOptions, DecideCallOptions, FetchCallOptions, LookupClient, SearchCallOptions,
 };
 use lookup_core::config::{
     AnswerProvider, DecideProvider, ExaSearchMode, PaidFetchProvider, SearchProvider,
 };
-use lookup_core::decisions::{DecisionAnswer, parse_decision_specs};
+use lookup_core::decisions::parse_decision_specs;
+use rmcp::ErrorData as McpError;
 use rmcp::handler::server::common::schema_for_type;
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
-    ListResourcesResult, ListToolsResult, PaginatedRequestParams, ReadResourceRequestParams,
-    ReadResourceResponse, ReadResourceResult, ResourceContents, ServerCapabilities, ServerConfig,
-    Tool,
+    CallToolResult, ContentBlock, ProgressNotificationParam, ProgressToken, Tool, ToolAnnotations,
 };
 use rmcp::schemars::JsonSchema;
-use rmcp::service::{RequestContext, RoleServer};
-use rmcp::{ErrorData as McpError, ServerHandler, ServiceExt as _, transport};
-use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value, json};
+use rmcp::service::{Peer, RequestContext, RoleServer};
+use serde::Deserialize;
+use serde_json::{Value, json};
 
 pub use self::decide::DecideToolParams;
+pub use self::handler::{McpServeError, serve_stdio};
 use self::render::{
-    page_resource, render_answer_markdown, render_fetch_markdown, render_search_markdown,
+    artifact_resource, page_resource, render_answer_markdown, render_fetch_markdown,
+    render_search_markdown,
 };
-pub use self::store::{PageSlice, SessionPageStore, StoredPage};
+use self::schema::{
+    AnswerToolOutput, CrawlToolOutput, DecideToolOutput, FetchOutputSchema, FetchToolOutput,
+    MapToolOutput, SearchToolOutput,
+};
+pub use self::store::{
+    ARTIFACT_URI_PREFIX, ArtifactMeta, LEGACY_PAGE_URI_PREFIX, PAGE_URI_PREFIX, PageSlice,
+    SessionArtifactStore, SessionPageStore, StoredArtifact, StoredPage,
+};
 pub use self::tools::{CrawlToolParams, MapToolParams, SynthesizeToolParams};
 
-/// Error returned while running [`serve_stdio`].
-#[derive(Debug)]
-pub struct McpServeError(String);
-
-impl fmt::Display for McpServeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
+/// Helper forwarding incremental MCP `notifications/progress` messages when
+/// the client supplied a `_meta.progressToken` on the request.
+#[derive(Clone, Debug)]
+pub(crate) struct ProgressReporter {
+    peer: Peer<RoleServer>,
+    token: ProgressToken,
 }
 
-impl error::Error for McpServeError {}
+impl ProgressReporter {
+    pub(crate) fn from_context(context: &RequestContext<RoleServer>) -> Option<Self> {
+        let token = context.meta.get_progress_token()?;
+        Some(Self {
+            peer: context.peer.clone(),
+            token,
+        })
+    }
+
+    pub(crate) async fn report(&self, completed: usize, total: usize, message: String) {
+        let progress = u32::try_from(completed).map_or(f64::from(u32::MAX), f64::from);
+        let total_units = u32::try_from(total).map_or(f64::from(u32::MAX), f64::from);
+        let param = ProgressNotificationParam::new(self.token.clone(), progress)
+            .with_total(total_units)
+            .with_message(message);
+        let _ = self.peer.notify_progress(param).await;
+    }
+}
 
 /// Input parameters for the MCP `fetch` tool.
 #[derive(Clone, Debug, Default, Deserialize, JsonSchema)]
@@ -70,8 +92,9 @@ pub struct FetchToolParams {
     /// (1 to 20 URLs; mutually exclusive with `url` and `page_id`).
     #[serde(default)]
     pub urls: Vec<String>,
-    /// Existing `lookup-page://<id>` or page ID from an earlier `fetch` call
-    /// to read a later slice without refetching.
+    /// Existing `lookup://pages/<id>` (or legacy `lookup-page://<id>`) URI or
+    /// page ID from an earlier `fetch` call to read a later slice without
+    /// refetching.
     #[serde(default)]
     pub page_id: Option<String>,
     /// Starting character offset for pagination (default 0).
@@ -178,11 +201,13 @@ pub struct AnswerToolParams {
     pub refresh: bool,
 }
 
-/// MCP server backed by [`LookupClient`] and a bounded [`SessionPageStore`].
+/// MCP server backed by [`LookupClient`], a bounded [`SessionPageStore`], and
+/// a bounded [`SessionArtifactStore`].
 #[derive(Clone, Debug)]
 pub struct LookupMcpServer {
     client: LookupClient,
     pages: Arc<SessionPageStore>,
+    artifacts: Arc<SessionArtifactStore>,
     enabled_tools: Arc<HashSet<String>>,
 }
 
@@ -196,72 +221,94 @@ impl LookupMcpServer {
             mcp.max_session_pages,
             mcp.max_session_bytes,
         ));
+        let artifacts = Arc::new(if mcp.retain_artifacts {
+            SessionArtifactStore::new(mcp.max_session_artifacts, mcp.max_session_artifact_bytes)
+        } else {
+            SessionArtifactStore::disabled()
+        });
         let enabled_tools = Arc::new(mcp.tools.iter().cloned().collect());
         Self {
             client,
             pages,
+            artifacts,
             enabled_tools,
         }
     }
 
     /// Returns the bounded session page store (useful for inspecting retained
-    /// resources in tests).
+    /// `lookup://pages/{id}` resources in tests).
     #[must_use]
     pub fn pages(&self) -> &SessionPageStore {
         &self.pages
     }
 
-    /// Returns the enabled tool definitions according to `[mcp].tools`.
+    /// Returns the bounded session artifact store (useful for inspecting
+    /// retained `lookup://artifacts/{id}` resources in tests).
+    #[must_use]
+    pub fn artifacts(&self) -> &SessionArtifactStore {
+        &self.artifacts
+    }
+
+    /// Returns the enabled tool definitions according to `[mcp].tools`, with
+    /// MCP `2026-07-28` titles, semantic `ToolAnnotations`, and typed
+    /// `outputSchema`.
     #[must_use]
     pub fn advertised_tools(&self) -> Vec<Tool> {
         let mut tools = Vec::new();
         if self.enabled_tools.contains("fetch") {
-            tools.push(Tool::new(
+            tools.push(build_tool::<FetchToolParams, FetchOutputSchema>(
                 "fetch",
-                "Fetch one URL or a bounded batch of URLs through free-first steps (then optional paid fallbacks), store full pages in the session LRU store, and return paginated Markdown slices (offset/length or offset/until) plus lookup-page:// resource_link entries.",
-                schema_for_type::<FetchToolParams>(),
+                "Fetch Web Page",
+                "Fetch one URL or a bounded batch of URLs through free-first steps (then optional paid fallbacks), store full pages in the session LRU store, and return paginated Markdown slices (offset/length or offset/until) plus lookup://pages/{id} resource_link entries.",
+                ToolBehavior::IdempotentWeb,
             ));
         }
         if self.enabled_tools.contains("search") {
-            tools.push(Tool::new(
+            tools.push(build_tool::<SearchToolParams, SearchToolOutput>(
                 "search",
-                "Search the web using Exa (lite/auto/deep + decisions), Perplexity (fast/web), or DuckDuckGo fallback, returning ranked hits, decisions, notes, and warnings.",
-                schema_for_type::<SearchToolParams>(),
+                "Web Search",
+                "Search the web using Exa (lite/auto/deep + decisions), Perplexity (fast/web), Parallel, or DuckDuckGo fallback, returning ranked hits, decisions, telemetry, notes, and warnings.",
+                ToolBehavior::IdempotentWeb,
             ));
         }
         if self.enabled_tools.contains("synthesize") {
-            tools.push(Tool::new(
+            tools.push(build_tool::<SynthesizeToolParams, SearchToolOutput>(
                 "synthesize",
-                "Synthesize a grounded Markdown brief across Exa deep (or auto) search results, returning synthesis prose, field-level grounding citations, and supporting hits.",
-                schema_for_type::<SynthesizeToolParams>(),
+                "Synthesize Research Brief",
+                "Synthesize a grounded Markdown brief across Exa deep (or auto) search results, returning synthesis prose, field-level grounding citations, telemetry, and supporting hits.",
+                ToolBehavior::DynamicWeb,
             ));
         }
         if self.enabled_tools.contains("answer") {
-            tools.push(Tool::new(
+            tools.push(build_tool::<AnswerToolParams, AnswerToolOutput>(
                 "answer",
+                "Cited Web Answer",
                 "Synthesize a cited answer to a factual question via Perplexity Agent or Exa /answer.",
-                schema_for_type::<AnswerToolParams>(),
+                ToolBehavior::DynamicWeb,
             ));
         }
         if self.enabled_tools.contains("map") {
-            tools.push(Tool::new(
+            tools.push(build_tool::<MapToolParams, MapToolOutput>(
                 "map",
+                "Map Site URLs",
                 "Discover candidate URLs on a site from llms.txt, sitemap.xml, and 1-hop HTML links (with optional Firecrawl /v2/map fallback).",
-                schema_for_type::<MapToolParams>(),
+                ToolBehavior::IdempotentWeb,
             ));
         }
         if self.enabled_tools.contains("crawl") {
-            tools.push(Tool::new(
+            tools.push(build_tool::<CrawlToolParams, CrawlToolOutput>(
                 "crawl",
+                "Bounded Site Crawl",
                 "Fetch a seed URL and bounded child pages (capped by max_pages, max_depth, child_prefix_only, and concurrency) through the free-first fetch pipeline.",
-                schema_for_type::<CrawlToolParams>(),
+                ToolBehavior::IdempotentWeb,
             ));
         }
         if self.enabled_tools.contains("decide") {
-            tools.push(Tool::new(
+            tools.push(build_tool::<DecideToolParams, DecideToolOutput>(
                 "decide",
-                "Evaluate typed System-1 decision questions (noul, choice, score) over inline state text or a retained lookup-page:// resource in one batched call with short-vs-long context routing and calibrated unsettled detection.",
-                schema_for_type::<DecideToolParams>(),
+                "Evaluate Typed Decisions",
+                "Evaluate typed System-1 decision questions (noul, choice, score) over inline state text or a retained lookup://pages/{id} resource in one batched call with short-vs-long context routing and calibrated unsettled detection.",
+                ToolBehavior::LocalOnly,
             ));
         }
         tools
@@ -275,6 +322,14 @@ impl LookupMcpServer {
     /// Returns [`McpError`] only on invalid parameters; upstream fetch failures
     /// are returned as tool-level `CallToolResult::error`.
     pub async fn execute_fetch(&self, params: FetchToolParams) -> Result<CallToolResult, McpError> {
+        self.execute_fetch_with_progress(params, None).await
+    }
+
+    async fn execute_fetch_with_progress(
+        &self,
+        params: FetchToolParams,
+        progress: Option<ProgressReporter>,
+    ) -> Result<CallToolResult, McpError> {
         let mcp = &self.client.config().mcp;
         let offset = params.offset.unwrap_or(0);
         let length = SessionPageStore::resolve_slice_length(
@@ -305,16 +360,18 @@ impl LookupMcpServer {
             return tools::run_batch_fetch(
                 &self.client,
                 &self.pages,
+                &self.artifacts,
                 params.urls,
                 call_opts,
                 offset,
                 length,
+                progress,
             )
             .await;
         }
 
         let mut stored = if let Some(page_id) = params.page_id.as_deref() {
-            let Some(found) = self.pages.get(page_id) else {
+            let Some(mut found) = self.pages.get(page_id) else {
                 return Ok(tool_error(
                     "page_not_found",
                     &format!(
@@ -322,6 +379,12 @@ impl LookupMcpServer {
                     ),
                 ));
             };
+            CallTelemetry::apply_cache_outcome(&mut found.result.telemetry, CacheStatus::Hit);
+            CallTelemetry::set_duration(
+                &mut found.result.telemetry,
+                Duration::ZERO,
+                CacheStatus::Hit,
+            );
             found
         } else {
             let url = params.url.as_deref().unwrap_or_default();
@@ -341,16 +404,22 @@ impl LookupMcpServer {
         let resource_link = stored
             .retained
             .then(|| ContentBlock::resource_link(page_resource(&stored)));
-        let payload = FetchToolOutput::from_stored(stored, offset, length);
-        let text = render_fetch_markdown(&payload);
+        let raw_decisions = stored.result.decisions.clone();
+        let title = format!("fetch: {}", stored.result.final_url);
+        let mut payload = FetchToolOutput::from_stored(stored, offset, length);
+        let mut structured = serde_json::to_value(&payload).unwrap_or(Value::Null);
+        let (artifact_uri, artifact_link) =
+            record_artifact_block(&self.artifacts, "fetch", title, &mut structured);
+        payload.artifact_uri = artifact_uri;
+        let text = render_fetch_markdown(&payload, &raw_decisions);
         let mut blocks = vec![ContentBlock::text(text)];
         if let Some(link) = resource_link {
             blocks.push(link);
         }
-        Ok(structured_success_with_blocks(
-            blocks,
-            serde_json::to_value(&payload).unwrap_or(Value::Null),
-        ))
+        if let Some(link) = artifact_link {
+            blocks.push(link);
+        }
+        Ok(structured_success_with_blocks(blocks, structured))
     }
 
     /// Executes the MCP `search` tool.
@@ -392,9 +461,17 @@ impl LookupMcpServer {
 
         match self.client.search(opts).await {
             Ok(result) => {
-                let text = render_search_markdown(&result);
-                let structured = serde_json::to_value(&result).unwrap_or(Value::Null);
-                Ok(structured_success(text, structured))
+                let title = format!("search: {}", result.query);
+                let output = SearchToolOutput::from(result.clone());
+                let mut structured = serde_json::to_value(&output).unwrap_or(Value::Null);
+                let (artifact_uri, artifact_link) =
+                    record_artifact_block(&self.artifacts, "search", title, &mut structured);
+                let text = render_search_markdown(&result, artifact_uri.as_deref());
+                let mut blocks = vec![ContentBlock::text(text)];
+                if let Some(link) = artifact_link {
+                    blocks.push(link);
+                }
+                Ok(structured_success_with_blocks(blocks, structured))
             }
             Err(err) => Ok(tool_error("search_failed", &err.to_string())),
         }
@@ -409,7 +486,7 @@ impl LookupMcpServer {
         &self,
         params: SynthesizeToolParams,
     ) -> Result<CallToolResult, McpError> {
-        tools::run_synthesize_tool(&self.client, params).await
+        tools::run_synthesize_tool(&self.client, &self.artifacts, params).await
     }
 
     /// Executes the MCP `answer` tool.
@@ -435,9 +512,17 @@ impl LookupMcpServer {
 
         match self.client.answer(opts).await {
             Ok(result) => {
-                let text = render_answer_markdown(&result);
-                let structured = serde_json::to_value(&result).unwrap_or(Value::Null);
-                Ok(structured_success(text, structured))
+                let title = format!("answer: {}", result.question);
+                let output = AnswerToolOutput::from(result.clone());
+                let mut structured = serde_json::to_value(&output).unwrap_or(Value::Null);
+                let (artifact_uri, artifact_link) =
+                    record_artifact_block(&self.artifacts, "answer", title, &mut structured);
+                let text = render_answer_markdown(&result, artifact_uri.as_deref());
+                let mut blocks = vec![ContentBlock::text(text)];
+                if let Some(link) = artifact_link {
+                    blocks.push(link);
+                }
+                Ok(structured_success_with_blocks(blocks, structured))
             }
             Err(err) => Ok(tool_error("answer_failed", &err.to_string())),
         }
@@ -445,12 +530,12 @@ impl LookupMcpServer {
 
     /// Executes the MCP `map` tool.
     pub async fn execute_map(&self, params: MapToolParams) -> CallToolResult {
-        tools::run_map_tool(&self.client, params).await
+        tools::run_map_tool(&self.client, &self.artifacts, params).await
     }
 
     /// Executes the MCP `crawl` tool.
     pub async fn execute_crawl(&self, params: CrawlToolParams) -> CallToolResult {
-        tools::run_crawl_tool(&self.client, params).await
+        tools::run_crawl_tool(&self.client, &self.artifacts, params, None).await
     }
 
     /// Executes the MCP `decide` tool.
@@ -462,7 +547,7 @@ impl LookupMcpServer {
         &self,
         params: DecideToolParams,
     ) -> Result<CallToolResult, McpError> {
-        decide::run_decide_tool(&self.client, &self.pages, params).await
+        decide::run_decide_tool(&self.client, &self.pages, &self.artifacts, params).await
     }
 
     async fn apply_page_decisions(
@@ -527,53 +612,53 @@ fn build_fetch_call_opts(params: &FetchToolParams) -> Result<FetchCallOptions, M
     })
 }
 
-#[derive(Serialize)]
-pub(crate) struct FetchToolOutput {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) page_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) resource_uri: Option<String>,
-    pub(crate) url: String,
-    pub(crate) final_url: String,
-    pub(crate) content_type: String,
-    pub(crate) method: String,
-    pub(crate) truncated: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) highlights: Option<String>,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub(crate) decisions: BTreeMap<String, DecisionAnswer>,
-    pub(crate) notes: Vec<String>,
-    pub(crate) offset: usize,
-    pub(crate) total_chars: usize,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) next_offset: Option<usize>,
-    pub(crate) body: String,
-}
-
-impl FetchToolOutput {
-    pub(crate) fn from_stored(stored: StoredPage, offset: usize, length: usize) -> Self {
-        let slice = SessionPageStore::slice_body(&stored.result.body, offset, length);
-        Self {
-            page_id: stored.retained.then_some(stored.id),
-            resource_uri: stored.retained.then_some(stored.uri),
-            url: stored.result.url,
-            final_url: stored.result.final_url,
-            content_type: stored.result.content_type,
-            method: stored.result.method,
-            truncated: stored.result.truncated,
-            highlights: stored.result.highlights,
-            decisions: stored.result.decisions,
-            notes: stored.result.notes,
-            offset: slice.offset,
-            total_chars: slice.total_chars,
-            next_offset: slice.next_offset,
-            body: slice.text,
-        }
+pub(crate) fn record_artifact_block(
+    artifacts: &SessionArtifactStore,
+    tool: &str,
+    title: String,
+    structured: &mut Value,
+) -> (Option<String>, Option<ContentBlock>) {
+    let Some(stored) = artifacts.insert(tool, title, structured) else {
+        return (None, None);
+    };
+    if !stored.retained {
+        return (None, None);
     }
+    if let Some(obj) = structured.as_object_mut() {
+        obj.insert("artifact_uri".to_owned(), Value::String(stored.uri.clone()));
+    }
+    let link = ContentBlock::resource_link(artifact_resource(&stored.meta()));
+    (Some(stored.uri), Some(link))
 }
 
-pub(crate) fn structured_success(text: String, structured: Value) -> CallToolResult {
-    structured_success_with_blocks(vec![ContentBlock::text(text)], structured)
+#[derive(Clone, Copy)]
+enum ToolBehavior {
+    IdempotentWeb,
+    DynamicWeb,
+    LocalOnly,
+}
+
+fn build_tool<In: JsonSchema + 'static, Out: JsonSchema + 'static>(
+    name: &'static str,
+    title: &'static str,
+    description: &'static str,
+    behavior: ToolBehavior,
+) -> Tool {
+    let (idempotent, open_world) = match behavior {
+        ToolBehavior::IdempotentWeb => (true, true),
+        ToolBehavior::DynamicWeb => (false, true),
+        ToolBehavior::LocalOnly => (false, false),
+    };
+    Tool::new(name, description, schema_for_type::<In>())
+        .with_title(title)
+        .annotate(
+            ToolAnnotations::with_title(title)
+                .read_only(true)
+                .destructive(false)
+                .idempotent(idempotent)
+                .open_world(open_world),
+        )
+        .with_output_schema::<Out>()
 }
 
 pub(crate) fn structured_success_with_blocks(
@@ -589,118 +674,4 @@ pub(crate) fn tool_error(code: &str, message: &str) -> CallToolResult {
     let mut res = CallToolResult::error(vec![ContentBlock::text(format!("{code}: {message}"))]);
     res.structured_content = Some(json!({ "error": code, "message": message }));
     res
-}
-
-fn decode_args<T: for<'de> Deserialize<'de>>(
-    args: Option<Map<String, Value>>,
-) -> Result<T, McpError> {
-    let value = Value::Object(args.unwrap_or_default());
-    serde_json::from_value(value).map_err(|err| McpError::invalid_params(err.to_string(), None))
-}
-
-impl ServerHandler for LookupMcpServer {
-    fn get_info(&self) -> ServerConfig {
-        let caps = ServerCapabilities::builder()
-            .enable_tools()
-            .enable_resources()
-            .build();
-        ServerConfig::new(caps)
-            .with_server_info(Implementation::new("lookup", env!("CARGO_PKG_VERSION")))
-            .with_instructions(
-                "Free-first web fetch, search, synthesis, cited answer, and typed decision server. Use `search` to find sources, `fetch` to read one or more pages (with `offset`/`length` or `offset`/`until` pagination, optional `decide` specs, and `lookup-page://<id>` resources), `decide` to evaluate typed noul/choice/score questions over text or a retained page, `synthesize` for Exa deep synthesis with grounding, and `answer` for narrow cited questions.",
-            )
-    }
-
-    fn list_tools(
-        &self,
-        _request: Option<PaginatedRequestParams>,
-        _context: RequestContext<RoleServer>,
-    ) -> impl Future<Output = Result<ListToolsResult, McpError>> + Send + '_ {
-        future::ready(Ok(ListToolsResult::with_all_items(self.advertised_tools())))
-    }
-
-    fn get_tool(&self, name: &str) -> Option<Tool> {
-        self.advertised_tools()
-            .into_iter()
-            .find(|tool| tool.name == name)
-    }
-
-    async fn call_tool(
-        &self,
-        request: CallToolRequestParams,
-        _context: RequestContext<RoleServer>,
-    ) -> Result<CallToolResponse, McpError> {
-        let name = request.name.as_ref();
-        if !self.enabled_tools.contains(name) {
-            return Err(McpError::invalid_params(
-                format!("tool `{name}` is not enabled in `[mcp].tools`"),
-                None,
-            ));
-        }
-        let result = match name {
-            "fetch" => self.execute_fetch(decode_args(request.arguments)?).await?,
-            "search" => self.execute_search(decode_args(request.arguments)?).await?,
-            "synthesize" => {
-                self.execute_synthesize(decode_args(request.arguments)?)
-                    .await?
-            }
-            "answer" => self.execute_answer(decode_args(request.arguments)?).await?,
-            "map" => self.execute_map(decode_args(request.arguments)?).await,
-            "crawl" => self.execute_crawl(decode_args(request.arguments)?).await,
-            "decide" => self.execute_decide(decode_args(request.arguments)?).await?,
-            other => {
-                return Err(McpError::invalid_params(
-                    format!("unknown tool `{other}`"),
-                    None,
-                ));
-            }
-        };
-        Ok(CallToolResponse::from(result))
-    }
-
-    fn list_resources(
-        &self,
-        _request: Option<PaginatedRequestParams>,
-        _context: RequestContext<RoleServer>,
-    ) -> impl Future<Output = Result<ListResourcesResult, McpError>> + Send + '_ {
-        let items = self.pages.list().iter().map(page_resource).collect();
-        future::ready(Ok(ListResourcesResult::with_all_items(items)))
-    }
-
-    fn read_resource(
-        &self,
-        request: ReadResourceRequestParams,
-        _context: RequestContext<RoleServer>,
-    ) -> impl Future<Output = Result<ReadResourceResponse, McpError>> + Send + '_ {
-        let Some(page) = self.pages.get(&request.uri) else {
-            return future::ready(Err(McpError::resource_not_found(
-                format!("unknown page resource `{}`", request.uri),
-                None,
-            )));
-        };
-        let contents =
-            ResourceContents::text(page.result.body, page.uri).with_mime_type("text/markdown");
-        future::ready(Ok(ReadResourceResponse::from(ReadResourceResult::new(
-            vec![contents],
-        ))))
-    }
-}
-
-/// Serves [`LookupMcpServer`] over process stdin/stdout until the MCP peer
-/// closes the stream.
-///
-/// # Errors
-///
-/// Returns [`McpServeError`] if the stdio transport or MCP service fails.
-pub async fn serve_stdio(client: LookupClient) -> Result<(), McpServeError> {
-    let server = LookupMcpServer::new(client);
-    let service = server
-        .serve(transport::stdio())
-        .await
-        .map_err(|err| McpServeError(format!("failed to start MCP server: {err}")))?;
-    service
-        .waiting()
-        .await
-        .map_err(|err| McpServeError(format!("MCP server failed: {err}")))?;
-    Ok(())
 }

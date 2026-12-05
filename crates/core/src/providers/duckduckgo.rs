@@ -77,6 +77,7 @@ pub(crate) async fn search_duckduckgo(
         decisions: BTreeMap::new(),
         synthesis: None,
         notes: Vec::new(),
+        telemetry: None,
     })
 }
 

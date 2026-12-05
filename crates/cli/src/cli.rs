@@ -1,5 +1,6 @@
 //! Clap parser and `ctl-core` `App` entry point for `lookup`.
 
+mod daemon;
 mod decide;
 pub mod output;
 
@@ -22,15 +23,13 @@ use lookup_core::config::{
     load_config,
 };
 use lookup_core::credentials::{ProviderKey, SecretBroker};
-use lookup_core::daemon::{
-    DaemonBind, DaemonFetchError, default_socket_path, install_service, serve_daemon_with_config,
-    uninstall_service,
-};
+use lookup_core::daemon::{DaemonFetchError, default_socket_path};
 use lookup_core::fetch::FetchError;
 use lookup_core::search::SearchError;
 use tokio::runtime::Builder;
-use unixd::os::shutdown::Shutdown;
 
+pub use self::daemon::DaemonAction;
+use self::daemon::run_daemon;
 pub use self::decide::DecideArgs;
 use self::decide::run_decide_cmd;
 use crate::format::formats;
@@ -84,7 +83,7 @@ pub enum Command {
     /// over text, a file, stdin, or a fetched URL.
     Decide(DecideArgs),
     /// Serve the Model Context Protocol (MCP) server over stdin/stdout.
-    Mcp,
+    Mcp(McpArgs),
     /// Manage provider API keys in the native OS keystore.
     Auth {
         /// Credential action.
@@ -336,6 +335,20 @@ pub enum CacheAction {
     Clear,
 }
 
+/// Arguments for `lookup mcp`.
+#[derive(Debug, Args)]
+pub struct McpArgs {
+    /// Default character window returned per MCP `fetch` call.
+    #[arg(long)]
+    pub default_read_chars: Option<usize>,
+    /// Hard maximum character window accepted per MCP `fetch` call.
+    #[arg(long)]
+    pub max_read_chars: Option<usize>,
+    /// Disable bounded session `lookup://artifacts/{id}` JSON snapshots.
+    #[arg(long)]
+    pub no_artifacts: bool,
+}
+
 /// Subcommands under `lookup auth`.
 #[derive(Debug, Subcommand)]
 pub enum AuthAction {
@@ -353,25 +366,6 @@ pub enum AuthAction {
         /// Provider name (`exa`, `perplexity`, `firecrawl`, or `typesafe`).
         provider: ProviderKey,
     },
-}
-
-/// Subcommands under `lookup daemon`.
-#[derive(Debug, Subcommand)]
-pub enum DaemonAction {
-    /// Serve `lookup` RPC requests over a per-user Unix socket.
-    Serve {
-        /// Adopt a socket-activated listener from `launchd` or `systemd
-        /// --user`.
-        #[arg(long)]
-        activated: bool,
-        /// Explicit Unix socket path when running in managed mode.
-        #[arg(long)]
-        socket: Option<PathBuf>,
-    },
-    /// Install the user service unit (`launchd` or `systemd --user`).
-    Install,
-    /// Remove the user service unit.
-    Uninstall,
 }
 
 /// Runs `lookup` against process arguments.
@@ -437,7 +431,7 @@ fn dispatch(cli: Cli) -> Result<CommandOutput> {
         Command::Synthesize(args) => run_synthesize_cmd(&args, &load()?).map(CommandOutput::Search),
         Command::Answer(args) => run_answer_cmd(&args, &load()?).map(CommandOutput::Answer),
         Command::Decide(args) => run_decide_cmd(&args, &load()?, daemon).map(CommandOutput::Decide),
-        Command::Mcp => run_mcp_cmd(&load()?, daemon),
+        Command::Mcp(args) => run_mcp_cmd(&args, &load()?, daemon),
         Command::Auth { action } => run_auth(&action, &load()?),
         Command::Cache { action } => run_cache(&action, &load()?),
         Command::Daemon { action } => run_daemon(&action, &load()?),
@@ -632,8 +626,18 @@ fn run_answer_cmd(args: &AnswerArgs, config: &Config) -> Result<AnswerOutput> {
     Ok(AnswerOutput::from(result))
 }
 
-fn run_mcp_cmd(config: &Config, daemon: DaemonRouting) -> Result<CommandOutput> {
-    let client = build_sdk_client(config, daemon)?;
+fn run_mcp_cmd(args: &McpArgs, config: &Config, daemon: DaemonRouting) -> Result<CommandOutput> {
+    let mut effective = config.clone();
+    if let Some(default_read_chars) = args.default_read_chars {
+        effective.mcp.default_read_chars = default_read_chars;
+    }
+    if let Some(max_read_chars) = args.max_read_chars {
+        effective.mcp.max_read_chars = max_read_chars;
+    }
+    if args.no_artifacts {
+        effective.mcp.retain_artifacts = false;
+    }
+    let client = build_sdk_client(&effective, daemon)?;
     run_async(async {
         lookup_mcp::serve_stdio(client)
             .await
@@ -721,50 +725,6 @@ fn run_cache(action: &CacheAction, config: &Config) -> Result<CommandOutput> {
             Ok(CommandOutput::Message(StatusOutput {
                 status: "cleared".to_owned(),
                 path: Some(path_str),
-            }))
-        }
-    }
-}
-
-fn run_daemon(action: &DaemonAction, config: &Config) -> Result<CommandOutput> {
-    match action {
-        DaemonAction::Serve { activated, socket } => {
-            let root = resolve_cache_root().ok_or_else(|| {
-                command_error(
-                    "cache_error".to_owned(),
-                    "cannot determine per-user cache directory".to_owned(),
-                )
-            })?;
-            let bind = if *activated {
-                DaemonBind::Activated
-            } else {
-                DaemonBind::Managed(socket.clone().unwrap_or_else(default_socket_path))
-            };
-            let shutdown = Shutdown::new();
-            run_async(async {
-                serve_daemon_with_config(bind, &root, config, &shutdown)
-                    .await
-                    .map_err(|err| command_error("daemon_error".to_owned(), err.to_string()))
-            })?;
-            Ok(CommandOutput::Message(StatusOutput {
-                status: "stopped".to_owned(),
-                path: None,
-            }))
-        }
-        DaemonAction::Install => {
-            let socket = install_service()
-                .map_err(|err| command_error("daemon_error".to_owned(), err.to_string()))?;
-            Ok(CommandOutput::Message(StatusOutput {
-                status: "installed".to_owned(),
-                path: Some(socket.display().to_string()),
-            }))
-        }
-        DaemonAction::Uninstall => {
-            uninstall_service()
-                .map_err(|err| command_error("daemon_error".to_owned(), err.to_string()))?;
-            Ok(CommandOutput::Message(StatusOutput {
-                status: "uninstalled".to_owned(),
-                path: None,
             }))
         }
     }

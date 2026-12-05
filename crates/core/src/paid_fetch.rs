@@ -26,7 +26,7 @@ use reqwest::redirect::Policy as RedirectPolicy;
 use reqwest::{Client, StatusCode};
 use url::Url;
 
-use crate::cache::{PaidMode, classify_failure};
+use crate::cache::{CallTelemetry, PaidMode, classify_failure};
 use crate::config::{PaidFetchProvider, walk_providers};
 use crate::credentials::{SecretBroker, non_empty_env};
 use crate::fetch::{
@@ -496,6 +496,10 @@ async fn fetch_via_exa(
         .await
         .map_err(|err| sanitize_error(&err.to_string(), key))?
         .into_inner();
+    let cost_usd = response
+        .cost_dollars
+        .and_then(|cost| cost.total)
+        .map(f64::from);
     let first = response
         .results
         .into_iter()
@@ -517,6 +521,7 @@ async fn fetch_via_exa(
         decisions: BTreeMap::new(),
         etag: None,
         last_modified: None,
+        telemetry: CallTelemetry::from_upstream_cost(cost_usd),
     })
 }
 
@@ -566,6 +571,7 @@ async fn fetch_via_perplexity(
         .await
         .map_err(|err| sanitize_error(&err.to_string(), key))?
         .into_inner();
+    let cost_usd = Some(response.usage.cost.total_cost);
     let first = response
         .results
         .into_iter()
@@ -595,6 +601,7 @@ async fn fetch_via_perplexity(
         decisions: BTreeMap::new(),
         etag: None,
         last_modified: None,
+        telemetry: CallTelemetry::from_upstream_cost(cost_usd),
     })
 }
 
@@ -633,6 +640,7 @@ async fn fetch_via_firecrawl(
         decisions: BTreeMap::new(),
         etag: None,
         last_modified: None,
+        telemetry: None,
     })
 }
 
@@ -726,6 +734,7 @@ async fn fetch_via_parallel(
         decisions: BTreeMap::new(),
         etag: None,
         last_modified: None,
+        telemetry: None,
     })
 }
 

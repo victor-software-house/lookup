@@ -335,6 +335,7 @@ impl SiteContext<'_> {
             notes: Vec::new(),
             etag: None,
             last_modified: None,
+            telemetry: None,
         }
     }
 }

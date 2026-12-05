@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 
 use ctl_core::prelude::*;
 use ctl_core::shell::Script;
+use lookup_core::cache::CallTelemetry;
 use lookup_core::crawl::CrawlResult;
 use lookup_core::credentials::ProviderStatus;
 use lookup_core::decisions::{DecideResult, DecisionAnswer};
@@ -91,6 +92,9 @@ pub struct FetchOutput {
     pub decisions: BTreeMap<String, DecisionAnswer>,
     /// Diagnostic notes.
     pub notes: Vec<String>,
+    /// Per-call cache, latency, and real upstream cost telemetry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub telemetry: Option<CallTelemetry>,
     /// Extracted body content.
     pub body: String,
 }
@@ -106,6 +110,7 @@ impl From<FetchResult> for FetchOutput {
             highlights: result.highlights,
             decisions: result.decisions,
             notes: result.notes,
+            telemetry: result.telemetry,
             body: result.body,
         }
     }

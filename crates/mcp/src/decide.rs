@@ -1,4 +1,4 @@
-//! MCP `decide` tool schema and handler (`LKP-017`).
+//! MCP `decide` tool schema and handler.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -8,14 +8,15 @@ use lookup_core::client::{DecideCallOptions, LookupClient};
 use lookup_core::config::DecideProvider;
 use lookup_core::decisions::{DecisionQuestion, parse_decision_specs, parse_questions_json};
 use rmcp::ErrorData as McpError;
-use rmcp::model::CallToolResult;
+use rmcp::model::{CallToolResult, ContentBlock};
 use rmcp::schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::Value;
 
 use crate::render::render_decide_markdown;
-use crate::store::SessionPageStore;
-use crate::{structured_success, tool_error};
+use crate::schema::DecideToolOutput;
+use crate::store::{SessionArtifactStore, SessionPageStore};
+use crate::{record_artifact_block, structured_success_with_blocks, tool_error};
 
 /// Input parameters for the MCP `decide` tool.
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
@@ -25,8 +26,9 @@ pub struct DecideToolParams {
     /// Inline text state to evaluate (mutually exclusive with `page_id`).
     #[serde(default)]
     pub state: Option<String>,
-    /// Retained `lookup-page://<id>` URI or page ID from an earlier `fetch`
-    /// call whose full body becomes the evaluated state.
+    /// Retained `lookup://pages/<id>` (or legacy `lookup-page://<id>`) URI or
+    /// page ID from an earlier `fetch` call whose full body becomes the
+    /// evaluated state.
     #[serde(default)]
     pub page_id: Option<String>,
     /// Questions to evaluate in one batched call: either a JSON object mapping
@@ -58,6 +60,7 @@ enum StateSource<'a> {
 pub(crate) async fn run_decide_tool(
     client: &LookupClient,
     pages: &SessionPageStore,
+    artifacts: &SessionArtifactStore,
     params: DecideToolParams,
 ) -> Result<CallToolResult, McpError> {
     let inline_state = params.state.filter(|text| !text.trim().is_empty());
@@ -114,9 +117,21 @@ pub(crate) async fn run_decide_tool(
 
     match client.decide(opts).await {
         Ok(result) => {
-            let text = render_decide_markdown(&result);
-            let structured = serde_json::to_value(&result).unwrap_or(Value::Null);
-            Ok(structured_success(text, structured))
+            let title = format!(
+                "decide: {} ({} questions)",
+                result.provider,
+                result.answers.len()
+            );
+            let output = DecideToolOutput::from(result.clone());
+            let mut structured = serde_json::to_value(&output).unwrap_or(Value::Null);
+            let (artifact_uri, artifact_link) =
+                record_artifact_block(artifacts, "decide", title, &mut structured);
+            let text = render_decide_markdown(&result, artifact_uri.as_deref());
+            let mut blocks = vec![ContentBlock::text(text)];
+            if let Some(link) = artifact_link {
+                blocks.push(link);
+            }
+            Ok(structured_success_with_blocks(blocks, structured))
         }
         Err(err) => Ok(tool_error("decide_failed", &err.to_string())),
     }

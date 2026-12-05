@@ -24,6 +24,7 @@ pub use self::extract::{BarrierInfo, HtmlInspection, find_alternate_markdown_lin
 pub use self::host_cache::HostCapabilityCache;
 use self::probes::{ProbeContext, probe_llms_txt, race_markdown_probes};
 pub use self::probes::{derive_llms_probe_urls, derive_md_probe_url};
+use crate::cache::CallTelemetry;
 use crate::config::HttpConfig;
 use crate::decisions::DecisionAnswer;
 use crate::http::{
@@ -138,6 +139,9 @@ pub struct FetchResult {
     /// conditional `304 Not Modified` revalidation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_modified: Option<String>,
+    /// Per-call cache, latency, and real upstream cost telemetry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub telemetry: Option<CallTelemetry>,
 }
 
 impl FetchResult {
@@ -496,6 +500,7 @@ fn primary_extracted_result(
         notes: Vec::new(),
         etag: primary.etag.clone(),
         last_modified: primary.last_modified.clone(),
+        telemetry: None,
     }
 }
 
@@ -517,6 +522,7 @@ fn result_from_primary_payload(
         notes,
         etag: payload.etag,
         last_modified: payload.last_modified,
+        telemetry: None,
     }
 }
 
@@ -538,6 +544,7 @@ pub(super) fn result_from_probe_payload(
         notes,
         etag: None,
         last_modified: None,
+        telemetry: None,
     }
 }
 

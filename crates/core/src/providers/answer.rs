@@ -18,7 +18,8 @@ use unixd::cache::{Cache, Error as CacheError, Key, Policy};
 
 use super::provider_cache_part;
 use crate::cache::{
-    CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheableResult, PaidMode, cached_request,
+    CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheStatus, CacheableResult, CallTelemetry,
+    PaidMode, cached_request,
 };
 use crate::config::{AnswerProvider, PerplexityTarget, walk_providers};
 use crate::paid_fetch::{PaidKeys, build_paid_client, redact_secret};
@@ -69,7 +70,7 @@ pub struct AnswerSource {
 }
 
 /// Structured result of `lookup answer`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct AnswerResult {
     /// Original question.
     pub question: String,
@@ -81,11 +82,18 @@ pub struct AnswerResult {
     pub sources: Vec<AnswerSource>,
     /// Diagnostic notes (skipped providers).
     pub notes: Vec<String>,
+    /// Per-call cache, latency, and real upstream cost telemetry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub telemetry: Option<CallTelemetry>,
 }
 
 impl CacheableResult for AnswerResult {
     fn push_note(&mut self, note: String) {
         self.notes.push(note);
+    }
+
+    fn apply_cache_outcome(&mut self, status: CacheStatus) {
+        CallTelemetry::apply_cache_outcome(&mut self.telemetry, status);
     }
 }
 
@@ -308,6 +316,11 @@ async fn answer_perplexity(
         .map_err(|err| redact_secret(&err.to_string(), key))?
         .into_inner();
 
+    let cost_usd = response
+        .usage
+        .as_ref()
+        .and_then(|usage| usage.cost.as_ref())
+        .map(|cost| cost.total_cost);
     let mut text_parts = Vec::new();
     let mut sources = Vec::new();
     for item in response.output {
@@ -355,6 +368,7 @@ async fn answer_perplexity(
         answer,
         sources,
         notes: Vec::new(),
+        telemetry: CallTelemetry::from_upstream_cost(cost_usd),
     })
 }
 
@@ -373,6 +387,10 @@ async fn answer_exa(
         .await
         .map_err(|err| redact_secret(&err.to_string(), key))?
         .into_inner();
+    let cost_usd = response
+        .cost_dollars
+        .and_then(|cost| cost.total)
+        .map(f64::from);
     let answer = match response.answer {
         exa_types::AnswerResponseAnswer::String(text) => text,
         exa_types::AnswerResponseAnswer::Object(map) => {
@@ -396,5 +414,6 @@ async fn answer_exa(
         answer,
         sources,
         notes: Vec::new(),
+        telemetry: CallTelemetry::from_upstream_cost(cost_usd),
     })
 }

@@ -22,7 +22,8 @@ use super::parallel_search::search_parallel;
 use super::perplexity_search::search_perplexity;
 use super::provider_cache_part;
 use crate::cache::{
-    CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheableResult, PaidMode, cached_request,
+    CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheStatus, CacheableResult, CallTelemetry,
+    PaidMode, cached_request,
 };
 use crate::config::{
     ExaSearchMode, HttpConfig, ParallelSearchMode, PerplexitySearchType, SearchProvider,
@@ -165,11 +166,18 @@ pub struct SearchResult {
     pub synthesis: Option<SearchSynthesis>,
     /// Diagnostic notes (skipped providers, Exa warnings and notices).
     pub notes: Vec<String>,
+    /// Per-call cache, latency, and real upstream cost telemetry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub telemetry: Option<CallTelemetry>,
 }
 
 impl CacheableResult for SearchResult {
     fn push_note(&mut self, note: String) {
         self.notes.push(note);
+    }
+
+    fn apply_cache_outcome(&mut self, status: CacheStatus) {
+        CallTelemetry::apply_cache_outcome(&mut self.telemetry, status);
     }
 }
 

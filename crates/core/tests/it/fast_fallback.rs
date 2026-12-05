@@ -450,6 +450,7 @@ async fn host_capability_cache_and_daemon_memory_hot_tier_skip_repeat_work() {
         notes: Vec::new(),
         etag: None,
         last_modified: None,
+        telemetry: None,
     };
     mem.insert("k1".to_owned(), sample("1"), Duration::from_mins(5));
     mem.insert("k2".to_owned(), sample("2"), Duration::from_mins(5));

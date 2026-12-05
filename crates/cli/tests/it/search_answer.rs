@@ -11,7 +11,7 @@ use ctl_core::prelude::Present as _;
 use lookup_cli::answer::{
     AnswerEndpoints, AnswerQuery, answer_cache_key, answer_cached, run_answer,
 };
-use lookup_cli::cache::{CachePolicy, PaidMode, open_cache};
+use lookup_cli::cache::{CachePolicy, CacheStatus, CallTelemetry, PaidMode, open_cache};
 use lookup_cli::client::{LookupClient, SynthesizeCallOptions};
 use lookup_cli::config::{
     AnswerProvider, Config, ExaSearchMode, ParallelSearchMode, PerplexityEffort,
@@ -52,6 +52,37 @@ fn base_search_query(query: &str) -> SearchQuery {
         synthesize: false,
         timeout: Duration::from_secs(10),
     }
+}
+
+fn assert_cached_cost_hit(
+    first: Option<&CallTelemetry>,
+    second: Option<&CallTelemetry>,
+    expected_cost: f64,
+) {
+    let first_t = first.unwrap();
+    let second_t = second.unwrap();
+    assert_eq!(
+        first_t.cache_status,
+        CacheStatus::Miss,
+        "first call must be a cache miss"
+    );
+    assert!(
+        (first_t.cost_usd.unwrap() - expected_cost).abs() < 1e-9,
+        "first call must record upstream cost"
+    );
+    assert_eq!(
+        second_t.cache_status,
+        CacheStatus::Hit,
+        "second call must be a cache hit"
+    );
+    assert!(
+        second_t.cost_usd.unwrap().abs() < 1e-12,
+        "cache hit must bill zero USD"
+    );
+    assert!(
+        (second_t.avoided_cost_usd.unwrap() - expected_cost).abs() < 1e-9,
+        "cache hit must record avoided upstream cost"
+    );
 }
 
 async fn assert_exa_lite_wire_body(exa: &MockServer) {
@@ -138,7 +169,10 @@ async fn search_exa_lite_with_decisions_warnings_and_caching() {
     )
     .await
     .unwrap();
-    assert_eq!(first, second);
+    assert_cached_cost_hit(first.telemetry.as_ref(), second.telemetry.as_ref(), 0.007);
+    let (mut first_body, mut second_body) = (first.clone(), second);
+    (first_body.telemetry, second_body.telemetry) = (None, None);
+    assert_eq!(first_body, second_body);
     assert_eq!(first.method, "exa-lite");
     assert_eq!(
         first.decisions.get("workspace_lints"),
@@ -343,39 +377,41 @@ async fn search_rejects_unsupported_flags_and_preserves_fallback_errors() {
     assert!(dup_err.to_string().contains("duplicate"));
 }
 
+async fn mount_pplx_agent_mock(server: &MockServer, expected_body: Value) {
+    Mock::given(method("POST"))
+        .and(path("/v1/agent"))
+        .and(header("authorization", format!("Bearer {PPLX_SECRET}")))
+        .and(body_partial_json(expected_body))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_raw(include_str!("fixtures/pplx-agent.json"), "application/json"),
+        )
+        .expect(1)
+        .mount(server)
+        .await;
+}
+
 #[tokio::test]
 async fn answer_perplexity_effort_and_profile_reach_request_and_cache() {
     let pplx_effort = MockServer::start().await;
     let pplx_profile = MockServer::start().await;
 
-    Mock::given(method("POST"))
-        .and(path("/v1/agent"))
-        .and(header("authorization", format!("Bearer {PPLX_SECRET}")))
-        .and(body_partial_json(json!({
+    mount_pplx_agent_mock(
+        &pplx_effort,
+        json!({
             "input": "How do Rust workspace lints work?",
             "effort": "low"
-        })))
-        .respond_with(
-            ResponseTemplate::new(200)
-                .set_body_raw(include_str!("fixtures/pplx-agent.json"), "application/json"),
-        )
-        .expect(1)
-        .mount(&pplx_effort)
-        .await;
-
-    Mock::given(method("POST"))
-        .and(path("/v1/agent"))
-        .and(body_partial_json(json!({
+        }),
+    )
+    .await;
+    mount_pplx_agent_mock(
+        &pplx_profile,
+        json!({
             "input": "How do Rust workspace lints work?",
             "profile": { "id": "custom-research-1", "type": "custom" }
-        })))
-        .respond_with(
-            ResponseTemplate::new(200)
-                .set_body_raw(include_str!("fixtures/pplx-agent.json"), "application/json"),
-        )
-        .expect(1)
-        .mount(&pplx_profile)
-        .await;
+        }),
+    )
+    .await;
 
     let order = default_answer_order();
     let dir = TempDir::new().unwrap();
@@ -418,7 +454,14 @@ async fn answer_perplexity_effort_and_profile_reach_request_and_cache() {
     )
     .await
     .unwrap();
-    assert_eq!(first, second);
+    assert_cached_cost_hit(
+        first.telemetry.as_ref(),
+        second.telemetry.as_ref(),
+        0.001_61,
+    );
+    let (mut first_body, mut second_body) = (first.clone(), second);
+    (first_body.telemetry, second_body.telemetry) = (None, None);
+    assert_eq!(first_body, second_body);
     assert_eq!(first.method, "perplexity-agent");
     assert!(first.answer.contains("[workspace.lints]"));
 

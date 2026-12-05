@@ -503,6 +503,15 @@ pub struct McpConfig {
     /// Maximum total bytes retained in one MCP session LRU store (default 32
     /// MiB).
     pub max_session_bytes: usize,
+    /// Retain bounded secret-free JSON call artifacts as
+    /// `lookup://artifacts/{id}` MCP resources (default `true`).
+    pub retain_artifacts: bool,
+    /// Maximum call artifacts retained in one MCP session LRU store (default
+    /// 64).
+    pub max_session_artifacts: usize,
+    /// Maximum total bytes retained in one MCP session artifact store (default
+    /// 16 MiB).
+    pub max_session_artifact_bytes: usize,
 }
 
 impl Default for McpConfig {
@@ -521,6 +530,9 @@ impl Default for McpConfig {
             max_read_chars: 40_000,
             max_session_pages: 64,
             max_session_bytes: 32 * 1024 * 1024,
+            retain_artifacts: true,
+            max_session_artifacts: 64,
+            max_session_artifact_bytes: 16 * 1024 * 1024,
         }
     }
 }

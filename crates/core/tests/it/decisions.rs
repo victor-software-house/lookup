@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use indoc::indoc;
-use lookup_core::cache::{CachePolicy, PaidMode, open_cache};
+use lookup_core::cache::{CachePolicy, CacheStatus, PaidMode, open_cache};
 use lookup_core::client::{ClientBuildError, FetchCallOptions, LookupClient, SearchCallOptions};
 use lookup_core::config::{Config, DecideConfig, DecideProvider, parse_config};
 use lookup_core::credentials::ProviderKey;
@@ -188,7 +188,17 @@ async fn decide_routes_short_to_typesafe_and_caches_secret_free() {
     )
     .await
     .unwrap();
-    assert_eq!(first, second);
+    let first_t = first.telemetry.as_ref().unwrap();
+    let second_t = second.telemetry.as_ref().unwrap();
+    assert_eq!(first_t.cache_status, CacheStatus::Miss);
+    assert_eq!(second_t.cache_status, CacheStatus::Hit);
+    assert!(first_t.cost_usd.is_none());
+    assert!(second_t.cost_usd.is_none());
+    let mut first_body = first.clone();
+    let mut second_body = second;
+    first_body.telemetry = None;
+    second_body.telemetry = None;
+    assert_eq!(first_body, second_body);
     assert_eq!(first.provider, "typesafe");
     assert_eq!(first.route, DecideRoute::Short);
     assert_eq!(first.warnings, Vec::new());

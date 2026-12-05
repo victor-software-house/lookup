@@ -14,6 +14,7 @@ use serde_json::Value;
 use super::search::{
     SearchHit, SearchQuery, SearchResult, SearchSynthesis, SynthesisCitation, SynthesisGrounding,
 };
+use crate::cache::CallTelemetry;
 use crate::config::ExaSearchMode;
 use crate::decisions::{
     DecisionAnswer, DecisionCalibration, DecisionQuestion, NoulCriteria, parse_decision_specs,
@@ -97,18 +98,26 @@ fn decode_exa_search_response(
     request: &SearchQuery,
     response: exa_types::SearchResponse,
 ) -> Result<SearchResult, String> {
-    let (raw_results, raw_decisions, raw_warnings, raw_notices, synthesis) = match response {
-        exa_types::SearchResponse::ResultsResponse(res) => {
-            (res.results, res.decisions, res.warnings, res.notices, None)
-        }
-        exa_types::SearchResponse::SynthesisResponse(res) => (
-            res.results,
-            res.decisions,
-            res.warnings,
-            res.notices,
-            Some(decode_exa_synthesis(res.output)),
-        ),
-    };
+    let (raw_results, raw_decisions, raw_warnings, raw_notices, raw_cost, synthesis) =
+        match response {
+            exa_types::SearchResponse::ResultsResponse(res) => (
+                res.results,
+                res.decisions,
+                res.warnings,
+                res.notices,
+                res.cost_dollars,
+                None,
+            ),
+            exa_types::SearchResponse::SynthesisResponse(res) => (
+                res.results,
+                res.decisions,
+                res.warnings,
+                res.notices,
+                res.cost_dollars,
+                Some(decode_exa_synthesis(res.output)),
+            ),
+        };
+    let cost_usd = raw_cost.and_then(|cost| cost.total).map(f64::from);
     let mut notes = Vec::new();
     for warning in raw_warnings {
         notes.push(format!(
@@ -163,6 +172,7 @@ fn decode_exa_search_response(
         decisions,
         synthesis,
         notes,
+        telemetry: CallTelemetry::from_upstream_cost(cost_usd),
     })
 }
 

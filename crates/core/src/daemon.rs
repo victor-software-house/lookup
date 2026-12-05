@@ -27,8 +27,8 @@ use unixd::tokio::{
 };
 
 use crate::cache::{
-    CachePolicy, MemoryHotCache, PaidMode, fetch_cache_key_for_options, fetch_cached_with_ttl_lazy,
-    open_cache, open_cache_with_limits,
+    CachePolicy, CacheStatus, CallTelemetry, MemoryHotCache, PaidMode, fetch_cache_key_for_options,
+    fetch_cached_with_ttl_lazy, open_cache, open_cache_with_limits,
 };
 use crate::config::{Config, HttpConfig, PaidFetchProvider, TtlWindow};
 use crate::credentials::SecretBroker;
@@ -341,8 +341,9 @@ impl AsyncRpcHandler for LookupRpcHandler {
     async fn handle(&self, request: DaemonRequest) -> Result<FetchResult, DaemonFetchError> {
         let resolved = self.resolve_request(request)?;
         if !resolved.refresh
-            && let Some(hot_hit) = self.memory.get_fresh(&resolved.digest)
+            && let Some(mut hot_hit) = self.memory.get_fresh(&resolved.digest)
         {
+            CallTelemetry::apply_cache_outcome(&mut hot_hit.telemetry, CacheStatus::Hit);
             return Ok(hot_hit);
         }
         let flight_key = format!("{}:refresh={}", resolved.digest, resolved.refresh);

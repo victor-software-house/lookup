@@ -3,6 +3,7 @@
 //! (`memory`).
 
 pub mod memory;
+mod telemetry;
 
 use std::env;
 use std::path::{Path, PathBuf};
@@ -19,6 +20,7 @@ use unixd::cache::{
 use url::Url;
 
 pub use self::memory::MemoryHotCache;
+pub use self::telemetry::{CacheStatus, CallTelemetry};
 use crate::config::{HttpConfig, PaidFetchProvider, default_fetch_paid_order};
 use crate::fetch::{
     FetchError, FetchOptions, FetchResult, FreeFetchOutcome, fetch_free_conditional, normalize_url,
@@ -311,16 +313,32 @@ pub async fn fetch_cached(
     fetch_cached_with_client(&client, cache, raw_url, options, policy, paid).await
 }
 
-/// Cached command output that can record a stale-fallback diagnostic note.
+/// Cached command output that can record a stale-fallback diagnostic note and
+/// resolved cache status.
 pub(crate) trait CacheableResult:
     Clone + Serialize + DeserializeOwned + Send + 'static
 {
     fn push_note(&mut self, note: String);
+    fn apply_cache_outcome(&mut self, status: CacheStatus);
 }
 
 impl CacheableResult for FetchResult {
     fn push_note(&mut self, note: String) {
         self.notes.push(note);
+    }
+
+    fn apply_cache_outcome(&mut self, status: CacheStatus) {
+        let effective = if status == CacheStatus::Miss
+            && self
+                .telemetry
+                .as_ref()
+                .is_some_and(|t| t.cache_status == CacheStatus::Revalidated)
+        {
+            CacheStatus::Revalidated
+        } else {
+            status
+        };
+        CallTelemetry::apply_cache_outcome(&mut self.telemetry, effective);
     }
 }
 
@@ -357,6 +375,27 @@ where
         .map(|outcome| outcome.value)
 }
 
+fn uncached_outcome<T: CacheableResult>(mut value: T, status: CacheStatus) -> CachedOutcome<T> {
+    value.apply_cache_outcome(status);
+    CachedOutcome {
+        value,
+        remaining_fresh: None,
+    }
+}
+
+fn fresh_hit_outcome<T: CacheableResult>(
+    mut value: T,
+    age_ms: u64,
+    fresh_ttl: Duration,
+) -> CachedOutcome<T> {
+    let remaining_fresh = fresh_ttl.saturating_sub(Duration::from_millis(age_ms));
+    value.apply_cache_outcome(CacheStatus::Hit);
+    CachedOutcome {
+        value,
+        remaining_fresh: (!remaining_fresh.is_zero()).then_some(remaining_fresh),
+    }
+}
+
 /// Like [`cached_request`], passing any existing stale or refreshable entry
 /// into `produce` so callers can perform conditional HTTP 304 revalidation and
 /// returning the exact remaining freshness duration.
@@ -372,17 +411,15 @@ where
     Fut: Future<Output = Result<T, E>>,
 {
     if spec.policy == CachePolicy::Bypass {
-        return produce(None).await.map(|value| CachedOutcome {
-            value,
-            remaining_fresh: None,
-        });
+        return produce(None)
+            .await
+            .map(|value| uncached_outcome(value, CacheStatus::Bypass));
     }
 
     let Ok(key) = key else {
-        return produce(None).await.map(|value| CachedOutcome {
-            value,
-            remaining_fresh: None,
-        });
+        return produce(None)
+            .await
+            .map(|value| uncached_outcome(value, CacheStatus::Miss));
     };
 
     if spec.policy == CachePolicy::Normal {
@@ -391,24 +428,20 @@ where
         if let Ok(Ok(Lookup::Fresh(cached))) =
             task::spawn_blocking(move || lookup_cache.lookup::<T>(&lookup_key)).await
         {
-            let remaining_fresh = spec
-                .ttl
-                .fresh
-                .saturating_sub(Duration::from_millis(cached.age_ms));
-            return Ok(CachedOutcome {
-                value: cached.value,
-                remaining_fresh: (!remaining_fresh.is_zero()).then_some(remaining_fresh),
-            });
+            return Ok(fresh_hit_outcome(
+                cached.value,
+                cached.age_ms,
+                spec.ttl.fresh,
+            ));
         }
     }
 
     let lock_cache = spec.cache.clone();
     let lock_key = key.clone();
     let Ok(Ok(lock)) = task::spawn_blocking(move || lock_cache.lock(&lock_key)).await else {
-        return produce(None).await.map(|value| CachedOutcome {
-            value,
-            remaining_fresh: None,
-        });
+        return produce(None)
+            .await
+            .map(|value| uncached_outcome(value, CacheStatus::Miss));
     };
 
     let Ok((lock, under_lock)) = task::spawn_blocking(move || {
@@ -417,34 +450,31 @@ where
     })
     .await
     else {
-        return produce(None).await.map(|value| CachedOutcome {
-            value,
-            remaining_fresh: None,
-        });
+        return produce(None)
+            .await
+            .map(|value| uncached_outcome(value, CacheStatus::Miss));
     };
 
     let stale_candidate = match under_lock {
         Ok(Lookup::Fresh(cached)) if spec.policy == CachePolicy::Normal => {
-            let remaining_fresh = spec
-                .ttl
-                .fresh
-                .saturating_sub(Duration::from_millis(cached.age_ms));
-            return Ok(CachedOutcome {
-                value: cached.value,
-                remaining_fresh: (!remaining_fresh.is_zero()).then_some(remaining_fresh),
-            });
+            return Ok(fresh_hit_outcome(
+                cached.value,
+                cached.age_ms,
+                spec.ttl.fresh,
+            ));
         }
         Ok(Lookup::Fresh(cached) | Lookup::Stale(cached)) => Some(cached.value),
         Ok(Lookup::Miss) | Err(_) => None,
     };
 
     match produce(stale_candidate.clone()).await {
-        Ok(result) => {
+        Ok(mut result) => {
             let to_store = result.clone();
             let _ = task::spawn_blocking(move || {
                 let _ = lock.store(&to_store, spec.ttl);
             })
             .await;
+            result.apply_cache_outcome(CacheStatus::Miss);
             Ok(CachedOutcome {
                 value: result,
                 remaining_fresh: (!spec.ttl.fresh.is_zero()).then_some(spec.ttl.fresh),
@@ -455,6 +485,7 @@ where
                 && let Some(mut stale) = stale_candidate
             {
                 stale.push_note(spec.stale_note.to_owned());
+                stale.apply_cache_outcome(CacheStatus::Stale);
                 return Ok(CachedOutcome {
                     value: stale,
                     remaining_fresh: None,
@@ -637,6 +668,7 @@ fn resolve_conditional_outcome(
                     cached.last_modified = Some(last_modified);
                 }
                 cached.notes.retain(|note| note != STALE_FETCH_NOTE);
+                CallTelemetry::apply_cache_outcome(&mut cached.telemetry, CacheStatus::Revalidated);
                 Ok(cached)
             },
         ),
