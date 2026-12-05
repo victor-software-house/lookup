@@ -230,7 +230,8 @@ It matches on the host and a path pattern, and returns `None` when it does not a
 
 `lookup search QUERY` returns title, URL, snippet, optional publication date, Exa `decisions` answers when `--decision` is passed, and surfaced warnings/notices.
 Default order is Exa (`lite` default, `--type auto|deep`), Perplexity (`fast` default, `web` option), then DuckDuckGo HTML fallback.
-Supported flags: `--limit`, `--include-domain`, `--exclude-domain`, `--since`, `--type`, `--decision`, `--provider`, `--no-paid`, `--no-cache`, `--refresh`.
+Supported flags: `--limit`, `--include-domain`, `--exclude-domain`, `--since`, `--type`, `--additional-query`, `--decision`, `--provider`, `--no-paid`, `--no-cache`, `--refresh`.
+Exa `--additional-query` (up to 10 non-empty query variations, also available on `lookup synthesize` and MCP `search` / `synthesize`) serializes `additionalQueries` on the wire only when set, auto-routes Exa to `type=deep` when `--type` is omitted, and rejects explicit `--type lite` or `--type auto`.
 Any flag the chosen provider cannot honour is an error, not a silent drop.
 
 ### Answer
@@ -243,6 +244,7 @@ Default order is Perplexity Agent (`POST /v1/agent`, honoring mutually exclusive
 `lookup decide` evaluates one or more typed System-1 questions (`noul`, `choice`, `score`) in one batched request over `--text`, `--file`, `--url`, or piped stdin.
 `lookup fetch --decide` evaluates against the full fetched page body, and `lookup search --decide` evaluates over the returned search evidence across any search provider.
 `lookup search --decision` forwards typed `noul`, `choice`, and `score` questions directly to Exa inline Decisions and appends a dilution warning note whenever `--limit` exceeds `decide.exa_dilution_limit` (default `5`).
+When two or more inline `--decision` questions are passed without an explicit `--type`, Exa auto-routes from `lite` to `type=deep` so multi-claim evidence is not truncated by a single `lite` highlight pass, and emits a recall hint when `--limit <= decide.exa_dilution_limit` suggesting higher `--limit` (10..20) and `--additional-query` for survey-style recall (noting the recall-versus-dilution trade-off).
 
 Calibration marks borderline answers `unsettled: true` rather than forcing a coin flip: `noul` probabilities strictly inside `(0.15, 0.85)` become `verdict: "unsettled"`, `choice` and `score` answers with `confidence < 0.75` set `unsettled: true`, and refusals always set `unsettled: true`.
 Context routing sends inputs up to `decide.long_context_bytes` (default `96 KiB`) to TypeSafe `jev-latest` first (falling back to Perplexity `pplx-decider-flash-latest`), and inputs over `96 KiB` to Perplexity `pplx-decider-latest` first (falling back to TypeSafe with `TypeSafe-Danger-Zone-Long-Context: true` and an explicit `long_context_danger_zone` warning when allowed).

@@ -43,6 +43,7 @@ fn base_search_query(query: &str) -> SearchQuery {
         since: None,
         exa_mode: ExaSearchMode::Lite,
         explicit_exa_type: None,
+        additional_queries: Vec::new(),
         perplexity_type: PerplexitySearchType::Fast,
         parallel_mode: ParallelSearchMode::Fast,
         parallel_max_age_seconds: None,
@@ -93,7 +94,7 @@ async fn assert_exa_lite_wire_body(exa: &MockServer) {
         "expected one recorded Exa search request"
     );
     let wire_body: Value = serde_json::from_slice(&recorded[0].body).unwrap();
-    for field in ["stream", "moderation"] {
+    for field in ["stream", "moderation", "additionalQueries"] {
         assert!(
             wire_body.get(field).is_none(),
             "unexpected {field}: {wire_body}"

@@ -252,6 +252,10 @@ pub struct SearchArgs {
     /// Exa search type (`lite`, `auto`, `deep`), overriding `[exa].search`.
     #[arg(long = "type")]
     pub search_type: Option<ExaSearchMode>,
+    /// Extra Exa query variants (`additionalQueries`, up to 10; repeatable;
+    /// Exa `deep` only — auto-routes to `deep` when `--type` is omitted).
+    #[arg(long = "additional-query")]
+    pub additional_queries: Vec<String>,
     /// Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`,
     /// `score:`, or JSON; repeatable; Exa only).
     #[arg(long = "decision")]
@@ -296,6 +300,10 @@ pub struct SynthesizeArgs {
     /// Exa search type (`deep` default, or `auto`; `lite` is rejected).
     #[arg(long = "type", default_value = "deep")]
     pub search_type: ExaSearchMode,
+    /// Extra Exa query variants (`additionalQueries`, up to 10; repeatable;
+    /// `deep` only).
+    #[arg(long = "additional-query")]
+    pub additional_queries: Vec<String>,
     /// Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`,
     /// `score:`, or JSON; repeatable).
     #[arg(long = "decision")]
@@ -567,6 +575,7 @@ fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
         exclude_domains: args.exclude_domains.clone(),
         since: args.since.clone(),
         search_type: args.search_type,
+        additional_queries: args.additional_queries.clone(),
         decisions: args.decisions.clone(),
         decide: args.decide.clone(),
         decide_provider: args.decide_provider,
@@ -594,6 +603,7 @@ fn run_synthesize_cmd(args: &SynthesizeArgs, config: &Config) -> Result<SearchOu
         exclude_domains: args.exclude_domains.clone(),
         since: args.since.clone(),
         search_type: args.search_type,
+        additional_queries: args.additional_queries.clone(),
         decisions: args.decisions.clone(),
         timeout: args.timeout.map(Duration::from_secs),
         paid: args.exec.paid_mode(),

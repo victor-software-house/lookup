@@ -203,6 +203,7 @@ async fn mcp_fetch_and_search_compose_decide_and_retain_page_id() {
             exclude_domains: Vec::new(),
             since: None,
             search_type: None,
+            additional_queries: Vec::new(),
             decisions: Vec::new(),
             decide: vec!["ok=Valid?".to_owned()],
             decide_provider: Some("unknown".to_owned()),

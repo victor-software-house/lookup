@@ -49,6 +49,9 @@ pub struct SearchCallOptions {
     pub since: Option<String>,
     /// Explicit Exa search mode override (`lite`, `auto`, `deep`).
     pub search_type: Option<ExaSearchMode>,
+    /// Additional Exa query variations (1 to 10 non-empty strings; deep-search
+    /// variants only).
+    pub additional_queries: Vec<String>,
     /// Optional Exa inline Decisions specs (`noul`, `choice`, `score`, or
     /// JSON).
     pub decisions: Vec<String>,
@@ -81,6 +84,7 @@ impl SearchCallOptions {
             exclude_domains: Vec::new(),
             since: None,
             search_type: None,
+            additional_queries: Vec::new(),
             decisions: Vec::new(),
             decide: Vec::new(),
             decide_provider: None,
@@ -145,6 +149,9 @@ pub struct SynthesizeCallOptions {
     /// Exa search mode (`deep` by default; `auto` also supported; `lite`
     /// rejected).
     pub search_type: ExaSearchMode,
+    /// Additional Exa query variations (1 to 10 non-empty strings; requires
+    /// `deep`).
+    pub additional_queries: Vec<String>,
     /// Optional Exa Decisions questions (`QUESTION` or `NAME=QUESTION`).
     pub decisions: Vec<String>,
     /// Override timeout (defaults to `45s`).
@@ -166,6 +173,7 @@ impl SynthesizeCallOptions {
             exclude_domains: Vec::new(),
             since: None,
             search_type: ExaSearchMode::Deep,
+            additional_queries: Vec::new(),
             decisions: Vec::new(),
             timeout: None,
             paid: PaidMode::Allowed,

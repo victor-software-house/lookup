@@ -9,6 +9,7 @@ mod cache_daemon;
 mod cli;
 mod config;
 mod decisions;
+mod exa_additional_queries;
 mod fetch;
 mod paid_fetch;
 mod search_answer;
