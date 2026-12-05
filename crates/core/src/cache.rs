@@ -131,6 +131,9 @@ pub fn fetch_cache_key_for_order(
 /// explicit paid-fallback provider order and optional query-focused highlight
 /// extraction parameters.
 ///
+/// Omits Parallel Extract `max_age_seconds`; use
+/// [`fetch_cache_key_for_options`] when full [`FetchOptions`] are available.
+///
 /// # Errors
 ///
 /// Returns [`CacheError`] if a key part fails validation.
@@ -225,14 +228,18 @@ fn build_fetch_cache_key(
             builder = builder.part("highlights_max_tokens", tokens.to_string())?;
         }
     }
-    let parallel_participates = paid == PaidMode::Allowed
-        && match provider {
-            Some(p) => p == PaidFetchProvider::Parallel,
-            None => {
+    let paid_enabled = match paid {
+        PaidMode::Disabled => false,
+        PaidMode::Allowed => true,
+    };
+    let parallel_participates = paid_enabled
+        && provider.map_or_else(
+            || {
                 let effective = if order.is_empty() { default_order.as_slice() } else { order };
                 effective.contains(&PaidFetchProvider::Parallel)
-            }
-        };
+            },
+            |p| p == PaidFetchProvider::Parallel,
+        );
     if parallel_participates && let Some(max_age) = extras.parallel_max_age_seconds {
         builder = builder.part("parallel_max_age", max_age.to_string())?;
     }
