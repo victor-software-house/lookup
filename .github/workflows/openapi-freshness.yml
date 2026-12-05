@@ -1,0 +1,73 @@
+name: OpenAPI Freshness
+
+# Weekly upstream OpenAPI drift check with outage-resilient retries.
+# Additive updates open or update a pull request verified by generate:check.
+# Breaking removals or broken $ref entries open or update an issue and fail
+# this workflow without touching main.
+on:
+  schedule:
+    - cron: "23 8 * * 1"
+  workflow_dispatch:
+    inputs:
+      fail_on_outage:
+        description: Fail the workflow run if any provider suffers a transient outage
+        type: boolean
+        default: false
+
+permissions: {}
+
+env:
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+  MISE_ENV: ci
+
+concurrency:
+  group: openapi-freshness
+  cancel-in-progress: false
+
+jobs:
+  freshness:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Mint automation token
+        id: app_token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ secrets.CHANGESET_VERSION_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CHANGESET_VERSION_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.app_token.outputs.token }}
+
+      - uses: victor-software-house/actions/mise@709f38b9fd8a10a921917308bb8abe921182ce26 # main, 2026-11-26
+        with:
+          version: 2026.11.16
+          mirror-url: ${{ secrets.RELEASE_MIRROR_URL }}
+          mirror-key: ${{ secrets.RELEASE_MIRROR_CI_KEY }}
+
+      - name: Check upstream OpenAPI specs
+        id: check
+        run: mise run generate:check-upstream -- --apply --report target/openapi-drift.json
+
+      - name: Regenerate API clients for additive updates
+        if: steps.check.outputs.has_additive == 'true' && steps.check.outputs.has_breaking == 'false'
+        run: mise run generate
+
+      - name: Verify regenerated API clients
+        if: steps.check.outputs.has_additive == 'true' && steps.check.outputs.has_breaking == 'false'
+        run: mise run generate:check
+
+      - name: Publish drift pull request or breaking issue
+        env:
+          GH_TOKEN: ${{ steps.app_token.outputs.token }}
+          FAIL_ON_OUTAGE: ${{ inputs.fail_on_outage }}
+        run: mise run generate:report-ci -- --report target/openapi-drift.json
