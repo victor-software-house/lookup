@@ -7,8 +7,6 @@ note: >-
   Write dedicated `.py`, `.ts`, or `.awk` files (invoked via `-f`), or use
   structured tools such as `jq`, `yq`, `tombi`, or Nix `formats.toml` instead
   of inline `awk`, `python -c`, `node -e`, `perl -e`, or `ruby -e`.
-ignores:
-  - ".config/mise/scripts/**"
 rule:
   kind: command
   any:
@@ -20,7 +18,7 @@ rule:
             regex: '^(g|m|n)?awk$'
         - not:
             has:
-              field: argument
+              kind: word
               regex: '^(-f|--file)$'
     - all:
         - has:
@@ -29,7 +27,7 @@ rule:
             kind: command_name
             regex: '^python(3(\.[0-9]+)?)?$'
         - has:
-            field: argument
+            kind: word
             regex: '^-c$'
     - all:
         - has:
@@ -38,7 +36,7 @@ rule:
             kind: command_name
             regex: '^(node|bun|perl|ruby)$'
         - has:
-            field: argument
+            kind: word
             regex: '^(-e|--eval)$'
 labels:
   CMD:

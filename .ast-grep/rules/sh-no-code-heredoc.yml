@@ -7,8 +7,6 @@ note: >-
   Move embedded scripts or source files out of shell heredocs into dedicated
   files in their native language so editors, linters, and formatters check
   them directly.
-ignores:
-  - ".config/mise/scripts/**"
 rule:
   kind: redirected_statement
   all:

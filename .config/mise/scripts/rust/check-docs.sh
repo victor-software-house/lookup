@@ -18,16 +18,25 @@ jq '
     else empty end
 ' <<<"$metadata"
 
-jq -r '
-  .packages[]
-  | select(.publish != [] and (.features | del(.default) | length > 0))
-  | .targets[]
-  | select(any(.kind[]; . == "lib" or . == "proc-macro"))
-  | .src_path
-' <<<"$metadata" | while read -r root; do
-  grep -q -F '#![cfg_attr(docsrs, feature(doc_cfg))]' "$root" ||
+roots=$(
+  jq -r '
+    .packages[]
+    | select(.publish != [] and (.features | del(.default) | length > 0))
+    | .targets[]
+    | select(any(.kind[]; . == "lib" or . == "proc-macro"))
+    | .src_path
+  ' <<<"$metadata"
+)
+
+missing=0
+while IFS= read -r root; do
+  [ -n "$root" ] || continue
+  if ! grep -q -F '#![cfg_attr(docsrs, feature(doc_cfg))]' "$root"; then
     echo "✘ no #![cfg_attr(docsrs, feature(doc_cfg))] in $root"
-done | awk '{ print } END { exit NR > 0 }'
+    missing=1
+  fi
+done <<<"$roots"
+[ "$missing" -eq 0 ] || exit 1
 
 pedantic_allow='(^|[^[:alnum:]_-])["'\'']?pedantic["'\'']?'
 pedantic_allow+='([[:space:]]*[.][[:space:]]*level)?[[:space:]]*=[[:space:]]*'

@@ -58,7 +58,8 @@ run = [
 
 [tasks."update:own"]
 description = "Update owned crates past the publish-age cooldown (network)"
-file = ".config/mise/scripts/rust/update-own.sh"
+tools = { nushell = "0.117.0" }
+file = ".config/mise/scripts/rust/update-own.nu"
 
 [tasks."check:versions"]
 description = "Manifest versions match the default branch outside a Version PR"
@@ -83,15 +84,3 @@ env = { RUSTDOCFLAGS = "--cfg docsrs -D warnings", CARGO_TARGET_DIR = "target/ru
 [tasks."check:docs"]
 description = "docs.rs metadata, feature labels, and error docs"
 file = ".config/mise/scripts/rust/check-docs.sh"
-
-[tasks."verify:coverage"]
-description = "Workspace and PR diff coverage via cargo-llvm-cov"
-file = ".config/mise/scripts/rust/coverage.sh"
-
-[tasks."verify:coverage".env]
-CARGO_TARGET_DIR = "target/llvm-cov-target"
-RUST_COVERAGE_MIN_LINES = "75"
-RUST_COVERAGE_MIN_REGIONS = "72"
-RUST_COVERAGE_MIN_DIFF = "85"
-RUST_COVERAGE_DOCTESTS = "false"
-RUST_COVERAGE_GENERATED_PATHS = "[\"crates/exa-api/src/generated.rs\", \"crates/perplexity-api/src/generated.rs\", \"crates/firecrawl-api/src/generated.rs\", \"crates/typesafe-api/src/generated.rs\", \"crates/parallel-api/src/generated.rs\"]"

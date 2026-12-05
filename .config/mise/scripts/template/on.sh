@@ -41,14 +41,17 @@ copier=$(
     sed -n 's/^"pypi:copier" = "\(.*\)"$/\1/p'
 )
 # The template's own questions show which list each piece belongs to.
-git -C "$work/template" show "$commit:copier.yml" >"$work/copier.yml"
+# Split templates keep piece choices in copier/questions/pieces.yml.
+pieces_match=$(git -C "$work/template" ls-tree -r --name-only "$commit" -- copier/questions/pieces.yml)
+pieces_path=${pieces_match:-copier.yml}
+git -C "$work/template" show "$commit:$pieces_path" >"$work/pieces.yml"
 cp "$answers" "$work/answers.yml"
 for piece in "${on[@]}"; do
   q_pieces=".pieces.choices[] | (.value // .) | select(. == \"$piece\")"
   q_extra=".pieces_extra.choices[] | (.value // .) | select(. == \"$piece\")"
-  if yq -e "$q_pieces" "$work/copier.yml" >/dev/null 2>&1; then
+  if yq -e "$q_pieces" "$work/pieces.yml" >/dev/null 2>&1; then
     key=pieces
-  elif yq -e "$q_extra" "$work/copier.yml" >/dev/null 2>&1; then
+  elif yq -e "$q_extra" "$work/pieces.yml" >/dev/null 2>&1; then
     key=pieces_extra
   else
     echo "template:on: the template at $commit has no piece $piece" >&2
