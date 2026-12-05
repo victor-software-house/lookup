@@ -40,15 +40,12 @@ queue:
       workflow-native CI reporting
     scope: ci, openapi, mise
     outcome: >-
-      OpenAPI provider definitions live in .config/openapi-providers.toml, upstream
-      spec checks run in Nushell without Python, and CI creates update pull requests and
-      failure issues with workflow-native GitHub Actions and a Jinja2 report template
-      instead of shelling out to gh.
+      OpenAPI provider definitions live in .config/openapi-providers.toml, upstream spec checks run in Nushell without Python, and CI creates update pull requests and failure issues with workflow-native GitHub Actions and programmatic template rendering instead of shelling out to gh.
     blocked_by: []
     acceptance:
       - Provider URLs, output paths, jq filters, and required endpoints are declared in .config/openapi-providers.toml with no hardcoded provider table in scripts.
       - mise-tasks/generate/check-upstream.nu replaces check-upstream.py with the same size, Retry-After, YAML/JSON, and JSON Pointer checks.
-      - openapi-freshness.yml uses workflow-native PR/issue creation and a .j2 report template, removing report-ci.py and all gh shell-outs.
+      - openapi-freshness.yml uses workflow-native PR/issue creation and programmatic template rendering, removing report-ci.py and all gh shell-outs.
 archive:
   - id: LKP-023
     title: Adopt insta snapshots for rendered CLI, MCP, and site-handler outputs
