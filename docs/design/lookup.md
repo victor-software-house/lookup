@@ -312,6 +312,8 @@ It shares `lookup-core`, `config.toml`, the daemon/cache tiers, and `unixd-secre
 ## Release and signing
 
 CI runs on GitHub-hosted runners (`verify / Verify`, `template / Template`, `secrets`).
+A weekly scheduled workflow (`.github/workflows/openapi-freshness.yml`) runs `mise run generate:check-upstream` against all five pinned provider OpenAPI descriptions with exponential backoff on transient HTTP `408`/`429`/`5xx` outages.
+Breaking upstream removals, unresolved `$ref` targets, or failed `to-3.0.jq` conversions open or update a single GitHub issue and fail the workflow without modifying `main`, while validated additive updates regenerate clients, verify `mise run generate:check`, and open or update an automated pull request.
 Releases attach:
 
 - Developer ID signed, notarized macOS Apple Silicon `.pkg` (carrying the app/helper bundle with `keychain-access-groups` entitlement for Data Protection Keychain) plus signed tarball;
