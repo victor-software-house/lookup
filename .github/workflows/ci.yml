@@ -46,8 +46,8 @@ jobs:
       advisories: true
       semver: true
       coverage: true
-      coverage-min-lines: "75"
-      coverage-min-regions: "72"
+      coverage-min-lines: "80"
+      coverage-min-regions: "75"
       coverage-min-diff: "85"
       coverage-generated-paths: >-
         ["crates/exa-api/src/generated.rs", "crates/perplexity-api/src/generated.rs",
