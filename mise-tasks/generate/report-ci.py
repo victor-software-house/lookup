@@ -116,7 +116,7 @@ def upsert_additive_pr(repo: str, report: dict[str, Any], markdown: str) -> None
     changed_providers = [
         item["provider"] for item in report["results"] if item["status"] == "additive_drift"
     ]
-    status = run_cmd(["git", "status", "--porcelain"]).stdout.strip()
+    status = run_cmd(["git", "status", "--porcelain", "--", "crates"]).stdout.strip()
     if not status:
         print("no working tree changes after codegen; skipping pull request")
         return

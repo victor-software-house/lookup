@@ -22,6 +22,7 @@ import argparse
 import dataclasses
 import datetime as dt
 import email.utils
+import http.client
 import json
 import os
 import socket
@@ -159,7 +160,13 @@ def fetch_with_retry(
                     f"transient upstream error after {attempt} attempts: {last_error}"
                 ) from err
             raise PermanentFetchError(f"HTTP {code} {err.reason}") from err
-        except (urllib.error.URLError, TimeoutError, socket.timeout, OSError) as err:
+        except (
+            urllib.error.URLError,
+            TimeoutError,
+            socket.timeout,
+            OSError,
+            http.client.HTTPException,
+        ) as err:
             last_error = str(err)
             if attempt < max_attempts:
                 delay = min(base_backoff * (2 ** (attempt - 1)), max_backoff)
