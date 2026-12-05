@@ -220,9 +220,9 @@ fn usage_spec_and_shell_completions_render_cleanly() {
         String::from_utf8_lossy(&spec_out.stderr)
     );
     let spec = String::from_utf8(spec_out.stdout).unwrap();
-    assert!(spec.contains(r#"bin "lookup""#));
-    assert!(spec.contains(r#"cmd "fetch""#));
-    assert!(spec.contains(r#"cmd "mcp""#));
+    assert!(spec.contains("bin lookup"), "spec:\n{spec}");
+    assert!(spec.contains("cmd fetch "), "spec:\n{spec}");
+    assert!(spec.contains("cmd mcp "), "spec:\n{spec}");
 
     let comp_out = lookup_cmd()
         .env("CLICOLOR_FORCE", "1")
@@ -240,7 +240,8 @@ fn usage_spec_and_shell_completions_render_cleanly() {
         "completion script must never contain ANSI escapes"
     );
     let script = String::from_utf8(comp_out.stdout).unwrap();
-    assert!(script.contains("COMPLETE=zsh"));
+    assert!(script.contains("_clap_dynamic_completer_lookup"));
+    assert!(script.contains(r#"COMPLETE="zsh""#));
 
     let json_out = lookup_cmd()
         .env("CLICOLOR_FORCE", "1")
