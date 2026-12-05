@@ -390,6 +390,7 @@ where
 
 fn build_app() -> App<Cli> {
     App::<Cli>::new("lookup")
+        .mounted_as("lookup")
         .completion()
         .formats(formats())
         .view(|cli| {
