@@ -111,20 +111,20 @@ fn ssrf_syntax_policy_and_error_display_cover_all_variants() {
     check_url_syntax(&loopback_url, HostPolicy::AllowPrivate).unwrap();
     assert!(matches!(
         check_url_syntax(&loopback_url, HostPolicy::PublicOnly),
-        Err(SsrfError::BlockedHost { .. })
+        Err(SsrfError::BlockedHost { host: _ })
     ));
 
     let v6_loopback = Url::parse("http://[::1]/").unwrap();
     assert!(matches!(
         check_url_syntax(&v6_loopback, HostPolicy::PublicOnly),
-        Err(SsrfError::BlockedHost { .. })
+        Err(SsrfError::BlockedHost { host: _ })
     ));
 
     for local_name in ["http://localhost/", "https://api.localhost./v1"] {
         let parsed = Url::parse(local_name).unwrap();
         assert!(matches!(
             check_url_syntax(&parsed, HostPolicy::PublicOnly),
-            Err(SsrfError::BlockedHost { .. })
+            Err(SsrfError::BlockedHost { host: _ })
         ));
     }
 
@@ -144,7 +144,7 @@ async fn ssrf_public_url_and_dns_resolver_reject_invalid_domains_and_local_hosts
     let invalid_domain = Url::parse("https://nonexistent.invalid/").unwrap();
     assert!(matches!(
         check_public_url(&invalid_domain, HostPolicy::PublicOnly).await,
-        Err(SsrfError::DnsFailed { .. })
+        Err(SsrfError::DnsFailed { host: _, reason: _ })
     ));
 
     let guarded_client = Client::builder()

@@ -111,8 +111,86 @@ fn decide_cli_enforces_flag_validation_plain_json_errors_and_lists_typesafe_in_a
     assert!(output.present().blocks().len() >= 2);
 }
 
+#[test]
+fn decide_cli_covers_question_and_file_validation_errors() {
+    let tmp = common::temp_dir();
+    let cache_dir = tmp.path().join("cache");
+    let state_file = common::write_file(tmp.path(), "state.md", "Requires bearer auth.");
+    let questions_file = common::write_file(
+        tmp.path(),
+        "questions.json",
+        r#"{"auth":{"type":"noul","instructions":"Requires auth?"}}"#,
+    );
+
+    let no_q = lookup_cmd()
+        .args(["--format", "json", "decide", "--text", "hello"])
+        .output()
+        .unwrap();
+    assert!(!no_q.status.success());
+
+    let missing_q_file = lookup_cmd()
+        .args([
+            "--format",
+            "json",
+            "decide",
+            "--text",
+            "hello",
+            "--questions-file",
+            tmp.path().join("absent.json").to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(!missing_q_file.status.success());
+
+    let dup_q = lookup_cmd()
+        .args([
+            "--format",
+            "json",
+            "decide",
+            "--text",
+            "hello",
+            "--questions-file",
+            questions_file.to_str().unwrap(),
+            "--question",
+            "auth=Duplicate?",
+        ])
+        .output()
+        .unwrap();
+    assert!(!dup_q.status.success());
+
+    let file_ok = lookup_cmd()
+        .env("LOOKUP_CACHE_DIR", &cache_dir)
+        .args([
+            "--format",
+            "json",
+            "decide",
+            "--file",
+            state_file.to_str().unwrap(),
+            "--question",
+            "auth=Requires auth?",
+            "--no-paid",
+        ])
+        .output()
+        .unwrap();
+    assert!(!file_ok.status.success());
+
+    let file_missing = lookup_cmd()
+        .args([
+            "--format",
+            "json",
+            "decide",
+            "--file",
+            tmp.path().join("missing.md").to_str().unwrap(),
+            "--question",
+            "auth=Requires auth?",
+        ])
+        .output()
+        .unwrap();
+    assert!(!file_missing.status.success());
+}
+
 #[tokio::test]
-async fn decide_cli_covers_file_url_stdin_and_validation_errors() {
+async fn decide_cli_covers_url_fetch_and_piped_stdin_state() {
     let server = MockServer::start().await;
     let page_md = indoc! {"
         # API Authentication
@@ -136,86 +214,7 @@ async fn decide_cli_covers_file_url_stdin_and_validation_errors() {
     let cfg_path = common::write_private_hosts_config(tmp.path());
     let cache_dir = tmp.path().join("cache");
     let absent_sock = tmp.path().join("absent.sock");
-    let state_file = common::write_file(tmp.path(), "state.md", "Requires bearer auth.");
-    let questions_file = common::write_file(
-        tmp.path(),
-        "questions.json",
-        r#"{"auth":{"type":"noul","instructions":"Requires auth?"}}"#,
-    );
 
-    // 1. Missing both `--question` and `--questions-file`.
-    let no_q = lookup_cmd()
-        .args(["--format", "json", "decide", "--text", "hello"])
-        .output()
-        .unwrap();
-    assert!(!no_q.status.success());
-
-    // 2. Missing `--questions-file` path on disk.
-    let missing_q_file = lookup_cmd()
-        .args([
-            "--format",
-            "json",
-            "decide",
-            "--text",
-            "hello",
-            "--questions-file",
-            tmp.path().join("absent.json").to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
-    assert!(!missing_q_file.status.success());
-
-    // 3. Duplicate decision name across `--questions-file` and `--question`.
-    let dup_q = lookup_cmd()
-        .args([
-            "--format",
-            "json",
-            "decide",
-            "--text",
-            "hello",
-            "--questions-file",
-            questions_file.to_str().unwrap(),
-            "--question",
-            "auth=Duplicate?",
-        ])
-        .output()
-        .unwrap();
-    assert!(!dup_q.status.success());
-
-    // 4. `--file` valid file + `--no-paid` exercises local file read path.
-    let file_ok = lookup_cmd()
-        .env("LOOKUP_CACHE_DIR", &cache_dir)
-        .args([
-            "--format",
-            "json",
-            "decide",
-            "--file",
-            state_file.to_str().unwrap(),
-            "--question",
-            "auth=Requires auth?",
-            "--no-paid",
-        ])
-        .output()
-        .unwrap();
-    assert!(!file_ok.status.success());
-
-    // 5. Missing `--file` reports invalid_input.
-    let file_missing = lookup_cmd()
-        .args([
-            "--format",
-            "json",
-            "decide",
-            "--file",
-            tmp.path().join("missing.md").to_str().unwrap(),
-            "--question",
-            "auth=Requires auth?",
-        ])
-        .output()
-        .unwrap();
-    assert!(!file_missing.status.success());
-
-    // 6. `--url` fetches page through pipeline (200) and maps fetch errors
-    //    (404).
     let url_ok = lookup_cmd()
         .env("LOOKUP_CONFIG", &cfg_path)
         .env("LOOKUP_CACHE_DIR", &cache_dir)
@@ -252,7 +251,6 @@ async fn decide_cli_covers_file_url_stdin_and_validation_errors() {
         .unwrap();
     assert!(!url_404.status.success());
 
-    // 7. Piped stdin state read path.
     let mut child = lookup_cmd()
         .env("LOOKUP_CACHE_DIR", &cache_dir)
         .args([

@@ -267,7 +267,7 @@ fn usage_spec_and_shell_completions_render_cleanly() {
 }
 
 #[test]
-fn command_output_present_and_serialize_cover_all_variants() {
+fn command_output_present_covers_fetch_map_and_crawl_variants() {
     let cal = DecisionCalibration::default();
     let mut decisions = BTreeMap::new();
     decisions.insert("ok".to_owned(), DecisionAnswer::noul(0.95, cal));
@@ -284,12 +284,14 @@ fn command_output_present_and_serialize_cover_all_variants() {
         "}
         .to_owned(),
         truncated: true,
+        etag: None,
+        last_modified: None,
         highlights: Some("Key passage excerpt.".to_owned()),
         decisions,
         notes: vec!["cached".to_owned()],
         telemetry: None,
     }));
-    assert!(!rich_fetch.present().blocks().is_empty());
+    assert_ne!(rich_fetch.present().blocks().len(), 0);
     assert!(serde_json::to_value(&rich_fetch).unwrap().is_object());
 
     let plain_fetch = CommandOutput::Fetch(FetchOutput::from(FetchResult {
@@ -299,12 +301,14 @@ fn command_output_present_and_serialize_cover_all_variants() {
         method: "direct-markdown".to_owned(),
         body: "Plain body.".to_owned(),
         truncated: false,
+        etag: None,
+        last_modified: None,
         highlights: None,
         decisions: BTreeMap::new(),
         notes: Vec::new(),
         telemetry: None,
     }));
-    assert!(!plain_fetch.present().blocks().is_empty());
+    assert_ne!(plain_fetch.present().blocks().len(), 0);
 
     let map_out = CommandOutput::Map(MapOutput::from(MapResult {
         url: "https://docs.example.test/".to_owned(),
@@ -324,7 +328,7 @@ fn command_output_present_and_serialize_cover_all_variants() {
         notes: vec!["truncated".to_owned()],
         telemetry: None,
     }));
-    assert!(!map_out.present().blocks().is_empty());
+    assert_ne!(map_out.present().blocks().len(), 0);
     assert!(serde_json::to_value(&map_out).unwrap().is_object());
 
     let crawl_out = CommandOutput::Crawl(CrawlOutput::from(CrawlResult {
@@ -353,9 +357,12 @@ fn command_output_present_and_serialize_cover_all_variants() {
         notes: vec!["max_pages reached".to_owned()],
         telemetry: None,
     }));
-    assert!(!crawl_out.present().blocks().is_empty());
+    assert_ne!(crawl_out.present().blocks().len(), 0);
     assert!(serde_json::to_value(&crawl_out).unwrap().is_object());
+}
 
+#[test]
+fn command_output_present_covers_search_answer_decide_auth_cache_and_status() {
     let search_out = CommandOutput::Search(SearchOutput::from(SearchResult {
         query: "rust sockets".to_owned(),
         method: "exa:lite".to_owned(),
@@ -370,7 +377,7 @@ fn command_output_present_and_serialize_cover_all_variants() {
         notes: vec!["cache miss".to_owned()],
         telemetry: None,
     }));
-    assert!(!search_out.present().blocks().is_empty());
+    assert_ne!(search_out.present().blocks().len(), 0);
     assert!(serde_json::to_value(&search_out).unwrap().is_object());
 
     let answer_out = CommandOutput::Answer(AnswerOutput::from(AnswerResult {
@@ -384,7 +391,7 @@ fn command_output_present_and_serialize_cover_all_variants() {
         notes: vec!["cited".to_owned()],
         telemetry: None,
     }));
-    assert!(!answer_out.present().blocks().is_empty());
+    assert_ne!(answer_out.present().blocks().len(), 0);
     assert!(serde_json::to_value(&answer_out).unwrap().is_object());
 
     let decide_out = CommandOutput::Decide(DecideOutput::from(DecideResult {
@@ -398,7 +405,7 @@ fn command_output_present_and_serialize_cover_all_variants() {
         notes: vec!["short route".to_owned()],
         telemetry: None,
     }));
-    assert!(!decide_out.present().blocks().is_empty());
+    assert_ne!(decide_out.present().blocks().len(), 0);
 
     let auth_out = CommandOutput::AuthStatus(AuthStatusOutput {
         providers: vec![
@@ -416,7 +423,7 @@ fn command_output_present_and_serialize_cover_all_variants() {
             },
         ],
     });
-    assert!(!auth_out.present().blocks().is_empty());
+    assert_ne!(auth_out.present().blocks().len(), 0);
     assert!(serde_json::to_value(&auth_out).unwrap().is_object());
 
     let cache_path = CommandOutput::CachePath(CachePathOutput {
@@ -424,7 +431,7 @@ fn command_output_present_and_serialize_cover_all_variants() {
         entries: 3,
         bytes: 4096,
     });
-    assert!(!cache_path.present().blocks().is_empty());
+    assert_ne!(cache_path.present().blocks().len(), 0);
 
     let cache_prune = CommandOutput::CachePrune(CachePruneOutput {
         path: "/tmp/lookup-cache".to_owned(),
@@ -436,25 +443,25 @@ fn command_output_present_and_serialize_cover_all_variants() {
         unused_removed: 1,
         capacity_removed: 0,
     });
-    assert!(!cache_prune.present().blocks().is_empty());
+    assert_ne!(cache_prune.present().blocks().len(), 0);
 
     let msg_with_path = CommandOutput::Message(StatusOutput {
         status: "installed".to_owned(),
         path: Some("/tmp/lookup.sock".to_owned()),
     });
-    assert!(!msg_with_path.present().blocks().is_empty());
+    assert_ne!(msg_with_path.present().blocks().len(), 0);
 
     let msg_plain = CommandOutput::Message(StatusOutput {
         status: "cleared".to_owned(),
         path: None,
     });
-    assert!(!msg_plain.present().blocks().is_empty());
+    assert_ne!(msg_plain.present().blocks().len(), 0);
 
-    assert!(CommandOutput::Empty.present().blocks().is_empty());
+    assert_eq!(CommandOutput::Empty.present().blocks().len(), 0);
 }
 
 #[tokio::test]
-async fn cli_subcommands_cover_map_crawl_subpages_search_synthesize_answer_and_errors() {
+async fn cli_subcommands_cover_map_crawl_subpages_and_fetch_404() {
     let server = MockServer::start().await;
     let uri = server.uri();
     let llms_txt = formatdoc! {"
@@ -501,17 +508,7 @@ async fn cli_subcommands_cover_map_crawl_subpages_search_synthesize_answer_and_e
     let cache_dir = tmp.path().join("cache");
     let absent_sock = tmp.path().join("absent.sock");
     let cfg_path = common::write_private_hosts_config(tmp.path());
-    let bad_cfg = common::write_file(tmp.path(), "broken.toml", "not = [valid toml");
 
-    // 1. Invalid `--config` fails with clean JSON error.
-    let broken_cfg_out = lookup_cmd()
-        .env("LOOKUP_CONFIG", &bad_cfg)
-        .args(["auth", "status", "--format", "json"])
-        .output()
-        .unwrap();
-    assert!(!broken_cfg_out.status.success());
-
-    // 2. `lookup map` in text, json, and markdown formats.
     let map_url = format!("{}/", server.uri());
     for fmt in ["text", "json", "markdown"] {
         let out = lookup_cmd()
@@ -536,7 +533,6 @@ async fn cli_subcommands_cover_map_crawl_subpages_search_synthesize_answer_and_e
         );
     }
 
-    // 3. `lookup crawl` and `lookup fetch --subpages` in text and markdown.
     let docs_url = format!("{}/docs/", server.uri());
     let crawl_out = lookup_cmd()
         .env("LOOKUP_CONFIG", &cfg_path)
@@ -555,11 +551,7 @@ async fn cli_subcommands_cover_map_crawl_subpages_search_synthesize_answer_and_e
         ])
         .output()
         .unwrap();
-    assert!(
-        crawl_out.status.success(),
-        "crawl stderr: {}",
-        String::from_utf8_lossy(&crawl_out.stderr)
-    );
+    assert!(crawl_out.status.success());
 
     let subpages_out = lookup_cmd()
         .env("LOOKUP_CONFIG", &cfg_path)
@@ -576,13 +568,8 @@ async fn cli_subcommands_cover_map_crawl_subpages_search_synthesize_answer_and_e
         ])
         .output()
         .unwrap();
-    assert!(
-        subpages_out.status.success(),
-        "subpages stderr: {}",
-        String::from_utf8_lossy(&subpages_out.stderr)
-    );
+    assert!(subpages_out.status.success());
 
-    // 4. `lookup fetch` 404 returns structured error.
     let missing_out = lookup_cmd()
         .env("LOOKUP_CONFIG", &cfg_path)
         .env("LOOKUP_CACHE_DIR", &cache_dir)
@@ -597,8 +584,22 @@ async fn cli_subcommands_cover_map_crawl_subpages_search_synthesize_answer_and_e
         .output()
         .unwrap();
     assert!(!missing_out.status.success());
+}
 
-    // 5. `search`, `synthesize`, and `answer` offline error branches.
+#[test]
+fn cli_subcommands_cover_offline_errors_and_text_auth_and_cache() {
+    let tmp = common::temp_dir();
+    let cache_dir = tmp.path().join("cache");
+    let cfg_path = common::write_private_hosts_config(tmp.path());
+    let bad_cfg = common::write_file(tmp.path(), "broken.toml", "not = [valid toml");
+
+    let broken_cfg_out = lookup_cmd()
+        .env("LOOKUP_CONFIG", &bad_cfg)
+        .args(["auth", "status", "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(!broken_cfg_out.status.success());
+
     let search_err = lookup_cmd()
         .env("LOOKUP_CONFIG", &cfg_path)
         .env("LOOKUP_CACHE_DIR", &cache_dir)
@@ -643,7 +644,6 @@ async fn cli_subcommands_cover_map_crawl_subpages_search_synthesize_answer_and_e
         .unwrap();
     assert!(!answer_err.status.success());
 
-    // 6. `auth status` and `cache path|prune|clear` in text format.
     for args in [
         vec!["auth", "status", "--format", "text"],
         vec!["cache", "path", "--format", "text"],

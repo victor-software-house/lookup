@@ -184,8 +184,20 @@ async fn github_handler_covers_blob_repo_tree_and_issue_fixtures() {
     .unwrap();
     assert_eq!(issue_hit.method, "site:github");
     insta::assert_snapshot!("site_github_issue", issue_hit.body);
+}
 
-    // 4. Tree -> directory listing at ref.
+#[tokio::test]
+async fn github_handler_covers_tree_and_pull_fixtures() {
+    let server = MockServer::start().await;
+    let client = local_client().unwrap();
+    let opts = local_options();
+    let endpoints = SiteEndpoints {
+        github_api: server.uri(),
+        github_raw: server.uri(),
+        ..SiteEndpoints::default()
+    };
+
+    // Tree -> directory listing at ref.
     Mock::given(method("GET"))
         .and(path("/repos/acme/widget/contents"))
         .and(query_param("ref", "main"))
@@ -215,7 +227,7 @@ async fn github_handler_covers_blob_repo_tree_and_issue_fixtures() {
         .trim_end()
     );
 
-    // 5. Pull request -> issue endpoint formatted with Pull Request heading.
+    // Pull request -> issue endpoint formatted with Pull Request heading.
     Mock::given(method("GET"))
         .and(path("/repos/acme/widget/issues/99"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({

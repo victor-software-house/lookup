@@ -31,9 +31,9 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 use super::common;
 
 #[test]
-fn daemon_fetch_error_maps_every_fetch_error_variant_and_retryability() {
+fn daemon_fetch_error_maps_http_and_invalid_url_variants() {
     let target = Url::parse("https://docs.example.test/page").unwrap();
-    let cases: &[(FetchError, PaidMode, &str, bool)] = &[
+    let cases = [
         (
             FetchError::InvalidUrl("ftp://bad.test".to_owned()),
             PaidMode::Allowed,
@@ -83,37 +83,46 @@ fn daemon_fetch_error_maps_every_fetch_error_variant_and_retryability() {
         (
             FetchError::Http(HttpError::Status {
                 status: StatusCode::NOT_FOUND,
-                url: target.clone(),
+                url: target,
             }),
             PaidMode::Allowed,
             "fetch_failed",
             false,
         ),
+    ];
+
+    for (err, paid, expected_code, expected_retryable) in &cases {
+        let mapped = DaemonFetchError::from_fetch(err, *paid);
+        assert_eq!(mapped.code(), *expected_code);
+        assert_eq!(mapped.retryable(), *expected_retryable);
+        assert_ne!(mapped.to_string(), "");
+        let (code, message) = mapped.into_parts();
+        assert_eq!(code, *expected_code);
+        assert_ne!(message, "");
+    }
+}
+
+#[test]
+fn daemon_fetch_error_maps_barrier_paid_decision_and_daemon_variants() {
+    let target = Url::parse("https://docs.example.test/page").unwrap();
+    let cases = [
         (
             FetchError::Barrier(Box::new(BarrierError {
                 vendor: "cloudflare".to_owned(),
                 kind: "challenge".to_owned(),
                 url: target,
             })),
-            PaidMode::Allowed,
             "barrier_blocked",
             false,
         ),
-        (
-            FetchError::NoUsableContent,
-            PaidMode::Allowed,
-            "no_usable_content",
-            false,
-        ),
+        (FetchError::NoUsableContent, "no_usable_content", false),
         (
             FetchError::PaidFailed("missing key".to_owned()),
-            PaidMode::Allowed,
             "paid_step_failed",
             false,
         ),
         (
             FetchError::Decision("invalid decision".to_owned()),
-            PaidMode::Allowed,
             "decision_failed",
             false,
         ),
@@ -122,20 +131,19 @@ fn daemon_fetch_error_maps_every_fetch_error_variant_and_retryability() {
                 code: "remote_err".to_owned(),
                 message: "remote failure".to_owned(),
             },
-            PaidMode::Allowed,
             "remote_err",
             false,
         ),
     ];
 
-    for (err, paid, expected_code, expected_retryable) in cases {
-        let mapped = DaemonFetchError::from_fetch(err, *paid);
+    for (err, expected_code, expected_retryable) in &cases {
+        let mapped = DaemonFetchError::from_fetch(err, PaidMode::Allowed);
         assert_eq!(mapped.code(), *expected_code);
         assert_eq!(mapped.retryable(), *expected_retryable);
-        assert!(!mapped.to_string().is_empty());
+        assert_ne!(mapped.to_string(), "");
         let (code, message) = mapped.into_parts();
         assert_eq!(code, *expected_code);
-        assert!(!message.is_empty());
+        assert_ne!(message, "");
     }
 }
 
@@ -159,11 +167,55 @@ fn daemon_error_display_and_source_cover_variants() {
     );
     assert!(unsafe_path.source().is_none());
 
-    assert!(!default_socket_path().as_os_str().is_empty());
+    assert_ne!(default_socket_path().as_os_str(), "");
 }
 
 #[tokio::test]
-async fn rpc_handler_serves_hot_memory_hits_and_rejects_invalid_provider_ssrf_and_timeout() {
+async fn rpc_handler_rejects_ssrf_and_unknown_provider() {
+    let server = MockServer::start().await;
+    let tmp = common::short_temp_dir();
+    let cache = Cache::open(
+        tmp.path().join("cache"),
+        CACHE_SCHEMA_VERSION,
+        CacheLimits::default(),
+    )
+    .unwrap();
+
+    let default_client = build_fetch_client_with(&HttpConfig::default()).unwrap();
+    let strict_handler = LookupRpcHandler::new(cache.clone(), default_client.clone());
+    let ssrf_err = strict_handler
+        .handle(DaemonRequest {
+            url: format!("{}/hot", server.uri()),
+            timeout_ms: 5_000,
+            no_paid: true,
+            refresh: false,
+            provider: None,
+            paid_order: Vec::new(),
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(ssrf_err.code(), "invalid_url");
+    assert!(!ssrf_err.retryable());
+
+    let ordered_handler =
+        LookupRpcHandler::with_paid_order(cache, default_client, vec![PaidFetchProvider::Exa]);
+    let bad_provider = ordered_handler
+        .handle(DaemonRequest {
+            url: format!("{}/hot", server.uri()),
+            timeout_ms: 5_000,
+            no_paid: true,
+            refresh: false,
+            provider: Some("unknown-provider".to_owned()),
+            paid_order: Vec::new(),
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(bad_provider.code(), "invalid_provider");
+    assert!(!bad_provider.retryable());
+}
+
+#[tokio::test]
+async fn rpc_handler_serves_hot_memory_hits_and_maps_timeout_and_upstream_404() {
     let server = MockServer::start().await;
     let body = indoc! {"
         # Hot Tier Document
@@ -200,45 +252,6 @@ async fn rpc_handler_serves_hot_memory_hits_and_rejects_invalid_provider_ssrf_an
         CacheLimits::default(),
     )
     .unwrap();
-
-    // Default `LookupRpcHandler::new` and `with_paid_order` enforce SSRF
-    // PublicOnly.
-    let default_client = build_fetch_client_with(&HttpConfig::default()).unwrap();
-    let strict_handler = LookupRpcHandler::new(cache.clone(), default_client.clone());
-    let ssrf_err = strict_handler
-        .handle(DaemonRequest {
-            url: format!("{}/hot", server.uri()),
-            timeout_ms: 5_000,
-            no_paid: true,
-            refresh: false,
-            provider: None,
-            paid_order: Vec::new(),
-        })
-        .await
-        .unwrap_err();
-    assert_eq!(ssrf_err.code(), "invalid_url");
-    assert!(!ssrf_err.retryable());
-
-    let ordered_handler = LookupRpcHandler::with_paid_order(
-        cache.clone(),
-        default_client,
-        vec![PaidFetchProvider::Exa],
-    );
-    let bad_provider = ordered_handler
-        .handle(DaemonRequest {
-            url: format!("{}/hot", server.uri()),
-            timeout_ms: 5_000,
-            no_paid: true,
-            refresh: false,
-            provider: Some("unknown-provider".to_owned()),
-            paid_order: Vec::new(),
-        })
-        .await
-        .unwrap_err();
-    assert_eq!(bad_provider.code(), "invalid_provider");
-    assert!(!bad_provider.retryable());
-
-    // Local handler exercises hot-cache hit, caller timeout, and upstream 404.
     let mut cfg = Config::default();
     cfg.http.allow_private_hosts = true;
     let local_client = build_fetch_client_with(&cfg.http).unwrap();
@@ -293,11 +306,10 @@ async fn rpc_handler_serves_hot_memory_hits_and_rejects_invalid_provider_ssrf_an
 }
 
 #[tokio::test]
-async fn managed_daemon_cleans_stale_socket_blocks_duplicates_and_rejects_unsafe_paths() {
+async fn managed_daemon_rejects_unsafe_paths_and_returns_none_when_absent() {
     let tmp = common::short_temp_dir();
     let cache_dir = tmp.path().join("cache");
 
-    // Absent socket returns Ok(None).
     let absent = tmp.path().join("absent.sock");
     let probe = try_daemon_fetch(
         &absent,
@@ -314,7 +326,6 @@ async fn managed_daemon_cleans_stale_socket_blocks_duplicates_and_rejects_unsafe
     .unwrap();
     assert!(probe.is_none());
 
-    // World-writable directory is rejected with DaemonError::UnsafePath.
     let unsafe_dir = common::create_world_writable_dir(tmp.path(), "public-dir");
     let shutdown = Shutdown::new();
     let unsafe_err = serve_daemon(
@@ -327,7 +338,6 @@ async fn managed_daemon_cleans_stale_socket_blocks_duplicates_and_rejects_unsafe
     .unwrap_err();
     assert!(matches!(unsafe_err, DaemonError::UnsafePath));
 
-    // Socket path without parent is rejected with DaemonError::UnsafePath.
     let root_err = serve_daemon_with_order(
         DaemonBind::Managed(PathBuf::from("/")),
         &cache_dir,
@@ -338,9 +348,12 @@ async fn managed_daemon_cleans_stale_socket_blocks_duplicates_and_rejects_unsafe
     .await
     .unwrap_err();
     assert!(matches!(root_err, DaemonError::UnsafePath));
+}
 
-    // Managed bind removes stale socket, rejects duplicate lock, serves error
-    // RPC, and cleans socket on shutdown.
+#[tokio::test]
+async fn managed_daemon_blocks_duplicates_propagates_rpc_errors_and_cleans_stale_socket() {
+    let tmp = common::short_temp_dir();
+    let cache_dir = tmp.path().join("cache");
     let run_dir = tmp.path().join("run");
     let sock_path = run_dir.join("lookup.sock");
     let mut cfg = Config::default();
@@ -371,7 +384,6 @@ async fn managed_daemon_cleans_stale_socket_blocks_duplicates_and_rejects_unsafe
     }
     assert!(sock_path.exists(), "managed daemon socket failed to appear");
 
-    // Duplicate managed bind on the same directory fails with AlreadyRunning.
     let dup_shutdown = Shutdown::new();
     let dup_err = serve_daemon_with_config(
         DaemonBind::Managed(sock_path.clone()),
@@ -383,7 +395,6 @@ async fn managed_daemon_cleans_stale_socket_blocks_duplicates_and_rejects_unsafe
     .unwrap_err();
     assert!(matches!(dup_err, DaemonError::AlreadyRunning));
 
-    // Remote RPC error propagates through try_daemon_fetch as Err(_).
     let rpc_err = try_daemon_fetch(
         &sock_path,
         &DaemonRequest {
@@ -397,17 +408,13 @@ async fn managed_daemon_cleans_stale_socket_blocks_duplicates_and_rejects_unsafe
     )
     .await
     .unwrap_err();
-    assert!(!rpc_err.to_string().is_empty());
+    assert_ne!(rpc_err.to_string(), "");
 
     live_shutdown.request();
     let served = task.await.unwrap();
     served.unwrap();
-    assert!(
-        !sock_path.exists(),
-        "ManagedGuard must remove socket file on clean exit"
-    );
+    assert!(!sock_path.exists(), "ManagedGuard must remove socket file");
 
-    // Pre-existing stale file at socket path is removed before rebinding.
     common::touch_file(&sock_path);
     let restart_shutdown = Shutdown::new();
     let restart_flag = restart_shutdown.clone();
