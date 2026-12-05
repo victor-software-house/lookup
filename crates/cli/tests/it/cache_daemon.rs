@@ -2,7 +2,7 @@
 //! `lookup cache` CLI subcommands, and `unixd` async daemon coalescing.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -16,7 +16,7 @@ use lookup_cli::fetch::{FetchOptions, FetchResult};
 use lookup_cli::http::build_fetch_client_with;
 use lookup_cli::ssrf::HostPolicy;
 use serde_json::Value;
-use tokio::task::JoinHandle;
+use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time;
 use unixd::cache::{Cache, Limits as CacheLimits, ManualClock};
 use unixd::os::shutdown::Shutdown;
@@ -497,8 +497,8 @@ async fn daemon_cli_serve_managed_handles_rpc_and_idle_exit_and_activated_errors
             "--format",
             "json",
         ])
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
         .spawn()
         .unwrap();
 
@@ -526,7 +526,7 @@ async fn daemon_cli_serve_managed_handles_rpc_and_idle_exit_and_activated_errors
     .expect("daemon should respond over managed socket");
     assert_eq!(rpc.body, body);
 
-    let joined = tokio::task::spawn_blocking(move || child.wait_with_output())
+    let joined = spawn_blocking(move || child.wait_with_output())
         .await
         .unwrap();
     let output = joined.unwrap();

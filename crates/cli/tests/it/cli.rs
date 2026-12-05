@@ -460,8 +460,7 @@ fn command_output_present_covers_search_answer_decide_auth_cache_and_status() {
     assert_eq!(CommandOutput::Empty.present().blocks().len(), 0);
 }
 
-#[tokio::test]
-async fn cli_subcommands_cover_map_crawl_subpages_and_fetch_404() {
+async fn mount_docs_server() -> MockServer {
     let server = MockServer::start().await;
     let uri = server.uri();
     let llms_txt = formatdoc! {"
@@ -471,8 +470,7 @@ async fn cli_subcommands_cover_map_crawl_subpages_and_fetch_404() {
         - [Reference]({uri}/docs/ref)
     "};
     let seed_html = format!(
-        r#"<html><body><h1>Docs</h1><p>Welcome to the documentation hub with detailed guides and examples.</p><a href="{}/docs/guide">Guide</a></body></html>"#,
-        server.uri()
+        r#"<html><body><h1>Docs</h1><p>Welcome to the documentation hub with detailed guides and examples.</p><a href="{uri}/docs/guide">Guide</a></body></html>"#
     );
     let guide_md = indoc! {"
         # Guide
@@ -503,7 +501,12 @@ async fn cli_subcommands_cover_map_crawl_subpages_and_fetch_404() {
         .respond_with(ResponseTemplate::new(404))
         .mount(&server)
         .await;
+    server
+}
 
+#[tokio::test]
+async fn cli_map_and_crawl_cover_formats() {
+    let server = mount_docs_server().await;
     let tmp = common::temp_dir();
     let cache_dir = tmp.path().join("cache");
     let absent_sock = tmp.path().join("absent.sock");
@@ -552,7 +555,17 @@ async fn cli_subcommands_cover_map_crawl_subpages_and_fetch_404() {
         .output()
         .unwrap();
     assert!(crawl_out.status.success());
+}
 
+#[tokio::test]
+async fn cli_fetch_subpages_and_404_error() {
+    let server = mount_docs_server().await;
+    let tmp = common::temp_dir();
+    let cache_dir = tmp.path().join("cache");
+    let absent_sock = tmp.path().join("absent.sock");
+    let cfg_path = common::write_private_hosts_config(tmp.path());
+
+    let docs_url = format!("{}/docs/", server.uri());
     let subpages_out = lookup_cmd()
         .env("LOOKUP_CONFIG", &cfg_path)
         .env("LOOKUP_CACHE_DIR", &cache_dir)

@@ -2,7 +2,8 @@
 //! tests.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
+use std::os::unix::fs::{PermissionsExt as _, symlink};
+use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 
 use tempfile::TempDir;
@@ -21,18 +22,20 @@ pub(super) fn short_temp_dir() -> TempDir {
         .unwrap()
 }
 
-/// Creates a world-writable (`0o777`) subdirectory to verify private-directory
-/// permission guards reject unsafe paths.
-pub(super) fn create_world_writable_dir(root: &Path, name: &str) -> PathBuf {
-    let dir = root.join(name);
-    fs::create_dir_all(&dir).unwrap();
-    fs::set_permissions(&dir, fs::Permissions::from_mode(0o777)).unwrap();
-    dir
+/// Creates a symlink directory to verify private-directory guards reject
+/// non-real directories as unsafe paths.
+pub(super) fn create_symlink_dir(root: &Path, name: &str) -> PathBuf {
+    let target = root.join(format!("{name}-target"));
+    fs::create_dir_all(&target).unwrap();
+    let link = root.join(name);
+    symlink(&target, &link).unwrap();
+    link
 }
 
-/// Creates an empty stale marker file at `path`.
-pub(super) fn touch_file(path: &Path) {
-    fs::write(path, b"").unwrap();
+/// Creates a stale Unix domain socket file with no live listener.
+pub(super) fn create_stale_socket(path: &Path) {
+    let listener = UnixListener::bind(path).unwrap();
+    drop(listener);
 }
 
 /// Writes an executable `0o700` script inside `dir` and returns its path.

@@ -203,6 +203,8 @@ async fn github_handler_covers_tree_and_pull_fixtures() {
         .and(query_param("ref", "main"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!([
             { "name": "Cargo.toml", "type": "file", "size": 512 },
+            { "name": "README.md", "type": "file", "size": 2048 },
+            { "name": "LICENSE", "type": "file", "size": 1068 },
             { "name": "src", "type": "dir", "size": 0 }
         ])))
         .mount(&server)
@@ -222,6 +224,8 @@ async fn github_handler_covers_tree_and_pull_fixtures() {
             # acme/widget (main)
 
             - [file] Cargo.toml (512 bytes)
+            - [file] README.md (2048 bytes)
+            - [file] LICENSE (1068 bytes)
             - [dir] src
         "}
         .trim_end()

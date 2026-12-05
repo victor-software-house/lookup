@@ -326,7 +326,7 @@ async fn managed_daemon_rejects_unsafe_paths_and_returns_none_when_absent() {
     .unwrap();
     assert!(probe.is_none());
 
-    let unsafe_dir = common::create_world_writable_dir(tmp.path(), "public-dir");
+    let unsafe_dir = common::create_symlink_dir(tmp.path(), "link-dir");
     let shutdown = Shutdown::new();
     let unsafe_err = serve_daemon(
         DaemonBind::Managed(unsafe_dir.join("lookup.sock")),
@@ -415,7 +415,7 @@ async fn managed_daemon_blocks_duplicates_propagates_rpc_errors_and_cleans_stale
     served.unwrap();
     assert!(!sock_path.exists(), "ManagedGuard must remove socket file");
 
-    common::touch_file(&sock_path);
+    common::create_stale_socket(&sock_path);
     let restart_shutdown = Shutdown::new();
     let restart_flag = restart_shutdown.clone();
     let restart_sock = sock_path.clone();
