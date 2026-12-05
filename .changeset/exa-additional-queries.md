@@ -1,6 +1,4 @@
 ---
-"lookup-core": patch
-"lookup-mcp": patch
 "lookup-cli": patch
 ---
 
