@@ -638,7 +638,7 @@ enum ToolBehavior {
     NonIdempotentClosedWorld,
 }
 
-fn build_tool<In: JsonSchema, Out: JsonSchema + 'static>(
+fn build_tool<In: JsonSchema + 'static, Out: JsonSchema + 'static>(
     name: &'static str,
     title: &'static str,
     description: &'static str,
