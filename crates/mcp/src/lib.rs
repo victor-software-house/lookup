@@ -160,6 +160,10 @@ pub struct SearchToolParams {
     /// Exa search type (`lite`, `auto`, `deep`).
     #[serde(default, rename = "type")]
     pub search_type: Option<String>,
+    /// Extra Exa query variants (`additionalQueries`, up to 10; Exa `deep`
+    /// only — auto-routes to `deep` when `type` is omitted).
+    #[serde(default)]
+    pub additional_queries: Vec<String>,
     /// Exa inline Decisions questions (`noul`, `choice`, `score`, or JSON).
     #[serde(default)]
     pub decisions: Vec<String>,
@@ -267,7 +271,7 @@ impl LookupMcpServer {
             tools.push(build_tool::<SearchToolParams, SearchToolOutput>(
                 "search",
                 "Web Search",
-                "Search the web using Exa (lite/auto/deep + decisions), Perplexity (fast/web), Parallel, or DuckDuckGo fallback, returning ranked hits, decisions, telemetry, notes, and warnings.",
+                "Search the web using Exa (lite/auto/deep + additional_queries + decisions; multi-claim decisions and additional_queries auto-route Exa to type=deep unless type is explicit), Perplexity (fast/web), Parallel, or DuckDuckGo fallback, returning ranked hits, decisions, telemetry, notes, and warnings.",
                 ToolBehavior::IdempotentWeb,
             ));
         }
@@ -275,7 +279,7 @@ impl LookupMcpServer {
             tools.push(build_tool::<SynthesizeToolParams, SearchToolOutput>(
                 "synthesize",
                 "Synthesize Research Brief",
-                "Synthesize a grounded Markdown brief across Exa deep (or auto) search results, returning synthesis prose, field-level grounding citations, telemetry, and supporting hits.",
+                "Synthesize a grounded Markdown brief across Exa deep (or auto) search results with optional additional_queries variants, returning synthesis prose, field-level grounding citations, telemetry, and supporting hits.",
                 ToolBehavior::DynamicWeb,
             ));
         }
@@ -452,6 +456,7 @@ impl LookupMcpServer {
         opts.exclude_domains = params.exclude_domains;
         opts.since = params.since;
         opts.search_type = search_type;
+        opts.additional_queries = params.additional_queries;
         opts.decisions = params.decisions;
         opts.decide = params.decide;
         opts.decide_provider = decide_provider;

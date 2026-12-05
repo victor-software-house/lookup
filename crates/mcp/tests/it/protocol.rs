@@ -21,7 +21,7 @@ use tokio::io::{
     split,
 };
 use tokio::task::JoinHandle;
-use wiremock::matchers::{method, path};
+use wiremock::matchers::{body_partial_json, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 struct DuplexMcpClient {
@@ -357,6 +357,7 @@ fn exa_search_params(query: &str) -> SearchToolParams {
         exclude_domains: Vec::new(),
         since: None,
         search_type: Some("auto".to_owned()),
+        additional_queries: Vec::new(),
         decisions: Vec::new(),
         decide: Vec::new(),
         decide_provider: None,
@@ -374,6 +375,7 @@ fn free_search_params(query: &str) -> SearchToolParams {
         exclude_domains: Vec::new(),
         since: None,
         search_type: None,
+        additional_queries: Vec::new(),
         decisions: Vec::new(),
         decide: Vec::new(),
         decide_provider: None,
@@ -668,4 +670,62 @@ async fn mcp_progress_notifications_fire_on_crawl() {
         .unwrap();
     assert!(last_progress >= 2.0);
     rpc.close().await;
+}
+
+#[tokio::test]
+async fn mcp_search_forwards_additional_queries_to_exa_deep() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/search"))
+        .and(body_partial_json(json!({
+            "query": "rust runtime survey",
+            "type": "deep",
+            "additionalQueries": ["tokio vs smol", "compio io_uring"]
+        })))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "requestId": "req-extra-q-1",
+            "results": [{
+                "url": "https://docs.acme.test/runtimes",
+                "title": "Async Runtimes",
+                "text": "Deep search comparison across runtimes."
+            }]
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let client = LookupClient::builder()
+        .config(Config::default())
+        .keys(PaidKeys {
+            exa: Some("exa-additional-queries-mcp-test-key".to_owned()),
+            ..PaidKeys::default()
+        })
+        .search_endpoints(SearchEndpoints {
+            exa: server.uri(),
+            ..SearchEndpoints::default()
+        })
+        .without_cache()
+        .build()
+        .unwrap();
+    let mcp = LookupMcpServer::new(client);
+    let mut params = exa_search_params("rust runtime survey");
+    params.search_type = None;
+    params.additional_queries = vec!["tokio vs smol".to_owned(), "compio io_uring".to_owned()];
+
+    let res = mcp.execute_search(params).await.unwrap();
+    assert_eq!(res.is_error, Some(false));
+    let sc = res.structured_content.unwrap();
+    assert_eq!(sc["method"], "exa-deep");
+    let notes: Vec<&str> = sc["notes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.contains("routed Exa search to type=deep for additionalQueries"))
+    );
+    server.verify().await;
 }

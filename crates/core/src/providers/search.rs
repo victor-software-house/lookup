@@ -39,6 +39,9 @@ pub const SEARCH_FRESH: Duration = Duration::from_hours(1);
 /// Stale-if-error horizon for `lookup search` responses (1 day).
 pub const SEARCH_STALE: Duration = Duration::from_hours(24);
 
+/// Maximum number of `additionalQueries` accepted by Exa deep search.
+pub const MAX_EXA_ADDITIONAL_QUERIES: usize = 10;
+
 /// Base URLs for search providers (production defaults or local test servers).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SearchEndpoints {
@@ -81,6 +84,9 @@ pub struct SearchQuery {
     /// Explicit `--type` CLI override when set by the caller (rejected on
     /// non-Exa providers).
     pub explicit_exa_type: Option<ExaSearchMode>,
+    /// Additional Exa query variations for deep-search variants (1 to 10
+    /// non-empty strings; Exa only).
+    pub additional_queries: Vec<String>,
     /// Perplexity search type (`fast`, `web`).
     pub perplexity_type: PerplexitySearchType,
     /// Parallel search mode (`turbo`, `fast`, `basic`, `advanced`).
@@ -218,6 +224,7 @@ pub fn search_cache_key(
         PaidMode::Allowed => "default",
         PaidMode::Disabled => "free",
     };
+    let (effective_exa_mode, _) = resolved_exa_search_mode(request);
     let mut builder = Key::builder("search")
         .part("schema", CACHE_SCHEMA_VERSION.to_string())?
         .part("query", request.query.trim())?
@@ -225,11 +232,20 @@ pub fn search_cache_key(
         .part("include", request.include_domains.join(","))?
         .part("exclude", request.exclude_domains.join(","))?
         .part("since", request.since.as_deref().unwrap_or(""))?
-        .part("exa_mode", request.exa_mode.as_str())?
+        .part("exa_mode", effective_exa_mode.as_str())?
         .part("pplx_type", request.perplexity_type.as_str())?
         .part("decisions", request.decisions.join("\u{1f}"))?
         .part("paid", paid_part)?
         .part("only", provider_part)?;
+    if !request.additional_queries.is_empty() {
+        let joined = request
+            .additional_queries
+            .iter()
+            .map(|q| q.trim())
+            .collect::<Vec<_>>()
+            .join("\u{1f}");
+        builder = builder.part("additional_queries", joined)?;
+    }
     if !request.decisions.is_empty() {
         builder = builder
             .part("calibration", request.calibration.cache_part())?
@@ -338,6 +354,7 @@ pub async fn run_search(
             "search query must not be empty".to_owned(),
         ));
     }
+    validate_additional_queries(&request.additional_queries)?;
     let since_date = match request.since.as_deref() {
         Some(raw) => Some(raw.parse::<CivilDate>().map_err(|err| {
             SearchError::UnsupportedFlag(format!(
@@ -348,6 +365,13 @@ pub async fn run_search(
     };
     if let Some(chosen) = only {
         validate_provider_flags(chosen, request)?;
+    } else if !request.additional_queries.is_empty()
+        && let Some(explicit) = request.explicit_exa_type
+        && explicit != ExaSearchMode::Deep
+    {
+        return Err(SearchError::UnsupportedFlag(format!(
+            "Exa `--additional-query` requires `--type deep` (not `{explicit}`)"
+        )));
     }
 
     let paid_client = build_paid_client(request.timeout)
@@ -394,68 +418,115 @@ pub async fn run_search(
     }
 }
 
+/// Validates and trims Exa `additionalQueries` entries (1 to 10 non-empty
+/// strings when set).
+pub(crate) fn validate_additional_queries(raw: &[String]) -> Result<Vec<String>, SearchError> {
+    if raw.len() > MAX_EXA_ADDITIONAL_QUERIES {
+        return Err(SearchError::UnsupportedFlag(format!(
+            "Exa `--additional-query` accepts at most {MAX_EXA_ADDITIONAL_QUERIES} query variations (got {})",
+            raw.len()
+        )));
+    }
+    let mut trimmed = Vec::with_capacity(raw.len());
+    for entry in raw {
+        let cleaned = entry.trim();
+        if cleaned.is_empty() {
+            return Err(SearchError::UnsupportedFlag(
+                "Exa `--additional-query` entries must not be empty".to_owned(),
+            ));
+        }
+        trimmed.push(cleaned.to_owned());
+    }
+    Ok(trimmed)
+}
+
+/// Resolves the effective Exa search mode and optional routing note for
+/// `request`.
+///
+/// Explicit `--type` overrides are always respected (after validation). When
+/// `--type` is omitted, requests carrying `additional_queries` or multi-claim
+/// inline Decisions (`>= 2` questions) route to `ExaSearchMode::Deep` so
+/// evidence is gathered across iterative deep passes rather than truncated by
+/// a single `lite` highlight pass.
+#[must_use]
+pub(crate) fn resolved_exa_search_mode(request: &SearchQuery) -> (ExaSearchMode, Option<String>) {
+    if let Some(explicit) = request.explicit_exa_type {
+        return (explicit, None);
+    }
+    if !request.additional_queries.is_empty() && request.exa_mode != ExaSearchMode::Deep {
+        return (
+            ExaSearchMode::Deep,
+            Some("routed Exa search to type=deep for additionalQueries".to_owned()),
+        );
+    }
+    if request.decisions.len() >= 2 && request.exa_mode != ExaSearchMode::Deep {
+        return (
+            ExaSearchMode::Deep,
+            Some(format!(
+                "routed Exa search to type=deep for multi-claim decisions ({} questions)",
+                request.decisions.len()
+            )),
+        );
+    }
+    (request.exa_mode, None)
+}
+
+fn validate_non_exa_flags(provider_name: &str, request: &SearchQuery) -> Result<(), SearchError> {
+    if request.synthesize {
+        return Err(SearchError::UnsupportedFlag(format!(
+            "provider `{provider_name}` does not support synthesis; use Exa or `lookup answer`"
+        )));
+    }
+    if request.explicit_exa_type.is_some() {
+        return Err(SearchError::UnsupportedFlag(format!(
+            "provider `{provider_name}` does not support `--type`"
+        )));
+    }
+    if !request.additional_queries.is_empty() {
+        return Err(SearchError::UnsupportedFlag(format!(
+            "provider `{provider_name}` does not support `--additional-query`"
+        )));
+    }
+    if !request.decisions.is_empty() {
+        return Err(SearchError::UnsupportedFlag(format!(
+            "provider `{provider_name}` does not support `--decision`"
+        )));
+    }
+    Ok(())
+}
+
 pub(crate) fn validate_provider_flags(
     provider: SearchProvider,
     request: &SearchQuery,
 ) -> Result<(), SearchError> {
     match provider {
         SearchProvider::Exa => {
-            if request.synthesize && request.exa_mode == ExaSearchMode::Lite {
+            validate_additional_queries(&request.additional_queries)?;
+            if !request.additional_queries.is_empty()
+                && let Some(explicit) = request.explicit_exa_type
+                && explicit != ExaSearchMode::Deep
+            {
+                return Err(SearchError::UnsupportedFlag(format!(
+                    "Exa `--additional-query` requires `--type deep` (not `{explicit}`)"
+                )));
+            }
+            let (effective_mode, _) = resolved_exa_search_mode(request);
+            if request.synthesize && effective_mode == ExaSearchMode::Lite {
                 return Err(SearchError::UnsupportedFlag(
                     "Exa synthesis requires `--type deep` or `--type auto` (not `lite`)".to_owned(),
                 ));
             }
             validate_decisions(&request.decisions).map_err(SearchError::UnsupportedFlag)
         }
-        SearchProvider::Perplexity => {
-            if request.synthesize {
-                return Err(SearchError::UnsupportedFlag(
-                    "provider `perplexity` does not support synthesis; use Exa or `lookup answer`"
-                        .to_owned(),
-                ));
-            }
-            if request.explicit_exa_type.is_some() {
-                return Err(SearchError::UnsupportedFlag(
-                    "provider `perplexity` does not support `--type`".to_owned(),
-                ));
-            }
-            if !request.decisions.is_empty() {
-                return Err(SearchError::UnsupportedFlag(
-                    "provider `perplexity` does not support `--decision`".to_owned(),
-                ));
-            }
-            Ok(())
-        }
-        SearchProvider::Parallel => {
-            if request.synthesize {
-                return Err(SearchError::UnsupportedFlag(
-                    "provider `parallel` does not support synthesis; use Exa or `lookup answer`"
-                        .to_owned(),
-                ));
-            }
-            if request.explicit_exa_type.is_some() {
-                return Err(SearchError::UnsupportedFlag(
-                    "provider `parallel` does not support `--type`".to_owned(),
-                ));
-            }
-            if !request.decisions.is_empty() {
-                return Err(SearchError::UnsupportedFlag(
-                    "provider `parallel` does not support `--decision`".to_owned(),
-                ));
-            }
-            Ok(())
-        }
+        SearchProvider::Perplexity => validate_non_exa_flags("perplexity", request),
+        SearchProvider::Parallel => validate_non_exa_flags("parallel", request),
         SearchProvider::DuckDuckGo => {
             if request.synthesize {
                 return Err(SearchError::UnsupportedFlag(
                     "provider `duckduckgo` does not support synthesis".to_owned(),
                 ));
             }
-            if request.explicit_exa_type.is_some() {
-                return Err(SearchError::UnsupportedFlag(
-                    "provider `duckduckgo` does not support `--type`".to_owned(),
-                ));
-            }
+            validate_non_exa_flags("duckduckgo", request)?;
             if !request.include_domains.is_empty() {
                 return Err(SearchError::UnsupportedFlag(
                     "provider `duckduckgo` does not support `--include-domain`".to_owned(),
@@ -469,11 +540,6 @@ pub(crate) fn validate_provider_flags(
             if request.since.is_some() {
                 return Err(SearchError::UnsupportedFlag(
                     "provider `duckduckgo` does not support `--since`".to_owned(),
-                ));
-            }
-            if !request.decisions.is_empty() {
-                return Err(SearchError::UnsupportedFlag(
-                    "provider `duckduckgo` does not support `--decision`".to_owned(),
                 ));
             }
             Ok(())

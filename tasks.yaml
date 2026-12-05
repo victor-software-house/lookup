@@ -64,19 +64,7 @@ queue:
       - Cargo.toml pins insta with .config/insta.yaml rejecting unreferenced snapshots (from the latest templates tag).
       - Brittle substring chains across CLI, MCP, and site-handler integration tests are replaced with insta snapshots checked under INSTA_UPDATE=no.
       - Upstream HTTP mock inputs remain minimal fictional JSON and HTML files under tests/it/fixtures/ and pass mise run check:test-domains.
-
-  - id: LKP-024
-    title: Packslip release manifest, usage spec, and shell completions
-    scope: .ctl, crates/cli
-    outcome: >-
-      GitHub Releases ship a signed packslip.sigstore.json manifest with usage spec
-      KDL and ctl-core shell completions for bash, zsh, fish, powershell, and elvish
-    blocked_by: []
-    acceptance:
-      - lookup completion <shell> outputs dynamic completion scripts and lookup --usage-spec outputs the KDL CLI spec
-      - GitHub Releases attach packslip.sigstore.json generated from .ctl/packslip.toml alongside the platform tarballs
-    plan: docs/design/lookup.md
-
+archive:
   - id: LKP-025
     title: >-
       Full MCP 2026-07-28 compliance, upstream telemetry, and unified lookup://
@@ -87,13 +75,24 @@ queue:
       every tool, list_resource_templates for unified lookup://pages/{id} and bounded
       redacted lookup://artifacts/{id}, Resource annotations, progress notifications, and
       real upstream cost_usd, duration_ms, and cache_status telemetry
-    blocked_by: []
-    acceptance:
-      - Every advertised MCP tool carries title, semantic ToolAnnotations, and typed outputSchema matching structuredContent
-      - list_resource_templates and read_resource serve both lookup://pages/{id} and secret-redacted lookup://artifacts/{id} with configurable session caps
-      - Fetch, search, synthesize, and answer surface real upstream cost_usd when supplied, duration_ms, and cache_status in structuredContent
     plan: docs/design/lookup.md
-archive:
+    completed: 2026-12-05T04:27:41
+    evidence:
+      - 'Shipped in PR #45 (https://github.com/victor-software-house/lookup/pull/45) with MCP 2026-07-28 ToolAnnotations, outputSchema, lookup://pages and lookup://artifacts templates, progress notifications, and real upstream telemetry.'
+    disposition: completed
+
+  - id: LKP-024
+    title: Packslip release manifest, usage spec, and shell completions
+    scope: .ctl, crates/cli
+    outcome: >-
+      GitHub Releases ship a signed packslip.sigstore.json manifest with usage spec
+      KDL and ctl-core shell completions for bash, zsh, fish, powershell, and elvish
+    plan: docs/design/lookup.md
+    completed: 2026-12-05T04:27:40
+    evidence:
+      - 'Shipped in PR #43 (https://github.com/victor-software-house/lookup/pull/43) and published at v0.0.1-rc.5 with signed packslip.sigstore.json, lookup --usage-spec, and ctl-core completions.'
+    disposition: completed
+
   - id: LKP-018
     title: Parallel API generated client for fast search and forum extraction
     scope: crates/parallel-api, crates/codegen, crates/core, crates/cli

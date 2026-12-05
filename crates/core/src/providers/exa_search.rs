@@ -13,6 +13,7 @@ use serde_json::Value;
 
 use super::search::{
     SearchHit, SearchQuery, SearchResult, SearchSynthesis, SynthesisCitation, SynthesisGrounding,
+    resolved_exa_search_mode, validate_additional_queries,
 };
 use crate::cache::CallTelemetry;
 use crate::config::ExaSearchMode;
@@ -30,11 +31,14 @@ pub(crate) async fn search_exa(
 ) -> Result<SearchResult, String> {
     let api_key = ExaKey::new(key).map_err(|err| err.to_string())?;
     let client = ExaClient::new_with_client(base_url, http.clone(), api_key);
-    let mode = match request.exa_mode {
+    let (effective_mode, routing_note) = resolved_exa_search_mode(request);
+    let mode = match effective_mode {
         ExaSearchMode::Lite => exa_types::SearchRequestType::Lite,
         ExaSearchMode::Auto => exa_types::SearchRequestType::Auto,
         ExaSearchMode::Deep => exa_types::SearchRequestType::Deep,
     };
+    let extra_queries =
+        validate_additional_queries(&request.additional_queries).map_err(|err| err.to_string())?;
     let num = NonZeroU64::new(request.limit.clamp(1, 20)).unwrap_or(NonZeroU64::MIN);
     let start_ts = match since_date {
         Some(date) => Some(
@@ -69,6 +73,9 @@ pub(crate) async fn search_exa(
                 .type_(Some(mode))
                 .num_results(Some(num))
                 .contents(Some(contents));
+            if !extra_queries.is_empty() {
+                body = body.additional_queries(Some(extra_queries));
+            }
             if !request.include_domains.is_empty() {
                 body = body.include_domains(Some(request.include_domains.clone()));
             }
@@ -91,11 +98,13 @@ pub(crate) async fn search_exa(
         .map_err(|err| redact_secret(&err.to_string(), key))?
         .into_inner();
 
-    decode_exa_search_response(request, response)
+    decode_exa_search_response(request, effective_mode, routing_note, response)
 }
 
 fn decode_exa_search_response(
     request: &SearchQuery,
+    effective_mode: ExaSearchMode,
+    routing_note: Option<String>,
     response: exa_types::SearchResponse,
 ) -> Result<SearchResult, String> {
     let (raw_results, raw_decisions, raw_warnings, raw_notices, raw_cost, synthesis) =
@@ -119,6 +128,9 @@ fn decode_exa_search_response(
         };
     let cost_usd = raw_cost.and_then(|cost| cost.total).map(f64::from);
     let mut notes = Vec::new();
+    if let Some(note) = routing_note {
+        notes.push(note);
+    }
     for warning in raw_warnings {
         notes.push(format!(
             "exa warning ({}): {}",
@@ -130,6 +142,17 @@ fn decode_exa_search_response(
     }
     if request.synthesize && synthesis.is_none() {
         notes.push("exa returned ranked results without synthesis output".to_owned());
+    }
+    if request.decisions.len() >= 2 && request.limit <= request.exa_dilution_limit {
+        let hint = if request.additional_queries.is_empty() {
+            "consider raising `--limit` (10..20) and adding `--additional-query`"
+        } else {
+            "consider raising `--limit` (10..20)"
+        };
+        notes.push(format!(
+            "multi-claim Exa decisions ran with limit={}; {hint} for higher multi-claim and survey recall (note: large hit pools can dilute per-claim decision confidence)",
+            request.limit
+        ));
     }
     if !request.decisions.is_empty() && request.limit > request.exa_dilution_limit {
         notes.push(format!(
@@ -161,9 +184,9 @@ fn decode_exa_search_response(
         })
         .collect();
     let method = if request.synthesize {
-        format!("exa-{}-synthesis", request.exa_mode)
+        format!("exa-{effective_mode}-synthesis")
     } else {
-        format!("exa-{}", request.exa_mode)
+        format!("exa-{effective_mode}")
     };
     Ok(SearchResult {
         query: request.query.clone(),

@@ -59,6 +59,9 @@ pub struct SynthesizeToolParams {
     /// Exa search type (`deep` default, or `auto`; `lite` is rejected).
     #[serde(default, rename = "type")]
     pub search_type: Option<String>,
+    /// Extra Exa query variants (`additionalQueries`, up to 10; `deep` only).
+    #[serde(default)]
+    pub additional_queries: Vec<String>,
     /// Exa Decisions yes/no questions (`QUESTION` or `NAME=QUESTION`).
     #[serde(default)]
     pub decisions: Vec<String>,
@@ -294,6 +297,7 @@ pub(crate) async fn run_synthesize_tool(
     opts.exclude_domains = params.exclude_domains;
     opts.since = params.since;
     opts.search_type = search_type;
+    opts.additional_queries = params.additional_queries;
     opts.decisions = params.decisions;
     opts.paid = if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed };
     opts.cache_policy = if params.refresh { CachePolicy::Refresh } else { CachePolicy::Normal };
