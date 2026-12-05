@@ -150,6 +150,39 @@ async fn max_tokens_exceeded_400_exposes_typed_detail_and_redacts_key() {
 }
 
 #[tokio::test]
+async fn unauthorized_401_exposes_typed_detail_and_redacts_key() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/models"))
+        .and(header("authorization", format!("Bearer {KEY}")))
+        .respond_with(
+            ResponseTemplate::new(401)
+                .set_body_raw(include_str!("fixtures/error-401.json"), "application/json"),
+        )
+        .mount(&server)
+        .await;
+
+    let client = client(&server).unwrap();
+    let error = client.models_v1_v1_models_get().send().await.unwrap_err();
+
+    let Error::ErrorResponse(response) = &error else {
+        panic!("expected TypeSafeErrorResponse, got {error:?}");
+    };
+    assert_eq!(response.status(), 401);
+    assert_eq!(
+        response.detail.get("error_type").and_then(|v| v.as_str()),
+        Some("authentication_error")
+    );
+    for text in [
+        error.to_string(),
+        format!("{error:?}"),
+        format!("{client:?}"),
+    ] {
+        assert!(!text.contains(KEY), "the key leaked into {text}");
+    }
+}
+
+#[tokio::test]
 async fn systemone_preserves_batch_when_unknown_answer_variant_appears() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))

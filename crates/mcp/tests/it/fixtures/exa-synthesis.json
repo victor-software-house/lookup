@@ -1,12 +1,14 @@
 {
   "requestId": "req-exa-synth-1",
+  "resolvedSearchType": "",
   "results": [
     {
+      "id": "https://blog.acme.test/2026/workspace-lints/",
       "title": "Acme Workspace Lints",
       "url": "https://blog.acme.test/2026/workspace-lints/",
       "publishedDate": "2026-10-01T00:00:00.000Z",
       "highlights": [
-        "Workspace manifests support shared lint configuration across crates."
+        "Workspace manifests support shared lint configuration across crates via [workspace.lints] tables in the root Cargo.toml."
       ]
     }
   ],
@@ -24,5 +26,9 @@
         ]
       }
     ]
+  },
+  "searchTime": 3890.2,
+  "costDollars": {
+    "total": 0.012
   }
 }

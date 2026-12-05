@@ -1,0 +1,5 @@
+{
+  "requestId": "req-exa-error-401-fixture",
+  "error": "Invalid API key. Provide a valid key using 'Authorization: Bearer <key>' or 'x-api-key: <key>'.",
+  "tag": "INVALID_API_KEY"
+}

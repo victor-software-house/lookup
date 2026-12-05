@@ -4,9 +4,21 @@
     {
       "title": "widget - Acme Package Registry",
       "url": "https://pkg.acme.test/crates/widget",
-      "snippet": "Structured YAML parser with strict span tracking.",
+      "snippet": "Structured YAML parser with strict span tracking and workspace lint inheritance.\n\nwidget 1.2.0 exposes deterministic record decoding, bounded frame buffers, and explicit schema boundaries without hidden reflection. Member crates opt into root [workspace.lints] tables via [lints] workspace = true so strict lint policies stay consistent across libraries, binaries, and integration suites.",
       "date": "2026-11-20",
       "last_updated": "2026-11-21"
+    },
+    {
+      "title": "Workspaces - Acme Build Reference",
+      "url": "https://docs.acme.test/reference/workspaces.html",
+      "snippet": "A workspace is a set of packages that share the same lockfile and output directory. Root manifests declare [workspace.dependencies] and [workspace.lints] once so every member package reuses identical versions and compiler lint levels.\n\nUse the cargo::missing_lints_inheritance lint to catch member crates that omit [lints] workspace = true.",
+      "date": "2026-10-12",
+      "last_updated": "2026-11-18"
+    },
+    {
+      "title": "Workspace Lints Migration Guide",
+      "url": "https://blog.example.org/2026/workspace-lints-guide",
+      "snippet": "Migrating multi-crate repositories to centralized workspace lints eliminates duplicated #![deny(...)] attributes across crate roots. Keep group priorities lower than individual lint overrides so clippy::all and clippy::pedantic compose predictably."
     }
   ]
 }

@@ -64,6 +64,63 @@ async fn get_contents_returns_the_recorded_page() {
         .unwrap()
         .into_inner();
     assert_eq!(response.results.len(), 1);
+    assert_eq!(response.statuses.len(), 2);
+    assert_eq!(
+        response.statuses[1]
+            .error
+            .as_ref()
+            .and_then(|e| e.tag.as_deref()),
+        Some("CRAWL_UNKNOWN_ERROR")
+    );
+}
+
+#[tokio::test]
+async fn search_synthesis_deserializes_deep_output_and_grounding() {
+    let server = replaying(
+        "/search",
+        200,
+        include_str!("fixtures/search-synthesis.json"),
+    )
+    .await;
+    let response = client(&server)
+        .unwrap()
+        .search()
+        .body_map(|body| body.query("workspace lints"))
+        .send()
+        .await
+        .unwrap()
+        .into_inner();
+    let types::SearchResponse::SynthesisResponse(response) = response else {
+        panic!("expected SynthesisResponse, got {response:?}");
+    };
+    assert_eq!(response.results.len(), 3);
+    assert!(!response.output.grounding.is_empty());
+    assert!(response.cost_dollars.is_some());
+}
+
+#[tokio::test]
+async fn search_decisions_deserializes_mixed_answers_warnings_and_notices() {
+    let server = replaying(
+        "/search",
+        200,
+        include_str!("fixtures/search-decisions.json"),
+    )
+    .await;
+    let response = client(&server)
+        .unwrap()
+        .search()
+        .body_map(|body| body.query("workspace lints"))
+        .send()
+        .await
+        .unwrap()
+        .into_inner();
+    let types::SearchResponse::ResultsResponse(response) = response else {
+        panic!("expected ResultsResponse, got {response:?}");
+    };
+    let decisions = response.decisions.expect("expected decisions output");
+    assert_eq!(decisions.answers.len(), 3);
+    assert_eq!(response.warnings.len(), 1);
+    assert_eq!(response.notices.len(), 1);
 }
 
 #[tokio::test]
@@ -82,8 +139,7 @@ async fn answer_returns_the_recorded_citations() {
 
 #[tokio::test]
 async fn an_unauthorized_error_leaves_the_key_out() {
-    let body = r#"{"requestId":"req-1","error":"Invalid API key","tag":"INVALID_API_KEY"}"#;
-    let server = replaying("/search", 401, body).await;
+    let server = replaying("/search", 401, include_str!("fixtures/error-401.json")).await;
     let client = client(&server).unwrap();
     let error = client
         .search()

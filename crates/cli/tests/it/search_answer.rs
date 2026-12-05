@@ -243,6 +243,10 @@ async fn search_falls_back_to_perplexity_and_duckduckgo() {
         ddg_hit.results[1].url,
         "https://pkg.example.net/crates/widget"
     );
+    assert!(
+        lookup_cli::search::parse_duckduckgo_html(include_str!("fixtures/ddg-empty.html"), 10)
+            .is_empty()
+    );
 }
 
 #[tokio::test]

@@ -1,0 +1,82 @@
+{
+  "requestId": "req-exa-decisions-fixture-01",
+  "resolvedSearchType": "neural",
+  "results": [
+    {
+      "id": "https://docs.acme.test/reference/workspaces.html",
+      "title": "Workspaces - Acme Build Reference",
+      "url": "https://docs.acme.test/reference/workspaces.html",
+      "image": "https://docs.acme.test/assets/workspaces.png",
+      "highlights": [
+        "The [workspace.lints] table defines shared lints for member packages, which inherit them by setting workspace = true in their own [lints] table.",
+        "Enabling shared lints at the workspace root keeps warning levels uniform across libraries, binaries, and integration tests."
+      ]
+    },
+    {
+      "id": "https://blog.acme.test/2026/workspace-lints/",
+      "title": "Workspace Lints Release Notes",
+      "url": "https://blog.acme.test/2026/workspace-lints/",
+      "publishedDate": "2026-10-01T00:00:00.000Z",
+      "highlights": [
+        "Workspace manifests support shared lint configuration across member crates with priority ordering for lint groups."
+      ]
+    }
+  ],
+  "decisions": {
+    "answers": {
+      "supports_workspace_lints": {
+        "type": "noul",
+        "noul": 0.96
+      },
+      "doc_kind": {
+        "type": "choice",
+        "choice": "official_docs",
+        "confidence": 0.93,
+        "probabilities": {
+          "official_docs": 0.93,
+          "blog_or_forum": 0.05,
+          "other": 0.02
+        }
+      },
+      "relevance": {
+        "type": "score",
+        "score": 1.94,
+        "confidence": 0.91,
+        "legend": {
+          "0": "Unrelated to workspace lints",
+          "1": "Mentions workspaces briefly",
+          "2": "Explains workspace.lints configuration directly"
+        },
+        "probabilities": {
+          "0": 0.01,
+          "1": 0.04,
+          "2": 0.95
+        }
+      }
+    }
+  },
+  "warnings": [
+    {
+      "code": "IGNORED_FIELD",
+      "path": "/startCrawlDate",
+      "message": "startCrawlDate is ignored; use startPublishedDate instead."
+    }
+  ],
+  "notices": [
+    {
+      "code": "FRESHNESS_FALLBACK",
+      "path": "/type",
+      "message": "Served from Exa lite search index."
+    }
+  ],
+  "searchTime": 681.4,
+  "costDollars": {
+    "total": 0.007,
+    "search": {
+      "neural": 0.005
+    },
+    "contents": {
+      "highlights": 0.002
+    }
+  }
+}

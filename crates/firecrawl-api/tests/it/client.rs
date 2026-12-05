@@ -80,3 +80,37 @@ async fn a_payment_error_leaves_the_key_out() {
         assert!(!text.contains(KEY), "the key leaked into {text}");
     }
 }
+
+#[tokio::test]
+async fn bad_request_400_and_unauthorized_401_decode_and_redact_key() {
+    for (status, fixture, expected_code) in [
+        (
+            400,
+            include_str!("fixtures/error-400.json"),
+            Some("BAD_REQUEST"),
+        ),
+        (401, include_str!("fixtures/error-401.json"), None),
+    ] {
+        let server = replaying("/scrape", status, fixture).await;
+        let client = client(&server).unwrap();
+        let error = client
+            .scrape_and_extract_from_url()
+            .body_map(|body| body.url("https://example.com/page"))
+            .send()
+            .await
+            .unwrap_err();
+
+        let Error::ErrorResponse(response) = &error else {
+            panic!("expected Firecrawl error envelope, got {error:?}");
+        };
+        assert_eq!(response.status(), status);
+        assert_eq!(response.code.as_deref(), expected_code);
+        for text in [
+            error.to_string(),
+            format!("{error:?}"),
+            format!("{client:?}"),
+        ] {
+            assert!(!text.contains(KEY), "the key leaked into {text}");
+        }
+    }
+}

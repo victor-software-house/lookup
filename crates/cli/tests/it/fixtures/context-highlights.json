@@ -7,8 +7,32 @@
         "type": "ok",
         "status_code": 200
       },
-      "markdown": "# Context Result\n\nFull page Markdown recovered cleanly via Perplexity Context API with complete technical details.",
-      "highlights": "Perplexity Context returns query-focused passages alongside full Markdown."
+      "markdown": "# Context Result\n\nFull page Markdown recovered cleanly via Perplexity Context API with complete technical details.\n\n## Highlights Mode\n\nQuery-focused highlights sit beside the full Markdown document when callers request both formats.\n",
+      "highlights": "Perplexity Context returns query-focused passages alongside full Markdown.",
+      "metadata": {
+        "content_type": "text/html; charset=utf-8",
+        "description": "Recovered page with query-focused highlights.",
+        "fetched_at": "2026-12-04T20:16:10Z",
+        "language": "en-US",
+        "msapplication-config": "/static/images/browserconfig.xml",
+        "msapplication-tilecolor": "#ffffff",
+        "og:description": "Recovered page with query-focused highlights.",
+        "og:image": "https://example.com/static/images/social-wide.png",
+        "og:locale": "en_US",
+        "og:title": "Context Result",
+        "og:type": "website",
+        "origin": "example.com",
+        "source_url": "https://example.com/blocked",
+        "theme-color": "#ffffff",
+        "title": "Context Result",
+        "twitter:card": "summary",
+        "twitter:creator": "@examplepage",
+        "twitter:description": "Recovered page with query-focused highlights.",
+        "twitter:image": "https://example.com/static/images/social-card.png",
+        "twitter:site": "@examplepage",
+        "twitter:title": "Context Result",
+        "viewport": "width=device-width,initial-scale=1.0"
+      }
     }
   ],
   "usage": {

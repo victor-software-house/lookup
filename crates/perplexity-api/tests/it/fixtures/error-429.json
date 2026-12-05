@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": 429,
+    "message": "Rate limit exceeded, please try again later.",
+    "request_id": "req-pplx-429-fixture-01",
+    "type": "request_rate_limit_exceeded"
+  }
+}

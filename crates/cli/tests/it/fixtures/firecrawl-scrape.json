@@ -1,6 +1,41 @@
 {
   "success": true,
   "data": {
-    "markdown": "# Firecrawl Result\n\nRecovered via optional Firecrawl scrape."
+    "markdown": "# Firecrawl Result\n\nRecovered via optional Firecrawl scrape.\n\n## Details\n\nFirecrawl runs only when explicitly selected by provider flag or after earlier steps fail.\n",
+    "metadata": {
+      "title": "\n            Firecrawl Result\n        ",
+      "description": "Recovered via optional Firecrawl scrape.",
+      "language": "en-US",
+      "favicon": "https://example.com/static/images/favicon-16x16.png",
+      "ogTitle": "Firecrawl Result",
+      "ogDescription": "Recovered via optional Firecrawl scrape.",
+      "ogImage": "https://example.com/static/images/social-wide.png",
+      "ogLocale": "en_US",
+      "og:title": "Firecrawl Result",
+      "og:description": "Recovered via optional Firecrawl scrape.",
+      "og:image": "https://example.com/static/images/social-wide.png",
+      "og:locale": "en_US",
+      "og:type": "website",
+      "twitter:card": "summary",
+      "twitter:site": "@examplepage",
+      "twitter:creator": "@examplepage",
+      "twitter:title": "Firecrawl Result",
+      "twitter:description": "Recovered via optional Firecrawl scrape.",
+      "twitter:image": "https://example.com/static/images/social-card.png",
+      "viewport": "width=device-width,initial-scale=1.0",
+      "theme-color": "#ffffff",
+      "msapplication-TileColor": "#ffffff",
+      "msapplication-config": "/static/images/browserconfig.xml",
+      "scrapeId": "01a2438e-9899-719f-889a-1dc99abcdd68",
+      "sourceURL": "https://example.com/blocked",
+      "url": "https://example.com/blocked",
+      "statusCode": 200,
+      "contentType": "text/html; charset=utf-8",
+      "proxyUsed": "basic",
+      "cacheState": "hit",
+      "cachedAt": "2026-12-04T10:36:28.350Z",
+      "creditsUsed": 1,
+      "concurrencyLimited": false
+    }
   }
 }
