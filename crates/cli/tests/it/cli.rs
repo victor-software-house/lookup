@@ -220,12 +220,13 @@ fn usage_spec_and_shell_completions_render_cleanly() {
         String::from_utf8_lossy(&spec_out.stderr)
     );
     let spec = String::from_utf8(spec_out.stdout).unwrap();
-    assert!(spec.contains("bin \"lookup\""));
-    assert!(spec.contains("cmd \"fetch\""));
-    assert!(spec.contains("cmd \"mcp\""));
+    assert!(spec.contains(r#"bin "lookup""#));
+    assert!(spec.contains(r#"cmd "fetch""#));
+    assert!(spec.contains(r#"cmd "mcp""#));
 
     let comp_out = lookup_cmd()
         .env("CLICOLOR_FORCE", "1")
+        .env("LOOKUP_CONFIG", "/nonexistent/lookup-broken-config.toml")
         .args(["completion", "zsh"])
         .output()
         .unwrap();
