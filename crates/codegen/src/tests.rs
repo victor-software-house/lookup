@@ -121,18 +121,22 @@ fn removes_client_new_and_fails_when_missing() {
     let method_names: Vec<Vec<String>> = with_new
         .items
         .iter()
-        .filter_map(|item| match item {
-            syn::Item::Impl(block) => Some(
+        .filter_map(|item| {
+            let syn::Item::Impl(block) = item else {
+                return None;
+            };
+            Some(
                 block
                     .items
                     .iter()
-                    .filter_map(|member| match member {
-                        syn::ImplItem::Fn(func) => Some(func.sig.ident.to_string()),
-                        _ => None,
+                    .filter_map(|member| {
+                        let syn::ImplItem::Fn(func) = member else {
+                            return None;
+                        };
+                        Some(func.sig.ident.to_string())
                     })
                     .collect(),
-            ),
-            _ => None,
+            )
         })
         .collect();
     assert_eq!(
