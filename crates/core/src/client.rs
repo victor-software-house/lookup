@@ -314,6 +314,7 @@ impl LookupClient {
             .highlights_query
             .clone_from(&options.highlights_query);
         fetch_opts.highlights_max_tokens = options.highlights_max_tokens;
+        fetch_opts.parallel_max_age_seconds = self.inner.config.parallel.max_age_seconds;
         let post_decide = if options.decide.is_empty() {
             None
         } else {
@@ -415,6 +416,8 @@ impl LookupClient {
             exa_mode: options.search_type.unwrap_or(self.inner.config.exa.search),
             explicit_exa_type: options.search_type,
             perplexity_type: self.inner.config.perplexity.search,
+            parallel_mode: self.inner.config.parallel.search,
+            parallel_max_age_seconds: self.inner.config.parallel.max_age_seconds,
             decisions: options.decisions,
             calibration: DecisionCalibration::from_config(&self.inner.config.decide),
             exa_dilution_limit: self.inner.config.decide.exa_dilution_limit,

@@ -1,0 +1,25 @@
+{
+  "extract_id": "extract_6143e0a20f4419ba847ded25940f6f61",
+  "session_id": "session_6143e0a20f4419ba847ded25940f6f61",
+  "results": [
+    {
+      "url": "https://forum.acme.test/item?id=42000001",
+      "title": "Acme 2.4 release discussion",
+      "publish_date": "2026-11-12",
+      "acquired_at": "2026-11-23T00:00:00Z",
+      "excerpts": [
+        "# Acme 2.4 release discussion\n\nTop comment: Workspace lints caught four stale dependencies and unified compiler policies across every crate in the monorepo.\n\nReply (bob): Same here, plus cooldowns are great for CI because freshly published registry versions wait three days before automatic resolution."
+      ],
+      "full_content": "# Acme 2.4 release discussion\n\nPosted 2026-11-12 on Acme Engineering Forum · 42 comments\n\n## Summary\n\nRelease 2.4.0 introduces shared `[workspace.lints]` inheritance, registry publish-age cooldowns, and stricter offline verification flags.\n\n## Comments\n\n- alice: Workspace lints caught four stale dependencies and eliminated copy-pasted `#![deny(...)]` headers across twelve crates.\n  - bob: Same here, plus cooldowns are great for CI. Our automated dependency updates stopped pulling brand-new patch releases before community verification.\n    - carol: Did you need any lockfile changes? We kept `--locked` on CI and saw zero regressions once member manifests opted into `[lints] workspace = true`.\n- dave: Forum threads extract cleanly when the fetcher preserves nested Markdown list indentation and code fences.\n  - eve: Agreed — keeping comment attribution intact makes synthesis much more reliable when comparing engineering trade-offs.\n\n## Links\n\n- [Release Announcement](https://blog.acme.test/2026/11/12/acme-2.4.0/)\n- [Reference Documentation](https://docs.acme.test/2.4.0/releases.html)\n"
+    }
+  ],
+  "errors": [],
+  "warnings": null,
+  "usage": [
+    {
+      "name": "sku_extract_excerpts",
+      "count": 1
+    }
+  ],
+  "metadata": null
+}

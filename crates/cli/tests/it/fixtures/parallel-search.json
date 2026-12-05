@@ -1,0 +1,28 @@
+{
+  "search_id": "search_parallel_cli_01",
+  "session_id": "session_parallel_cli_01",
+  "results": [
+    {
+      "url": "https://blog.acme.test/2026/11/12/acme-2.4.0/",
+      "title": "Announcing Acme 2.4.0 | Acme Blog",
+      "publish_date": "2026-11-12",
+      "excerpts": [
+        "Acme 2.4.0 stabilizes workspace lints and dependency cooldowns."
+      ]
+    }
+  ],
+  "warnings": [
+    {
+      "type": "source_policy_conflict",
+      "message": "Excluded overlapping domain entry",
+      "detail": null
+    }
+  ],
+  "usage": [
+    {
+      "name": "sku_search",
+      "count": 1
+    }
+  ],
+  "metadata": null
+}

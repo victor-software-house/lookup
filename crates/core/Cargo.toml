@@ -25,6 +25,7 @@ workspace = true
 jiff.workspace = true
 lookup-exa-api.workspace = true
 lookup-firecrawl-api.workspace = true
+lookup-parallel-api.workspace = true
 lookup-perplexity-api.workspace = true
 lookup-typesafe-api.workspace = true
 quick_cache = "0.7.0"

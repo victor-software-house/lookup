@@ -52,6 +52,7 @@ fn build_mcp_server(ts_uri: &str) -> Result<LookupMcpServer, ClientBuildError> {
             exa: ts_uri.to_owned(),
             perplexity: ts_uri.to_owned(),
             duckduckgo: ts_uri.to_owned(),
+            ..SearchEndpoints::default()
         })
         .decide_endpoints(DecideEndpoints {
             typesafe: ts_uri.to_owned(),

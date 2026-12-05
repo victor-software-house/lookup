@@ -7,6 +7,7 @@ members = [
   "crates/exa-api",
   "crates/perplexity-api",
   "crates/firecrawl-api",
+  "crates/parallel-api",
   "crates/typesafe-api",
   "crates/codegen",
 ]
@@ -28,6 +29,7 @@ lookup-core = { path = "crates/core", version = "=0.0.1-rc.3" }
 lookup-exa-api = { path = "crates/exa-api", version = "=0.0.1-rc.3" }
 lookup-firecrawl-api = { path = "crates/firecrawl-api", version = "=0.0.1-rc.3" }
 lookup-mcp = { path = "crates/mcp", version = "=0.0.1-rc.3" }
+lookup-parallel-api = { path = "crates/parallel-api", version = "=0.0.1-rc.3" }
 lookup-perplexity-api = { path = "crates/perplexity-api", version = "=0.0.1-rc.3" }
 lookup-typesafe-api = { path = "crates/typesafe-api", version = "=0.0.1-rc.3" }
 progenitor-client = "0.17.0"

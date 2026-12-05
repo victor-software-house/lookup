@@ -40,6 +40,10 @@ patterns:
     match: 'lookup-mcp = { path = "crates/mcp", version = "={version}" }'
     occurrences: once
     whole_line: true
+  lookup-parallel-api:
+    match: 'lookup-parallel-api = { path = "crates/parallel-api", version = "={version}" }'
+    occurrences: once
+    whole_line: true
   lookup-perplexity-api:
     match: 'lookup-perplexity-api = { path = "crates/perplexity-api", version = "={version}" }'
     occurrences: once
@@ -58,6 +62,7 @@ pins:
       - lookup-exa-api
       - lookup-firecrawl-api
       - lookup-mcp
+      - lookup-parallel-api
       - lookup-perplexity-api
       - lookup-typesafe-api
 

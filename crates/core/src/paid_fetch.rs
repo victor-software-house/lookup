@@ -15,6 +15,10 @@ use std::time::Duration;
 
 use lookup_exa_api::{ApiKey as ExaKey, Client as ExaClient, types as exa_types};
 use lookup_firecrawl_api::{ApiKey as FirecrawlKey, Client as FirecrawlClient, types as fc_types};
+use lookup_parallel_api::types::error::ConversionError as ParallelConversionError;
+use lookup_parallel_api::{
+    ApiKey as ParallelKey, Client as ParallelClient, types as parallel_types,
+};
 use lookup_perplexity_api::{
     ApiKey as PerplexityKey, Client as PerplexityClient, types as pplx_types,
 };
@@ -40,6 +44,8 @@ pub struct PaidEndpoints {
     pub perplexity: String,
     /// Base URL for Firecrawl `/scrape`.
     pub firecrawl: String,
+    /// Base URL for Parallel `/v1/extract`.
+    pub parallel: String,
 }
 
 impl Default for PaidEndpoints {
@@ -48,6 +54,7 @@ impl Default for PaidEndpoints {
             exa: lookup_exa_api::BASE_URL.to_owned(),
             perplexity: lookup_perplexity_api::BASE_URL.to_owned(),
             firecrawl: lookup_firecrawl_api::BASE_URL.to_owned(),
+            parallel: lookup_parallel_api::BASE_URL.to_owned(),
         }
     }
 }
@@ -65,6 +72,8 @@ pub struct PaidKeys {
     pub firecrawl: Option<String>,
     /// `TYPESAFE_API_KEY`.
     pub typesafe: Option<String>,
+    /// `PARALLEL_API_KEY`.
+    pub parallel: Option<String>,
 }
 
 impl PaidKeys {
@@ -76,6 +85,7 @@ impl PaidKeys {
             perplexity: non_empty_env("PERPLEXITY_API_KEY"),
             firecrawl: non_empty_env("FIRECRAWL_API_KEY"),
             typesafe: non_empty_env("TYPESAFE_API_KEY"),
+            parallel: non_empty_env("PARALLEL_API_KEY"),
         }
     }
 
@@ -97,6 +107,7 @@ impl PaidKeys {
             "PERPLEXITY_API_KEY" => self.perplexity.as_deref(),
             "FIRECRAWL_API_KEY" => self.firecrawl.as_deref(),
             "TYPESAFE_API_KEY" => self.typesafe.as_deref(),
+            "PARALLEL_API_KEY" => self.parallel.as_deref(),
             _ => None,
         };
         raw.filter(|v| !v.is_empty())
@@ -121,6 +132,7 @@ impl fmt::Debug for PaidKeys {
             )
             .field("firecrawl", &self.firecrawl.as_ref().map(|_| "<redacted>"))
             .field("typesafe", &self.typesafe.as_ref().map(|_| "<redacted>"))
+            .field("parallel", &self.parallel.as_ref().map(|_| "<redacted>"))
             .finish()
     }
 }
@@ -447,6 +459,17 @@ async fn call_paid_provider(
         PaidFetchProvider::Firecrawl => {
             fetch_via_firecrawl(client, &endpoints.firecrawl, key, url).await
         }
+        PaidFetchProvider::Parallel => {
+            fetch_via_parallel(
+                client,
+                &endpoints.parallel,
+                key,
+                url,
+                options.highlights_query.as_deref(),
+                options.parallel_max_age_seconds,
+            )
+            .await
+        }
     }
 }
 
@@ -611,6 +634,111 @@ async fn fetch_via_firecrawl(
         etag: None,
         last_modified: None,
     })
+}
+
+async fn fetch_via_parallel(
+    http: &Client,
+    base_url: &str,
+    key: &str,
+    url: &Url,
+    highlights_query: Option<&str>,
+    max_age_seconds: Option<u64>,
+) -> Result<FetchResult, String> {
+    let api_key = ParallelKey::new(key).map_err(|err| err.to_string())?;
+    let client = ParallelClient::new_with_client(base_url, http.clone(), api_key);
+    let objective = highlights_query
+        .map(str::trim)
+        .filter(|q| !q.is_empty())
+        .map(ToOwned::to_owned);
+    let fetch_policy = match max_age_seconds {
+        Some(seconds) => {
+            let max_age = i64::try_from(seconds)
+                .map_err(|err| format!("invalid parallel.max_age_seconds: {err}"))?;
+            let built: parallel_types::FetchPolicy = parallel_types::FetchPolicy::builder()
+                .max_age_seconds(Some(max_age))
+                .try_into()
+                .map_err(|err: ParallelConversionError| err.to_string())?;
+            Some(built)
+        }
+        None => None,
+    };
+    let advanced: parallel_types::AdvancedExtractSettings =
+        parallel_types::AdvancedExtractSettings::builder()
+            .full_content(Some(parallel_types::FullContent::Boolean(true)))
+            .fetch_policy(fetch_policy)
+            .try_into()
+            .map_err(|err: ParallelConversionError| err.to_string())?;
+    let want_highlights = objective.is_some();
+    let response = client
+        .extract()
+        .body_map(|mut body| {
+            body = body
+                .urls(vec![url.to_string()])
+                .advanced_settings(Some(advanced));
+            if let Some(obj) = objective {
+                body = body.objective(Some(obj));
+            }
+            body
+        })
+        .send()
+        .await
+        .map_err(|err| sanitize_error(&err.to_string(), key))?
+        .into_inner();
+    let mut notes = Vec::new();
+    for warning in response.warnings.unwrap_or_default() {
+        notes.push(format!(
+            "parallel warning ({}): {}",
+            warning.type_, warning.message
+        ));
+    }
+    let Some(first) = response.results.into_iter().next() else {
+        if let Some(err) = response.errors.into_iter().next() {
+            let status = err
+                .http_status_code
+                .map_or_else(|| "no status".to_owned(), |code| format!("HTTP {code}"));
+            return Err(format!(
+                "Parallel Extract error ({}): {status}",
+                err.error_type
+            ));
+        }
+        return Err("Parallel Extract returned no results".to_owned());
+    };
+    let excerpts = first
+        .excerpts
+        .into_iter()
+        .filter(|item| !item.trim().is_empty())
+        .collect::<Vec<_>>();
+    let body = first
+        .full_content
+        .filter(|text| !text.trim().is_empty())
+        .or_else(|| (!excerpts.is_empty()).then(|| join_paragraphs(&excerpts)))
+        .ok_or_else(|| "Parallel Extract returned an empty body".to_owned())?;
+    let highlights = (want_highlights && !excerpts.is_empty()).then(|| join_paragraphs(&excerpts));
+    Ok(FetchResult {
+        url: url.to_string(),
+        final_url: first.url,
+        content_type: "text/markdown".to_owned(),
+        method: "parallel-extract".to_owned(),
+        truncated: false,
+        notes,
+        body,
+        highlights,
+        decisions: BTreeMap::new(),
+        etag: None,
+        last_modified: None,
+    })
+}
+
+fn join_paragraphs(parts: &[String]) -> String {
+    let mut out = String::new();
+    for (idx, part) in parts.iter().enumerate() {
+        if idx > 0 {
+            out.push('\n');
+            out.push('\n');
+        }
+        out.push_str(part);
+    }
+    out
 }
 
 /// Strips any accidental echo of an API key from a third-party error string.

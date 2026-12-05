@@ -100,7 +100,8 @@ pub struct FetchToolParams {
     /// `decide`.
     #[serde(default)]
     pub decide_provider: Option<String>,
-    /// Optional explicit paid provider (`exa`, `perplexity`, `firecrawl`).
+    /// Optional explicit paid provider (`exa`, `perplexity`, `firecrawl`,
+    /// `parallel`).
     #[serde(default)]
     pub provider: Option<String>,
     /// Disable paid fallback steps.
@@ -147,7 +148,8 @@ pub struct SearchToolParams {
     /// `decide`.
     #[serde(default)]
     pub decide_provider: Option<String>,
-    /// Optional explicit search provider (`exa`, `perplexity`, `duckduckgo`).
+    /// Optional explicit search provider (`exa`, `perplexity`, `parallel`,
+    /// `duckduckgo`).
     #[serde(default)]
     pub provider: Option<String>,
     /// Disable paid search providers.

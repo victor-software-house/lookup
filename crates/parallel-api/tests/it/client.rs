@@ -1,0 +1,251 @@
+//! Replay tests for Parallel `/v1/search`, `/v1/extract`, `x-api-key`
+//! authentication, forward-compatible warning types, error decoding, and key
+//! redaction.
+
+use jiff::civil::Date;
+use lookup_parallel_api::{ApiKey, Client, Error, InvalidApiKey, types};
+use serde_json::json;
+use wiremock::matchers::{body_json, header, method, path};
+use wiremock::{Mock, MockServer, ResponseTemplate};
+
+const KEY: &str = "parallel-test-secret-key-987654";
+
+fn client(server: &MockServer) -> Result<Client, InvalidApiKey> {
+    Ok(Client::new_with_client(
+        &server.uri(),
+        reqwest::Client::new(),
+        ApiKey::new(KEY)?,
+    ))
+}
+
+#[tokio::test]
+async fn search_sends_minimal_body_with_x_api_key_and_decodes_results_and_warnings() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/search"))
+        .and(header("x-api-key", KEY))
+        .and(body_json(json!({
+            "objective": "Acme 2.4 release notes",
+            "search_queries": ["Acme 2.4 release notes"],
+            "mode": "fast",
+            "advanced_settings": {
+                "max_results": 5,
+                "source_policy": {
+                    "include_domains": ["acme.test"],
+                    "exclude_domains": ["spam.example"],
+                    "after_date": "2026-11-01"
+                },
+                "fetch_policy": {
+                    "max_age_seconds": 600
+                }
+            }
+        })))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_raw(include_str!("fixtures/search.json"), "application/json"),
+        )
+        .mount(&server)
+        .await;
+
+    let source_policy: types::SourcePolicy = types::SourcePolicy::builder()
+        .include_domains(vec!["acme.test".to_owned()])
+        .exclude_domains(vec!["spam.example".to_owned()])
+        .after_date(Some("2026-11-01".parse::<Date>().unwrap()))
+        .try_into()
+        .unwrap();
+    let fetch_policy: types::FetchPolicy = types::FetchPolicy::builder()
+        .max_age_seconds(Some(600))
+        .try_into()
+        .unwrap();
+    let advanced: types::AdvancedSearchSettings = types::AdvancedSearchSettings::builder()
+        .max_results(Some(5))
+        .source_policy(Some(source_policy))
+        .fetch_policy(Some(fetch_policy))
+        .try_into()
+        .unwrap();
+
+    let response = client(&server)
+        .unwrap()
+        .search()
+        .body_map(|body| {
+            body.objective(Some("Acme 2.4 release notes".to_owned()))
+                .search_queries(vec!["Acme 2.4 release notes".to_owned()])
+                .mode(Some(types::Mode::Fast))
+                .advanced_settings(Some(advanced))
+        })
+        .send()
+        .await
+        .unwrap()
+        .into_inner();
+
+    assert_eq!(response.results.len(), 2);
+    assert_eq!(
+        response.results[0].title.as_deref(),
+        Some("Announcing Acme 2.4.0 | Acme Blog")
+    );
+    assert_eq!(
+        response.results[0].publish_date.as_deref(),
+        Some("2026-11-12")
+    );
+    assert_eq!(response.results[1].publish_date, None);
+    let warnings = response.warnings.unwrap();
+    assert_eq!(warnings.len(), 1);
+    assert_eq!(warnings[0].type_, "future_warning_kind");
+}
+
+#[tokio::test]
+async fn extract_requests_full_content_and_decodes_markdown_and_excerpts() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/extract"))
+        .and(header("x-api-key", KEY))
+        .and(body_json(json!({
+            "urls": ["https://forum.acme.test/item?id=42000001"],
+            "objective": "Summarize workspace lint feedback",
+            "advanced_settings": {
+                "full_content": true
+            }
+        })))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_raw(include_str!("fixtures/extract.json"), "application/json"),
+        )
+        .mount(&server)
+        .await;
+
+    let advanced: types::AdvancedExtractSettings = types::AdvancedExtractSettings::builder()
+        .full_content(Some(types::FullContent::Boolean(true)))
+        .try_into()
+        .unwrap();
+    let response = client(&server)
+        .unwrap()
+        .extract()
+        .body_map(|body| {
+            body.urls(vec!["https://forum.acme.test/item?id=42000001".to_owned()])
+                .objective(Some("Summarize workspace lint feedback".to_owned()))
+                .advanced_settings(Some(advanced))
+        })
+        .send()
+        .await
+        .unwrap()
+        .into_inner();
+
+    assert!(response.errors.is_empty());
+    assert_eq!(response.results.len(), 1);
+    let item = &response.results[0];
+    assert!(
+        item.full_content
+            .as_deref()
+            .unwrap()
+            .contains("bob: Same here")
+    );
+    assert_eq!(item.excerpts.len(), 1);
+}
+
+#[tokio::test]
+async fn validation_error_422_exposes_typed_body_and_redacts_key() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/search"))
+        .and(header("x-api-key", KEY))
+        .respond_with(
+            ResponseTemplate::new(422)
+                .set_body_raw(include_str!("fixtures/error.json"), "application/json"),
+        )
+        .mount(&server)
+        .await;
+
+    let client = client(&server).unwrap();
+    let error = client
+        .search()
+        .body_map(|body| body.search_queries(vec!["rust".to_owned()]))
+        .send()
+        .await
+        .unwrap_err();
+
+    let Error::ErrorResponse(response) = &error else {
+        panic!("expected ParallelErrorResponse, got {error:?}");
+    };
+    assert_eq!(response.status(), 422);
+    assert_eq!(
+        response.error.as_ref().map(|e| e.ref_id.as_str()),
+        Some("err_0123456789abcdef")
+    );
+    for text in [
+        error.to_string(),
+        format!("{error:?}"),
+        format!("{client:?}"),
+    ] {
+        assert!(!text.contains(KEY), "the key leaked into {text}");
+    }
+}
+
+#[tokio::test]
+async fn extract_partial_error_decodes_results_and_error_items() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/extract"))
+        .and(header("x-api-key", KEY))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(
+            include_str!("fixtures/extract-partial-error.json"),
+            "application/json",
+        ))
+        .mount(&server)
+        .await;
+
+    let response = client(&server)
+        .unwrap()
+        .extract()
+        .body_map(|body| {
+            body.urls(vec![
+                "https://forum.acme.test/item?id=42000001".to_owned(),
+                "https://nonexistent.invalid/missing-page".to_owned(),
+            ])
+        })
+        .send()
+        .await
+        .unwrap()
+        .into_inner();
+
+    assert_eq!(response.results.len(), 1);
+    assert_eq!(response.errors.len(), 1);
+    assert_eq!(response.errors[0].error_type, "connect_error");
+    assert_eq!(response.errors[0].http_status_code, None);
+    assert_eq!(response.errors[0].content, None);
+}
+
+#[tokio::test]
+async fn auth_error_401_decodes_code_and_message_and_redacts_key() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/search"))
+        .and(header("x-api-key", KEY))
+        .respond_with(
+            ResponseTemplate::new(401)
+                .set_body_raw(include_str!("fixtures/error-401.json"), "application/json"),
+        )
+        .mount(&server)
+        .await;
+
+    let client = client(&server).unwrap();
+    let error = client
+        .search()
+        .body_map(|body| body.search_queries(vec!["rust".to_owned()]))
+        .send()
+        .await
+        .unwrap_err();
+
+    let Error::ErrorResponse(response) = &error else {
+        panic!("expected ParallelErrorResponse, got {error:?}");
+    };
+    assert_eq!(response.status(), 401);
+    assert_eq!(response.code, Some(16));
+    assert_eq!(response.message.as_deref(), Some("Invalid API key (C.1)"));
+    for text in [
+        error.to_string(),
+        format!("{error:?}"),
+        format!("{client:?}"),
+    ] {
+        assert!(!text.contains(KEY), "the key leaked into {text}");
+    }
+}

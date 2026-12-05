@@ -60,6 +60,9 @@ pub struct FetchOptions {
     pub highlights_query: Option<String>,
     /// Optional per-URL token budget for highlight extraction.
     pub highlights_max_tokens: Option<u64>,
+    /// Optional `fetch_policy.max_age_seconds` ceiling sent to Parallel
+    /// Extract (`>= 600` seconds when set).
+    pub parallel_max_age_seconds: Option<u64>,
 }
 
 impl Default for FetchOptions {
@@ -74,6 +77,7 @@ impl Default for FetchOptions {
             host_cache: None,
             highlights_query: None,
             highlights_max_tokens: None,
+            parallel_max_age_seconds: None,
         }
     }
 }
@@ -96,6 +100,7 @@ impl FetchOptions {
             host_cache,
             highlights_query: None,
             highlights_max_tokens: None,
+            parallel_max_age_seconds: None,
         }
     }
 }

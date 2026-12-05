@@ -64,11 +64,19 @@ pub enum ProviderKey {
     Firecrawl,
     /// `TypeSafe` System One (`TYPESAFE_API_KEY`).
     Typesafe,
+    /// Parallel Search and Extract (`PARALLEL_API_KEY`).
+    Parallel,
 }
 
 impl ProviderKey {
     /// All supported paid providers in canonical display order.
-    pub const ALL: [Self; 4] = [Self::Exa, Self::Perplexity, Self::Firecrawl, Self::Typesafe];
+    pub const ALL: [Self; 5] = [
+        Self::Exa,
+        Self::Perplexity,
+        Self::Firecrawl,
+        Self::Typesafe,
+        Self::Parallel,
+    ];
 
     /// Lowercase CLI name for this provider.
     #[must_use]
@@ -78,6 +86,7 @@ impl ProviderKey {
             Self::Perplexity => "perplexity",
             Self::Firecrawl => "firecrawl",
             Self::Typesafe => "typesafe",
+            Self::Parallel => "parallel",
         }
     }
 
@@ -89,6 +98,7 @@ impl ProviderKey {
             Self::Perplexity => "PERPLEXITY_API_KEY",
             Self::Firecrawl => "FIRECRAWL_API_KEY",
             Self::Typesafe => "TYPESAFE_API_KEY",
+            Self::Parallel => "PARALLEL_API_KEY",
         }
     }
 }
@@ -108,8 +118,9 @@ impl FromStr for ProviderKey {
             "perplexity" => Ok(Self::Perplexity),
             "firecrawl" => Ok(Self::Firecrawl),
             "typesafe" => Ok(Self::Typesafe),
+            "parallel" => Ok(Self::Parallel),
             other => Err(format!(
-                "unknown provider `{other}` (expected one of: exa, perplexity, firecrawl, typesafe)"
+                "unknown provider `{other}` (expected one of: exa, perplexity, firecrawl, typesafe, parallel)"
             )),
         }
     }
@@ -341,17 +352,19 @@ impl SecretBroker {
 
     /// Resolves all configured provider keys into [`PaidKeys`].
     pub async fn resolve_paid_keys(&self) -> PaidKeys {
-        let (exa, perplexity, firecrawl, typesafe) = tokio::join!(
+        let (exa, perplexity, firecrawl, typesafe, parallel) = tokio::join!(
             self.resolve_key(ProviderKey::Exa),
             self.resolve_key(ProviderKey::Perplexity),
             self.resolve_key(ProviderKey::Firecrawl),
             self.resolve_key(ProviderKey::Typesafe),
+            self.resolve_key(ProviderKey::Parallel),
         );
         PaidKeys {
             exa,
             perplexity,
             firecrawl,
             typesafe,
+            parallel,
         }
     }
 

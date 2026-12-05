@@ -23,6 +23,7 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 const EXA_SECRET: &str = "exa-secret-fetch-test-111";
 const PPLX_SECRET: &str = "pplx-secret-fetch-test-222";
 const FC_SECRET: &str = "fc-secret-fetch-test-333";
+const PARALLEL_SECRET: &str = "parallel-secret-fetch-test-444";
 
 fn local_client() -> HttpClient {
     build_fetch_client_with(&HttpConfig {
@@ -74,12 +75,13 @@ async fn paid_steps_do_not_run_when_free_step_succeeds_or_no_paid_is_set() {
         exa: Some(EXA_SECRET.to_owned()),
         perplexity: Some(PPLX_SECRET.to_owned()),
         firecrawl: Some(FC_SECRET.to_owned()),
-        typesafe: None,
+        ..PaidKeys::default()
     };
     let endpoints = PaidEndpoints {
         exa: paid_server.uri(),
         perplexity: paid_server.uri(),
         firecrawl: paid_server.uri(),
+        parallel: paid_server.uri(),
     };
     let order = [PaidFetchProvider::Exa, PaidFetchProvider::Perplexity];
 
@@ -232,12 +234,13 @@ async fn falls_through_from_exa_to_perplexity_context_and_supports_optional_fire
         exa: Some(EXA_SECRET.to_owned()),
         perplexity: Some(PPLX_SECRET.to_owned()),
         firecrawl: Some(FC_SECRET.to_owned()),
-        typesafe: None,
+        ..PaidKeys::default()
     };
     let endpoints = PaidEndpoints {
         exa: exa_server.uri(),
         perplexity: pplx_server.uri(),
         firecrawl: fc_server.uri(),
+        ..PaidEndpoints::default()
     };
     let order = [PaidFetchProvider::Exa, PaidFetchProvider::Perplexity];
 
@@ -312,6 +315,7 @@ async fn paid_fetch_preserves_transient_error_for_stale_fallback() {
         exa: origin.uri(),
         perplexity: origin.uri(),
         firecrawl: origin.uri(),
+        parallel: origin.uri(),
     };
     let paid_opts = PaidFetchOptions {
         order: &order,
@@ -364,6 +368,7 @@ async fn perplexity_context_highlights_returns_passages_and_full_markdown() {
         exa: pplx.uri(),
         perplexity: pplx.uri(),
         firecrawl: pplx.uri(),
+        parallel: pplx.uri(),
     };
     let paid_opts = PaidFetchOptions {
         order: &order,
@@ -569,4 +574,76 @@ async fn highlights_prewalk_failure_is_noted_and_not_retried() {
     );
     pplx.verify().await;
     firecrawl.verify().await;
+}
+
+#[tokio::test]
+async fn parallel_extract_preserves_forum_comments_highlights_and_fetch_policy() {
+    let parallel = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/extract"))
+        .and(header("x-api-key", PARALLEL_SECRET))
+        .and(body_partial_json(json!({
+            "urls": ["https://forum.acme.test/item?id=42000001"],
+            "objective": "Summarize workspace lint feedback",
+            "advanced_settings": {
+                "full_content": true,
+                "fetch_policy": {
+                    "max_age_seconds": 900
+                }
+            }
+        })))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(
+            include_str!("fixtures/parallel-extract.json"),
+            "application/json",
+        ))
+        .expect(1)
+        .mount(&parallel)
+        .await;
+
+    let order = default_fetch_paid_order();
+    let keys = PaidKeys {
+        parallel: Some(PARALLEL_SECRET.to_owned()),
+        ..PaidKeys::default()
+    };
+    let endpoints = PaidEndpoints {
+        parallel: parallel.uri(),
+        ..PaidEndpoints::default()
+    };
+    let fetch_opts = FetchOptions {
+        highlights_query: Some("Summarize workspace lint feedback".to_owned()),
+        parallel_max_age_seconds: Some(900),
+        ..local_fetch_options()
+    };
+    let paid_opts = PaidFetchOptions {
+        order: &order,
+        only: Some(PaidFetchProvider::Parallel),
+        paid: PaidMode::Allowed,
+        keys: &keys,
+        endpoints: &endpoints,
+    };
+    let result = fetch_with_paid(
+        &local_client(),
+        "https://forum.acme.test/item?id=42000001",
+        &fetch_opts,
+        &paid_opts,
+    )
+    .await
+    .unwrap();
+    assert_eq!(result.method, "parallel-extract");
+    assert!(
+        result
+            .body
+            .contains("alice: Workspace lints caught stale manifest pins")
+    );
+    assert!(result.body.contains("bob: Cooldown settings"));
+    assert!(
+        result
+            .highlights
+            .as_deref()
+            .unwrap()
+            .contains("Top comment")
+    );
+    let dump = format!("{keys:?} {result:?}");
+    assert!(!dump.contains(PARALLEL_SECRET));
+    parallel.verify().await;
 }

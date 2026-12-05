@@ -1,0 +1,40 @@
+[package]
+name = "lookup-parallel-api"
+version.workspace = true
+description = "Typed client for the Parallel Search and Extract API, generated from its OpenAPI description"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["parallel", "search", "extract", "openapi", "api-client"]
+categories = ["api-bindings", "web-programming::http-client"]
+autotests = false
+exclude = ["openapi/"]
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs", "--cap-lints", "warn"]
+
+# Progenitor emits `#[derive(:: serde :: Deserialize, :: serde :: Serialize)]`
+# with spaces around `serde`, which `cargo-machete`'s regex scan misses.
+[package.metadata.cargo-machete]
+ignored = ["serde"]
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+jiff = { workspace = true, features = ["serde"] }
+lookup-api-auth.workspace = true
+progenitor-client.workspace = true
+reqwest = { workspace = true, features = ["json", "query", "stream"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt"] }
+wiremock.workspace = true

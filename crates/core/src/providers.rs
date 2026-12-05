@@ -5,6 +5,7 @@ pub mod answer;
 pub mod decisions;
 mod duckduckgo;
 mod exa_search;
+mod parallel_search;
 mod perplexity_search;
 pub mod search;
 
@@ -25,6 +26,8 @@ pub enum PaidFetchProvider {
     Perplexity,
     /// Optional Firecrawl `/v2/scrape`.
     Firecrawl,
+    /// Optional Parallel Extract (`POST /v1/extract`).
+    Parallel,
 }
 
 impl PaidFetchProvider {
@@ -35,6 +38,7 @@ impl PaidFetchProvider {
             Self::Exa => "exa",
             Self::Perplexity => "perplexity",
             Self::Firecrawl => "firecrawl",
+            Self::Parallel => "parallel",
         }
     }
 
@@ -45,6 +49,7 @@ impl PaidFetchProvider {
             Self::Exa => "EXA_API_KEY",
             Self::Perplexity => "PERPLEXITY_API_KEY",
             Self::Firecrawl => "FIRECRAWL_API_KEY",
+            Self::Parallel => "PARALLEL_API_KEY",
         }
     }
 }
@@ -63,10 +68,11 @@ impl FromStr for PaidFetchProvider {
             "exa" => Ok(Self::Exa),
             "perplexity" => Ok(Self::Perplexity),
             "firecrawl" => Ok(Self::Firecrawl),
+            "parallel" => Ok(Self::Parallel),
             other => Err(ParseProviderError {
                 command: "fetch",
                 value: other.to_owned(),
-                allowed: "exa, perplexity, firecrawl",
+                allowed: "exa, perplexity, firecrawl, parallel",
             }),
         }
     }
@@ -80,6 +86,8 @@ pub enum SearchProvider {
     Exa,
     /// Perplexity `/search`.
     Perplexity,
+    /// Optional Parallel Search (`POST /v1/search`).
+    Parallel,
     /// `DuckDuckGo` HTML fallback (free, no key).
     DuckDuckGo,
 }
@@ -91,6 +99,7 @@ impl SearchProvider {
         match self {
             Self::Exa => "exa",
             Self::Perplexity => "perplexity",
+            Self::Parallel => "parallel",
             Self::DuckDuckGo => "duckduckgo",
         }
     }
@@ -102,6 +111,7 @@ impl SearchProvider {
         match self {
             Self::Exa => Some("EXA_API_KEY"),
             Self::Perplexity => Some("PERPLEXITY_API_KEY"),
+            Self::Parallel => Some("PARALLEL_API_KEY"),
             Self::DuckDuckGo => None,
         }
     }
@@ -120,11 +130,12 @@ impl FromStr for SearchProvider {
         match s.trim().to_ascii_lowercase().as_str() {
             "exa" => Ok(Self::Exa),
             "perplexity" => Ok(Self::Perplexity),
+            "parallel" => Ok(Self::Parallel),
             "duckduckgo" => Ok(Self::DuckDuckGo),
             other => Err(ParseProviderError {
                 command: "search",
                 value: other.to_owned(),
-                allowed: "exa, perplexity, duckduckgo",
+                allowed: "exa, perplexity, parallel, duckduckgo",
             }),
         }
     }

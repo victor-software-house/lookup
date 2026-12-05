@@ -1,0 +1,863 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Parallel API",
+    "description": "Parallel API",
+    "contact": {
+      "name": "Parallel Support",
+      "url": "https://parallel.ai",
+      "email": "support@parallel.ai"
+    },
+    "version": "0.1.2"
+  },
+  "paths": {
+    "/v1/search": {
+      "post": {
+        "tags": [
+          "Search"
+        ],
+        "summary": "Web",
+        "description": "Searches the web.",
+        "operationId": "search",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V1SearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1SearchResponse"
+                },
+                "example": {
+                  "search_id": "search_fcb2b4f3c75e418687bccaa1a8381331",
+                  "results": [
+                    {
+                      "url": "https://www.example.com",
+                      "title": "Sample webpage title",
+                      "publish_date": "2024-01-15",
+                      "excerpts": [
+                        "Sample excerpt 1",
+                        "Sample excerpt 2"
+                      ]
+                    }
+                  ],
+                  "session_id": "session_fcb2b4f3c75e418687bccaa1a8381331"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized: invalid or missing credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParallelErrorResponse"
+                },
+                "example": {
+                  "code": 16,
+                  "message": "Invalid API key (C.1)"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParallelErrorResponse"
+                },
+                "example": {
+                  "type": "error",
+                  "error": {
+                    "ref_id": "search_fcb2b4f3c75e418687bccaa1a8381331",
+                    "message": "Request validation error"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/extract": {
+      "post": {
+        "tags": [
+          "Extract"
+        ],
+        "summary": "Extract",
+        "description": "Extracts relevant content from specific web URLs.",
+        "operationId": "extract",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V1ExtractRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ExtractResponse"
+                },
+                "example": {
+                  "extract_id": "extract_8a911eb27c7a4afaa20d0d9dc98d07c0",
+                  "results": [
+                    {
+                      "url": "https://www.example.com",
+                      "title": "Example Title",
+                      "excerpts": [
+                        "Excerpted text ..."
+                      ],
+                      "full_content": "Full content ...",
+                      "links": [
+                        "https://www.example.com/about",
+                        "https://www.iana.org/domains/example"
+                      ]
+                    }
+                  ],
+                  "errors": [
+                    {
+                      "url": "https://www.example.com",
+                      "error_type": "fetch_error",
+                      "http_status_code": 500,
+                      "content": "Error fetching content from https://www.example.com"
+                    }
+                  ],
+                  "session_id": "session_8a911eb27c7a4afaa20d0d9dc98d07c0"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParallelErrorResponse"
+                },
+                "example": {
+                  "type": "error",
+                  "error": {
+                    "ref_id": "extract_8a911eb27c7a4afaa20d0d9dc98d07c0",
+                    "message": "Request validation error"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AdvancedExtractSettings": {
+        "properties": {
+          "fetch_policy": {
+            "description": "Fetch policy: determines when to return cached content from the index (faster) vs fetching live content (fresher). Default is to use a dynamic policy based on the search objective and url. Note: enabling live fetch significantly increases extract latency because it requires fetching content from source websites.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FetchPolicy"
+              }
+            ],
+            "nullable": true
+          },
+          "excerpt_settings": {
+            "description": "Controls excerpt sizes. Provide excerpt settings for fine-grained control, or omit to use defaults.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/V1ExcerptSettings"
+              }
+            ],
+            "nullable": true
+          },
+          "full_content": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FullContentSettings"
+              },
+              {
+                "type": "boolean"
+              }
+            ],
+            "title": "Full Content",
+            "description": "Controls full content extraction. Set to true to enable with defaults, false to disable, or provide FullContentSettings for fine-grained control.",
+            "default": false
+          },
+          "links": {
+            "type": "boolean",
+            "title": "Links",
+            "description": "Include each page's links: absolute URLs from the same rendered content as the other outputs, deduplicated in document order, at most 512 per page. Does not change caching or fetching.",
+            "nullable": true
+          }
+        },
+        "type": "object",
+        "title": "AdvancedExtractSettings",
+        "description": "Advanced extract configuration.\n\nThese settings may impact result quality and latency unless used carefully.\nSee https://docs.parallel.ai/search/advanced-extract-settings for more info."
+      },
+      "AdvancedSearchSettings": {
+        "properties": {
+          "source_policy": {
+            "description": "Included and excluded domain, path, and date filters for search results.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SourcePolicy"
+              }
+            ],
+            "nullable": true
+          },
+          "fetch_policy": {
+            "description": "Fetch policy: determines when to return cached content from the index (faster) vs fetching live content (fresher). Default is to disable live fetch and return cached content from the index. Note: enabling live fetch significantly increases search latency because it requires fetching content from source websites.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FetchPolicy"
+              }
+            ],
+            "nullable": true
+          },
+          "excerpt_settings": {
+            "description": "Ignored. Use the top-level `max_chars_total` to control excerpt length.",
+            "deprecated": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/V1ExcerptSettings"
+              }
+            ],
+            "nullable": true
+          },
+          "location": {
+            "type": "string",
+            "title": "Location",
+            "description": "ISO 3166-1 alpha-2 country code for geo-targeted search results.",
+            "nullable": true
+          },
+          "max_results": {
+            "type": "integer",
+            "title": "Max Results",
+            "description": "Upper bound on the number of results to return. Defaults to 10 if not provided.",
+            "nullable": true
+          }
+        },
+        "type": "object",
+        "title": "AdvancedSearchSettings",
+        "description": "Advanced search configuration.\n\nThese settings may impact result quality and latency unless used carefully.\nSee https://docs.parallel.ai/search/advanced-search-settings for more info."
+      },
+      "Error": {
+        "properties": {
+          "ref_id": {
+            "type": "string",
+            "title": "Reference ID",
+            "description": "Reference ID for the error."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Human-readable message."
+          },
+          "detail": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Detail",
+            "description": "Optional detail supporting the error.",
+            "nullable": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "ref_id",
+          "message"
+        ],
+        "title": "Error",
+        "description": "An error message."
+      },
+      "ExtractError": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "error_type": {
+            "type": "string",
+            "title": "Error Type",
+            "description": "Error type."
+          },
+          "http_status_code": {
+            "type": "integer",
+            "title": "Http Status Code",
+            "description": "HTTP status code, if available.",
+            "nullable": true
+          },
+          "content": {
+            "type": "string",
+            "title": "Content",
+            "description": "Content returned for http client or server errors, if any.",
+            "nullable": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "error_type",
+          "http_status_code",
+          "content"
+        ],
+        "title": "ExtractError",
+        "description": "Extract error details."
+      },
+      "FetchPolicy": {
+        "properties": {
+          "max_age_seconds": {
+            "type": "integer",
+            "title": "Max Age Seconds",
+            "description": "Maximum age of cached content in seconds to trigger a live fetch. Minimum value 600 seconds (10 minutes).",
+            "nullable": true
+          },
+          "timeout_seconds": {
+            "type": "number",
+            "title": "Timeout Seconds",
+            "description": "Timeout in seconds for fetching live content if unavailable in cache.",
+            "nullable": true
+          },
+          "disable_cache_fallback": {
+            "type": "boolean",
+            "title": "Disable Cache Fallback",
+            "description": "If false, fallback to cached content older than max-age if live fetch fails or times out. If true, returns an error instead.",
+            "default": false
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of",
+            "description": "Accepts an ISO 8601 date or timestamp. A date is treated as 00:00 UTC. Timestamps without an offset are treated as UTC. Timestamps are rounded down to the start of the UTC hour. Serves the latest available version of each page captured at or before that cutoff. Contact sales for access.",
+            "nullable": true
+          }
+        },
+        "type": "object",
+        "title": "FetchPolicy",
+        "description": "Policy for live fetching web results."
+      },
+      "FullContentSettings": {
+        "properties": {
+          "max_chars_per_result": {
+            "type": "integer",
+            "title": "Max Chars Per Result",
+            "description": "Optional limit on the number of characters to include in the full content for each url. Full content always starts at the beginning of the page and is truncated at the limit if necessary.",
+            "nullable": true
+          }
+        },
+        "type": "object",
+        "title": "FullContentSettings",
+        "description": "Optional settings for returning full content."
+      },
+      "SourcePolicy": {
+        "properties": {
+          "include_domains": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Include Domains",
+            "description": "List of domains or domain/path prefixes to restrict results to. If specified, only matching sources will be included. Accepts plain domains (e.g., wikipedia.org), domain/path prefixes (e.g., docs.python.org/3), or bare domain extensions (e.g., .gov, .edu, .co.uk). `*.example.com` matches only subdomains of `example.com`, not `example.com` itself or `www.example.com` (which counts as `example.com`). One or more trailing `/*` match the path prefix and its descendants. A middle segment that is exactly `*` (`/docs/*/api`) matches one non-empty segment. A `*` inside a segment (`/docs/v*/api`) matches literally. The combined number of entries in include_domains and exclude_domains cannot exceed 200."
+          },
+          "exclude_domains": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Exclude Domains",
+            "description": "List of domains or domain/path prefixes to exclude from results. If specified, matching sources will be excluded, also inside include_domains. Accepts plain domains (e.g., reddit.com), domain/path prefixes (e.g., youtube.com/shorts), or bare domain extensions (e.g., .gov, .edu, .co.uk). `*.example.com` matches only subdomains of `example.com`, not `example.com` itself or `www.example.com` (which counts as `example.com`); to also exclude those, add `example.com`. One or more trailing `/*` match the path prefix and its descendants. A middle segment that is exactly `*` (`/docs/*/api`) matches one non-empty segment. A `*` inside a segment (`/docs/v*/api`) matches literally. `-site:` operators in queries follow the same rules. The combined number of entries in include_domains and exclude_domains cannot exceed 200."
+          },
+          "after_date": {
+            "type": "string",
+            "format": "date",
+            "title": "After Date",
+            "description": "Optional start date for filtering search results. Results will be limited to content published on or after this date. Provided as an RFC 3339 date string (YYYY-MM-DD).",
+            "nullable": true
+          }
+        },
+        "type": "object",
+        "title": "SourcePolicy",
+        "description": "Source policy for web search results.\n\nPlain domains match that domain and its subdomains. Domain/path entries use\ncase-sensitive path matching at segment boundaries; trailing slashes are ignored,\ndot segments are normalized, and other percent-encoded path spelling is preserved.\nEntries omit schemes, ports, query strings, and fragments. A source must match\ninclude_domains, when set, and must not match exclude_domains. Use exclude_domains\nto block a subdomain or path of an allowed domain. An entry present in both\nlists after normalization is excluded; Search and Task API responses include\na warning."
+      },
+      "UsageItem": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Name of the SKU."
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "Count of the SKU."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "count"
+        ],
+        "title": "UsageItem",
+        "description": "Usage item for a single operation."
+      },
+      "V1ExcerptSettings": {
+        "properties": {
+          "max_chars_per_result": {
+            "type": "integer",
+            "title": "Max Chars Per Result",
+            "description": "Optional upper bound on the total number of characters to include per url. Excerpts may contain fewer characters than this limit to maximize relevance and token efficiency.",
+            "nullable": true
+          }
+        },
+        "type": "object",
+        "title": "V1ExcerptSettings",
+        "description": "Optional settings for returning relevant excerpts."
+      },
+      "V1ExtractRequest": {
+        "properties": {
+          "urls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Urls",
+            "description": "URLs to extract content from. Up to 20 URLs."
+          },
+          "objective": {
+            "type": "string",
+            "title": "Objective",
+            "description": "As in SearchRequest, a natural-language description of the underlying question or goal driving the request. Used together with search_queries to focus excerpts on the most relevant content.",
+            "nullable": true
+          },
+          "search_queries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Search Queries",
+            "description": "Optional keyword search queries, as in SearchRequest. Used together with objective to focus excerpts on the most relevant content.",
+            "nullable": true
+          },
+          "max_chars_total": {
+            "type": "integer",
+            "title": "Max Chars Total",
+            "description": "Upper bound on total characters across excerpts from all extracted results.",
+            "nullable": true
+          },
+          "session_id": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Session Id",
+            "description": "Session identifier to track calls across separate search and extract calls, to be used as part of a larger task. Specifying it may give better contextual results for subsequent API calls.",
+            "nullable": true
+          },
+          "client_model": {
+            "type": "string",
+            "title": "Client Model",
+            "description": "The model generating this request and consuming the results. Enables optimizations and tailors default settings for the model's capabilities.",
+            "nullable": true
+          },
+          "advanced_settings": {
+            "description": "Advanced configuration for fetch policy, excerpt settings, full content, and links. May impact result quality and latency unless used carefully. When omitted, excerpts are enabled and full content and links are disabled by default.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdvancedExtractSettings"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "urls"
+        ],
+        "title": "V1ExtractRequest",
+        "description": "Extract request."
+      },
+      "V1ExtractResponse": {
+        "properties": {
+          "extract_id": {
+            "type": "string",
+            "title": "Extract Id",
+            "description": "Extract request ID, e.g. `extract_cad0a6d2dec046bd95ae900527d880e7`"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/V1ExtractResult"
+            },
+            "type": "array",
+            "title": "Results",
+            "description": "Successful extract results."
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/ExtractError"
+            },
+            "type": "array",
+            "title": "Errors",
+            "description": "Extract errors: requested URLs not in the results."
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/Warning"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Warnings for the extract request, if any.",
+            "nullable": true
+          },
+          "usage": {
+            "items": {
+              "$ref": "#/components/schemas/UsageItem"
+            },
+            "type": "array",
+            "title": "Usage",
+            "description": "Usage metrics for the extract request.",
+            "nullable": true
+          },
+          "session_id": {
+            "type": "string",
+            "title": "Session Id",
+            "description": "Session identifier. Echoed back from the request if provided, otherwise generated by the server. Should be passed to future search and extract calls made by the agent as part of the same larger task."
+          }
+        },
+        "type": "object",
+        "required": [
+          "extract_id",
+          "results",
+          "errors",
+          "session_id"
+        ],
+        "title": "V1ExtractResponse",
+        "description": "Extract response."
+      },
+      "V1ExtractResult": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "URL associated with the search result."
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Title of the webpage, if available.",
+            "nullable": true
+          },
+          "publish_date": {
+            "type": "string",
+            "title": "Publish Date",
+            "description": "Estimated publish date of the webpage in YYYY-MM-DD format, if available.",
+            "nullable": true
+          },
+          "excerpts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Excerpts",
+            "description": "Relevant excerpted content from the URL, formatted as markdown."
+          },
+          "full_content": {
+            "type": "string",
+            "title": "Full Content",
+            "description": "Full content from the URL formatted as markdown, if requested.",
+            "nullable": true
+          },
+          "acquired_at": {
+            "type": "string",
+            "title": "Acquired At",
+            "description": "When the returned content was acquired, as an RFC 3339 timestamp truncated to the start of the UTC day. Null when unknown.",
+            "nullable": true
+          },
+          "links": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Links",
+            "description": "Links from the page's rendered content, if requested: up to 512 unique absolute URLs in document order. Empty for pages with no links, including PDFs. Present only when advanced_settings.links was requested.",
+            "nullable": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "excerpts"
+        ],
+        "title": "V1ExtractResult",
+        "description": "Extract result for a single URL."
+      },
+      "V1SearchRequest": {
+        "properties": {
+          "objective": {
+            "type": "string",
+            "title": "Objective",
+            "description": "Natural-language description of the underlying question or goal driving the search. Used together with search_queries to focus results on the most relevant content. Should be self-contained with enough context to understand the intent of the search.",
+            "nullable": true
+          },
+          "search_queries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Search Queries",
+            "description": "Concise keyword search queries, 3-6 words each. At least one query is required, provide 2-3 for best results. Used together with objective to focus results on the most relevant content."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "turbo",
+              "fast",
+              "basic",
+              "advanced"
+            ],
+            "title": "Mode",
+            "description": "Search mode preset: supported values are `turbo`, `fast`, `basic`, and `advanced`. Turbo mode is optimized for the fastest responses. Use Fast mode for high quality search within a 1-second latency budget. Basic mode offers low latency and works best with 2-3 high-quality search_queries. Advanced mode provides higher quality with more advanced retrieval and compression. Defaults to `advanced` when omitted.",
+            "nullable": true
+          },
+          "max_chars_total": {
+            "type": "integer",
+            "title": "Max Chars Total",
+            "description": "Upper bound on total characters across excerpts from all results.",
+            "nullable": true
+          },
+          "session_id": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Session Id",
+            "description": "Session identifier to track calls across separate search and extract calls, to be used as part of a larger task. Specifying it may give better contextual results for subsequent API calls.",
+            "nullable": true
+          },
+          "client_model": {
+            "type": "string",
+            "title": "Client Model",
+            "description": "The model generating this request and consuming the results. Enables optimizations and tailors default settings for the model's capabilities.",
+            "nullable": true
+          },
+          "advanced_settings": {
+            "description": "Advanced configuration for source policy, fetch policy, location, and result count. May impact result quality and latency unless used carefully. When omitted, excerpts are enabled by default.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdvancedSearchSettings"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "search_queries"
+        ],
+        "title": "V1SearchRequest",
+        "description": "Search request."
+      },
+      "V1SearchResponse": {
+        "properties": {
+          "search_id": {
+            "type": "string",
+            "title": "Search Id",
+            "description": "Search ID. Example: `search_cad0a6d2dec046bd95ae900527d880e7`"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/V1WebSearchResult"
+            },
+            "type": "array",
+            "title": "Results",
+            "description": "A list of search results, ordered by decreasing relevance."
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/Warning"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Warnings for the search request, if any.",
+            "nullable": true
+          },
+          "usage": {
+            "items": {
+              "$ref": "#/components/schemas/UsageItem"
+            },
+            "type": "array",
+            "title": "Usage",
+            "description": "Usage metrics for the search request.",
+            "nullable": true
+          },
+          "session_id": {
+            "type": "string",
+            "title": "Session Id",
+            "description": "Session identifier, echoed back from the request if provided, otherwise generated by the server. Should be passed to future search and extract calls made by the agent as part of the same larger task."
+          }
+        },
+        "type": "object",
+        "required": [
+          "search_id",
+          "results",
+          "session_id"
+        ],
+        "title": "V1SearchResponse",
+        "description": "Search response."
+      },
+      "V1WebSearchResult": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "URL associated with the search result."
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Title of the webpage, if available.",
+            "nullable": true
+          },
+          "publish_date": {
+            "type": "string",
+            "title": "Publish Date",
+            "description": "Estimated publish date of the webpage in YYYY-MM-DD format, if available.",
+            "nullable": true
+          },
+          "excerpts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Excerpts",
+            "description": "Relevant excerpted content from the URL, formatted as markdown."
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "excerpts"
+        ],
+        "title": "V1WebSearchResult",
+        "description": "A single search result from the web search API."
+      },
+      "Warning": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "description": "Type of warning. Note that adding new warning types is considered a backward-compatible change."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Human-readable message."
+          },
+          "detail": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Detail",
+            "description": "Optional detail supporting the warning.",
+            "nullable": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "message"
+        ],
+        "title": "Warning",
+        "description": "Human-readable message for a task."
+      },
+      "ParallelErrorResponse": {
+        "type": "object",
+        "description": "Error body returned on non-200 Parallel API responses.",
+        "properties": {
+          "type": {
+            "type": "string",
+            "nullable": true
+          },
+          "error": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ],
+            "nullable": true
+          },
+          "code": {
+            "type": "integer",
+            "nullable": true
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-api-key"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Search",
+      "description": "Search returns ranked URLs with extended excerpts suitable for LLM consumption. Inputs are a natural-language objective and optional keyword queries. Source policies allow including or excluding specific domains and have configurable output sizes. The returned extended snippets contain dense, relevant information from relevant pages.\n- Result: ranked list with URL, title, and long text excerpts\n\nImages, Places, Shopping, Hotels and Flights return typed results for one kind of content.\n- The Images API returns ranked images from the web. Inputs are keyword queries and an optional natural-language objective. `fast`: lowest latency and cost. `advanced` (default): slower, with higher-quality results. Result: title, direct image URL, source page URL, and dimensions.\n- The Places API finds places such as restaurants, shops and attractions near a location. Inputs are a query, and a location name or coordinates. `fast`: lowest latency, with fewer results. `advanced` (default): slower, with more complete results. Result: name, website, address, phone, coordinates, rating tier, price level, and opening hours.\n- The Shopping API finds products for sale at online stores. Inputs are keyword queries, an optional natural-language objective, and optional price and condition filters. Result: title, store page URL, merchant, price, rating, availability, and other stores' offers.\n- The Hotels API finds hotels and vacation rentals with live prices. Inputs are a location, check-in and check-out dates, and guests, with optional price, rating and star class filters. Result: name, website or booking page, address, coordinates, star class, rating tier, nightly and total price, and each seller's offer.\n- The Flights API finds itineraries with live fares. Inputs are origin and destination airports, travel dates, and passengers, with optional cabin, stop, price, airline and time filters. Result: total price, a booking link, and each leg's flights, times, stops and layovers."
+    },
+    {
+      "name": "Extract",
+      "description": "Extract returns excerpts or full content from one or more URLs. Inputs are a list of URLs and an optional search objective and keyword queries. The returned excerpts or full content is formatted as markdown and suitable for LLM consumption.\n- Result: excerpts or full content from the URL formatted as markdown"
+    },
+    {
+      "name": "Decisions",
+      "description": "Answer typed choice, score, and probability questions using current web evidence, with shared citations for the request."
+    },
+    {
+      "name": "Tasks",
+      "description": "The Task API executes web research and extraction tasks. Clients submit a natural-language objective with an optional input schema; the service plans retrieval, fetches relevant URLs, and returns outputs that conform to a provided or inferred JSON schema. Supports deep research style queries and can return rich structured JSON outputs. Processors trade-off between cost, latency, and quality. Each processor supports calibrated confidences.\n- Output metadata: citations, excerpts, reasoning, and confidence per field\n\nTask Groups enable batch execution of many independent Task runs with group-level monitoring and failure handling.\n- Submit hundreds or thousands of Tasks as a single group\n- Observe group progress and receive results as they complete\n- Real-time updates via Server-Sent Events (SSE)\n- Add tasks to an existing group while it is running\n- Group-level retry and error aggregation"
+    },
+    {
+      "name": "FindAll",
+      "description": "The FindAll API discovers and evaluates entities that match complex criteria from natural language objectives. Submit a high-level goal and the service automatically generates structured match conditions, discovers relevant candidates, and evaluates each against the criteria. Returns comprehensive results with detailed reasoning, citations, and confidence scores for each match decision. Streaming events and webhooks are supported."
+    },
+    {
+      "name": "Monitor",
+      "description": "The Monitor API watches the web for material changes on a fixed frequency. Each monitor runs once on creation and then on its configured schedule, emitting events when meaningful changes are detected.\n- `event_stream` monitors track a search query and emit an event for each new material change.\n- `snapshot` monitors track a specific task run's output and emit an event when the output changes.\n\nResults can be polled via the events endpoint or delivered via webhooks."
+    },
+    {
+      "name": "Memory",
+      "description": "The Memory API retrieves and manages memories created by Tasks, Monitors, and FindAll runs. Memories can be personal or isolated with a `memory_scope_key`."
+    },
+    {
+      "name": "Responses API",
+      "description": "An OpenAI-Responses-compatible interface for answers grounded in live web research, with URL citations. Point any Responses-API client — the OpenAI Python SDK, OpenAI TypeScript SDK, the Agents SDK, or raw HTTP — at `https://api.parallel.ai` with your Parallel API key, set `model` to `parallel`, and call `/v1/responses`.\n- `input` accepts a plain string or an array of role/content messages (canonical OpenAI shape; text content only).\n- `reasoning.effort` (`low`/`medium`/`high`/`auto`) controls how much research is performed, trading response time for answer quality.\n- Multi-turn via `previous_response_id`.\n- Structured outputs via `text.format = {\"type\": \"json_schema\", \"name\": ..., \"schema\": {...}}`.\n- Streaming (`stream=true`) emits the standard OpenAI Responses SSE lifecycle: `response.created` and `response.in_progress`, then output item / content part / text delta events with URL-citation annotations, the matching `*.done` events, and a terminal `response.completed` — or `response.failed` if the request fails mid-stream."
+    }
+  ],
+  "servers": [
+    {
+      "url": "https://api.parallel.ai",
+      "description": "Parallel API"
+    }
+  ],
+  "security": [
+    {
+      "ApiKeyAuth": []
+    }
+  ]
+}

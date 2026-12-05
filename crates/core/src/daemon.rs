@@ -201,6 +201,7 @@ pub struct LookupRpcHandler {
     default_paid_order: Vec<PaidFetchProvider>,
     http: HttpConfig,
     fetch_ttl: TtlWindow,
+    parallel_max_age_seconds: Option<u64>,
     flights: Arc<AsyncSingleFlight<String, FetchResult, DaemonFetchError>>,
 }
 
@@ -259,6 +260,7 @@ impl LookupRpcHandler {
             default_paid_order: config.fetch.paid.clone(),
             http: config.http.clone(),
             fetch_ttl: config.cache.ttl.fetch,
+            parallel_max_age_seconds: config.parallel.max_age_seconds,
             flights: Arc::new(AsyncSingleFlight::new()),
         }
     }
@@ -316,6 +318,7 @@ impl LookupRpcHandler {
         let mut options =
             FetchOptions::from_http_config(&self.http, Some(Arc::clone(&self.host_cache)));
         options.timeout = caller_timeout.max(self.http.timeout);
+        options.parallel_max_age_seconds = self.parallel_max_age_seconds;
         Ok(ResolvedDaemonRequest {
             paid,
             only,
