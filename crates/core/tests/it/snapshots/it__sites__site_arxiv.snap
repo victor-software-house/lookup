@@ -1,0 +1,14 @@
+---
+source: crates/core/tests/it/sites.rs
+expression: arxiv_hit.body
+---
+# Fast Zero-Copy HTML Extraction & Ranking (arXiv:2601.00001)
+
+- PDF: https://arxiv.org/pdf/2601.00001
+- Authors: Jane Researcher, Alex Engineer
+- Published: 2026-01-15T00:00:00Z
+- Updated: 2026-02-01T00:00:00Z
+
+## Abstract
+
+We present a single-pass DOM extraction pipeline that reduces latency and improves recall across heterogeneous web documents.

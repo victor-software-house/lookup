@@ -1,0 +1,8 @@
+---
+source: crates/cli/tests/it/paid_fetch.rs
+expression: fallback_notes
+---
+[
+  "free fetch failed: HTTP 403 Forbidden from http://origin.test/blocked",
+  "skipped exa: Error Response: status: 401 Unauthorized; headers: {\"content-type\": \"application/json\", \"content-length\": \"68\", \"date\": \"<HTTP_DATE>\"}; value: ErrorResponse { error: \"Invalid API key\", request_id: \"r1\", tag: \"INVALID_API_KEY\" }"
+]

@@ -193,8 +193,7 @@ async fn assert_paid_fetch_wire_omits_defaults(
     .await;
 }
 
-#[tokio::test]
-async fn falls_through_from_exa_to_perplexity_context_and_supports_optional_firecrawl() {
+async fn mount_paid_fallback_servers() -> (MockServer, MockServer, MockServer, MockServer) {
     let origin = MockServer::start().await;
     let exa_server = MockServer::start().await;
     let pplx_server = MockServer::start().await;
@@ -237,6 +236,13 @@ async fn falls_through_from_exa_to_perplexity_context_and_supports_optional_fire
         .mount(&fc_server)
         .await;
 
+    (origin, exa_server, pplx_server, fc_server)
+}
+
+#[tokio::test]
+async fn falls_through_from_exa_to_perplexity_context_and_supports_optional_firecrawl() {
+    let (origin, exa_server, pplx_server, fc_server) = mount_paid_fallback_servers().await;
+
     let free_client = local_client();
     let keys = PaidKeys {
         exa: Some(EXA_SECRET.to_owned()),
@@ -274,8 +280,10 @@ async fn falls_through_from_exa_to_perplexity_context_and_supports_optional_fire
         .notes
         .iter()
         .map(|n| {
-            n.replace(&origin.uri(), "http://origin.test")
-                .replace(&exa_server.uri(), "http://exa.test")
+            redact_http_date(
+                &n.replace(&origin.uri(), "http://origin.test")
+                    .replace(&exa_server.uri(), "http://exa.test"),
+            )
         })
         .collect();
     insta::assert_json_snapshot!("paid_fetch_perplexity_fallback_notes", fallback_notes);
@@ -748,4 +756,15 @@ fn parallel_max_age_isolates_fetch_cache_key_when_parallel_participates() {
     )
     .unwrap();
     assert_eq!(free_none.digest(), free_900.digest());
+}
+
+fn redact_http_date(text: &str) -> String {
+    const PREFIX: &str = r#""date": ""#;
+    let Some((before, after_prefix)) = text.split_once(PREFIX) else {
+        return text.to_owned();
+    };
+    let Some((_, after_quote)) = after_prefix.split_once('"') else {
+        return text.to_owned();
+    };
+    format!(r#"{before}{PREFIX}<HTTP_DATE>"{after_quote}"#)
 }

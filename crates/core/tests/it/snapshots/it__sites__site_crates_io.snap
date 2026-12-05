@@ -1,0 +1,15 @@
+---
+source: crates/core/tests/it/sites.rs
+expression: crates_hit.body
+---
+# widget 1.1.0 (crates.io)
+
+A structured document parsing toolkit for fictional test suites.
+
+- License: MIT OR Apache-2.0
+- Rust MSRV: 1.70
+- Downloads: 9500000
+- Repository: https://github.com/acme/widget
+- Documentation: https://docs.rs/widget
+- Keywords: parsing, markdown
+- Categories: parsing

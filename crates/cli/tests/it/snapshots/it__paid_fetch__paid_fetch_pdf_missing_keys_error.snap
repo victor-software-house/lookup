@@ -1,0 +1,5 @@
+---
+source: crates/cli/tests/it/paid_fetch.rs
+expression: "no_key_err.to_string().replace(&origin.uri(), \"http://origin.test\")"
+---
+unsupported binary or document content type: application/pdf; skipped exa: `EXA_API_KEY` is not set; skipped perplexity: `PERPLEXITY_API_KEY` is not set

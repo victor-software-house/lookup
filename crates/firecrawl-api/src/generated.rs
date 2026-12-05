@@ -18,6 +18,10 @@
     reason = "progenitor qualifies generated paths such as ::serde and ::jiff"
 )]
 #![expect(
+    unused_qualifications,
+    reason = "progenitor emits self::error and std::convert qualifications"
+)]
+#![expect(
     clippy::unwrap_used,
     reason = "progenitor unwraps constant patterns and defaults"
 )]

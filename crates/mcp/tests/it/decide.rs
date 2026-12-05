@@ -93,7 +93,7 @@ async fn mcp_decide_handles_inline_state_blank_page_id_and_invalid_params() {
         .await
         .unwrap();
     assert_eq!(inline.is_error, Some(false));
-    let inline_md = inline.content[0].as_text().unwrap().text.as_str();
+    let inline_md = super::redact_telemetry_ms(inline.content[0].as_text().unwrap().text.as_str());
     insta::assert_snapshot!("mcp_decide_inline_markdown", inline_md);
     let inline_json = inline.structured_content.unwrap();
     assert_eq!(inline_json["answers"]["oauth"]["verdict"], json!("yes"));
@@ -170,9 +170,11 @@ async fn mcp_fetch_and_search_compose_decide_and_retain_page_id() {
     let fetched_md = fetched.content[0].as_text().unwrap().text.as_str();
     let fetched_json = fetched.structured_content.unwrap();
     let page_id = fetched_json["page_id"].as_str().unwrap().to_owned();
-    let normalized_md = fetched_md
-        .replace(&origin.uri(), "http://origin.test")
-        .replace(&page_id, "<PAGE_ID>");
+    let normalized_md = super::redact_telemetry_ms(
+        &fetched_md
+            .replace(&origin.uri(), "http://origin.test")
+            .replace(&page_id, "<PAGE_ID>"),
+    );
     insta::assert_snapshot!("mcp_fetch_with_decide_markdown", normalized_md);
     assert_eq!(fetched_json["decisions"]["oauth"]["verdict"], "yes");
 

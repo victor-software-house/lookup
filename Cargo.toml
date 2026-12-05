@@ -23,7 +23,7 @@ repository = "https://github.com/victor-software-house/lookup"
 
 [workspace.dependencies]
 indoc = "2.0.8"
-insta = { version = "1.49.0", features = ["json", "redactions"] }
+insta = { version = "1.49.0", features = ["json"] }
 jiff = { version = "1.1.0", default-features = false, features = ["std"] }
 lookup-api-auth = { path = "crates/api-auth", version = "=0.0.1-rc.6" }
 lookup-core = { path = "crates/core", version = "=0.0.1-rc.6" }

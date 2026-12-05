@@ -39,6 +39,7 @@ const PRELUDE: &str = indoc! {r#"
     #![expect(missing_docs, reason = "the description documents some fields and variants, not all")]
     #![expect(clippy::allow_attributes, clippy::allow_attributes_without_reason, reason = "progenitor writes #[allow] on its imports and modules")]
     #![expect(clippy::absolute_paths, reason = "progenitor qualifies generated paths such as ::serde and ::jiff")]
+    #![expect(unused_qualifications, reason = "progenitor emits self::error and std::convert qualifications")]
 "#};
 
 const UNWRAP_USED_EXPECT: &str = "#![expect(clippy::unwrap_used, reason = \"progenitor unwraps constant patterns and defaults\")]\n";
@@ -412,14 +413,14 @@ fn strip_schema_optional_defaults(
 fn remove_client_new(file: &mut syn::File) -> Result<(), Box<dyn Error>> {
     let mut removed = 0;
     for item in &mut file.items {
-        if let syn::Item::Impl(block) = item
+        if let Item::Impl(block) = item
             && block.trait_.is_none()
-            && matches!(&*block.self_ty, syn::Type::Path(ty) if ty.path.is_ident("Client"))
+            && matches!(&*block.self_ty, Type::Path(ty) if ty.path.is_ident("Client"))
         {
             let before = block.items.len();
-            block.items.retain(|member| {
-                !matches!(member, syn::ImplItem::Fn(function) if function.sig.ident == "new")
-            });
+            block.items.retain(
+                |member| !matches!(member, ImplItem::Fn(function) if function.sig.ident == "new"),
+            );
             removed += before - block.items.len();
         }
     }

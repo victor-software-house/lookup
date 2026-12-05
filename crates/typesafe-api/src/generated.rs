@@ -18,6 +18,10 @@
     reason = "progenitor qualifies generated paths such as ::serde and ::jiff"
 )]
 #![expect(
+    unused_qualifications,
+    reason = "progenitor emits self::error and std::convert qualifications"
+)]
+#![expect(
     clippy::map_err_ignore,
     reason = "progenitor emits map_err(|_| ...) on header parameter setters"
 )]

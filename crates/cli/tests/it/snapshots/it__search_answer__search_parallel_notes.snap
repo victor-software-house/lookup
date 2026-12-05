@@ -1,0 +1,7 @@
+---
+source: crates/cli/tests/it/search_answer.rs
+expression: result.notes
+---
+[
+  "parallel warning (source_policy_conflict): Excluded overlapping domain entry"
+]

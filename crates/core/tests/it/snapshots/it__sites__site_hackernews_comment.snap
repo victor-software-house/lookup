@@ -1,0 +1,17 @@
+---
+source: crates/core/tests/it/sites.rs
+expression: comment.body
+---
+# Hacker News item 2001
+
+- Type: comment
+- Author: alice
+- Parent: https://news.ycombinator.com/item?id=1001
+
+Streaming extraction avoids building a second DOM tree and cuts latency noticeably.
+
+## Comments
+
+### bob
+
+Agreed, memory usage also drops significantly on large pages.

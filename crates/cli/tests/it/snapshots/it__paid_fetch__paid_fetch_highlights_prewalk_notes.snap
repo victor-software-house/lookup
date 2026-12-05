@@ -1,0 +1,9 @@
+---
+source: crates/cli/tests/it/paid_fetch.rs
+expression: prewalk_notes
+---
+[
+  "free fetch failed: HTTP 500 Internal Server Error from http://origin.test/down",
+  "perplexity highlights failed: perplexity: Invalid Response Payload (b\"\"): EOF while parsing a value at line 1 column 0",
+  "highlights unavailable: served by firecrawl-scrape"
+]

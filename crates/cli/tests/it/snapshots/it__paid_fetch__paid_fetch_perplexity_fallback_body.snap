@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/it/paid_fetch.rs
+expression: result.body
+---
+# Context Result
+
+Recovered cleanly via Perplexity Context API.
+
+## Summary
+
+When anonymous fetches fail with 403 or bot challenges, the paid fetch pipeline falls through to contracted context APIs while preserving clean Markdown formatting.

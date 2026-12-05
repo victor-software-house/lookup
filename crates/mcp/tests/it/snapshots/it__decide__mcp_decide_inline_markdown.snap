@@ -1,0 +1,11 @@
+---
+source: crates/mcp/tests/it/decide.rs
+expression: inline_md
+---
+provider: typesafe (jev-latest, short route, 97 bytes)
+telemetry: cache=bypass, <DURATION>
+artifact: lookup://artifacts/a1
+usage: 80 input tokens, 15 output tokens
+
+- oauth: yes (p=0.98)
+- urgency: high (confidence=0.62) [unsettled]

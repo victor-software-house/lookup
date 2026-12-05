@@ -1,0 +1,16 @@
+---
+source: crates/core/tests/it/sites.rs
+expression: issue_hit.body
+---
+# Issue #77: Support conditional 304 revalidation
+
+- Repository: acme/widget
+- State: open
+- Author: @alice
+- Labels: enhancement
+
+Adding ETag and Last-Modified headers avoids downloading unchanged responses on cache refresh.
+
+## Comment by @bob
+
+Implemented conditional cache revalidation.

@@ -1,0 +1,5 @@
+---
+source: crates/cli/tests/it/paid_fetch.rs
+expression: "err.to_string().replace(&origin.uri(), \"http://origin.test\")"
+---
+unsupported binary or document content type: application/pdf
