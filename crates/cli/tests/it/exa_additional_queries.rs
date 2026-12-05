@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use lookup_cli::cache::{CachePolicy, PaidMode, open_cache};
-use lookup_cli::client::{LookupClient, SynthesizeCallOptions};
+use lookup_cli::client::{LookupClient, SearchCallOptions, SynthesizeCallOptions};
 use lookup_cli::config::{
     Config, ExaSearchMode, ParallelSearchMode, PerplexitySearchType, SearchProvider,
     default_search_order,
@@ -344,4 +344,70 @@ async fn synthesize_forwards_additional_queries_on_deep_search_wire_body() {
         json!(["cargo lints workspace inheritance"])
     );
     exa.verify().await;
+}
+
+#[tokio::test]
+async fn auto_routed_deep_search_raises_default_timeout_and_honors_explicit_timeout() {
+    let slow_ok = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/search"))
+        .and(header("x-api-key", EXA_SECRET))
+        .and(body_partial_json(json!({ "type": "deep" })))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_delay(Duration::from_millis(250))
+                .set_body_raw(include_str!("fixtures/exa-search.json"), "application/json"),
+        )
+        .expect(1)
+        .mount(&slow_ok)
+        .await;
+
+    let mut cfg = Config::default();
+    cfg.http.timeout = Duration::from_millis(100);
+
+    let ok_client = LookupClient::builder()
+        .config(cfg.clone())
+        .keys(exa_keys())
+        .search_endpoints(exa_endpoints(&slow_ok.uri()))
+        .without_cache()
+        .build()
+        .unwrap();
+
+    let mut auto_opts = SearchCallOptions::new("rust 1.100 workspace lints");
+    auto_opts.decisions = vec![
+        "has_lints=bool:Does it support workspace lints?".to_owned(),
+        "is_stable=bool:Is it in stable Rust?".to_owned(),
+    ];
+    let res = ok_client.search(auto_opts).await.unwrap();
+    assert_eq!(res.method, "exa-deep");
+    slow_ok.verify().await;
+
+    let too_slow = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/search"))
+        .and(header("x-api-key", EXA_SECRET))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_delay(Duration::from_millis(500))
+                .set_body_raw(include_str!("fixtures/exa-search.json"), "application/json"),
+        )
+        .mount(&too_slow)
+        .await;
+
+    let strict_client = LookupClient::builder()
+        .config(cfg)
+        .keys(exa_keys())
+        .search_endpoints(exa_endpoints(&too_slow.uri()))
+        .without_cache()
+        .build()
+        .unwrap();
+
+    let mut explicit_opts = SearchCallOptions::new("rust 1.100 workspace lints");
+    explicit_opts.decisions = vec![
+        "has_lints=bool:Does it support workspace lints?".to_owned(),
+        "is_stable=bool:Is it in stable Rust?".to_owned(),
+    ];
+    explicit_opts.timeout = Some(Duration::from_millis(80));
+    let err = strict_client.search(explicit_opts).await.unwrap_err();
+    assert!(matches!(err, SearchError::Failed(_)));
 }

@@ -21,7 +21,7 @@ use tokio::io::{
     split,
 };
 use tokio::task::JoinHandle;
-use wiremock::matchers::{method, path};
+use wiremock::matchers::{body_partial_json, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 struct DuplexMcpClient {
@@ -697,7 +697,7 @@ async fn mcp_search_forwards_additional_queries_to_exa_deep() {
     let client = LookupClient::builder()
         .config(Config::default())
         .keys(PaidKeys {
-            exa: Some(EXA_KEY.to_owned()),
+            exa: Some("exa-additional-queries-mcp-test-key".to_owned()),
             ..PaidKeys::default()
         })
         .search_endpoints(SearchEndpoints {

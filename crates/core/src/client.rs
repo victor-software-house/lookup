@@ -31,7 +31,7 @@ use crate::cache::{
     CachePolicy, CacheSpec, CacheStatus, CallTelemetry, PaidMode, cached_request,
     fetch_cached_with_ttl_lazy, open_cache_with_limits, resolve_cache_root,
 };
-use crate::config::{Config, SearchProvider, load_config};
+use crate::config::{Config, ExaSearchMode, SearchProvider, load_config};
 use crate::credentials::SecretBroker;
 use crate::daemon::{DaemonRequest, default_socket_path, try_daemon_fetch};
 use crate::decisions::{
@@ -47,8 +47,14 @@ use crate::paid_fetch::{
 };
 use crate::render::format_search_evidence;
 use crate::search::{
-    SearchEndpoints, SearchError, SearchQuery, SearchResult, run_search, search_cache_key,
+    SearchEndpoints, SearchError, SearchQuery, SearchResult, resolved_exa_search_mode, run_search,
+    search_cache_key,
 };
+
+/// Default HTTP timeout applied when a search runs on Exa `type=deep` (via
+/// `synthesize`, explicit `--type deep`, config, `additionalQueries`, or
+/// multi-claim inline decisions) and the caller did not specify `--timeout`.
+const EXA_DEEP_DEFAULT_TIMEOUT: Duration = Duration::from_secs(45);
 use crate::ssrf::{HostPolicy, check_url_syntax};
 
 /// Error returned while building a [`LookupClient`].
@@ -423,7 +429,7 @@ impl LookupClient {
         let started = Instant::now();
         let uncached_status = self.uncached_cache_status(options.cache_policy);
         let post_decide = resolve_post_decide_questions(&options.decisions, &options.decide)?;
-        let query = SearchQuery {
+        let mut query = SearchQuery {
             query: options.query,
             limit: options.limit,
             include_domains: options.include_domains,
@@ -441,6 +447,12 @@ impl LookupClient {
             synthesize: options.synthesize,
             timeout: options.timeout.unwrap_or(self.inner.config.http.timeout),
         };
+        query.timeout = effective_search_timeout(
+            options.timeout,
+            self.inner.config.http.timeout,
+            options.provider,
+            &query,
+        );
         let ttl = Policy::new(
             self.inner.config.cache.ttl.search.fresh,
             self.inner.config.cache.ttl.search.stale,
@@ -538,7 +550,7 @@ impl LookupClient {
             decide_provider: None,
             synthesize: true,
             provider: Some(SearchProvider::Exa),
-            timeout: Some(options.timeout.unwrap_or(Duration::from_secs(45))),
+            timeout: Some(options.timeout.unwrap_or(EXA_DEEP_DEFAULT_TIMEOUT)),
             paid: options.paid,
             cache_policy: options.cache_policy,
         })
@@ -746,6 +758,27 @@ impl LookupClient {
             CacheStatus::Miss
         }
     }
+}
+
+fn effective_search_timeout(
+    explicit: Option<Duration>,
+    default_timeout: Duration,
+    provider: Option<SearchProvider>,
+    query: &SearchQuery,
+) -> Duration {
+    explicit.unwrap_or_else(|| {
+        let may_use_exa = match provider {
+            None | Some(SearchProvider::Exa) => true,
+            Some(
+                SearchProvider::Perplexity | SearchProvider::Parallel | SearchProvider::DuckDuckGo,
+            ) => false,
+        };
+        if may_use_exa && resolved_exa_search_mode(query).0 == ExaSearchMode::Deep {
+            default_timeout.max(EXA_DEEP_DEFAULT_TIMEOUT)
+        } else {
+            default_timeout
+        }
+    })
 }
 
 fn resolve_post_decide_questions(
