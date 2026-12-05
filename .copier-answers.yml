@@ -75,8 +75,8 @@ rust_cargo_comment_warn_block: 6
 rust_cargo_comment_warn_percent: 40
 rust_coverage: true
 rust_coverage_min_diff: 85
-rust_coverage_min_lines: 75
-rust_coverage_min_regions: 72
+rust_coverage_min_lines: 80
+rust_coverage_min_regions: 75
 rust_declarative_tests: true
 rust_embedded_text_max_lines: 20
 rust_fixture_globs:

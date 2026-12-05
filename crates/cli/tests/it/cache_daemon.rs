@@ -2,7 +2,7 @@
 //! `lookup cache` CLI subcommands, and `unixd` async daemon coalescing.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -16,7 +16,7 @@ use lookup_cli::fetch::{FetchOptions, FetchResult};
 use lookup_cli::http::build_fetch_client_with;
 use lookup_cli::ssrf::HostPolicy;
 use serde_json::Value;
-use tokio::task::JoinHandle;
+use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time;
 use unixd::cache::{Cache, Limits as CacheLimits, ManualClock};
 use unixd::os::shutdown::Shutdown;
@@ -446,4 +446,95 @@ async fn cache_cli_path_prune_and_clear_work_without_running_daemon() {
         .unwrap();
     let after_json: Value = serde_json::from_slice(&after_clear.stdout).unwrap();
     assert_eq!(after_json["entries"], 0);
+}
+
+#[tokio::test]
+async fn daemon_cli_serve_managed_handles_rpc_and_idle_exit_and_activated_errors() {
+    let server = MockServer::start().await;
+    let body = sample_markdown("Managed CLI Daemon");
+    Mock::given(method("GET"))
+        .and(path("/managed"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_raw(body.as_bytes().to_vec(), "text/markdown"),
+        )
+        .mount(&server)
+        .await;
+
+    let tmp = short_tempdir();
+    let cache_dir = tmp.path().join("cache");
+    let sock_path = tmp.path().join("run").join("lookup.sock");
+    let cfg_path = common::write_file(
+        tmp.path(),
+        "daemon.toml",
+        indoc::indoc! {r#"
+            [http]
+            allow_private_hosts = true
+
+            [daemon]
+            idle_timeout = "1s"
+            drain_timeout = "1s"
+        "#},
+    );
+
+    // 1. `--activated` without launchd/systemd stdin socket exits cleanly with
+    //    error.
+    let activated_err = lookup_cmd(&cache_dir, &sock_path)
+        .env("LOOKUP_CONFIG", &cfg_path)
+        .args(["daemon", "serve", "--activated", "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(!activated_err.status.success());
+
+    // 2. Managed `lookup daemon serve --socket ...` answers a live RPC fetch
+    //    and exits 0 automatically when the 1s idle timeout elapses.
+    let child = lookup_cmd(&cache_dir, &sock_path)
+        .env("LOOKUP_CONFIG", &cfg_path)
+        .args([
+            "daemon",
+            "serve",
+            "--socket",
+            sock_path.to_str().unwrap(),
+            "--format",
+            "json",
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+
+    for _ in 0..80 {
+        if sock_path.exists() {
+            break;
+        }
+        time::sleep(Duration::from_millis(25)).await;
+    }
+    assert!(sock_path.exists(), "CLI daemon socket did not appear");
+
+    let rpc = try_daemon_fetch(
+        &sock_path,
+        &DaemonRequest {
+            url: format!("{}/managed", server.uri()),
+            timeout_ms: 5_000,
+            no_paid: true,
+            refresh: false,
+            provider: None,
+            paid_order: Vec::new(),
+        },
+    )
+    .await
+    .unwrap()
+    .expect("daemon should respond over managed socket");
+    assert_eq!(rpc.body, body);
+
+    let joined = spawn_blocking(move || child.wait_with_output())
+        .await
+        .unwrap();
+    let output = joined.unwrap();
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stopped: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(stopped["status"], "stopped");
 }

@@ -18,22 +18,21 @@ queue:
     plan: docs/design/lookup.md
     notes:
       - 2026-12-04, follows workspace Apple code signing policy (Developer ID arm64 builds with native Data Protection Keychain).
-
+archive:
   - id: LKP-029
     title: Raise CLI, daemon, and SSRF test coverage to default 80/75 workspace floors
     scope: crates/cli, crates/core
     outcome: >-
       Expand offline CLI, daemon, and SSRF test coverage past 80 percent workspace
       lines and 75 percent regions so lookup uses the default template coverage floors
-    blocked_by: []
-    acceptance:
-      - Non-generated workspace line coverage reaches at least 80 percent under verify:coverage
-      - Non-generated workspace region coverage reaches at least 75 percent under verify:coverage
-      - rust_coverage_min_lines and rust_coverage_min_regions return to the template defaults (80 and 75) in .copier-answers.yml
     plan: docs/design/lookup.md
     notes:
       - 2026-12-05, current non-generated baseline measured with cargo-llvm-cov is 75.14 percent lines and 72.08 percent regions; biggest gaps are cli.rs, cli/daemon.rs, cli/decide.rs, cli/output.rs, core/daemon.rs, and core/ssrf.rs.
-archive:
+    completed: 2026-12-05T09:45:12
+    evidence:
+      - Added offline integration tests for daemon, SSRF, GitHub tree/pull site handlers, decision serde tags, CLI output presentation, decide CLI paths, and managed daemon CLI lifecycle, restoring default 80/75 coverage floors.
+    disposition: completed
+
   - id: LKP-030
     title: >-
       Rewrite OpenAPI freshness check to Nushell, declarative config, and

@@ -1,9 +1,22 @@
 //! Subprocess CLI tests for `lookup`: `--format text|json|markdown`,
 //! `CLICOLOR_FORCE=1` plain-JSON guarantee, and flag validation.
 
+use std::collections::BTreeMap;
 use std::process::Command;
 
-use indoc::indoc;
+use ctl_core::prelude::Present as _;
+use indoc::{formatdoc, indoc};
+use lookup_cli::answer::{AnswerResult, AnswerSource};
+use lookup_cli::crawl::{CrawlResult, CrawledPage};
+use lookup_cli::credentials::{ProviderKey, ProviderStatus};
+use lookup_cli::decisions::{DecideResult, DecideRoute, DecisionAnswer, DecisionCalibration};
+use lookup_cli::fetch::FetchResult;
+use lookup_cli::map::{MapLink, MapResult};
+use lookup_cli::output::{
+    AnswerOutput, AuthStatusOutput, CachePathOutput, CachePruneOutput, CommandOutput, CrawlOutput,
+    DecideOutput, FetchOutput, MapOutput, SearchOutput, StatusOutput,
+};
+use lookup_cli::search::{SearchHit, SearchResult};
 use serde_json::Value;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -251,4 +264,415 @@ fn usage_spec_and_shell_completions_render_cleanly() {
     );
     let parsed: Value = serde_json::from_slice(&json_out.stdout).unwrap();
     assert!(parsed.is_object());
+}
+
+#[test]
+fn command_output_present_covers_fetch_map_and_crawl_variants() {
+    let cal = DecisionCalibration::default();
+    let mut decisions = BTreeMap::new();
+    decisions.insert("ok".to_owned(), DecisionAnswer::noul(0.95, cal));
+
+    let rich_fetch = CommandOutput::Fetch(FetchOutput::from(FetchResult {
+        url: "https://docs.example.test/page".to_owned(),
+        final_url: "https://docs.example.test/page".to_owned(),
+        content_type: "text/markdown".to_owned(),
+        method: "direct-markdown".to_owned(),
+        body: indoc! {"
+            # Page
+
+            Body text.
+        "}
+        .to_owned(),
+        truncated: true,
+        etag: None,
+        last_modified: None,
+        highlights: Some("Key passage excerpt.".to_owned()),
+        decisions,
+        notes: vec!["cached".to_owned()],
+        telemetry: None,
+    }));
+    assert_ne!(rich_fetch.present().blocks().len(), 0);
+    assert!(serde_json::to_value(&rich_fetch).unwrap().is_object());
+
+    let plain_fetch = CommandOutput::Fetch(FetchOutput::from(FetchResult {
+        url: "https://docs.example.test/plain".to_owned(),
+        final_url: "https://docs.example.test/plain".to_owned(),
+        content_type: "text/markdown".to_owned(),
+        method: "direct-markdown".to_owned(),
+        body: "Plain body.".to_owned(),
+        truncated: false,
+        etag: None,
+        last_modified: None,
+        highlights: None,
+        decisions: BTreeMap::new(),
+        notes: Vec::new(),
+        telemetry: None,
+    }));
+    assert_ne!(plain_fetch.present().blocks().len(), 0);
+
+    let map_out = CommandOutput::Map(MapOutput::from(MapResult {
+        url: "https://docs.example.test/".to_owned(),
+        method: "free-map".to_owned(),
+        links: vec![
+            MapLink {
+                url: "https://docs.example.test/guide".to_owned(),
+                title: Some("Guide".to_owned()),
+                source: "llms-txt".to_owned(),
+            },
+            MapLink {
+                url: "https://docs.example.test/ref".to_owned(),
+                title: None,
+                source: "sitemap".to_owned(),
+            },
+        ],
+        notes: vec!["truncated".to_owned()],
+        telemetry: None,
+    }));
+    assert_ne!(map_out.present().blocks().len(), 0);
+    assert!(serde_json::to_value(&map_out).unwrap().is_object());
+
+    let crawl_out = CommandOutput::Crawl(CrawlOutput::from(CrawlResult {
+        seed_url: "https://docs.example.test/".to_owned(),
+        pages: vec![
+            CrawledPage {
+                url: "https://docs.example.test/".to_owned(),
+                final_url: "https://docs.example.test/".to_owned(),
+                depth: 0,
+                method: "direct-markdown".to_owned(),
+                body: "# Seed".to_owned(),
+                truncated: false,
+                notes: Vec::new(),
+            },
+            CrawledPage {
+                url: "https://docs.example.test/child".to_owned(),
+                final_url: "https://docs.example.test/child".to_owned(),
+                depth: 1,
+                method: "direct-markdown".to_owned(),
+                body: "# Child".to_owned(),
+                truncated: false,
+                notes: Vec::new(),
+            },
+        ],
+        failed_pages: 1,
+        notes: vec!["max_pages reached".to_owned()],
+        telemetry: None,
+    }));
+    assert_ne!(crawl_out.present().blocks().len(), 0);
+    assert!(serde_json::to_value(&crawl_out).unwrap().is_object());
+}
+
+#[test]
+fn command_output_present_covers_search_answer_decide_auth_cache_and_status() {
+    let search_out = CommandOutput::Search(SearchOutput::from(SearchResult {
+        query: "rust sockets".to_owned(),
+        method: "exa:lite".to_owned(),
+        results: vec![SearchHit {
+            title: "Socket Guide".to_owned(),
+            url: "https://docs.example.test/sockets".to_owned(),
+            snippet: "Unix domain sockets.".to_owned(),
+            published_date: Some("2026-10-01".to_owned()),
+        }],
+        decisions: BTreeMap::new(),
+        synthesis: None,
+        notes: vec!["cache miss".to_owned()],
+        telemetry: None,
+    }));
+    assert_ne!(search_out.present().blocks().len(), 0);
+    assert!(serde_json::to_value(&search_out).unwrap().is_object());
+
+    let answer_out = CommandOutput::Answer(AnswerOutput::from(AnswerResult {
+        question: "What is unixd?".to_owned(),
+        method: "perplexity:fast".to_owned(),
+        answer: "A local Unix socket daemon library.".to_owned(),
+        sources: vec![AnswerSource {
+            title: "Docs".to_owned(),
+            url: "https://docs.example.test/unixd".to_owned(),
+        }],
+        notes: vec!["cited".to_owned()],
+        telemetry: None,
+    }));
+    assert_ne!(answer_out.present().blocks().len(), 0);
+    assert!(serde_json::to_value(&answer_out).unwrap().is_object());
+
+    let decide_out = CommandOutput::Decide(DecideOutput::from(DecideResult {
+        provider: "typesafe".to_owned(),
+        model: "jev-latest".to_owned(),
+        route: DecideRoute::Short,
+        state_bytes: 64,
+        answers: BTreeMap::new(),
+        usage: None,
+        warnings: Vec::new(),
+        notes: vec!["short route".to_owned()],
+        telemetry: None,
+    }));
+    assert_ne!(decide_out.present().blocks().len(), 0);
+
+    let auth_out = CommandOutput::AuthStatus(AuthStatusOutput {
+        providers: vec![
+            ProviderStatus {
+                provider: ProviderKey::Exa,
+                env_var: "EXA_API_KEY".to_owned(),
+                configured: true,
+                source: "env".to_owned(),
+            },
+            ProviderStatus {
+                provider: ProviderKey::Perplexity,
+                env_var: "PERPLEXITY_API_KEY".to_owned(),
+                configured: false,
+                source: "missing".to_owned(),
+            },
+        ],
+    });
+    assert_ne!(auth_out.present().blocks().len(), 0);
+    assert!(serde_json::to_value(&auth_out).unwrap().is_object());
+
+    let cache_path = CommandOutput::CachePath(CachePathOutput {
+        path: "/tmp/lookup-cache".to_owned(),
+        entries: 3,
+        bytes: 4096,
+    });
+    assert_ne!(cache_path.present().blocks().len(), 0);
+
+    let cache_prune = CommandOutput::CachePrune(CachePruneOutput {
+        path: "/tmp/lookup-cache".to_owned(),
+        before_entries: 3,
+        after_entries: 1,
+        before_bytes: 4096,
+        after_bytes: 1024,
+        expired_removed: 1,
+        unused_removed: 1,
+        capacity_removed: 0,
+    });
+    assert_ne!(cache_prune.present().blocks().len(), 0);
+
+    let msg_with_path = CommandOutput::Message(StatusOutput {
+        status: "installed".to_owned(),
+        path: Some("/tmp/lookup.sock".to_owned()),
+    });
+    assert_ne!(msg_with_path.present().blocks().len(), 0);
+
+    let msg_plain = CommandOutput::Message(StatusOutput {
+        status: "cleared".to_owned(),
+        path: None,
+    });
+    assert_ne!(msg_plain.present().blocks().len(), 0);
+
+    assert_eq!(CommandOutput::Empty.present().blocks().len(), 0);
+}
+
+async fn mount_docs_server() -> MockServer {
+    let server = MockServer::start().await;
+    let uri = server.uri();
+    let llms_txt = formatdoc! {"
+        # Example Docs
+
+        - [Guide]({uri}/docs/guide)
+        - [Reference]({uri}/docs/ref)
+    "};
+    let seed_html = format!(
+        r#"<html><body><h1>Docs</h1><p>Welcome to the documentation hub with detailed guides and examples.</p><a href="{uri}/docs/guide">Guide</a></body></html>"#
+    );
+    let guide_md = indoc! {"
+        # Guide
+
+        Complete getting started guide with enough Markdown prose to exceed minimum free extraction thresholds comfortably.
+    "};
+    Mock::given(method("GET"))
+        .and(path("/llms.txt"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_raw(llms_txt.into_bytes(), "text/markdown"),
+        )
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/docs/"))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(seed_html.into_bytes(), "text/html"))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/docs/guide"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_raw(guide_md.as_bytes().to_vec(), "text/markdown"),
+        )
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/missing"))
+        .respond_with(ResponseTemplate::new(404))
+        .mount(&server)
+        .await;
+    server
+}
+
+#[tokio::test]
+async fn cli_map_and_crawl_cover_formats() {
+    let server = mount_docs_server().await;
+    let tmp = common::temp_dir();
+    let cache_dir = tmp.path().join("cache");
+    let absent_sock = tmp.path().join("absent.sock");
+    let cfg_path = common::write_private_hosts_config(tmp.path());
+
+    let map_url = format!("{}/", server.uri());
+    for fmt in ["text", "json", "markdown"] {
+        let out = lookup_cmd()
+            .env("LOOKUP_CONFIG", &cfg_path)
+            .env("LOOKUP_CACHE_DIR", &cache_dir)
+            .env("LOOKUP_SOCKET", &absent_sock)
+            .args([
+                "map",
+                &map_url,
+                "--limit",
+                "5",
+                "--no-paid",
+                "--format",
+                fmt,
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "map ({fmt}) stderr: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    let docs_url = format!("{}/docs/", server.uri());
+    let crawl_out = lookup_cmd()
+        .env("LOOKUP_CONFIG", &cfg_path)
+        .env("LOOKUP_CACHE_DIR", &cache_dir)
+        .env("LOOKUP_SOCKET", &absent_sock)
+        .args([
+            "crawl",
+            &docs_url,
+            "--max-pages",
+            "2",
+            "--max-depth",
+            "1",
+            "--no-paid",
+            "--format",
+            "text",
+        ])
+        .output()
+        .unwrap();
+    assert!(crawl_out.status.success());
+}
+
+#[tokio::test]
+async fn cli_fetch_subpages_and_404_error() {
+    let server = mount_docs_server().await;
+    let tmp = common::temp_dir();
+    let cache_dir = tmp.path().join("cache");
+    let absent_sock = tmp.path().join("absent.sock");
+    let cfg_path = common::write_private_hosts_config(tmp.path());
+
+    let docs_url = format!("{}/docs/", server.uri());
+    let subpages_out = lookup_cmd()
+        .env("LOOKUP_CONFIG", &cfg_path)
+        .env("LOOKUP_CACHE_DIR", &cache_dir)
+        .env("LOOKUP_SOCKET", &absent_sock)
+        .args([
+            "fetch",
+            &docs_url,
+            "--subpages",
+            "1",
+            "--no-paid",
+            "--format",
+            "markdown",
+        ])
+        .output()
+        .unwrap();
+    assert!(subpages_out.status.success());
+
+    let missing_out = lookup_cmd()
+        .env("LOOKUP_CONFIG", &cfg_path)
+        .env("LOOKUP_CACHE_DIR", &cache_dir)
+        .env("LOOKUP_SOCKET", &absent_sock)
+        .args([
+            "fetch",
+            &format!("{}/missing", server.uri()),
+            "--no-paid",
+            "--format",
+            "json",
+        ])
+        .output()
+        .unwrap();
+    assert!(!missing_out.status.success());
+}
+
+#[test]
+fn cli_subcommands_cover_offline_errors_and_text_auth_and_cache() {
+    let tmp = common::temp_dir();
+    let cache_dir = tmp.path().join("cache");
+    let cfg_path = common::write_private_hosts_config(tmp.path());
+    let bad_cfg = common::write_file(tmp.path(), "broken.toml", "not = [valid toml");
+
+    let broken_cfg_out = lookup_cmd()
+        .env("LOOKUP_CONFIG", &bad_cfg)
+        .args(["auth", "status", "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(!broken_cfg_out.status.success());
+
+    let search_err = lookup_cmd()
+        .env("LOOKUP_CONFIG", &cfg_path)
+        .env("LOOKUP_CACHE_DIR", &cache_dir)
+        .env_remove("EXA_API_KEY")
+        .args([
+            "search",
+            "unixd",
+            "--provider",
+            "exa",
+            "--no-paid",
+            "--format",
+            "json",
+        ])
+        .output()
+        .unwrap();
+    assert!(!search_err.status.success());
+
+    let synth_err = lookup_cmd()
+        .env("LOOKUP_CONFIG", &cfg_path)
+        .env("LOOKUP_CACHE_DIR", &cache_dir)
+        .env_remove("EXA_API_KEY")
+        .args([
+            "synthesize",
+            "unixd",
+            "--type",
+            "deep",
+            "--no-paid",
+            "--format",
+            "json",
+        ])
+        .output()
+        .unwrap();
+    assert!(!synth_err.status.success());
+
+    let answer_err = lookup_cmd()
+        .env("LOOKUP_CONFIG", &cfg_path)
+        .env("LOOKUP_CACHE_DIR", &cache_dir)
+        .env_remove("PERPLEXITY_API_KEY")
+        .env_remove("EXA_API_KEY")
+        .args(["answer", "What is unixd?", "--no-paid", "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(!answer_err.status.success());
+
+    for args in [
+        vec!["auth", "status", "--format", "text"],
+        vec!["cache", "path", "--format", "text"],
+        vec!["cache", "prune", "--format", "text"],
+        vec!["cache", "clear", "--format", "text"],
+    ] {
+        let out = lookup_cmd()
+            .env("XDG_CONFIG_HOME", tmp.path().join("cfg"))
+            .env("LOOKUP_CACHE_DIR", &cache_dir)
+            .args(&args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{args:?} stderr: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
 }

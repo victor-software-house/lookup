@@ -187,6 +187,97 @@ async fn github_handler_covers_blob_repo_tree_and_issue_fixtures() {
 }
 
 #[tokio::test]
+async fn github_handler_covers_tree_and_pull_fixtures() {
+    let server = MockServer::start().await;
+    let client = local_client().unwrap();
+    let opts = local_options();
+    let endpoints = SiteEndpoints {
+        github_api: server.uri(),
+        github_raw: server.uri(),
+        ..SiteEndpoints::default()
+    };
+
+    // Tree -> directory listing at ref.
+    Mock::given(method("GET"))
+        .and(path("/repos/acme/widget/contents"))
+        .and(query_param("ref", "main"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+            { "name": "Cargo.toml", "type": "file", "size": 512 },
+            { "name": "README.md", "type": "file", "size": 2048 },
+            { "name": "LICENSE", "type": "file", "size": 1068 },
+            { "name": "src", "type": "dir", "size": 0 }
+        ])))
+        .mount(&server)
+        .await;
+    let tree_hit = fetch_site(
+        &client,
+        &Url::parse("https://github.com/acme/widget/tree/main").unwrap(),
+        &opts,
+        &endpoints,
+    )
+    .await
+    .unwrap();
+    assert_eq!(tree_hit.method, "site:github");
+    assert_eq!(
+        tree_hit.body,
+        indoc! {"
+            # acme/widget (main)
+
+            - [file] Cargo.toml (512 bytes)
+            - [file] README.md (2048 bytes)
+            - [file] LICENSE (1068 bytes)
+            - [dir] src
+        "}
+        .trim_end()
+    );
+
+    // Pull request -> issue endpoint formatted with Pull Request heading.
+    Mock::given(method("GET"))
+        .and(path("/repos/acme/widget/issues/99"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "number": 99,
+            "title": "Add HTTP/2 keepalive",
+            "state": "closed",
+            "user": { "login": "carol" },
+            "body": "Keeps pooled connections warm across fetches."
+        })))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/repos/acme/widget/issues/99/comments"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+            { "user": null, "body": "   " },
+            { "user": null, "body": "Merged cleanly." }
+        ])))
+        .mount(&server)
+        .await;
+    let pull_hit = fetch_site(
+        &client,
+        &Url::parse("https://github.com/acme/widget/pull/99").unwrap(),
+        &opts,
+        &endpoints,
+    )
+    .await
+    .unwrap();
+    assert_eq!(pull_hit.method, "site:github");
+    assert!(
+        pull_hit
+            .body
+            .starts_with("# Pull Request #99: Add HTTP/2 keepalive")
+    );
+    assert!(
+        pull_hit.body.ends_with(
+            indoc! {"
+            ## Comment by @unknown
+
+            Merged cleanly.
+        "}
+            .trim_end()
+        )
+    );
+}
+
+#[tokio::test]
 async fn package_and_docs_handlers_cover_docs_rs_crates_io_npm_and_pypi() {
     let server = MockServer::start().await;
     let client = local_client().unwrap();
