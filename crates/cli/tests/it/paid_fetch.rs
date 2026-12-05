@@ -7,7 +7,8 @@ use ctl_core::document::Block;
 use ctl_core::prelude::Present as _;
 use indoc::indoc;
 use lookup_cli::cache::{
-    PaidMode, classify_failure, fetch_cache_key_for, fetch_cache_key_with_highlights,
+    PaidMode, classify_failure, fetch_cache_key_for, fetch_cache_key_for_options,
+    fetch_cache_key_with_highlights,
 };
 use lookup_cli::config::{HttpConfig, PaidFetchProvider, default_fetch_paid_order};
 use lookup_cli::fetch::FetchOptions;
@@ -646,4 +647,101 @@ async fn parallel_extract_preserves_forum_comments_highlights_and_fetch_policy()
     let dump = format!("{keys:?} {result:?}");
     assert!(!dump.contains(PARALLEL_SECRET));
     parallel.verify().await;
+}
+
+#[test]
+fn parallel_max_age_isolates_fetch_cache_key_when_parallel_participates() {
+    let url = Url::parse("https://forum.acme.test/item?id=42000001").unwrap();
+    let default_order = default_fetch_paid_order();
+    let order_with_parallel = vec![PaidFetchProvider::Exa, PaidFetchProvider::Parallel];
+    let opts_none = local_fetch_options();
+    let opts_600 = FetchOptions {
+        parallel_max_age_seconds: Some(600),
+        ..local_fetch_options()
+    };
+    let opts_900 = FetchOptions {
+        parallel_max_age_seconds: Some(900),
+        ..local_fetch_options()
+    };
+
+    let only_none = fetch_cache_key_for_options(
+        &url,
+        PaidMode::Allowed,
+        Some(PaidFetchProvider::Parallel),
+        &default_order,
+        &opts_none,
+    )
+    .unwrap();
+    let only_600 = fetch_cache_key_for_options(
+        &url,
+        PaidMode::Allowed,
+        Some(PaidFetchProvider::Parallel),
+        &default_order,
+        &opts_600,
+    )
+    .unwrap();
+    let only_900 = fetch_cache_key_for_options(
+        &url,
+        PaidMode::Allowed,
+        Some(PaidFetchProvider::Parallel),
+        &default_order,
+        &opts_900,
+    )
+    .unwrap();
+    assert_ne!(only_none.digest(), only_600.digest());
+    assert_ne!(only_600.digest(), only_900.digest());
+
+    let ordered_none = fetch_cache_key_for_options(
+        &url,
+        PaidMode::Allowed,
+        None,
+        &order_with_parallel,
+        &opts_none,
+    )
+    .unwrap();
+    let ordered_900 = fetch_cache_key_for_options(
+        &url,
+        PaidMode::Allowed,
+        None,
+        &order_with_parallel,
+        &opts_900,
+    )
+    .unwrap();
+    assert_ne!(ordered_none.digest(), ordered_900.digest());
+
+    let exa_none = fetch_cache_key_for_options(
+        &url,
+        PaidMode::Allowed,
+        Some(PaidFetchProvider::Exa),
+        &order_with_parallel,
+        &opts_none,
+    )
+    .unwrap();
+    let exa_900 = fetch_cache_key_for_options(
+        &url,
+        PaidMode::Allowed,
+        Some(PaidFetchProvider::Exa),
+        &order_with_parallel,
+        &opts_900,
+    )
+    .unwrap();
+    assert_eq!(exa_none.digest(), exa_900.digest());
+
+    let free_none = fetch_cache_key_for_options(
+        &url,
+        PaidMode::Disabled,
+        Some(PaidFetchProvider::Parallel),
+        &order_with_parallel,
+        &opts_none,
+    )
+    .unwrap();
+    let free_900 = fetch_cache_key_for_options(
+        &url,
+        PaidMode::Disabled,
+        Some(PaidFetchProvider::Parallel),
+        &order_with_parallel,
+        &opts_900,
+    )
+    .unwrap();
+    assert_eq!(free_none.digest(), free_900.digest());
 }
