@@ -121,7 +121,10 @@ async fn paid_steps_do_not_run_when_free_step_succeeds_or_no_paid_is_set() {
     )
     .await
     .unwrap_err();
-    assert!(err.to_string().contains("application/pdf"));
+    insta::assert_snapshot!(
+        "paid_fetch_pdf_no_paid_error",
+        err.to_string().replace(&origin.uri(), "http://origin.test")
+    );
 
     // 3. Binary PDF with missing keys -> fails naming skipped steps, zero paid
     //    requests.
@@ -141,8 +144,12 @@ async fn paid_steps_do_not_run_when_free_step_succeeds_or_no_paid_is_set() {
     )
     .await
     .unwrap_err();
-    let msg = no_key_err.to_string();
-    assert!(msg.contains("EXA_API_KEY") && msg.contains("PERPLEXITY_API_KEY"));
+    insta::assert_snapshot!(
+        "paid_fetch_pdf_missing_keys_error",
+        no_key_err
+            .to_string()
+            .replace(&origin.uri(), "http://origin.test")
+    );
 
     paid_server.verify().await;
 }
@@ -262,8 +269,16 @@ async fn falls_through_from_exa_to_perplexity_context_and_supports_optional_fire
     .await
     .unwrap();
     assert_eq!(result.method, "perplexity-context");
-    assert!(result.body.contains("Context Result"));
-    assert!(result.notes.iter().any(|note| note.contains("skipped exa")));
+    insta::assert_snapshot!("paid_fetch_perplexity_fallback_body", result.body);
+    let fallback_notes: Vec<String> = result
+        .notes
+        .iter()
+        .map(|n| {
+            n.replace(&origin.uri(), "http://origin.test")
+                .replace(&exa_server.uri(), "http://exa.test")
+        })
+        .collect();
+    insta::assert_json_snapshot!("paid_fetch_perplexity_fallback_notes", fallback_notes);
 
     // 2. Explicit `--provider firecrawl` bypasses free steps and runs Firecrawl
     //    directly.
@@ -283,7 +298,7 @@ async fn falls_through_from_exa_to_perplexity_context_and_supports_optional_fire
     .await
     .unwrap();
     assert_eq!(fc_result.method, "firecrawl-scrape");
-    assert!(fc_result.body.contains("Firecrawl Result"));
+    insta::assert_snapshot!("paid_fetch_firecrawl_body", fc_result.body);
     assert_paid_fetch_wire_omits_defaults(&exa_server, &pplx_server, &fc_server).await;
 
     // 3. Key redaction: zero secrets in results, notes, debug output, or cache
@@ -392,7 +407,7 @@ async fn perplexity_context_highlights_returns_passages_and_full_markdown() {
     .await
     .unwrap();
     assert_eq!(result.method, "perplexity-context");
-    assert!(result.body.contains("Full page Markdown"));
+    insta::assert_snapshot!("paid_fetch_perplexity_highlights_body", result.body);
     assert_eq!(
         result.highlights.as_deref(),
         Some("Perplexity Context returns query-focused passages alongside full Markdown.")
@@ -409,7 +424,7 @@ async fn perplexity_context_highlights_returns_passages_and_full_markdown() {
             },
         )
         .unwrap();
-    assert!(rendered.contains("## Highlights") && rendered.contains("## Content"));
+    insta::assert_snapshot!("paid_fetch_perplexity_highlights_rendered", rendered);
 
     let url = Url::parse("https://example.com/blocked").unwrap();
     let only = Some(PaidFetchProvider::Perplexity);
@@ -561,18 +576,15 @@ async fn highlights_prewalk_failure_is_noted_and_not_retried() {
     .unwrap();
     assert_eq!(result.method, "firecrawl-scrape");
     assert!(result.highlights.is_none());
-    assert!(
-        result
-            .notes
-            .iter()
-            .any(|note| note.contains("perplexity highlights failed:"))
-    );
-    assert!(
-        result
-            .notes
-            .iter()
-            .any(|note| note.contains("highlights unavailable: served by firecrawl-scrape"))
-    );
+    let prewalk_notes: Vec<String> = result
+        .notes
+        .iter()
+        .map(|n| {
+            n.replace(&origin.uri(), "http://origin.test")
+                .replace(&pplx.uri(), "http://perplexity.test")
+        })
+        .collect();
+    insta::assert_json_snapshot!("paid_fetch_highlights_prewalk_notes", prewalk_notes);
     pplx.verify().await;
     firecrawl.verify().await;
 }
@@ -631,18 +643,10 @@ async fn parallel_extract_preserves_forum_comments_highlights_and_fetch_policy()
     .await
     .unwrap();
     assert_eq!(result.method, "parallel-extract");
-    assert!(
-        result
-            .body
-            .contains("alice: Workspace lints caught stale manifest pins")
-    );
-    assert!(result.body.contains("bob: Cooldown settings"));
-    assert!(
-        result
-            .highlights
-            .as_deref()
-            .unwrap()
-            .contains("Top comment")
+    insta::assert_snapshot!("paid_fetch_parallel_extract_body", result.body);
+    insta::assert_snapshot!(
+        "paid_fetch_parallel_extract_highlights",
+        result.highlights.as_deref().unwrap()
     );
     let dump = format!("{keys:?} {result:?}");
     assert!(!dump.contains(PARALLEL_SECRET));

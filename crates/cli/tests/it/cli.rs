@@ -1,13 +1,14 @@
 //! Subprocess CLI tests for `lookup`: `--format text|json|markdown`,
 //! `CLICOLOR_FORCE=1` plain-JSON guarantee, and flag validation.
 
-use std::fs;
 use std::process::Command;
 
 use indoc::indoc;
 use serde_json::Value;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
+
+use super::common;
 
 /// Starts the compiled `lookup` binary with terminal color variables stripped
 /// so tests behave identically in interactive and agent shells.
@@ -41,18 +42,10 @@ async fn fetch_cli_renders_text_json_and_body_only_markdown_without_ansi_in_json
         .mount(&server)
         .await;
 
-    let tmp = tempfile::tempdir().unwrap();
+    let tmp = common::temp_dir();
     let cache_dir = tmp.path().join("cache");
     let absent_sock = tmp.path().join("absent.sock");
-    let cfg_path = tmp.path().join("config.toml");
-    fs::write(
-        &cfg_path,
-        indoc! {"
-            [http]
-            allow_private_hosts = true
-        "},
-    )
-    .unwrap();
+    let cfg_path = common::write_private_hosts_config(tmp.path());
     let target = format!("{}/page", server.uri());
 
     // 0. Default config blocks localhost SSRF.
@@ -77,9 +70,10 @@ async fn fetch_cli_renders_text_json_and_body_only_markdown_without_ansi_in_json
         "stderr: {}",
         String::from_utf8_lossy(&text_out.stderr)
     );
-    let text_stdout = String::from_utf8(text_out.stdout).unwrap();
-    assert!(text_stdout.contains("direct-markdown"));
-    assert!(text_stdout.contains("# Hello"));
+    let text_stdout = String::from_utf8(text_out.stdout)
+        .unwrap()
+        .replace(&server.uri(), "http://origin.test");
+    insta::assert_snapshot!("cli_fetch_text", text_stdout);
 
     // 2. `--format json` under `CLICOLOR_FORCE=1` emits valid JSON with zero
     //    ESC bytes.
@@ -120,7 +114,6 @@ async fn fetch_cli_renders_text_json_and_body_only_markdown_without_ansi_in_json
     );
     let md_stdout = String::from_utf8(md_out.stdout).unwrap();
     assert_eq!(md_stdout.trim(), body.trim());
-    assert!(!md_stdout.contains("direct-markdown"));
 }
 
 #[test]
@@ -219,10 +212,10 @@ fn usage_spec_and_shell_completions_render_cleanly() {
         "stderr: {}",
         String::from_utf8_lossy(&spec_out.stderr)
     );
-    let spec = String::from_utf8(spec_out.stdout).unwrap();
-    assert!(spec.contains("bin lookup"), "spec: {spec}");
-    assert!(spec.contains("cmd fetch "), "spec: {spec}");
-    assert!(spec.contains("cmd mcp "), "spec: {spec}");
+    let spec = String::from_utf8(spec_out.stdout)
+        .unwrap()
+        .replace(env!("CARGO_PKG_VERSION"), "<VERSION>");
+    insta::assert_snapshot!("cli_usage_spec", spec);
 
     let comp_out = lookup_cmd()
         .env("CLICOLOR_FORCE", "1")
@@ -240,8 +233,7 @@ fn usage_spec_and_shell_completions_render_cleanly() {
         "completion script must never contain ANSI escapes"
     );
     let script = String::from_utf8(comp_out.stdout).unwrap();
-    assert!(script.contains("_clap_dynamic_completer_lookup"));
-    assert!(script.contains(r#"COMPLETE="zsh""#));
+    insta::assert_snapshot!("cli_completion_zsh", script);
 
     let json_out = lookup_cmd()
         .env("CLICOLOR_FORCE", "1")

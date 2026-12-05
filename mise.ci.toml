@@ -10,6 +10,8 @@ RUSTUP_HOME = "{{ env.MISE_DATA_DIR | default(value=xdg_data_home ~ '/mise') }}/
 RUSTUP_AUTO_INSTALL = "0"
 CARGO_INCREMENTAL = "0"
 CARGO_TERM_COLOR = "always"
+# Reject missing or outdated insta snapshots in CI instead of writing new files.
+INSTA_UPDATE = "no"
 # On ext4 mbx restores cache hits as read-only hard links to its store.
 # cargo package's verify build cannot rewrite those, so restored outputs get a
 # copy.

@@ -16,9 +16,10 @@ use lookup_cli::search::{
     search_cache_key, search_cached,
 };
 use serde_json::{Value, json};
-use tempfile::TempDir;
 use wiremock::matchers::{body_partial_json, header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
+
+use super::common;
 
 const EXA_SECRET: &str = "exa-additional-queries-secret-777";
 
@@ -90,7 +91,7 @@ async fn additional_queries_serialize_auto_route_to_deep_and_isolate_cache_keys(
     ];
 
     let order = default_search_order();
-    let dir = TempDir::new().unwrap();
+    let dir = common::temp_dir();
     let cache = open_cache(dir.path()).unwrap();
     let keys = exa_keys();
     let endpoints = exa_endpoints(&exa.uri());
@@ -148,6 +149,7 @@ async fn additional_queries_reject_invalid_modes_counts_blanks_and_other_provide
     let order = default_search_order();
     let keys = exa_keys();
     let endpoints = exa_endpoints("http://127.0.0.1:9");
+    let mut errors = Vec::new();
 
     for explicit_mode in [ExaSearchMode::Lite, ExaSearchMode::Auto] {
         let mut q = base_query("rust lints");
@@ -158,7 +160,7 @@ async fn additional_queries_reject_invalid_modes_counts_blanks_and_other_provide
                 .await
                 .unwrap_err();
             assert!(matches!(err, SearchError::UnsupportedFlag(_)));
-            assert!(err.to_string().contains("--type deep"));
+            errors.push((format!("{explicit_mode:?}/{provider:?}"), err.to_string()));
         }
     }
 
@@ -177,7 +179,7 @@ async fn additional_queries_reject_invalid_modes_counts_blanks_and_other_provide
     .await
     .unwrap_err();
     assert!(matches!(err, SearchError::UnsupportedFlag(_)));
-    assert!(err.to_string().contains("at most 10"));
+    errors.push(("too_many".to_owned(), err.to_string()));
 
     let mut blank = base_query("rust lints");
     blank.additional_queries = vec!["   ".to_owned()];
@@ -192,7 +194,7 @@ async fn additional_queries_reject_invalid_modes_counts_blanks_and_other_provide
     .await
     .unwrap_err();
     assert!(matches!(err, SearchError::UnsupportedFlag(_)));
-    assert!(err.to_string().contains("must not be empty"));
+    errors.push(("blank".to_owned(), err.to_string()));
 
     let mut other_provider = base_query("rust lints");
     other_provider.additional_queries = vec!["cargo workspace lints".to_owned()];
@@ -212,8 +214,10 @@ async fn additional_queries_reject_invalid_modes_counts_blanks_and_other_provide
         .await
         .unwrap_err();
         assert!(matches!(err, SearchError::UnsupportedFlag(_)));
-        assert!(err.to_string().contains("--additional-query"));
+        errors.push((format!("{provider:?}"), err.to_string()));
     }
+
+    insta::assert_json_snapshot!("exa_additional_queries_errors", errors);
 }
 
 #[tokio::test]
@@ -252,18 +256,7 @@ async fn multi_claim_decisions_auto_route_to_deep_and_respect_explicit_lite_over
     .await
     .unwrap();
     assert_eq!(routed.method, "exa-deep");
-    assert!(
-        routed
-            .notes
-            .iter()
-            .any(|n| n.contains("routed Exa search to type=deep for multi-claim decisions (2"))
-    );
-    assert!(
-        routed
-            .notes
-            .iter()
-            .any(|n| n.contains("multi-claim Exa decisions ran with limit=5"))
-    );
+    insta::assert_json_snapshot!("exa_multi_claim_auto_deep_notes", routed.notes);
 
     let lite_exa = MockServer::start().await;
     Mock::given(method("POST"))
@@ -293,12 +286,7 @@ async fn multi_claim_decisions_auto_route_to_deep_and_respect_explicit_lite_over
     .await
     .unwrap();
     assert_eq!(stayed_lite.method, "exa-lite");
-    assert!(
-        !stayed_lite
-            .notes
-            .iter()
-            .any(|n| n.contains("routed Exa search to type=deep"))
-    );
+    insta::assert_json_snapshot!("exa_multi_claim_explicit_lite_notes", stayed_lite.notes);
 
     let key_auto = search_cache_key(&multi, &order, PaidMode::Allowed, None).unwrap();
     let key_explicit = search_cache_key(&explicit_lite, &order, PaidMode::Allowed, None).unwrap();

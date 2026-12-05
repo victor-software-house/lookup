@@ -264,8 +264,7 @@ async fn step_6_readability_extracts_article_and_converts_to_markdown() {
     .await
     .unwrap();
     assert_eq!(result.method, "readability");
-    assert!(result.body.contains("Rust Systems Guide"));
-    assert!(result.body.contains("dom_smoothie"));
+    insta::assert_snapshot!("fetch_readability_markdown", result.body);
 }
 
 #[tokio::test]

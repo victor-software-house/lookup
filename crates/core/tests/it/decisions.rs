@@ -21,10 +21,11 @@ use lookup_core::decisions::{
 use lookup_core::paid_fetch::PaidKeys;
 use lookup_core::search::SearchEndpoints;
 use serde_json::json;
-use tempfile::TempDir;
 use unixd::cache::Policy;
 use wiremock::matchers::{body_partial_json, header, header_exists, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
+
+use super::common;
 
 const TS_SECRET: &str = "ts-secret-test-key-017";
 const PPLX_SECRET: &str = "pplx-secret-test-key-017";
@@ -147,7 +148,7 @@ async fn decide_routes_short_to_typesafe_and_caches_secret_free() {
         perplexity: ts_server.uri(),
     };
     let cfg = DecideConfig::default();
-    let dir = TempDir::new().unwrap();
+    let dir = common::temp_dir();
     let cache = open_cache(dir.path()).unwrap();
 
     let short_questions = parse_decision_specs(&[
@@ -206,8 +207,9 @@ async fn decide_routes_short_to_typesafe_and_caches_secret_free() {
     assert!(first.answers.get("status").unwrap().is_unsettled());
 
     let key = decide_cache_key(&short_query, &cfg, None, PaidMode::Allowed).unwrap();
-    assert!(!key.digest().contains(TS_SECRET));
-    assert!(!key.digest().contains(PPLX_SECRET));
+    for secret in [TS_SECRET, PPLX_SECRET] {
+        assert!(!key.digest().contains(secret));
+    }
     ts_server.verify().await;
 }
 

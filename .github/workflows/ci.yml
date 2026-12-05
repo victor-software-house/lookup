@@ -40,11 +40,12 @@ jobs:
       contents: read
       id-token: write
       pull-requests: read
-    uses: victor-software-house/actions/.github/workflows/rust-ci.yml@25b3b3835d5dd29be9c32049ffac77fc6b9d4949 # main, 2026-12-03
+    uses: victor-software-house/actions/.github/workflows/rust-ci.yml@dbf0dd5a88740349d22a50d72fbc8ef022f62d46 # main, 2026-12-05
     with:
-      mise-version: 2026.11.16
+      mise-version: 2026.12.2
       advisories: true
       semver: true
+      coverage: true
       timeout-minutes: 15
       verify-tasks: '["verify:lint", "verify:test", "verify:doc"]'
       build-runner: '["ubuntu-26.04"]'

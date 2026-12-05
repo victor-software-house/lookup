@@ -23,7 +23,7 @@ jobs:
       attestations: write # required by verctl's reusable release workflow
     uses: victor-software-house/verctl/.github/workflows/release.yml@cbf446d74ddc7570943ed648f379b4ec30c1ae97 # v0.9.8
     with:
-      mise-version: 2026.11.16
+      mise-version: 2026.12.2
       mise-env: ci,release
       crates-io-trusted-publishing: true
     secrets:

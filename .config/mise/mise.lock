@@ -95,26 +95,26 @@ url = "https://github.com/Fission-AI/OpenSpec/releases/download/v2.2.0/openspec-
 url_api = "https://api.github.com/repos/Fission-AI/OpenSpec/releases/assets/788665295"
 
 [[tools."github:victor-software-house/verctl"]]
-version = "0.9.8"
+version = "0.10.0-rc.1"
 backend = "github:victor-software-house/verctl"
-specifiers = ["0.9.8"]
+specifiers = ["0.10.0-rc.1"]
 
 [tools."github:victor-software-house/verctl"."platforms.linux-arm64"]
-checksum = "sha256:ce51bf871954b462ad04adddd4c23aaf59387b0b4419cb55ff375156617170e2"
-url = "https://github.com/victor-software-house/verctl/releases/download/v0.9.8/verctl_0.9.8_linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/victor-software-house/verctl/releases/assets/830337614"
+checksum = "sha256:10877a8966d0ab2672fc813faabe715774569aa21199c08cd36111a8cb7ce70b"
+url = "https://github.com/victor-software-house/verctl/releases/download/v0.10.0-rc.1/verctl_0.10.0-rc.1_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/victor-software-house/verctl/releases/assets/834233298"
 provenance = "github-attestations"
 
 [tools."github:victor-software-house/verctl"."platforms.linux-x64"]
-checksum = "sha256:0611d9effd19be912f01b387f800eb289bb311f6c6c4f72462c5b1ee65fd6636"
-url = "https://github.com/victor-software-house/verctl/releases/download/v0.9.8/verctl_0.9.8_linux_x64.tar.gz"
-url_api = "https://api.github.com/repos/victor-software-house/verctl/releases/assets/830337783"
+checksum = "sha256:c7bce3b9e5bc2e982d8e6826c1f138a05fddb95658c4dbbd6d9cde523937ed8e"
+url = "https://github.com/victor-software-house/verctl/releases/download/v0.10.0-rc.1/verctl_0.10.0-rc.1_linux_x64.tar.gz"
+url_api = "https://api.github.com/repos/victor-software-house/verctl/releases/assets/834233463"
 provenance = "github-attestations"
 
 [tools."github:victor-software-house/verctl"."platforms.macos-arm64"]
-checksum = "sha256:937772d875516e42f00c6c1df41a0c74df004777793373d303001326ef30ef27"
-url = "https://github.com/victor-software-house/verctl/releases/download/v0.9.8/verctl_0.9.8_macos_arm64.tar.gz"
-url_api = "https://api.github.com/repos/victor-software-house/verctl/releases/assets/830337510"
+checksum = "sha256:95da7ccb3b7ccddb4deaaaa9ec162996ac0694852668be9d471f0f5c8a744c5f"
+url = "https://github.com/victor-software-house/verctl/releases/download/v0.10.0-rc.1/verctl_0.10.0-rc.1_macos_arm64.tar.gz"
+url_api = "https://api.github.com/repos/victor-software-house/verctl/releases/assets/834233218"
 provenance = "github-attestations"
 
 [[tools.jactionlint]]

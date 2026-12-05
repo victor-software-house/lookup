@@ -3,7 +3,6 @@
 //! plain-JSON errors under `CLICOLOR_FORCE=1`, and `DecideOutput` rendering.
 
 use std::collections::BTreeMap;
-use std::fs;
 
 use ctl_core::prelude::Present as _;
 use lookup_cli::decisions::{
@@ -13,16 +12,16 @@ use lookup_cli::output::DecideOutput;
 use serde_json::{Value, json};
 
 use super::cli::lookup_cmd;
+use super::common;
 
 #[test]
 fn decide_cli_enforces_flag_validation_plain_json_errors_and_lists_typesafe_in_auth_status() {
-    let tmp = tempfile::tempdir().unwrap();
-    let questions_path = tmp.path().join("questions.json");
-    fs::write(
-        &questions_path,
+    let tmp = common::temp_dir();
+    let questions_path = common::write_file(
+        tmp.path(),
+        "questions.json",
         r#"{"auth":{"type":"noul","instructions":"Requires authentication?"}}"#,
-    )
-    .unwrap();
+    );
 
     // 1. `--no-paid` produces clean JSON error with zero ANSI under
     //    `CLICOLOR_FORCE=1`.
