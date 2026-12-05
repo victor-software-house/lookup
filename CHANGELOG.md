@@ -1,5 +1,11 @@
 # Changelog
 
+## lookup-cli 0.0.1-rc.4
+
+### Breaking
+
+- Add the generated `lookup-parallel-api` OpenAPI client (`POST /v1/search` and `POST /v1/extract`) and optional `parallel` search and paid-fetch provider support (`PARALLEL_API_KEY`, `[parallel]` config with `search` mode and `max_age_seconds` freshness routing, and full-content forum extraction) ([`2cf0509`](https://github.com/victor-software-house/lookup/commit/2cf0509fa672409da0ba44782ac9ae03d1e3fb25)).
+
 ## lookup-cli 0.0.1-rc.3
 
 ### Breaking
