@@ -220,9 +220,9 @@ fn usage_spec_and_shell_completions_render_cleanly() {
         String::from_utf8_lossy(&spec_out.stderr)
     );
     let spec = String::from_utf8(spec_out.stdout).unwrap();
-    assert!(spec.contains("bin lookup"), "spec:\n{spec}");
-    assert!(spec.contains("cmd fetch "), "spec:\n{spec}");
-    assert!(spec.contains("cmd mcp "), "spec:\n{spec}");
+    assert!(spec.contains("bin lookup"), "spec: {spec}");
+    assert!(spec.contains("cmd fetch "), "spec: {spec}");
+    assert!(spec.contains("cmd mcp "), "spec: {spec}");
 
     let comp_out = lookup_cmd()
         .env("CLICOLOR_FORCE", "1")
