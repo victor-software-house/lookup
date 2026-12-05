@@ -164,15 +164,6 @@ async fn unauthorized_401_exposes_typed_detail_and_redacts_key() {
 
     let client = client(&server).unwrap();
     let error = client.models_v1_v1_models_get().send().await.unwrap_err();
-
-    let Error::ErrorResponse(response) = &error else {
-        panic!("expected TypeSafeErrorResponse, got {error:?}");
-    };
-    assert_eq!(response.status(), 401);
-    assert_eq!(
-        response.detail.get("error_type").and_then(|v| v.as_str()),
-        Some("authentication_error")
-    );
     for text in [
         error.to_string(),
         format!("{error:?}"),
@@ -180,6 +171,16 @@ async fn unauthorized_401_exposes_typed_detail_and_redacts_key() {
     ] {
         assert!(!text.contains(KEY), "the key leaked into {text}");
     }
+
+    let Error::UnexpectedResponse(response) = error else {
+        panic!("expected UnexpectedResponse for undocumented 401, got {error:?}");
+    };
+    assert_eq!(response.status(), 401);
+    let body: types::TypeSafeErrorResponse = response.json().await.unwrap();
+    assert_eq!(
+        body.detail.get("error_type").and_then(|v| v.as_str()),
+        Some("authentication_error")
+    );
 }
 
 #[tokio::test]

@@ -21,7 +21,8 @@ use lookup_cli::decisions::{DecisionAnswer, DecisionCalibration, NoulVerdict};
 use lookup_cli::output::{AnswerOutput, SearchOutput};
 use lookup_cli::paid_fetch::PaidKeys;
 use lookup_cli::search::{
-    SearchEndpoints, SearchError, SearchQuery, run_search, search_cache_key, search_cached,
+    SearchEndpoints, SearchError, SearchQuery, parse_duckduckgo_html, run_search, search_cache_key,
+    search_cached,
 };
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -243,9 +244,9 @@ async fn search_falls_back_to_perplexity_and_duckduckgo() {
         ddg_hit.results[1].url,
         "https://pkg.example.net/crates/widget"
     );
-    assert!(
-        lookup_cli::search::parse_duckduckgo_html(include_str!("fixtures/ddg-empty.html"), 10)
-            .is_empty()
+    assert_eq!(
+        parse_duckduckgo_html(include_str!("fixtures/ddg-empty.html"), 10),
+        Vec::new()
     );
 }
 

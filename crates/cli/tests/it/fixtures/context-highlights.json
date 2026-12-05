@@ -21,7 +21,7 @@
         "og:locale": "en_US",
         "og:title": "Context Result",
         "og:type": "website",
-        "origin": "example.com",
+        "origin": "cached",
         "source_url": "https://example.com/blocked",
         "theme-color": "#ffffff",
         "title": "Context Result",
