@@ -354,7 +354,7 @@ checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
 
 [[package]]
 name = "codegen"
-version = "0.0.1-rc.4"
+version = "0.0.1-rc.5"
 dependencies = [
  "indoc",
  "openapiv3",
@@ -1448,7 +1448,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "lookup-api-auth"
-version = "0.0.1-rc.4"
+version = "0.0.1-rc.5"
 dependencies = [
  "progenitor-client",
  "reqwest",
@@ -1456,7 +1456,7 @@ dependencies = [
 
 [[package]]
 name = "lookup-cli"
-version = "0.0.1-rc.4"
+version = "0.0.1-rc.5"
 dependencies = [
  "anyhow",
  "clap",
@@ -1475,7 +1475,7 @@ dependencies = [
 
 [[package]]
 name = "lookup-core"
-version = "0.0.1-rc.4"
+version = "0.0.1-rc.5"
 dependencies = [
  "apple-native-keyring-store",
  "indoc",
@@ -1503,7 +1503,7 @@ dependencies = [
 
 [[package]]
 name = "lookup-exa-api"
-version = "0.0.1-rc.4"
+version = "0.0.1-rc.5"
 dependencies = [
  "jiff",
  "lookup-api-auth",
@@ -1518,7 +1518,7 @@ dependencies = [
 
 [[package]]
 name = "lookup-firecrawl-api"
-version = "0.0.1-rc.4"
+version = "0.0.1-rc.5"
 dependencies = [
  "jiff",
  "lookup-api-auth",
@@ -1533,7 +1533,7 @@ dependencies = [
 
 [[package]]
 name = "lookup-mcp"
-version = "0.0.1-rc.4"
+version = "0.0.1-rc.5"
 dependencies = [
  "indoc",
  "lookup-core",
@@ -1548,7 +1548,7 @@ dependencies = [
 
 [[package]]
 name = "lookup-parallel-api"
-version = "0.0.1-rc.4"
+version = "0.0.1-rc.5"
 dependencies = [
  "jiff",
  "lookup-api-auth",
@@ -1562,7 +1562,7 @@ dependencies = [
 
 [[package]]
 name = "lookup-perplexity-api"
-version = "0.0.1-rc.4"
+version = "0.0.1-rc.5"
 dependencies = [
  "jiff",
  "lookup-api-auth",
@@ -1577,7 +1577,7 @@ dependencies = [
 
 [[package]]
 name = "lookup-typesafe-api"
-version = "0.0.1-rc.4"
+version = "0.0.1-rc.5"
 dependencies = [
  "lookup-api-auth",
  "progenitor-client",

@@ -1,5 +1,9 @@
 # Changelog
 
+## lookup-cli 0.0.1-rc.5
+
+- Add `lookup completion <shell>`, `--usage-spec` KDL generation, and signed `packslip.sigstore.json` release manifests ([`c5d6658`](https://github.com/victor-software-house/lookup/commit/c5d665867e8968814878786c5bd0a4ce19eb2cd5)).
+
 ## lookup-cli 0.0.1-rc.4
 
 ### Breaking
