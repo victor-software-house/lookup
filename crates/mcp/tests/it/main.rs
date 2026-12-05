@@ -122,7 +122,7 @@ async fn mcp_server_paginates_fetch_and_runs_search_with_structured_content() {
 
     let ddg_html = indoc! {r#"
         <html><body><div class="result">
-        <a class="result__a" href="https://docs.rs/unixd">unixd docs</a>
+        <a class="result__a" href="https://docs.acme.test/widget">widget docs</a>
         <a class="result__snippet">Bounded cache and daemon.</a>
         </div></body></html>
     "#};
@@ -721,9 +721,7 @@ async fn mcp_synthesize_renders_grounding_markdown_and_rejects_lite() {
     let md = res.content[0].as_text().unwrap().text.as_str();
     assert!(md.contains("## Synthesis"));
     assert!(md.contains("### Grounding"));
-    assert!(
-        md.contains("[Rust 1.100 Workspace Lints](<https://blog.rust-lang.org/2026/rust-1.100/>)")
-    );
+    assert!(md.contains("[Acme Workspace Lints](<https://blog.acme.test/2026/workspace-lints/>)"));
     let json = res.structured_content.unwrap();
     assert_eq!(json["method"], "exa-deep-synthesis");
     assert_eq!(json["synthesis"]["grounding"][0]["confidence"], "high");

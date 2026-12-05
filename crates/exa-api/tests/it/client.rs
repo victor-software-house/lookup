@@ -1,4 +1,4 @@
-//! Each endpoint against a local server that replays a recorded Exa response,
+//! Each endpoint against a local server that replays synthetic Exa fixtures,
 //! and the key policy on a 401.
 //!
 //! The server answers only requests that carry the key in `x-api-key`, so
@@ -35,7 +35,7 @@ async fn search_returns_the_recorded_results() {
     let response = client(&server)
         .unwrap()
         .search()
-        .body_map(|body| body.query("serde-saphyr crate"))
+        .body_map(|body| body.query("widget crate"))
         .send()
         .await
         .unwrap()
@@ -43,7 +43,7 @@ async fn search_returns_the_recorded_results() {
     let types::SearchResponse::ResultsResponse(response) = response else {
         panic!("a search without outputSchema returns results, got {response:?}");
     };
-    assert_eq!(response.results.len(), 10);
+    assert_eq!(response.results.len(), 3);
 
     let requests = server.received_requests().await.unwrap();
     assert!(!requests[0].url.as_str().contains(KEY));
@@ -53,7 +53,8 @@ async fn search_returns_the_recorded_results() {
 #[tokio::test]
 async fn get_contents_returns_the_recorded_page() {
     let server = replaying("/contents", 200, include_str!("fixtures/contents.json")).await;
-    let url: types::ContentsRequestUrlsItem = "https://crates.io/crates/serde".parse().unwrap();
+    let url: types::ContentsRequestUrlsItem =
+        "https://pkg.acme.test/crates/widget".parse().unwrap();
     let response = client(&server)
         .unwrap()
         .get_contents()
@@ -71,12 +72,12 @@ async fn answer_returns_the_recorded_citations() {
     let response = client(&server)
         .unwrap()
         .answer()
-        .body_map(|body| body.query("In which year was RFC 9110, HTTP Semantics, published?"))
+        .body_map(|body| body.query("In which year was Spec 4201 published?"))
         .send()
         .await
         .unwrap()
         .into_inner();
-    assert_eq!(response.citations.len(), 8);
+    assert_eq!(response.citations.len(), 3);
 }
 
 #[tokio::test]

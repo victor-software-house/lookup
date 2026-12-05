@@ -1,0 +1,38 @@
+# Scoped non-reserved host exceptions for `mise run check:test-domains`.
+# Fixture files under `tests/**/fixtures/**` may never appear here; they must
+# use only IANA/ICANN reserved domains (preferring `.test` subdomains alongside
+# RFC 2606 `example.{com,org,net}` and `.example`).
+
+[[allow]]
+paths = ["crates/core/tests/it/sites.rs"]
+hosts = [
+  "github.com",
+  "docs.rs",
+  "crates.io",
+  "www.npmjs.com",
+  "pypi.org",
+  "stackoverflow.com",
+  "unix.stackexchange.com",
+  "news.ycombinator.com",
+  "en.wikipedia.org",
+  "arxiv.org",
+  "www.rfc-editor.org",
+  "datatracker.ietf.org",
+]
+reason = "Site-handler integration tests dispatch on those exact hostnames."
+
+[[allow]]
+paths = ["crates/core/tests/it/main.rs"]
+hosts = [
+  "169.254.169.254",
+  "2606:2800:220:1:248:1893:25c8:1946",
+]
+reason = "SSRF tests verify cloud metadata IPv4 blocking and public IPv6 allowance."
+
+[[allow]]
+paths = [
+  "crates/cli/tests/it/fetch.rs",
+  "crates/core/tests/it/map_crawl.rs",
+]
+hosts = ["169.254.169.254"]
+reason = "Fetch and crawl SSRF tests verify link-local cloud metadata targets are blocked."

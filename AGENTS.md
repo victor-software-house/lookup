@@ -33,8 +33,10 @@ docs/design/
 2. **`unsafe` is denied** at the workspace level, and every lint group is denied.
    Do not relax a lint to land a change.
 3. **No credential in a log line, an error, a cache key, or output.**
-4. **Public repository hygiene.**
+4. **Public repository hygiene and fictional test fixtures.**
    Never commit local filesystem paths, personal hostnames, private repository names, or credentials.
+   Test fixtures under `crates/**/tests/**` must use fictional data and IANA/ICANN reserved domains (preferring `.test` subdomains alongside RFC 2606 `example.{com,org,net}` and `.example`), never raw third-party web captures or real personal names.
+   `mise run check:test-domains` enforces this rule, allowing explicit non-fixture exceptions only in `.config/test-domains.toml` with a reason.
 5. **Always open pull requests.**
    Never push directly to `main`.
    Branch names follow `type/short-desc`.

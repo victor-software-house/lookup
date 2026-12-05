@@ -53,11 +53,11 @@ fn non_matching_and_unsafe_urls_return_none_from_every_handler() {
 
     // Spot-check URL shapes across all nine handlers.
     assert_eq!(
-        match_site(&Url::parse("https://github.com/serde-rs/serde/blob/master/README.md").unwrap()),
+        match_site(&Url::parse("https://github.com/acme/widget/blob/main/README.md").unwrap()),
         Some(SiteMatch::GitHub(GitHubTarget::Blob {
-            owner: "serde-rs".to_owned(),
-            repo: "serde".to_owned(),
-            git_ref: "master".to_owned(),
+            owner: "acme".to_owned(),
+            repo: "widget".to_owned(),
+            git_ref: "main".to_owned(),
             path: "README.md".to_owned(),
         }))
     );
@@ -204,13 +204,13 @@ async fn package_and_docs_handlers_cover_docs_rs_crates_io_npm_and_pypi() {
 
     // 1. docs.rs
     let rustdoc_html = indoc! {"
-        <!doctype html><html><head><title>serde::Serialize - Rust</title></head><body>
-        <main><article><h1>Trait serde::Serialize</h1>
-        <p>A data structure that can be serialized into any data format supported by Serde with zero runtime reflection overhead.</p>
+        <!doctype html><html><head><title>widget::Encode - Rust</title></head><body>
+        <main><article><h1>Trait widget::Encode</h1>
+        <p>A data structure that can be encoded into any data format supported by Widget with zero runtime reflection overhead.</p>
         </article></main></body></html>
     "};
     Mock::given(method("GET"))
-        .and(path("/serde/latest/serde/trait.Serialize.html"))
+        .and(path("/widget/latest/widget/trait.Encode.html"))
         .respond_with(
             ResponseTemplate::new(200).set_body_raw(rustdoc_html.as_bytes().to_vec(), "text/html"),
         )
@@ -218,32 +218,32 @@ async fn package_and_docs_handlers_cover_docs_rs_crates_io_npm_and_pypi() {
         .await;
     let docs_hit = fetch_site(
         &client,
-        &Url::parse("https://docs.rs/serde/latest/serde/trait.Serialize.html").unwrap(),
+        &Url::parse("https://docs.rs/widget/latest/widget/trait.Encode.html").unwrap(),
         &opts,
         &endpoints,
     )
     .await
     .unwrap();
     assert_eq!(docs_hit.method, "site:docs-rs");
-    assert!(docs_hit.body.contains("serde::Serialize"));
+    assert!(docs_hit.body.contains("widget::Encode"));
 
     // 2. crates.io
     Mock::given(method("GET"))
-        .and(path("/api/v1/crates/jiff"))
+        .and(path("/api/v1/crates/widget"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "crate": {
-                "name": "jiff",
-                "description": "A date-time library that encourages you to jump with joy.",
+                "name": "widget",
+                "description": "A structured document parsing toolkit for fictional test suites.",
                 "max_stable_version": "1.1.0",
                 "downloads": 9_500_000,
-                "repository": "https://github.com/BurntSushi/jiff",
-                "documentation": "https://docs.rs/jiff",
-                "keywords": ["date", "time"],
-                "categories": ["date-and-time"]
+                "repository": "https://github.com/acme/widget",
+                "documentation": "https://docs.rs/widget",
+                "keywords": ["parsing", "markdown"],
+                "categories": ["parsing"]
             },
             "versions": [{
                 "num": "1.1.0",
-                "license": "Unlicense OR MIT",
+                "license": "MIT OR Apache-2.0",
                 "rust_version": "1.70"
             }]
         })))
@@ -251,14 +251,14 @@ async fn package_and_docs_handlers_cover_docs_rs_crates_io_npm_and_pypi() {
         .await;
     let crates_hit = fetch_site(
         &client,
-        &Url::parse("https://crates.io/crates/jiff").unwrap(),
+        &Url::parse("https://crates.io/crates/widget").unwrap(),
         &opts,
         &endpoints,
     )
     .await
     .unwrap();
     assert_eq!(crates_hit.method, "site:crates-io");
-    assert!(crates_hit.body.contains("# jiff 1.1.0 (crates.io)"));
+    assert!(crates_hit.body.contains("# widget 1.1.0 (crates.io)"));
     assert!(crates_hit.body.contains("Rust MSRV: 1.70"));
 }
 
@@ -302,31 +302,31 @@ async fn npm_and_pypi_handlers_cover_recorded_fixtures() {
 
     // 4. PyPI
     Mock::given(method("GET"))
-        .and(path("/pypi/httpx/json"))
+        .and(path("/pypi/acme-client/json"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "info": {
-                "name": "httpx",
+                "name": "acme-client",
                 "version": "0.28.1",
-                "summary": "The next generation HTTP client for Python supporting sync and async APIs.",
-                "author": "Tom Christie",
+                "summary": "A fictional HTTP client for Python supporting sync and async APIs.",
+                "author": "Alex Rivera",
                 "license": "BSD-3-Clause",
                 "requires_python": ">=3.9",
-                "project_urls": { "Homepage": "https://www.python-httpx.org/" },
-                "description": "HTTPX is a fully featured HTTP client for Python 3 with HTTP/2 support."
+                "project_urls": { "Homepage": "https://client.acme.test/" },
+                "description": "Acme Client is a fictional HTTP client for Python 3 test fixtures."
             }
         })))
         .mount(&server)
         .await;
     let pypi_hit = fetch_site(
         &client,
-        &Url::parse("https://pypi.org/project/httpx/").unwrap(),
+        &Url::parse("https://pypi.org/project/acme-client/").unwrap(),
         &opts,
         &endpoints,
     )
     .await
     .unwrap();
     assert_eq!(pypi_hit.method, "site:pypi");
-    assert!(pypi_hit.body.contains("# httpx 0.28.1 (PyPI)"));
+    assert!(pypi_hit.body.contains("# acme-client 0.28.1 (PyPI)"));
     assert!(pypi_hit.body.contains("Requires Python: >=3.9"));
 }
 
@@ -518,10 +518,10 @@ async fn arxiv_and_rfc_handlers_cover_recorded_fixtures() {
 
     // 4. RFC
     let rfc_txt = indoc! {"
-        Internet Engineering Task Force (IETF)                        R. Fielding
-        Request for Comments: 9110                                      June 2022
+        Internet Engineering Task Force (IETF)                          A. Rivera
+        Request for Comments: 9110                                      June 2026
 
-        HTTP Semantics: This document describes the overall architecture of HTTP, establishes common terminology, and defines aspects of the protocol.
+        Protocol Semantics: This fictional fixture describes test protocol framing and common terminology.
     "};
     Mock::given(method("GET"))
         .and(path("/rfc/rfc9110.txt"))

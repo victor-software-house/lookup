@@ -8,6 +8,7 @@ license.workspace = true
 repository.workspace = true
 keywords = ["firecrawl", "scrape", "openapi", "api-client", "web"]
 categories = ["api-bindings", "web-programming::http-client"]
+exclude = ["openapi/"]
 autotests = false
 
 [package.metadata.docs.rs]

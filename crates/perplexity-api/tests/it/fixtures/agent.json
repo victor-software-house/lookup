@@ -11,9 +11,9 @@
       "results": [
         {
           "id": 1,
-          "title": "RFC 9110: HTTP Semantics",
-          "url": "https://www.rfc-editor.org/rfc/rfc9110.html",
-          "snippet": "Published June 2022."
+          "title": "Spec 4201: Streaming Protocol Semantics",
+          "url": "https://specs.acme.test/doc/spec-4201.html",
+          "snippet": "Published June 2026."
         }
       ]
     },
@@ -25,7 +25,7 @@
       "content": [
         {
           "type": "output_text",
-          "text": "RFC 9110 was published in June 2022."
+          "text": "Spec 4201 was published in June 2026."
         }
       ]
     }

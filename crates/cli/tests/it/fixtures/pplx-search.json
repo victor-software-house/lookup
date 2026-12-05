@@ -2,8 +2,8 @@
   "id": "pplx-search-1",
   "results": [
     {
-      "title": "Perplexity Fast Search Guide",
-      "url": "https://docs.perplexity.ai/docs/search-api",
+      "title": "Fast Search Guide",
+      "url": "https://docs.acme.test/search/fast-guide",
       "snippet": "Fast Search returns low-latency ranked results with snippets.",
       "date": "2026-11-15"
     }

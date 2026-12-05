@@ -2,16 +2,16 @@
   "requestId": "req-exa-synth-1",
   "results": [
     {
-      "title": "Rust 1.100 Workspace Lints",
-      "url": "https://blog.rust-lang.org/2026/rust-1.100/",
+      "title": "Acme Workspace Lints",
+      "url": "https://blog.acme.test/2026/workspace-lints/",
       "publishedDate": "2026-10-01T00:00:00.000Z",
       "highlights": [
         "Workspace manifests support shared lint configuration across crates."
       ]
     },
     {
-      "title": "Cargo Reference: Workspace Lints",
-      "url": "https://doc.rust-lang.org/cargo/reference/workspaces.html",
+      "title": "Manifest Reference: Workspace Lints",
+      "url": "https://docs.example.org/reference/workspaces.html",
       "publishedDate": "2026-09-15T00:00:00.000Z",
       "highlights": [
         "Set [lints] workspace = true in member Cargo.toml files."
@@ -19,19 +19,19 @@
     }
   ],
   "output": {
-    "content": "Rust 1.100 enables workspace-level lints declared once in the root manifest and inherited by member crates with `[lints] workspace = true`.",
+    "content": "Workspace manifests support shared lint tables declared once in the root manifest and inherited by member crates with `[lints] workspace = true`.",
     "grounding": [
       {
         "field": "content",
         "confidence": "high",
         "citations": [
           {
-            "title": "Rust 1.100 Workspace Lints",
-            "url": "https://blog.rust-lang.org/2026/rust-1.100/"
+            "title": "Acme Workspace Lints",
+            "url": "https://blog.acme.test/2026/workspace-lints/"
           },
           {
-            "title": "Cargo Reference: Workspace Lints",
-            "url": "https://doc.rust-lang.org/cargo/reference/workspaces.html"
+            "title": "Manifest Reference: Workspace Lints",
+            "url": "https://docs.example.org/reference/workspaces.html"
           }
         ]
       }

@@ -2,8 +2,8 @@
   "requestId": "req-exa-search-1",
   "results": [
     {
-      "title": "Rust 1.100 Release Notes",
-      "url": "https://blog.rust-lang.org/2026/rust-1.100/",
+      "title": "Workspace Lints Release Notes",
+      "url": "https://blog.acme.test/2026/workspace-lints/",
       "publishedDate": "2026-10-01T00:00:00.000Z",
       "highlights": [
         "Cargo lints can now be configured in workspace manifests."

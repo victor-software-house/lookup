@@ -1,57 +1,27 @@
 {
-  "requestId": "aec36b2d9ced69019070ef44f01c4df9",
-  "answer": "RFC 9110, titled HTTP Semantics, was published in 2022 [1][2][3]. Specifically, it was released on June 6, 2022 [1][4][5].",
+  "requestId": "req-exa-answer-fixture-01",
+  "answer": "Specification 4201, titled Streaming Protocol Semantics, was published on June 6, 2026 [1][2].",
   "citations": [
     {
-      "id": "https://www.rfc-editor.org/info/rfc9110/",
-      "title": "RFC 9110: HTTP Semantics | RFC Editor",
-      "url": "https://www.rfc-editor.org/info/rfc9110/",
-      "publishedDate": "2022-06-06T15:59:14.000Z",
-      "image": "https://www.rfc-editor.org/api/v1/meta-thumbnail/rfc9110.png"
+      "id": "https://specs.acme.test/info/spec-4201/",
+      "title": "Spec 4201: Streaming Protocol Semantics",
+      "url": "https://specs.acme.test/info/spec-4201/",
+      "publishedDate": "2026-06-06T15:59:14.000Z",
+      "image": "https://specs.acme.test/assets/spec-4201.png",
+      "favicon": "https://specs.acme.test/assets/favicon.png",
+      "author": "A. Rivera, Ed."
     },
     {
-      "id": "https://www.rfc-editor.org/refs/ref9110.txt",
-      "title": "",
-      "url": "https://www.rfc-editor.org/refs/ref9110.txt"
+      "id": "https://lists.example.org/archives/protocol-wg/2026/0132.html",
+      "title": "Announcement: Spec 4201 published by editors@specs.acme.test",
+      "url": "https://lists.example.org/archives/protocol-wg/2026/0132.html",
+      "author": "editors@specs.acme.test"
     },
     {
-      "id": "https://datatracker.ietf.org/doc/rfc9110/bibtex/",
-      "title": "",
-      "url": "https://datatracker.ietf.org/doc/rfc9110/bibtex/"
-    },
-    {
-      "id": "https://lists.w3.org/Archives/Public/ietf-http-wg/2022AprJun/0132.html",
-      "title": "STD 97, RFC 9110 on HTTP Semantics from rfc-editor@rfc-editor.org on 2022-06-06 (ietf-http-wg@w3.org from April to June 2022)",
-      "url": "https://lists.w3.org/Archives/Public/ietf-http-wg/2022AprJun/0132.html",
-      "author": "rfc-editor@rfc-editor.org (rfc-editor@rfc-editor.org)"
-    },
-    {
-      "id": "https://datatracker.ietf.org/doc/rfc9110/history/",
-      "title": "History for rfc9110",
-      "url": "https://datatracker.ietf.org/doc/rfc9110/history/",
-      "image": "https://static.ietf.org/dt/12.69.0/ietf/images/ietf-logo-nor-white.svg",
-      "favicon": "https://static.ietf.org/dt/12.69.0/ietf/images/ietf-logo-nor-32.png"
-    },
-    {
-      "id": "https://datatracker.ietf.org/doc/html/rfc9110/",
-      "title": "RFC 9110 - HTTP Semantics",
-      "url": "https://datatracker.ietf.org/doc/html/rfc9110/",
-      "author": "R. Fielding,  Ed. \n \n Adobe",
-      "image": "https://static.ietf.org/dt/12.69.0/ietf/images/ietf-logo-card.png"
-    },
-    {
-      "id": "https://rfcinfo.com/rfc-9110/",
-      "title": "RFC 9110 - HTTP Semantics | RFCinfo",
-      "url": "https://rfcinfo.com/rfc-9110/",
-      "publishedDate": "2026-02-10T00:00:00.000Z",
-      "author": "RFCinfo",
-      "image": "https://rfcinfo.com/img/rfcinfo-social-card.jpg"
-    },
-    {
-      "id": "https://greenbytes.de/tech/specs/rfc9110.pdf",
-      "title": "HTTP Semantics",
-      "url": "https://greenbytes.de/tech/specs/rfc9110.pdf",
-      "author": "Fielding, et al."
+      "id": "https://archive.example.net/specs/spec-4201.pdf",
+      "title": "Streaming Protocol Semantics (PDF)",
+      "url": "https://archive.example.net/specs/spec-4201.pdf",
+      "author": "Rivera, et al."
     }
   ],
   "costDollars": {
