@@ -741,3 +741,52 @@ fn config_parses_decide_section_and_typesafe_provider_key() {
         ProviderKey::Typesafe
     );
 }
+
+#[test]
+fn decision_question_and_answer_serde_roundtrip_and_reject_invalid_tags() {
+    let q_noul: DecisionQuestion =
+        serde_json::from_str(r#"{"type":"noul","instructions":"Active?"}"#).unwrap();
+    assert!(matches!(q_noul, DecisionQuestion::Noul { .. }));
+
+    let q_choice: DecisionQuestion =
+        serde_json::from_str(r#"{"type":"choice","criteria":{"a":null,"b":"preferred"}}"#).unwrap();
+    assert!(matches!(q_choice, DecisionQuestion::Choice { .. }));
+
+    let q_score: DecisionQuestion =
+        serde_json::from_str(r#"{"type":"score","criteria":["low","high"]}"#).unwrap();
+    assert!(matches!(q_score, DecisionQuestion::Score { .. }));
+
+    for bad_q in [
+        r#"{"instructions":"missing type"}"#,
+        r#"{"type":123}"#,
+        r#"{"type":"bogus"}"#,
+    ] {
+        assert!(serde_json::from_str::<DecisionQuestion>(bad_q).is_err());
+    }
+
+    let a_noul: DecisionAnswer = serde_json::from_str(
+        r#"{"type":"noul","probability":0.9,"verdict":"yes","unsettled":false}"#,
+    )
+    .unwrap();
+    assert!(matches!(a_noul, DecisionAnswer::Noul { .. }));
+
+    let a_choice: DecisionAnswer = serde_json::from_str(
+        r#"{"type":"choice","choice":"b","confidence":0.9,"unsettled":false}"#,
+    )
+    .unwrap();
+    assert!(matches!(a_choice, DecisionAnswer::Choice { .. }));
+
+    let a_score: DecisionAnswer =
+        serde_json::from_str(r#"{"type":"score","score":0.8,"confidence":0.9,"unsettled":false}"#)
+            .unwrap();
+    assert!(matches!(a_score, DecisionAnswer::Score { .. }));
+
+    let a_refusal: DecisionAnswer =
+        serde_json::from_str(r#"{"type":"refusal","reason":"out of scope","unsettled":true}"#)
+            .unwrap();
+    assert!(matches!(a_refusal, DecisionAnswer::Refusal { .. }));
+
+    for bad_a in [r#"{"unsettled":true}"#, r#"{"type":"bogus"}"#] {
+        assert!(serde_json::from_str::<DecisionAnswer>(bad_a).is_err());
+    }
+}
