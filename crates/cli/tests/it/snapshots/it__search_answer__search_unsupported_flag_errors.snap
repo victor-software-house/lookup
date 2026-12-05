@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/it/search_answer.rs
+expression: "json!({\n    \"ddg_since\": ddg_err.to_string(), \"pplx_type\": type_err.to_string(),\n    \"pplx_decision\": dec_err.to_string(), \"fallback\":\n    fallback_err.to_string(), \"duplicate_decision\": dup_err.to_string(),\n})"
+---
+{
+  "ddg_since": "provider `duckduckgo` does not support `--since`",
+  "duplicate_decision": "duplicate decision name `dup`",
+  "fallback": "skipped exa: `EXA_API_KEY` is not set; skipped perplexity: `PERPLEXITY_API_KEY` is not set; skipped duckduckgo: provider `duckduckgo` does not support `--since`",
+  "pplx_decision": "provider `perplexity` does not support `--decision`",
+  "pplx_type": "provider `perplexity` does not support `--type`"
+}

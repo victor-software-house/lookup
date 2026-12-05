@@ -1,0 +1,25 @@
+---
+source: crates/core/tests/it/sites.rs
+expression: so_hit.body
+---
+# How to avoid unnecessary allocations in Rust?
+
+- Site: stackoverflow
+- Score: 142
+- Tags: rust, performance
+
+What is the cleanest way to reuse scratch buffers across calls in Rust?
+
+### Comments
+
+- **high_vote** (score 19): Top-ranked question comment with `Vec::clear`.
+- **low_vote** (score 3): Lower-ranked question comment.
+
+## Answer #1 (accepted) — score 215
+
+Keep a reusable workspace struct or `thread_local!` buffer and recycle backing vectors between parses.
+
+### Comments
+
+- **top_commenter** (score 27): Also watch out for async tasks holding borrows across await points.
+- **second_commenter** (score 4): Remember to cap capacity so spikes do not leak memory.

@@ -1,0 +1,18 @@
+---
+source: crates/core/tests/it/sites.rs
+expression: repo_hit.body
+---
+# acme/widget
+
+Fast Rust HTTP toolkit for structured document retrieval.
+
+- Language: Rust
+- Stars: 4200
+- Forks: 310
+- Default branch: main
+- License: MIT
+- Topics: rust, cli
+
+# Raw README
+
+Fetched straight from raw.githubusercontent.com with zero GitHub HTML navigation chrome.

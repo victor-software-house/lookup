@@ -17,6 +17,10 @@
     clippy::absolute_paths,
     reason = "progenitor qualifies generated paths such as ::serde and ::jiff"
 )]
+#![expect(
+    unused_qualifications,
+    reason = "progenitor emits self::error and std::convert qualifications"
+)]
 #![cfg_attr(
     doc,
     expect(

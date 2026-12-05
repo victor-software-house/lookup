@@ -1,0 +1,11 @@
+---
+source: crates/core/tests/it/sites.rs
+expression: wiki_hit.body
+---
+# HTTP
+
+*Application layer protocol for distributed hypermedia systems*
+
+Hypertext Transfer Protocol is an application layer protocol in the Internet protocol suite model.
+
+HTTP functions as a request-response protocol in the client-server model.

@@ -45,9 +45,17 @@
 render=$(pwd)
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 cd "$(git rev-parse --show-toplevel)" || exit 1
-files=$(git ls-files ':(glob).github/workflows/*.yml' ':(glob).github/workflows/*.yaml') || exit 1
+files=$(git ls-files \
+  ':(glob).github/workflows/*.yml' \
+  ':(glob).github/workflows/*.yaml' \
+  ':(glob)action.yml' \
+  ':(glob)action.yaml' \
+  ':(glob)**/action.yml' \
+  ':(glob)**/action.yaml' \
+  ':(exclude,glob)**/tests/fixtures/**' \
+  ':(exclude,glob)**/testdata/**') || exit 1
 [ -n "$files" ] || exit 0
-commit=25b3b3835d5dd29be9c32049ffac77fc6b9d4949
+commit=a7e4a0dcd28f7f2d41916d838088817bcef7f35c
 policy=$(git rev-parse --git-path "workflow-policy/$commit") || exit 1
 texts=$(git rev-parse --git-path "workflow-texts.$$.yaml") || exit 1
 trap 'rm -f "$texts"' EXIT
@@ -69,7 +77,7 @@ if [ ! -d "$policy" ]; then
   trap 'rm -rf "${policy:?}.part"; rmdir "$policy.lock" 2>/dev/null; rm -f "$texts"' EXIT
   if [ ! -d "$policy" ]; then
     rm -rf "${policy:?}.part"
-    url='git::https://github.com/victor-software-house/actions.git//policy?ref=25b3b3835d5dd29be9c32049ffac77fc6b9d4949'
+    url='git::https://github.com/victor-software-house/actions.git//policy?ref=a7e4a0dcd28f7f2d41916d838088817bcef7f35c'
     if conftest pull --absolute-paths -p "$policy.part" "$url"; then
       mv "$policy.part" "$policy"
     fi
@@ -92,5 +100,16 @@ set -- "$@" --namespace workflow_permissions
 set -- "$@" --namespace workflow_pins
 set -- "$@" --namespace workflow_mise_env
 set -- "$@" --namespace workflow_scripts
-git ls-files -z ':(glob).github/workflows/*.yml' ':(glob).github/workflows/*.yaml' |
+if [ -d "$settings" ] && find "$settings" -type f -name '*_test.rego' | grep -q .; then
+  conftest verify -p "$policy" -p "$settings" --data "$policy/defaults.yaml" || exit 1
+fi
+git ls-files -z \
+  ':(glob).github/workflows/*.yml' \
+  ':(glob).github/workflows/*.yaml' \
+  ':(glob)action.yml' \
+  ':(glob)action.yaml' \
+  ':(glob)**/action.yml' \
+  ':(glob)**/action.yaml' \
+  ':(exclude,glob)**/tests/fixtures/**' \
+  ':(exclude,glob)**/testdata/**' |
   xargs -0 conftest test "$@"

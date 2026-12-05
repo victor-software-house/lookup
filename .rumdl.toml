@@ -11,6 +11,9 @@ exclude = [
   "crates/firecrawl-api/src/generated.rs",
   "crates/typesafe-api/src/generated.rs",
   "crates/parallel-api/src/generated.rs",
+  "tests/fixtures/**",
+  "crates/*/tests/fixtures/**",
+  "crates/*/tests/it/fixtures/**",
   "openspec/schemas/**",
 ]
 # Prose uses semantic line breaks, so line length is not linted.

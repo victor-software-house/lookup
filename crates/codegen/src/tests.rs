@@ -1,6 +1,6 @@
 use openapiv3::OpenAPI;
 
-use super::{has_non_self_impl, strip_optional_request_defaults};
+use super::{has_non_self_impl, remove_client_new, strip_optional_request_defaults};
 
 fn detects(src: &str) -> bool {
     let file: syn::File = syn::parse_str(src).unwrap();
@@ -109,4 +109,46 @@ fn detects_concrete_self_and_ignores_lookalikes() {
     assert!(detects(
         "impl<T> Foo<T> { fn mk(&self) -> Foo<T> { todo!() } }"
     ));
+}
+
+#[test]
+fn removes_client_new_and_fails_when_missing() {
+    let mut with_new: syn::File = syn::parse_str(
+        "impl Client { pub fn new() {} pub fn new_with_client() {} } impl Other { pub fn new() {} }",
+    )
+    .unwrap();
+    remove_client_new(&mut with_new).unwrap();
+    let method_names: Vec<Vec<String>> = with_new
+        .items
+        .iter()
+        .filter_map(|item| {
+            let syn::Item::Impl(block) = item else {
+                return None;
+            };
+            Some(
+                block
+                    .items
+                    .iter()
+                    .filter_map(|member| {
+                        let syn::ImplItem::Fn(func) = member else {
+                            return None;
+                        };
+                        Some(func.sig.ident.to_string())
+                    })
+                    .collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        method_names,
+        vec![vec!["new_with_client".to_owned()], vec!["new".to_owned()]]
+    );
+
+    let mut missing: syn::File =
+        syn::parse_str("impl Client { pub fn new_with_client() {} }").unwrap();
+    let err = remove_client_new(&mut missing).unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        "expected one generated Client::new, found 0"
+    );
 }

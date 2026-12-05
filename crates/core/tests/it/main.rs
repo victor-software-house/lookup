@@ -1,6 +1,12 @@
 //! Integration tests for `lookup-core`: pure Rust SDK `LookupClient` builder,
 //! SSRF default-deny host validation, and opt-in `allow_private_hosts`.
 
+#![expect(
+    clippy::unwrap_used,
+    reason = "integration test helpers panic on setup failure like tests do"
+)]
+
+mod common;
 mod credentials;
 mod decisions;
 mod fast_fallback;
@@ -13,7 +19,6 @@ use indoc::indoc;
 use lookup_core::client::{FetchCallOptions, LookupClient};
 use lookup_core::config::Config;
 use lookup_core::ssrf::{HostPolicy, SsrfError, check_public_url, is_non_public_ip};
-use tempfile::TempDir;
 use url::Url;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -79,7 +84,7 @@ async fn lookup_client_rejects_private_hosts_by_default_and_allows_opt_in() {
     assert!(blocked.to_string().contains("blocked non-public host"));
 
     // Opt-in `http.allow_private_hosts = true` permits the local test server.
-    let dir = TempDir::new().unwrap();
+    let dir = common::temp_dir();
     let mut cfg = Config::default();
     cfg.http.allow_private_hosts = true;
     let local_client = LookupClient::builder()

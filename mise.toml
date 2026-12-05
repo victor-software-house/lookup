@@ -1,5 +1,5 @@
 # The latest stable mise is the floor; CI pins the same version.
-min_version = "2026.11.16"
+min_version = "2026.12.2"
 
 [settings]
 # Every tool comes from the locks, whether a config file, a task or the command
@@ -70,15 +70,6 @@ MBX_REMOTE_URL = """\
 MBX_REMOTE_NAMESPACE = "{{ env.MBX_REMOTE_NAMESPACE | default(value='v1') }}"
 # specs:budget reads the word budget of each file kind from here.
 OPENSPEC_BUDGETS = "proposal=600 design=2500 tasks=1500 note=60 spec=1200 research=2500"
-
-# mise-tasks/ contains this repository's task fragments and file tasks.
-# An includes list replaces the default task dirs, so mise-tasks comes first.
-[task_config]
-includes = [
-  "mise-tasks",
-  # `mise run ver`, which the release workflow runs.
-  "git::https://github.com/victor-software-house/verctl.git//tasks/ver?ref=v0.9.8",
-]
 
 # The one gate, composed from the pieces this repository keeps. deny:advisories
 # and semver need the network, so they run as their own CI steps.

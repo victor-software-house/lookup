@@ -1,13 +1,12 @@
 //! Integration tests for `unixd-cache` disk caching, stale-if-error policy,
 //! `lookup cache` CLI subcommands, and `unixd` async daemon coalescing.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
-use indoc::{formatdoc, indoc};
+use indoc::formatdoc;
 use lookup_cli::cache::{CACHE_SCHEMA_VERSION, CachePolicy, PaidMode, fetch_cached};
 use lookup_cli::config::{Config, HttpConfig};
 use lookup_cli::daemon::{
@@ -24,6 +23,8 @@ use unixd::os::shutdown::Shutdown;
 use unixd::protocol::Lifecycle;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
+
+use super::common;
 
 struct TestDaemon {
     socket_path: PathBuf,
@@ -255,11 +256,12 @@ async fn stale_cache_serves_on_503_but_never_on_404() {
     .await
     .unwrap();
     assert_eq!(stale.body, body);
-    assert!(
-        stale.notes.iter().any(|note| note.contains("stale")),
-        "expected stale note, got {:?}",
-        stale.notes
-    );
+    let stale_notes: Vec<String> = stale
+        .notes
+        .iter()
+        .map(|n| n.replace(&server.uri(), "http://origin.test"))
+        .collect();
+    insta::assert_json_snapshot!("cache_stale_503_notes", stale_notes);
 
     // 404 is not transient and must NOT serve stale.
     let err = fetch_cached(
@@ -271,7 +273,10 @@ async fn stale_cache_serves_on_503_but_never_on_404() {
     )
     .await
     .unwrap_err();
-    assert!(err.to_string().contains("404"), "unexpected error: {err}");
+    insta::assert_snapshot!(
+        "cache_stale_404_error",
+        err.to_string().replace(&server.uri(), "http://origin.test")
+    );
 }
 
 #[tokio::test]
@@ -401,15 +406,7 @@ async fn cache_cli_path_prune_and_clear_work_without_running_daemon() {
     let tmp = short_tempdir();
     let cache_dir = tmp.path().join("cache");
     let absent_sock = tmp.path().join("absent.sock");
-    let cfg_path = tmp.path().join("config.toml");
-    fs::write(
-        &cfg_path,
-        indoc! {"
-            [http]
-            allow_private_hosts = true
-        "},
-    )
-    .unwrap();
+    let cfg_path = common::write_private_hosts_config(tmp.path());
     let target = format!("{}/item", server.uri());
 
     let fetched = lookup_cmd(&cache_dir, &absent_sock)

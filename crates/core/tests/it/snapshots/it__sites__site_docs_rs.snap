@@ -1,0 +1,9 @@
+---
+source: crates/core/tests/it/sites.rs
+expression: docs_hit.body
+---
+# widget::Encode - Rust (docs.rs/widget)
+
+# Trait widget::Encode
+
+A data structure that can be encoded into any data format supported by Widget with zero runtime reflection overhead.

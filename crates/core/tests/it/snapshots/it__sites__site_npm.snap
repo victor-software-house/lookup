@@ -1,0 +1,14 @@
+---
+source: crates/core/tests/it/sites.rs
+expression: npm_hit.body
+---
+# @acme/tool 4.2.0 (npm)
+
+Typed schema validation and code generation toolkit for modern TypeScript workspaces.
+
+- License: MIT
+- Repository: https://github.com/acme/tool.git
+- Homepage: https://example.com/tool
+- Keywords: schema, typescript
+
+Install with bun add @acme/tool and define strict schemas.

@@ -11,7 +11,8 @@ use lookup_cli::config::{
     PerplexityEffort, PerplexitySearchType, PerplexityTarget, SearchProvider, load_config,
     parse_config, walk_providers,
 };
-use tempfile::TempDir;
+
+use super::common;
 
 #[test]
 fn missing_default_file_and_empty_toml_yield_compiled_defaults() {
@@ -54,7 +55,7 @@ fn missing_default_file_and_empty_toml_yield_compiled_defaults() {
     assert_eq!(defaults.crawl.max_pages, 10);
     assert_eq!(defaults.crawl.max_depth, 2);
 
-    let dir = TempDir::new().unwrap();
+    let dir = common::temp_dir();
     let missing = dir.path().join("does-not-exist.toml");
     let err = load_config(Some(&missing)).unwrap_err();
     assert!(matches!(err, ConfigError::Io { path: _, source: _ }));
@@ -124,7 +125,7 @@ fn custom_toml_overrides_providers_caches_http_crawl_daemon_secrets_and_mcp() {
     assert_eq!(config.mcp.max_session_bytes, 16 * 1024 * 1024);
 
     // Custom disk limits open a real unixd-cache store cleanly.
-    let dir = TempDir::new().unwrap();
+    let dir = common::temp_dir();
     let cache = open_cache_with_limits(dir.path(), config.cache.disk).unwrap();
     assert_eq!(cache.usage().unwrap().entries, 0);
 
@@ -142,79 +143,85 @@ fn custom_toml_overrides_providers_caches_http_crawl_daemon_secrets_and_mcp() {
 
 #[test]
 fn unknown_keys_bad_durations_wrong_providers_and_conflicts_fail_at_load() {
-    let unknown = parse_config("mystery = 1\n").unwrap_err();
-    assert!(unknown.to_string().contains("mystery"));
-
-    let bad_duration = parse_config(indoc! {r#"
-        [http]
-        timeout = "soon"
-    "#})
-    .unwrap_err();
-    assert!(bad_duration.to_string().contains("soon"));
-
-    let bad_disk_key = parse_config(indoc! {"
-        [cache.disk]
-        no_such_limit = 5
-    "})
-    .unwrap_err();
-    assert!(bad_disk_key.to_string().contains("no_such_limit"));
-
-    let wrong_cmd = parse_config(indoc! {r#"
-        [answer]
-        order = ["duckduckgo"]
-    "#})
-    .unwrap_err();
-    assert!(wrong_cmd.to_string().contains("answer.order"));
-
-    let duplicate = parse_config(indoc! {r#"
-        [fetch]
-        paid = ["exa", "exa"]
-    "#})
-    .unwrap_err();
-    assert!(duplicate.to_string().contains("fetch.paid"));
-
-    let conflict = parse_config(indoc! {r#"
-        [perplexity]
-        effort = "fast"
-        profile = "p1"
-    "#})
-    .unwrap_err();
-    assert!(conflict.to_string().contains("perplexity.profile"));
-
-    let bad_mcp_tool = parse_config(indoc! {r#"
-        [mcp]
-        tools = ["shell"]
-    "#})
-    .unwrap_err();
-    assert!(bad_mcp_tool.to_string().contains("mcp.tools"));
-
-    let zero_timeout = parse_config(indoc! {r#"
-        [http]
-        timeout = "0s"
-    "#})
-    .unwrap_err();
-    assert!(zero_timeout.to_string().contains("http.timeout"));
-
-    let empty_search = parse_config(indoc! {"
-        [search]
-        order = []
-    "})
-    .unwrap_err();
-    assert!(empty_search.to_string().contains("search.order"));
-
-    let zero_rpc = parse_config(indoc! {"
-        [daemon]
-        max_concurrent_rpc = 0
-    "})
-    .unwrap_err();
-    assert!(zero_rpc.to_string().contains("daemon"));
-
-    let zero_mcp_pages = parse_config(indoc! {"
-        [mcp]
-        max_session_pages = 0
-    "})
-    .unwrap_err();
-    assert!(zero_mcp_pages.to_string().contains("mcp"));
+    let cases = [
+        ("unknown_key", "mystery = 1\n"),
+        (
+            "bad_duration",
+            indoc! {r#"
+                [http]
+                timeout = "soon"
+            "#},
+        ),
+        (
+            "bad_disk_key",
+            indoc! {"
+                [cache.disk]
+                no_such_limit = 5
+            "},
+        ),
+        (
+            "wrong_answer_provider",
+            indoc! {r#"
+                [answer]
+                order = ["duckduckgo"]
+            "#},
+        ),
+        (
+            "duplicate_paid_fetch",
+            indoc! {r#"
+                [fetch]
+                paid = ["exa", "exa"]
+            "#},
+        ),
+        (
+            "perplexity_conflict",
+            indoc! {r#"
+                [perplexity]
+                effort = "fast"
+                profile = "p1"
+            "#},
+        ),
+        (
+            "bad_mcp_tool",
+            indoc! {r#"
+                [mcp]
+                tools = ["shell"]
+            "#},
+        ),
+        (
+            "zero_timeout",
+            indoc! {r#"
+                [http]
+                timeout = "0s"
+            "#},
+        ),
+        (
+            "empty_search_order",
+            indoc! {"
+                [search]
+                order = []
+            "},
+        ),
+        (
+            "zero_max_concurrent_rpc",
+            indoc! {"
+                [daemon]
+                max_concurrent_rpc = 0
+            "},
+        ),
+        (
+            "zero_mcp_pages",
+            indoc! {"
+                [mcp]
+                max_session_pages = 0
+            "},
+        ),
+    ];
+    let errors: Vec<(&str, String)> = cases
+        .into_iter()
+        .map(|(label, toml)| (label, parse_config(toml).unwrap_err().to_string()))
+        .collect();
+    insta::assert_json_snapshot!("config_validation_errors", errors);
 
     // Empty `fetch.paid = []` is valid (disables paid fetch fallback).
     let no_paid_cfg = parse_config(indoc! {"
@@ -250,9 +257,7 @@ async fn walk_skips_missing_keys_and_failures_and_honors_provider_and_no_paid() 
     .unwrap();
     assert_eq!(ok.provider, SearchProvider::DuckDuckGo);
     assert_eq!(ok.value, "ddg-results");
-    assert_eq!(ok.notes.len(), 2);
-    assert!(ok.notes[0].contains("EXA_API_KEY"));
-    assert!(ok.notes[1].contains("HTTP 503"));
+    insta::assert_json_snapshot!("config_walk_notes", ok.notes);
 
     let err = walk_providers(
         &order,
@@ -263,7 +268,7 @@ async fn walk_skips_missing_keys_and_failures_and_honors_provider_and_no_paid() 
     )
     .await
     .unwrap_err();
-    assert!(err.message.contains("--no-paid"));
+    insta::assert_snapshot!("config_walk_no_paid_error", err.message);
 }
 
 #[test]

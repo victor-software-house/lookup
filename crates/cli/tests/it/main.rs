@@ -7,6 +7,7 @@
 
 mod cache_daemon;
 mod cli;
+mod common;
 mod config;
 mod decisions;
 mod exa_additional_queries;

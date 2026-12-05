@@ -53,7 +53,7 @@ run = "cargo deny --locked check advisories"
 description = "Unused crate analysis"
 run = [
   "cargo metadata --locked --format-version 1 > /dev/null",
-  "cargo-machete --with-metadata",
+  "cargo-machete --with-metadata --skip-patterns 'fixtures'",
 ]
 
 [tasks."update:own"]
@@ -62,24 +62,36 @@ file = ".config/mise/scripts/rust/update-own.sh"
 
 [tasks."check:versions"]
 description = "Manifest versions match the default branch outside a Version PR"
-tools = { "github:victor-software-house/verctl" = "0.9.8" }
+tools = { "packslip:victor-software-house/verctl" = "0.10.0-rc.3" }
 file = ".config/mise/scripts/rust/check-versions.sh"
 
 [tasks."check:registry"]
 description = "Registry state and the release gate (network)"
-tools = { "github:victor-software-house/verctl" = "0.9.8" }
+tools = { "packslip:victor-software-house/verctl" = "0.10.0-rc.3" }
 file = ".config/mise/scripts/rust/check-registry.sh"
 
 [tasks.semver]
 description = "Public API changes against the last release (network)"
-tools = { "github:victor-software-house/verctl" = "0.9.8" }
+tools = { "packslip:victor-software-house/verctl" = "0.10.0-rc.3" }
 file = ".config/mise/scripts/rust/semver.sh"
 
 [tasks.doc]
 description = "rustdoc on nightly with --cfg docsrs and every feature"
-run = "cargo +${RUST_NIGHTLY} doc --no-deps --all-features --locked"
+run = "cargo +${RUST_NIGHTLY} doc --no-deps --workspace --all-features --locked"
 env = { RUSTDOCFLAGS = "--cfg docsrs -D warnings", CARGO_TARGET_DIR = "target/rustdoc" }
 
 [tasks."check:docs"]
 description = "docs.rs metadata, feature labels, and error docs"
 file = ".config/mise/scripts/rust/check-docs.sh"
+
+[tasks."verify:coverage"]
+description = "Workspace and PR diff coverage via cargo-llvm-cov"
+file = ".config/mise/scripts/rust/coverage.sh"
+
+[tasks."verify:coverage".env]
+CARGO_TARGET_DIR = "target/llvm-cov-target"
+RUST_COVERAGE_MIN_LINES = "75"
+RUST_COVERAGE_MIN_REGIONS = "72"
+RUST_COVERAGE_MIN_DIFF = "85"
+RUST_COVERAGE_DOCTESTS = "false"
+RUST_COVERAGE_GENERATED_PATHS = "[\"crates/exa-api/src/generated.rs\", \"crates/perplexity-api/src/generated.rs\", \"crates/firecrawl-api/src/generated.rs\", \"crates/typesafe-api/src/generated.rs\", \"crates/parallel-api/src/generated.rs\"]"

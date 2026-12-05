@@ -21,10 +21,11 @@ use lookup_core::http::build_fetch_client_with;
 use lookup_core::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys, fetch_with_paid};
 use lookup_core::ssrf::HostPolicy;
 use serde_json::json;
-use tempfile::TempDir;
 use unixd::tokio::AsyncRpcHandler as _;
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
+
+use super::common;
 
 fn local_options() -> FetchOptions {
     FetchOptions {
@@ -338,7 +339,7 @@ async fn conditional_304_revalidation_extends_cache_without_redownloading() {
         .mount(&origin)
         .await;
 
-    let dir = TempDir::new().unwrap();
+    let dir = common::temp_dir();
     let cache = open_cache(dir.path()).unwrap();
     let mut http = Config::default().http;
     http.allow_private_hosts = true;
@@ -460,7 +461,7 @@ async fn host_capability_cache_and_daemon_memory_hot_tier_skip_repeat_work() {
 
     // Daemon serves subsequent hit directly from RAM even if disk cache is
     // cleared.
-    let dir = TempDir::new().unwrap();
+    let dir = common::temp_dir();
     let cache = open_cache(dir.path()).unwrap();
     let mut cfg = Config::default();
     cfg.http.allow_private_hosts = true;

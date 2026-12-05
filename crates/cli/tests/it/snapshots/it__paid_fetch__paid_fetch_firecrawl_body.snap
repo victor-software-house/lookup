@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/it/paid_fetch.rs
+expression: fc_result.body
+---
+# Firecrawl Result
+
+Recovered via optional Firecrawl scrape.
+
+## Details
+
+Firecrawl runs only when explicitly selected by provider flag or after earlier steps fail.

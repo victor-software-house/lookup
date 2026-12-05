@@ -234,10 +234,18 @@ async fn mcp_map_and_crawl_tools_advertise_and_execute() {
         .into_iter()
         .map(|t| t.name.into_owned())
         .collect();
-    assert!(tool_names.contains(&"map".to_owned()));
-    assert!(tool_names.contains(&"crawl".to_owned()));
-    assert!(tool_names.contains(&"synthesize".to_owned()));
-    assert!(tool_names.contains(&"decide".to_owned()));
+    assert_eq!(
+        tool_names,
+        vec![
+            "fetch",
+            "search",
+            "synthesize",
+            "answer",
+            "map",
+            "crawl",
+            "decide"
+        ]
+    );
 
     let map_res = mcp
         .execute_map(MapToolParams {
@@ -696,6 +704,42 @@ async fn mcp_fetch_supports_batch_urls_preserving_order() {
     );
 }
 
+/// Replaces variable wall-clock millisecond timings (`14ms`) on `telemetry:`
+/// lines with `<DURATION>` so MCP Markdown snapshots are deterministic.
+pub(crate) fn redact_telemetry_ms(markdown: &str) -> String {
+    let mut out = String::with_capacity(markdown.len());
+    for line in markdown.split_inclusive('\n') {
+        if line.starts_with("telemetry:") {
+            let mut rest = line;
+            while let Some(idx) = rest.find("ms") {
+                let prefix = &rest[..idx];
+                let digit_start = prefix
+                    .bytes()
+                    .rposition(|b| !b.is_ascii_digit())
+                    .map_or(0, |pos| pos + 1);
+                if digit_start < idx
+                    && prefix[..digit_start].ends_with(", ")
+                    && rest[idx + 2..]
+                        .chars()
+                        .next()
+                        .is_none_or(|ch| matches!(ch, ',' | '\n' | '\r'))
+                {
+                    out.push_str(&prefix[..digit_start]);
+                    out.push_str("<DURATION>");
+                    rest = &rest[idx + 2..];
+                    continue;
+                }
+                out.push_str(&rest[..idx + 2]);
+                rest = &rest[idx + 2..];
+            }
+            out.push_str(rest);
+        } else {
+            out.push_str(line);
+        }
+    }
+    out
+}
+
 #[tokio::test]
 async fn mcp_synthesize_renders_grounding_markdown_and_rejects_lite() {
     let exa = MockServer::start().await;
@@ -744,10 +788,8 @@ async fn mcp_synthesize_renders_grounding_markdown_and_rejects_lite() {
         .await
         .unwrap();
     assert_eq!(res.is_error, Some(false));
-    let md = res.content[0].as_text().unwrap().text.as_str();
-    assert!(md.contains("## Synthesis"));
-    assert!(md.contains("### Grounding"));
-    assert!(md.contains("[Acme Workspace Lints](<https://blog.acme.test/2026/workspace-lints/>)"));
+    let md = redact_telemetry_ms(res.content[0].as_text().unwrap().text.as_str());
+    insta::assert_snapshot!("mcp_synthesize_markdown", md);
     let json = res.structured_content.unwrap();
     assert_eq!(json["method"], "exa-deep-synthesis");
     assert_eq!(json["synthesis"]["grounding"][0]["confidence"], "high");

@@ -2,79 +2,157 @@
 id: no-literal-line-join
 language: rust
 severity: error
-message: Multiline string literal built with .join("\n") instead of indoc!/formatdoc!
+message: String literal assembled with .join(), .concat(), or literal + instead of a plain literal, indoc!/formatdoc!, or a fixture
 note: >-
-  Write literal multiline text with indoc! or formatdoc!, or move long fixtures
-  into a file under tests/fixtures/. Dynamic slices such as lines.join("\n"),
-  CRLF fixtures using "\r\n", and repeat arrays such as ["x"; 3].join("\n") are
-  allowed.
+  Write literal text as one string, with indoc! or formatdoc! for multiline
+  text, or move long fixtures into a file under tests/fixtures/. Dynamic slices
+  such as lines.join("\n") or [prefix, &dynamic].concat(), non-empty separators
+  such as ", " or "\r\n", repeat arrays such as ["x"; 3].join("\n"), and
+  owned-literal + dynamic expressions are allowed.
 ignores:
   - "crates/exa-api/src/generated.rs"
   - "crates/perplexity-api/src/generated.rs"
   - "crates/firecrawl-api/src/generated.rs"
   - "crates/typesafe-api/src/generated.rs"
   - "crates/parallel-api/src/generated.rs"
-rule:
-  all:
-    - kind: call_expression
-    - has:
-        field: arguments
-        kind: arguments
-        regex: '^\(\s*"\\n"\s*\)$'
-    - has:
-        field: function
-        kind: field_expression
-        all:
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
+  - "crates/*/tests/it/fixtures/**"
+utils:
+  literal-string-list:
+    any:
+      - all:
+          - kind: array_expression
           - has:
-              field: field
-              kind: field_identifier
-              regex: '^join$'
-          - has:
-              field: value
               any:
-                - all:
-                    - kind: array_expression
-                    - has:
+                - kind: string_literal
+                - kind: raw_string_literal
+              follows:
+                any:
+                  - kind: string_literal
+                  - kind: raw_string_literal
+                stopBy: end
+          - not:
+              has:
+                not:
+                  any:
+                    - kind: string_literal
+                    - kind: raw_string_literal
+                    - kind: line_comment
+                    - kind: block_comment
+                    - regex: '^[\[\],]$'
+      - all:
+          - kind: macro_invocation
+          - has:
+              field: macro
+              regex: '^(?:(?:std|alloc)::)?vec$'
+          - has:
+              kind: token_tree
+              all:
+                - has:
+                    any:
+                      - kind: string_literal
+                      - kind: raw_string_literal
+                    follows:
+                      any:
+                        - kind: string_literal
+                        - kind: raw_string_literal
+                      stopBy: end
+                - not:
+                    has:
+                      not:
                         any:
                           - kind: string_literal
                           - kind: raw_string_literal
-                        follows:
-                          any:
-                            - kind: string_literal
-                            - kind: raw_string_literal
-                          stopBy: end
-                    - not:
-                        has:
-                          not:
+                          - kind: line_comment
+                          - kind: block_comment
+                          - regex: '^[\[\]\(\)\{\},]$'
+rule:
+  any:
+    - all:
+        - kind: call_expression
+        - has:
+            field: arguments
+            kind: arguments
+            regex: '^\(\s*"(?:\\n)?"\s*\)$'
+        - has:
+            field: function
+            kind: field_expression
+            all:
+              - has:
+                  field: field
+                  kind: field_identifier
+                  regex: '^join$'
+              - has:
+                  field: value
+                  matches: literal-string-list
+    - all:
+        - kind: call_expression
+        - has:
+            field: arguments
+            kind: arguments
+            regex: '^\(\s*\)$'
+        - has:
+            field: function
+            kind: field_expression
+            all:
+              - has:
+                  field: field
+                  kind: field_identifier
+                  regex: '^concat$'
+              - has:
+                  field: value
+                  matches: literal-string-list
+    - all:
+        - kind: binary_expression
+        - has:
+            field: operator
+            regex: '^\+$'
+        - has:
+            field: right
+            any:
+              - kind: string_literal
+              - kind: raw_string_literal
+        - has:
+            field: left
+            kind: call_expression
+            any:
+              - all:
+                  - has:
+                      field: arguments
+                      kind: arguments
+                      regex: '^\(\s*\)$'
+                  - has:
+                      field: function
+                      kind: field_expression
+                      all:
+                        - has:
+                            field: field
+                            kind: field_identifier
+                            regex: '^to_(?:owned|string)$'
+                        - has:
+                            field: value
                             any:
                               - kind: string_literal
                               - kind: raw_string_literal
-                              - kind: line_comment
-                              - kind: block_comment
-                              - regex: '^[\[\],]$'
-                - all:
-                    - kind: macro_invocation
-                    - has:
-                        field: macro
-                        regex: '^(?:(?:std|alloc)::)?vec$'
-                    - has:
-                        kind: token_tree
-                        all:
-                          - has:
-                              any:
-                                - kind: string_literal
-                                - kind: raw_string_literal
-                              follows:
+              - all:
+                  - has:
+                      field: function
+                      regex: '^(?:(?:std|alloc)::string::)?String::from$'
+                  - has:
+                      field: arguments
+                      kind: arguments
+                      all:
+                        - has:
+                            any:
+                              - kind: string_literal
+                              - kind: raw_string_literal
+                        - not:
+                            has:
+                              not:
                                 any:
                                   - kind: string_literal
                                   - kind: raw_string_literal
-                                stopBy: end
-                          - not:
-                              has:
-                                not:
-                                  any:
-                                    - kind: string_literal
-                                    - kind: raw_string_literal
-                                    - kind: line_comment
-                                    - kind: block_comment
-                                    - regex: '^[\[\]\(\)\{\},]$'
+                                  - kind: line_comment
+                                  - kind: block_comment
+                                  - regex: '^[\(\),]$'

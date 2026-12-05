@@ -1,0 +1,10 @@
+---
+source: crates/cli/tests/it/exa_additional_queries.rs
+expression: routed.notes
+---
+[
+  "routed Exa search to type=deep for multi-claim decisions (2 questions)",
+  "exa warning (IGNORED_FIELD): startCrawlDate is ignored; use startPublishedDate instead.",
+  "exa notice (FRESHNESS_FALLBACK): Served from Exa lite search index.",
+  "multi-claim Exa decisions ran with limit=5; consider raising `--limit` (10..20) and adding `--additional-query` for higher multi-claim and survey recall (note: large hit pools can dilute per-claim decision confidence)"
+]

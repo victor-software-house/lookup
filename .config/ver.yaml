@@ -73,7 +73,7 @@ runners:
 # Signed packslip manifest attached to every GitHub Release for mise's
 # `packslip:` backend, with build-provenance attestations for each tarball.
 packslip:
-  manifest: .ctl/packslip.toml
+  manifest: .config/packslip.toml
   attest: true
 
 # Native GitHub Release tarballs for the `lookup` binary (`crates/cli`).

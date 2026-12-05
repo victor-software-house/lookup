@@ -1,0 +1,25 @@
+---
+source: crates/core/tests/it/sites.rs
+expression: story.body
+---
+# Single-pass HTML extraction in Rust
+
+- Type: story
+- Author: founder
+- Score: 321
+- Comments: 42
+- Link: https://example.com/single-pass
+
+## Comments
+
+### alice
+
+Streaming extraction avoids building a second DOM tree and cuts latency noticeably.
+
+#### Reply by bob
+
+Agreed, memory usage also drops significantly on large pages.
+
+### carol
+
+Benchmarks look great on real documentation pages.

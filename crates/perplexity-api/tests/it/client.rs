@@ -51,7 +51,8 @@ async fn search_deserializes_recorded_response_and_sends_bearer_header() {
     assert!(response.results[2].date.is_none());
 
     let requests = server.received_requests().await.unwrap();
-    assert!(!requests[0].url.as_str().contains(KEY));
+    assert_eq!(requests[0].url.path(), "/search");
+    assert_eq!(requests[0].url.query(), None);
     assert!(!String::from_utf8_lossy(&requests[0].body).contains(KEY));
 }
 
@@ -114,12 +115,11 @@ async fn context_highlights_and_mixed_status_deserialize_real_envelopes() {
         .await
         .unwrap()
         .into_inner();
-    assert!(
-        hl_response.results[0]
-            .highlights
-            .as_deref()
-            .unwrap()
-            .contains("workspace = true")
+    let expected_hl: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/context-highlights.json")).unwrap();
+    assert_eq!(
+        hl_response.results[0].highlights.as_deref(),
+        expected_hl["results"][0]["highlights"].as_str()
     );
 
     let mixed_server = replaying(
@@ -147,13 +147,9 @@ async fn context_highlights_and_mixed_status_deserialize_real_envelopes() {
         mixed.results[1].status.type_,
         types::ContextStatusType::CrawlFailed
     );
-    assert!(
-        mixed.results[1]
-            .status
-            .message
-            .as_deref()
-            .unwrap()
-            .contains("could not be fetched")
+    assert_eq!(
+        mixed.results[1].status.message.as_deref(),
+        Some("The page could not be fetched.")
     );
 }
 

@@ -1,0 +1,21 @@
+---
+source: crates/mcp/tests/it/decide.rs
+expression: normalized_md
+---
+url: http://origin.test/migration
+method: direct-markdown
+telemetry: cache=bypass, <DURATION>
+resource: lookup://pages/<PAGE_ID>
+artifact: lookup://artifacts/a1
+notes: decided via typesafe (jev-latest, short route)
+continuation: call fetch with page_id="<PAGE_ID>" offset=30
+
+## Decisions
+- oauth: yes (p=0.98)
+- urgency: high (confidence=0.62) [unsettled]
+
+## Content
+
+# API Migration Guide
+
+Legacy

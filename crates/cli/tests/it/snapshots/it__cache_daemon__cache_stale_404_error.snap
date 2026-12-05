@@ -1,0 +1,5 @@
+---
+source: crates/cli/tests/it/cache_daemon.rs
+expression: "err.to_string().replace(&server.uri(), \"http://origin.test\")"
+---
+HTTP 404 Not Found from http://origin.test/flaky

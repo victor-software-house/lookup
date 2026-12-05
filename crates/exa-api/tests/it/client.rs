@@ -46,7 +46,8 @@ async fn search_returns_the_recorded_results() {
     assert_eq!(response.results.len(), 3);
 
     let requests = server.received_requests().await.unwrap();
-    assert!(!requests[0].url.as_str().contains(KEY));
+    assert_eq!(requests[0].url.path(), "/search");
+    assert_eq!(requests[0].url.query(), None);
     assert!(!String::from_utf8_lossy(&requests[0].body).contains(KEY));
 }
 

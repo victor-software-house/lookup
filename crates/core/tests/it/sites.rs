@@ -151,9 +151,7 @@ async fn github_handler_covers_blob_repo_tree_and_issue_fixtures() {
     .await
     .unwrap();
     assert_eq!(repo_hit.method, "site:github");
-    assert!(repo_hit.body.contains("# acme/widget"));
-    assert!(repo_hit.body.contains("Stars: 4200"));
-    assert!(repo_hit.body.contains("Raw README"));
+    insta::assert_snapshot!("site_github_repo", repo_hit.body);
 
     // 3. Issue -> issue + comments.
     Mock::given(method("GET"))
@@ -185,8 +183,7 @@ async fn github_handler_covers_blob_repo_tree_and_issue_fixtures() {
     .await
     .unwrap();
     assert_eq!(issue_hit.method, "site:github");
-    assert!(issue_hit.body.contains("Issue #77"));
-    assert!(issue_hit.body.contains("Comment by @bob"));
+    insta::assert_snapshot!("site_github_issue", issue_hit.body);
 }
 
 #[tokio::test]
@@ -225,7 +222,7 @@ async fn package_and_docs_handlers_cover_docs_rs_crates_io_npm_and_pypi() {
     .await
     .unwrap();
     assert_eq!(docs_hit.method, "site:docs-rs");
-    assert!(docs_hit.body.contains("widget::Encode"));
+    insta::assert_snapshot!("site_docs_rs", docs_hit.body);
 
     // 2. crates.io
     Mock::given(method("GET"))
@@ -258,8 +255,7 @@ async fn package_and_docs_handlers_cover_docs_rs_crates_io_npm_and_pypi() {
     .await
     .unwrap();
     assert_eq!(crates_hit.method, "site:crates-io");
-    assert!(crates_hit.body.contains("# widget 1.1.0 (crates.io)"));
-    assert!(crates_hit.body.contains("Rust MSRV: 1.70"));
+    insta::assert_snapshot!("site_crates_io", crates_hit.body);
 }
 
 #[tokio::test]
@@ -297,8 +293,7 @@ async fn npm_and_pypi_handlers_cover_recorded_fixtures() {
     .await
     .unwrap();
     assert_eq!(npm_hit.method, "site:npm");
-    assert!(npm_hit.body.contains("# @acme/tool 4.2.0 (npm)"));
-    assert!(npm_hit.body.contains("Install with bun add"));
+    insta::assert_snapshot!("site_npm", npm_hit.body);
 
     // 4. PyPI
     Mock::given(method("GET"))
@@ -326,8 +321,7 @@ async fn npm_and_pypi_handlers_cover_recorded_fixtures() {
     .await
     .unwrap();
     assert_eq!(pypi_hit.method, "site:pypi");
-    assert!(pypi_hit.body.contains("# acme-client 0.28.1 (PyPI)"));
-    assert!(pypi_hit.body.contains("Requires Python: >=3.9"));
+    insta::assert_snapshot!("site_pypi", pypi_hit.body);
 }
 
 #[tokio::test]
@@ -417,14 +411,7 @@ async fn stackoverflow_handler_renders_question_answers_and_sorted_comments() {
     .await
     .unwrap();
     assert_eq!(so_hit.method, "site:stackoverflow");
-    assert!(so_hit.body.contains("Answer #1 (accepted)"));
-    assert!(so_hit.body.contains("thread_local!"));
-    let q_high = so_hit.body.find("**high_vote** (score 19)").unwrap();
-    let q_low = so_hit.body.find("**low_vote** (score 3)").unwrap();
-    assert!(q_high < q_low, "question comments must sort by score desc");
-    let a_high = so_hit.body.find("**top_commenter** (score 27)").unwrap();
-    let a_low = so_hit.body.find("**second_commenter** (score 4)").unwrap();
-    assert!(a_high < a_low, "answer comments must sort by score desc");
+    insta::assert_snapshot!("site_stackoverflow", so_hit.body);
 }
 
 #[tokio::test]
@@ -464,8 +451,7 @@ async fn wikipedia_handler_renders_summary_and_article() {
     .await
     .unwrap();
     assert_eq!(wiki_hit.method, "site:wikipedia");
-    assert!(wiki_hit.body.contains("# HTTP"));
-    assert!(wiki_hit.body.contains("request-response protocol"));
+    insta::assert_snapshot!("site_wikipedia", wiki_hit.body);
 }
 
 #[tokio::test]
@@ -509,12 +495,7 @@ async fn arxiv_and_rfc_handlers_cover_recorded_fixtures() {
     .await
     .unwrap();
     assert_eq!(arxiv_hit.method, "site:arxiv");
-    assert!(
-        arxiv_hit
-            .body
-            .contains("Fast Zero-Copy HTML Extraction & Ranking")
-    );
-    assert!(arxiv_hit.body.contains("Jane Researcher, Alex Engineer"));
+    insta::assert_snapshot!("site_arxiv", arxiv_hit.body);
 
     // 4. RFC
     let rfc_txt = indoc! {"
@@ -622,13 +603,7 @@ async fn hackernews_handler_renders_story_and_comment_trees_from_firebase_fixtur
     .await
     .unwrap();
     assert_eq!(story.method, "site:hackernews");
-    assert!(story.body.contains("# Single-pass HTML extraction in Rust"));
-    assert!(story.body.contains("- Score: 321"));
-    assert!(story.body.contains("- Comments: 42"));
-    assert!(story.body.contains("### alice"));
-    assert!(story.body.contains("#### Reply by bob"));
-    assert!(story.body.contains("### carol"));
-    assert!(!story.body.contains("should not appear"));
+    insta::assert_snapshot!("site_hackernews_story", story.body);
 
     let comment = fetch_site(
         &client,
@@ -639,11 +614,5 @@ async fn hackernews_handler_renders_story_and_comment_trees_from_firebase_fixtur
     .await
     .unwrap();
     assert_eq!(comment.method, "site:hackernews");
-    assert!(comment.body.contains("# Hacker News item 2001"));
-    assert!(
-        comment
-            .body
-            .contains("- Parent: https://news.ycombinator.com/item?id=1001")
-    );
-    assert!(comment.body.contains("### bob"));
+    insta::assert_snapshot!("site_hackernews_comment", comment.body);
 }

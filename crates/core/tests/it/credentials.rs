@@ -6,7 +6,6 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -22,10 +21,11 @@ use lookup_core::daemon::{DaemonRequest, LookupRpcHandler};
 use lookup_core::http::build_fetch_client_with;
 use lookup_core::paid_fetch::PaidEndpoints;
 use serde_json::json;
-use tempfile::TempDir;
 use unixd::tokio::AsyncRpcHandler as _;
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
+
+use super::common;
 
 #[derive(Debug, Default)]
 struct MemoryKeystore {
@@ -150,8 +150,10 @@ async fn keystore_round_trip_status_redaction_and_unixd_secrets_caching() {
             backend: "memory-keystore",
         }
     );
-    assert!(!dbg_read.contains(secret_value));
-    assert!(dbg_read.contains("<redacted>"));
+    assert_eq!(
+        dbg_read,
+        r#"KeystoreRead { backend: "memory-keystore", secret: "<redacted>" }"#
+    );
 
     // Deleting removes both keystore entry and `unixd-secrets` RAM cache entry.
     assert!(broker.delete_secret(ProviderKey::Exa).await.unwrap());
@@ -171,9 +173,8 @@ async fn keystore_round_trip_status_redaction_and_unixd_secrets_caching() {
 
 #[tokio::test]
 async fn secrets_command_single_flights_concurrent_calls_and_precedes_credentials_dir() {
-    let dir = TempDir::new().unwrap();
+    let dir = common::temp_dir();
     let count_file = dir.path().join("invocations.log");
-    let script_path = dir.path().join("fetch-secret.sh");
     let script = formatdoc! {
         r#"
             #!/bin/sh
@@ -183,16 +184,18 @@ async fn secrets_command_single_flights_concurrent_calls_and_precedes_credential
         "#,
         count_file = count_file.display(),
     };
-    fs::write(&script_path, script).unwrap();
-    fs::set_permissions(&script_path, fs::Permissions::from_mode(0o700)).unwrap();
+    let script_path = common::write_executable_script(dir.path(), "fetch-secret.sh", &script);
 
     // Populate a `$CREDENTIALS_DIRECTORY` file for Perplexity as well as Exa
     // so we prove `secrets.command` beats `$CREDENTIALS_DIRECTORY` for Exa,
     // while Perplexity falls through to `$CREDENTIALS_DIRECTORY`.
-    let cred_dir = dir.path().join("creds");
-    fs::create_dir_all(&cred_dir).unwrap();
-    fs::write(cred_dir.join("EXA_API_KEY"), "file-exa-fallback\n").unwrap();
-    fs::write(cred_dir.join("PERPLEXITY_API_KEY"), "file-pplx-secret\n").unwrap();
+    let cred_dir = common::populate_credentials_dir(
+        dir.path(),
+        &[
+            ("EXA_API_KEY", "file-exa-fallback\n"),
+            ("PERPLEXITY_API_KEY", "file-pplx-secret\n"),
+        ],
+    );
 
     let cfg = SecretsConfig {
         command: Some(vec![script_path.display().to_string()]),
@@ -299,7 +302,7 @@ async fn daemon_handler_resolves_paid_key_from_broker_without_process_env() {
         .await
         .unwrap();
 
-    let cache_dir = TempDir::new().unwrap();
+    let cache_dir = common::temp_dir();
     let cache = open_cache(cache_dir.path()).unwrap();
     let client = build_fetch_client_with(&cfg.http).unwrap();
     let endpoints = PaidEndpoints {

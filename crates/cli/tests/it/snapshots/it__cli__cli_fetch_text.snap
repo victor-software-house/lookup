@@ -1,0 +1,12 @@
+---
+source: crates/cli/tests/it/cli.rs
+expression: text_stdout
+---
+         url  http://origin.test/page
+   final_url  http://origin.test/page
+content_type  text/markdown
+      method  direct-markdown
+
+# Hello
+
+This markdown body is long enough to be clear and self-contained for text, JSON, and body-only markdown output verification.

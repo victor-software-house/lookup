@@ -1,0 +1,14 @@
+---
+source: crates/core/tests/it/sites.rs
+expression: pypi_hit.body
+---
+# acme-client 0.28.1 (PyPI)
+
+A fictional HTTP client for Python supporting sync and async APIs.
+
+- License: BSD-3-Clause
+- Requires Python: >=3.9
+- Author: Alex Rivera
+- Homepage: https://client.acme.test/
+
+Acme Client is a fictional HTTP client for Python 3 test fixtures.

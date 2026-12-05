@@ -47,11 +47,12 @@ async fn scrape_deserializes_recorded_markdown_response() {
             .unwrap()
             .markdown
             .unwrap()
-            .contains("Firecrawl Page")
+            .starts_with("# Firecrawl Page\n")
     );
 
     let requests = server.received_requests().await.unwrap();
-    assert!(!requests[0].url.as_str().contains(KEY));
+    assert_eq!(requests[0].url.path(), "/scrape");
+    assert_eq!(requests[0].url.query(), None);
     assert!(!String::from_utf8_lossy(&requests[0].body).contains(KEY));
 }
 

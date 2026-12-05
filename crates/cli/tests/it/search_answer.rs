@@ -26,9 +26,10 @@ use lookup_cli::search::{
     search_cached,
 };
 use serde_json::{Value, json};
-use tempfile::TempDir;
 use wiremock::matchers::{body_partial_json, header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
+
+use super::common;
 
 const EXA_SECRET: &str = "exa-search-answer-secret-777";
 const PPLX_SECRET: &str = "pplx-search-answer-secret-888";
@@ -142,7 +143,7 @@ async fn search_exa_lite_with_decisions_warnings_and_caching() {
         duckduckgo: exa.uri(),
         ..SearchEndpoints::default()
     };
-    let dir = TempDir::new().unwrap();
+    let dir = common::temp_dir();
     let cache = open_cache(dir.path()).unwrap();
     let order = default_search_order();
 
@@ -183,13 +184,16 @@ async fn search_exa_lite_with_decisions_warnings_and_caching() {
             unsettled: false,
         })
     );
-    assert!(first.notes.iter().any(|n| n.contains("IGNORED_FIELD")));
-    assert!(first.notes.iter().any(|n| n.contains("FRESHNESS_FALLBACK")));
+    insta::assert_json_snapshot!("search_exa_lite_notes", first.notes);
 
     let output = SearchOutput::from(first);
+    let json_val: Value = serde_json::to_value(&output).unwrap();
     let json_text = serde_json::to_string(&output).unwrap();
     assert!(output.present().blocks().len() >= 2);
-    assert!(json_text.contains("workspace_lints"));
+    assert_eq!(
+        json_val["decisions"]["workspace_lints"]["verdict"],
+        json!("yes")
+    );
     let default_key = search_cache_key(&query, &order, PaidMode::Allowed, None).unwrap();
     let alt_key = search_cache_key(
         &query,
@@ -199,8 +203,9 @@ async fn search_exa_lite_with_decisions_warnings_and_caching() {
     )
     .unwrap();
     assert_ne!(default_key.digest(), alt_key.digest());
-    assert!(!json_text.contains(EXA_SECRET));
-    assert!(!default_key.digest().contains(EXA_SECRET));
+    for surface in [&json_text, default_key.digest()] {
+        assert!(!surface.contains(EXA_SECRET));
+    }
     assert_exa_lite_wire_body(&exa).await;
     exa.verify().await;
 }
@@ -314,7 +319,6 @@ async fn search_rejects_unsupported_flags_and_preserves_fallback_errors() {
     .await
     .unwrap_err();
     assert!(matches!(ddg_err, SearchError::UnsupportedFlag(_)));
-    assert!(ddg_err.to_string().contains("--since"));
 
     let mut pplx_type = base_search_query("rust");
     pplx_type.explicit_exa_type = Some(ExaSearchMode::Deep);
@@ -329,7 +333,6 @@ async fn search_rejects_unsupported_flags_and_preserves_fallback_errors() {
     .await
     .unwrap_err();
     assert!(matches!(type_err, SearchError::UnsupportedFlag(_)));
-    assert!(type_err.to_string().contains("--type"));
 
     let mut pplx_decision = base_search_query("rust");
     pplx_decision
@@ -346,7 +349,6 @@ async fn search_rejects_unsupported_flags_and_preserves_fallback_errors() {
     .await
     .unwrap_err();
     assert!(matches!(dec_err, SearchError::UnsupportedFlag(_)));
-    assert!(dec_err.to_string().contains("--decision"));
 
     let fallback_err = run_search(
         &ddg_since,
@@ -359,7 +361,6 @@ async fn search_rejects_unsupported_flags_and_preserves_fallback_errors() {
     .await
     .unwrap_err();
     assert!(matches!(fallback_err, SearchError::Failed(_)));
-    assert!(fallback_err.to_string().contains("skipped exa"));
 
     let mut duplicate = base_search_query("rust");
     duplicate.decisions.push("dup=First question?".to_owned());
@@ -375,7 +376,17 @@ async fn search_rejects_unsupported_flags_and_preserves_fallback_errors() {
     .await
     .unwrap_err();
     assert!(matches!(dup_err, SearchError::UnsupportedFlag(_)));
-    assert!(dup_err.to_string().contains("duplicate"));
+
+    insta::assert_json_snapshot!(
+        "search_unsupported_flag_errors",
+        json!({
+            "ddg_since": ddg_err.to_string(),
+            "pplx_type": type_err.to_string(),
+            "pplx_decision": dec_err.to_string(),
+            "fallback": fallback_err.to_string(),
+            "duplicate_decision": dup_err.to_string(),
+        })
+    );
 }
 
 async fn mount_pplx_agent_mock(server: &MockServer, expected_body: Value) {
@@ -415,7 +426,7 @@ async fn answer_perplexity_effort_and_profile_reach_request_and_cache() {
     .await;
 
     let order = default_answer_order();
-    let dir = TempDir::new().unwrap();
+    let dir = common::temp_dir();
     let cache = open_cache(dir.path()).unwrap();
     let keys = PaidKeys {
         perplexity: Some(PPLX_SECRET.to_owned()),
@@ -527,7 +538,7 @@ async fn answer_falls_back_to_exa_and_redacts_secrets() {
         .await
         .unwrap();
     assert_eq!(ans.method, "exa-answer");
-    assert!(ans.notes.iter().any(|n| n.contains("skipped perplexity")));
+    insta::assert_json_snapshot!("answer_exa_fallback_notes", ans.notes);
 
     let output = AnswerOutput::from(ans);
     let json_val: Value = serde_json::to_value(&output).unwrap();
@@ -548,8 +559,9 @@ async fn answer_falls_back_to_exa_and_redacts_secrets() {
     .to_owned();
     assert_ne!(default_key, alt_key);
     let dump = format!("{json_val} {default_key}");
-    assert!(!dump.contains(EXA_SECRET));
-    assert!(!dump.contains(PPLX_SECRET));
+    for secret in [EXA_SECRET, PPLX_SECRET] {
+        assert!(!dump.contains(secret));
+    }
     exa.verify().await;
 }
 
@@ -595,7 +607,6 @@ async fn synthesize_exa_deep_decodes_grounding_and_rejects_lite() {
     assert_eq!(result.method, "exa-deep-synthesis");
     assert_eq!(result.results.len(), 2);
     let syn = result.synthesis.as_ref().unwrap();
-    assert!(syn.content.contains("shared lint tables"));
     assert_eq!(syn.grounding.len(), 1);
     assert_eq!(syn.grounding[0].field, "content");
     assert_eq!(syn.grounding[0].confidence, "high");
@@ -612,9 +623,7 @@ async fn synthesize_exa_deep_decodes_grounding_and_rejects_lite() {
             },
         )
         .unwrap();
-    assert!(rendered.contains("## Synthesis"));
-    assert!(rendered.contains("### Grounding"));
-    assert!(rendered.contains("Acme Workspace Lints"));
+    insta::assert_snapshot!("synthesize_exa_deep_rendered", rendered);
 
     let mut lite_opts = SynthesizeCallOptions::new("rust 1.100 workspace lints");
     lite_opts.search_type = ExaSearchMode::Lite;
@@ -694,12 +703,7 @@ async fn search_parallel_sends_policy_surfaces_warnings_and_isolates_cache() {
     .unwrap();
     assert_eq!(result.method, "parallel-fast");
     assert_eq!(result.results.len(), 1);
-    assert!(
-        result
-            .notes
-            .iter()
-            .any(|note| note.contains("parallel warning (source_policy_conflict)"))
-    );
+    insta::assert_json_snapshot!("search_parallel_notes", result.notes);
     assert!(!format!("{result:?}").contains(PARALLEL_SECRET));
 
     let mut adv_query = query.clone();

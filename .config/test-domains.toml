@@ -22,6 +22,26 @@ hosts = [
 reason = "Site-handler integration tests dispatch on those exact hostnames."
 
 [[allow]]
+paths = ["crates/core/tests/it/snapshots/it__sites__site_arxiv.snap"]
+hosts = ["arxiv.org"]
+reason = "arXiv site-handler snapshot asserts the canonical PDF URL on arxiv.org."
+
+[[allow]]
+paths = ["crates/core/tests/it/snapshots/it__sites__site_crates_io.snap"]
+hosts = ["github.com", "docs.rs"]
+reason = "crates.io site-handler snapshot asserts the canonical repository and docs.rs URLs."
+
+[[allow]]
+paths = ["crates/core/tests/it/snapshots/it__sites__site_hackernews_comment.snap"]
+hosts = ["news.ycombinator.com"]
+reason = "Hacker News comment snapshot asserts the canonical parent item URL on news.ycombinator.com."
+
+[[allow]]
+paths = ["crates/core/tests/it/snapshots/it__sites__site_npm.snap"]
+hosts = ["github.com"]
+reason = "npm site-handler snapshot asserts the canonical repository URL."
+
+[[allow]]
 paths = ["crates/core/tests/it/main.rs"]
 hosts = [
   "169.254.169.254",
