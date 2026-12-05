@@ -1,5 +1,10 @@
 # Changelog
 
+## lookup-cli 0.0.1-rc.6
+
+- Expose Exa `additionalQueries` (`--additional-query` / MCP `additional_queries`, up to 10 variations on `type=deep`) across `search` and `synthesize`, isolate cache keys by additional queries and effective Exa mode, and auto-route multi-claim Exa inline Decisions (`>= 2` questions) and `additionalQueries` requests to `type=deep` unless `--type` is explicitly set ([`02c2d1c`](https://github.com/victor-software-house/lookup/commit/02c2d1c656a7095018d9456a32dbc46b2016a17e)).
+- Add MCP 2026-07-28 tool annotations, typed output schemas, unified `lookup://pages/{id}` and `lookup://artifacts/{id}` resource templates, progress notifications on batch fetch and crawl, and real upstream cost, latency, and cache telemetry across fetch, search, synthesize, and answer ([`133994f`](https://github.com/victor-software-house/lookup/commit/133994fe00c406768e44aaff022374d6bdce9a2b)).
+
 ## lookup-cli 0.0.1-rc.5
 
 - Add `lookup completion <shell>`, `--usage-spec` KDL generation, and signed `packslip.sigstore.json` release manifests ([`c5d6658`](https://github.com/victor-software-house/lookup/commit/c5d665867e8968814878786c5bd0a4ce19eb2cd5)).
