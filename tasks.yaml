@@ -1,22 +1,8 @@
 # yaml-language-server: $schema=https://github.com/victor-software-house/qctl/releases/download/v0.7.0/tasks.schema.json
 schema_version: 6
 prefix: LKP
-active: LKP-018
+active: LKP-019
 queue:
-  - id: LKP-018
-    title: Parallel API generated client for fast search and forum extraction
-    scope: crates/parallel-api, crates/codegen, crates/core, crates/cli
-    outcome: >-
-      Add generated lookup-parallel-api client covering Parallel Search (fast and
-      one-shot) and Parallel Extract as optional paid search and forum-heavy fetch
-      providers
-    blocked_by: []
-    acceptance:
-      - lookup-parallel-api generates cleanly via mise run generate:check with recorded fixtures
-      - Parallel Search integrates into lookup search provider selection and freshness routing
-      - Parallel Extract integrates as a paid fetch fallback preserving threaded forum comments
-    plan: docs/design/lookup.md
-
   - id: LKP-019
     title: Automated OpenAPI schema freshness and outage-resilient drift checks
     scope: .github/workflows, crates/codegen, docs/design/lookup.md
@@ -79,6 +65,19 @@ queue:
       - Brittle substring chains across CLI, MCP, and site-handler integration tests are replaced with insta snapshots checked under INSTA_UPDATE=no.
       - Upstream HTTP mock inputs remain minimal fictional JSON and HTML files under tests/it/fixtures/ and pass mise run check:test-domains.
 archive:
+  - id: LKP-018
+    title: Parallel API generated client for fast search and forum extraction
+    scope: crates/parallel-api, crates/codegen, crates/core, crates/cli
+    outcome: >-
+      Add generated lookup-parallel-api client covering Parallel Search (fast and
+      one-shot) and Parallel Extract as optional paid search and forum-heavy fetch
+      providers
+    plan: docs/design/lookup.md
+    completed: 2026-12-05T01:42:02
+    evidence:
+      - 'Shipped in PR #40 (https://github.com/victor-software-house/lookup/pull/40) and published at v0.0.1-rc.4 across all nine crates on crates.io; live-verified lookup search --provider parallel and lookup fetch --provider parallel against the published macos_arm64 binary.'
+    disposition: completed
+
   - id: LKP-021
     title: >-
       Strip OpenAPI defaults from optional generated request fields so Exa lite
