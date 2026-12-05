@@ -1,20 +1,23 @@
 {
   "requestId": "req-exa-synth-1",
+  "resolvedSearchType": "",
   "results": [
     {
+      "id": "https://blog.acme.test/2026/workspace-lints/",
       "title": "Acme Workspace Lints",
       "url": "https://blog.acme.test/2026/workspace-lints/",
       "publishedDate": "2026-10-01T00:00:00.000Z",
       "highlights": [
-        "Workspace manifests support shared lint configuration across crates."
+        "Workspace manifests support shared lint configuration across crates via [workspace.lints] tables in the root Cargo.toml."
       ]
     },
     {
+      "id": "https://docs.example.org/reference/workspaces.html",
       "title": "Manifest Reference: Workspace Lints",
       "url": "https://docs.example.org/reference/workspaces.html",
       "publishedDate": "2026-09-15T00:00:00.000Z",
       "highlights": [
-        "Set [lints] workspace = true in member Cargo.toml files."
+        "Set [lints] workspace = true in member Cargo.toml files because inheritance is opt-in per package."
       ]
     }
   ],
@@ -43,5 +46,9 @@
       "path": "/outputSchema",
       "message": "Synthesized from Exa deep search results."
     }
-  ]
+  ],
+  "searchTime": 4120.8,
+  "costDollars": {
+    "total": 0.012
+  }
 }

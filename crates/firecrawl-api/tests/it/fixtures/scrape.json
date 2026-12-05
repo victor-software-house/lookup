@@ -1,11 +1,41 @@
 {
   "success": true,
   "data": {
-    "markdown": "# Firecrawl Page\n\nRendered Markdown returned from Firecrawl v2 scrape.",
+    "markdown": "# Firecrawl Page\n\nRendered Markdown returned from Firecrawl v2 scrape.\n\n## Overview\n\nThis reference page documents workspace layout, strict lint inheritance, and offline contract replay for multi-crate Rust repositories.\nEvery crate keeps generated OpenAPI bindings isolated from core business logic so schema updates can be diffed cleanly.\n\n## Configuration\n\n- **Free sources first:** direct HTTP fetch and HTML extraction run before any paid provider fallback.\n- **Cache isolation:** cache keys hash normalized request parameters with a truncated provider key digest.\n- **Redaction:** API keys wrap sensitive credential types that never appear in logs, errors, or cache entries.\n\n## Diagnostics\n\nCheck response status codes, cache hit headers, and metadata timestamps when comparing live provider captures against fictional test fixtures.\n",
     "metadata": {
-      "title": "Firecrawl Page",
+      "title": "\n            Firecrawl Page\n        ",
+      "description": "Rendered Markdown returned from Firecrawl v2 scrape for fictional test verification.",
+      "language": "en-US",
+      "favicon": "https://example.com/static/images/favicon-16x16.png",
+      "ogTitle": "Firecrawl Page",
+      "ogDescription": "Rendered Markdown returned from Firecrawl v2 scrape for fictional test verification.",
+      "ogImage": "https://example.com/static/images/social-wide.png",
+      "ogLocale": "en_US",
+      "og:title": "Firecrawl Page",
+      "og:description": "Rendered Markdown returned from Firecrawl v2 scrape for fictional test verification.",
+      "og:image": "https://example.com/static/images/social-wide.png",
+      "og:locale": "en_US",
+      "og:type": "website",
+      "twitter:card": "summary",
+      "twitter:site": "@examplepage",
+      "twitter:creator": "@examplepage",
+      "twitter:title": "Firecrawl Page",
+      "twitter:description": "Rendered Markdown returned from Firecrawl v2 scrape for fictional test verification.",
+      "twitter:image": "https://example.com/static/images/social-card.png",
+      "viewport": "width=device-width,initial-scale=1.0",
+      "theme-color": "#ffffff",
+      "msapplication-TileColor": "#ffffff",
+      "msapplication-config": "/static/images/browserconfig.xml",
+      "scrapeId": "01a2438e-9899-719f-889a-1dc99abcdd67",
       "sourceURL": "https://example.com/page",
-      "statusCode": 200
+      "url": "https://example.com/page/",
+      "statusCode": 200,
+      "contentType": "text/html; charset=utf-8",
+      "proxyUsed": "basic",
+      "cacheState": "hit",
+      "cachedAt": "2026-12-04T10:36:28.350Z",
+      "creditsUsed": 1,
+      "concurrencyLimited": false
     }
   }
 }

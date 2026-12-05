@@ -7,7 +7,31 @@
         "type": "ok",
         "status_code": 200
       },
-      "markdown": "# Context Result\n\nRecovered cleanly via Perplexity Context API."
+      "markdown": "# Context Result\n\nRecovered cleanly via Perplexity Context API.\n\n## Summary\n\nWhen anonymous fetches fail with 403 or bot challenges, the paid fetch pipeline falls through to contracted context APIs while preserving clean Markdown formatting.\n",
+      "metadata": {
+        "content_type": "text/html; charset=utf-8",
+        "description": "Recovered page rendered via Perplexity Context API.",
+        "fetched_at": "2026-12-04T20:15:30Z",
+        "language": "en-US",
+        "msapplication-config": "/static/images/browserconfig.xml",
+        "msapplication-tilecolor": "#ffffff",
+        "og:description": "Recovered page rendered via Perplexity Context API.",
+        "og:image": "https://example.com/static/images/social-wide.png",
+        "og:locale": "en_US",
+        "og:title": "Context Result",
+        "og:type": "website",
+        "origin": "cached",
+        "source_url": "https://example.com/blocked",
+        "theme-color": "#ffffff",
+        "title": "Context Result",
+        "twitter:card": "summary",
+        "twitter:creator": "@examplepage",
+        "twitter:description": "Recovered page rendered via Perplexity Context API.",
+        "twitter:image": "https://example.com/static/images/social-card.png",
+        "twitter:site": "@examplepage",
+        "twitter:title": "Context Result",
+        "viewport": "width=device-width,initial-scale=1.0"
+      }
     }
   ],
   "usage": {

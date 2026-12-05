@@ -1,10 +1,18 @@
 {
   "requestId": "req-exa-ans-1",
-  "answer": "Workspace lints are inherited by setting lints.workspace = true in each member Cargo.toml.",
+  "answer": "Workspace lints are inherited by setting lints.workspace = true in each member Cargo.toml.\n\nDefine shared compiler and clippy rules once under `[workspace.lints]` in the workspace root manifest and opt each crate in explicitly [1].",
   "citations": [
     {
+      "id": "https://docs.acme.test/reference/workspaces.html",
       "title": "Workspace Lints Guide",
-      "url": "https://docs.acme.test/reference/workspaces.html"
+      "url": "https://docs.acme.test/reference/workspaces.html",
+      "publishedDate": "2026-10-01T00:00:00.000Z",
+      "author": "Acme Build Team",
+      "image": "https://docs.acme.test/assets/workspaces.png",
+      "favicon": "https://docs.acme.test/favicon.ico"
     }
-  ]
+  ],
+  "costDollars": {
+    "total": 0.005
+  }
 }

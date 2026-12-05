@@ -2,18 +2,98 @@
   "id": "resp-1",
   "object": "response",
   "created_at": 1764720000,
+  "completed_at": 1764720004,
   "status": "completed",
   "model": "openai/gpt-6-luna",
   "effort": "fast@2026-11-11.0",
+  "preset": "fast-search",
+  "background": false,
+  "error": null,
+  "frequency_penalty": 0,
+  "incomplete_details": null,
+  "instructions": null,
+  "max_output_tokens": null,
+  "max_tool_calls": null,
+  "metadata": {},
+  "parallel_tool_calls": true,
+  "presence_penalty": 0,
+  "previous_response_id": null,
+  "prompt_cache_key": null,
+  "reasoning": null,
+  "safety_identifier": null,
+  "service_tier": "default",
+  "store": false,
+  "temperature": 0,
+  "text": {
+    "format": {
+      "type": "text"
+    }
+  },
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "web_search"
+    }
+  ],
+  "top_logprobs": 0,
+  "top_p": 1,
+  "truncation": "disabled",
+  "user": null,
+  "usage": {
+    "input_tokens": 6414,
+    "input_tokens_details": {
+      "cache_creation_input_tokens": 4631,
+      "cache_read_input_tokens": 1780,
+      "cached_tokens": 1780
+    },
+    "output_tokens": 383,
+    "output_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "total_tokens": 6797,
+    "tool_calls_details": {
+      "search_web": {
+        "cost_usd": 0.001,
+        "invocation": 1
+      }
+    },
+    "cost": {
+      "cache_creation_cost": 0.00058,
+      "cache_read_cost": 0.00002,
+      "currency": "USD",
+      "input_cost": 0.0,
+      "output_cost": 0.00019,
+      "tool_calls_cost": 0.001,
+      "tool_calls_cost_details": {
+        "search_web": 0.001
+      },
+      "total_cost": 0.00179
+    }
+  },
   "output": [
     {
       "type": "search_results",
+      "queries": [
+        "When was Spec 4201 published?"
+      ],
       "results": [
         {
           "id": 1,
           "title": "Spec 4201: Streaming Protocol Semantics",
           "url": "https://specs.acme.test/doc/spec-4201.html",
-          "snippet": "Published June 2026."
+          "snippet": "Published June 6, 2026. Specification 4201 defines bounded length-prefixed framing, version range negotiation, and clean EOF termination over local Unix domain sockets. Implementations reject oversized frames before allocation and require explicit protocol version agreement on connect.",
+          "date": "2026-06-06",
+          "last_updated": "2026-11-12",
+          "source": "web"
+        },
+        {
+          "id": 2,
+          "title": "Working Group Minutes - June 2026",
+          "url": "https://lists.example.org/archives/protocol-wg/2026/0132.html",
+          "snippet": "The editors confirmed publication of Spec 4201 following interoperability sign-off across three independent client and server implementations.",
+          "date": "2026-06-06",
+          "last_updated": "2026-06-07",
+          "source": "web"
         }
       ]
     },
@@ -25,7 +105,8 @@
       "content": [
         {
           "type": "output_text",
-          "text": "Spec 4201 was published in June 2026."
+          "text": "Spec 4201 was published in June 2026 (specifically June 6, 2026).\n\nIt standardizes length-prefixed framing, explicit payload bounds, and version range negotiation for local stream transports [1][2].",
+          "annotations": []
         }
       ]
     }

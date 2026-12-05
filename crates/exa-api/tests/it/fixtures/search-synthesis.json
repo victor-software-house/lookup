@@ -1,0 +1,58 @@
+{
+  "requestId": "req-exa-synthesis-fixture-01",
+  "resolvedSearchType": "",
+  "results": [
+    {
+      "id": "https://docs.acme.test/reference/workspaces.html",
+      "title": "Workspaces - Acme Build Reference",
+      "url": "https://docs.acme.test/reference/workspaces.html",
+      "highlights": [
+        "The [workspace.lints] table declares shared compiler and clippy lint configurations once in the root manifest so member crates inherit consistent rules without duplicating tables.",
+        "Each member package opts in explicitly by adding [lints] workspace = true to its manifest; inheritance is never implicit."
+      ]
+    },
+    {
+      "id": "https://specs.acme.test/rfcs/3389-manifest-lint.html",
+      "title": "RFC 3389: Manifest Lints",
+      "url": "https://specs.acme.test/rfcs/3389-manifest-lint.html",
+      "highlights": [
+        "Manifest-level lint configuration keeps lint policies versioned in Cargo.toml rather than scattered across compiler flags and build scripts."
+      ]
+    },
+    {
+      "id": "https://blog.acme.test/2026/workspace-lints/",
+      "title": "Workspace Lints and Package Inheritance Explained",
+      "url": "https://blog.acme.test/2026/workspace-lints/",
+      "highlights": [
+        "Member crates may either inherit workspace lints whole or declare a local [lints] table; mixing workspace = true with per-crate overrides requires explicit opt-in."
+      ]
+    }
+  ],
+  "output": {
+    "content": "Workspace lints let a multi-crate repository define compiler and linter levels once in the root manifest under `[workspace.lints]` and inherit them in member crates via `[lints] workspace = true`.\n\n1. Root declaration: configure `[workspace.lints.rust]` and `[workspace.lints.clippy]` in the root `Cargo.toml` with explicit priorities when combining lint groups and individual lints.\n2. Member opt-in: add `[lints]\nworkspace = true` to each member `Cargo.toml` because workspace lints are not inherited implicitly.\n3. Verification: enable `missing_lints_inheritance` under `[workspace.lints.cargo]` so new member crates cannot forget the opt-in.",
+    "grounding": [
+      {
+        "field": "content",
+        "confidence": "high",
+        "citations": [
+          {
+            "url": "https://docs.acme.test/reference/workspaces.html",
+            "title": "Workspaces - Acme Build Reference"
+          },
+          {
+            "url": "https://specs.acme.test/rfcs/3389-manifest-lint.html",
+            "title": "RFC 3389: Manifest Lints"
+          },
+          {
+            "url": "https://blog.acme.test/2026/workspace-lints/",
+            "title": "Workspace Lints and Package Inheritance Explained"
+          }
+        ]
+      }
+    ]
+  },
+  "searchTime": 5360.6,
+  "costDollars": {
+    "total": 0.012
+  }
+}

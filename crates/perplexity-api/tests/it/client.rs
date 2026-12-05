@@ -43,11 +43,12 @@ async fn search_deserializes_recorded_response_and_sends_bearer_header() {
         .await
         .unwrap()
         .into_inner();
-    assert_eq!(response.results.len(), 1);
+    assert_eq!(response.results.len(), 3);
     assert_eq!(
         response.results[0].url,
         "https://pkg.acme.test/crates/widget"
     );
+    assert!(response.results[2].date.is_none());
 
     let requests = server.received_requests().await.unwrap();
     assert!(!requests[0].url.as_str().contains(KEY));
@@ -95,6 +96,65 @@ async fn context_deserializes_recorded_markdown_response() {
     let requests = server.received_requests().await.unwrap();
     let empty_body: serde_json::Value = serde_json::from_slice(&requests[1].body).unwrap();
     assert_eq!(empty_body["formats"], serde_json::json!([]));
+}
+
+#[tokio::test]
+async fn context_highlights_and_mixed_status_deserialize_real_envelopes() {
+    let hl_server = replaying(
+        "/v1/context",
+        200,
+        include_str!("fixtures/context-highlights.json"),
+    )
+    .await;
+    let hl_response = client(&hl_server)
+        .unwrap()
+        .context()
+        .body_map(|body| body.urls(vec!["https://example.com/docs".to_owned()]))
+        .send()
+        .await
+        .unwrap()
+        .into_inner();
+    assert!(
+        hl_response.results[0]
+            .highlights
+            .as_deref()
+            .unwrap()
+            .contains("workspace = true")
+    );
+
+    let mixed_server = replaying(
+        "/v1/context",
+        200,
+        include_str!("fixtures/context-mixed-status.json"),
+    )
+    .await;
+    let mixed = client(&mixed_server)
+        .unwrap()
+        .context()
+        .body_map(|body| {
+            body.urls(vec![
+                "https://example.com/docs".to_owned(),
+                "https://missing.invalid/does-not-exist".to_owned(),
+            ])
+        })
+        .send()
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(mixed.results.len(), 2);
+    assert_eq!(mixed.results[0].status.type_, types::ContextStatusType::Ok);
+    assert_eq!(
+        mixed.results[1].status.type_,
+        types::ContextStatusType::CrawlFailed
+    );
+    assert!(
+        mixed.results[1]
+            .status
+            .message
+            .as_deref()
+            .unwrap()
+            .contains("could not be fetched")
+    );
 }
 
 #[tokio::test]
@@ -170,8 +230,7 @@ async fn decisions_deserializes_mixed_noul_choice_and_score_answers() {
 
 #[tokio::test]
 async fn an_unauthorized_error_leaves_the_key_out() {
-    let body = r#"{"error":{"code":401,"message":"Invalid API key","type":"invalid_api_key"}}"#;
-    let server = replaying("/search", 401, body).await;
+    let server = replaying("/search", 401, include_str!("fixtures/error-401.json")).await;
     let client = client(&server).unwrap();
     let query: types::QueryString = "rust".parse().unwrap();
     let error = client
@@ -185,6 +244,30 @@ async fn an_unauthorized_error_leaves_the_key_out() {
         panic!("expected Perplexity error envelope, got {error:?}");
     };
     assert_eq!(response.status(), 401);
+    for text in [
+        error.to_string(),
+        format!("{error:?}"),
+        format!("{client:?}"),
+    ] {
+        assert!(!text.contains(KEY), "the key leaked into {text}");
+    }
+}
+
+#[tokio::test]
+async fn rate_limit_429_exposes_error_envelope_and_redacts_key() {
+    let server = replaying("/v1/context", 429, include_str!("fixtures/error-429.json")).await;
+    let client = client(&server).unwrap();
+    let error = client
+        .context()
+        .body_map(|body| body.urls(vec!["https://example.com/docs".to_owned()]))
+        .send()
+        .await
+        .unwrap_err();
+
+    let Error::ErrorResponse(response) = &error else {
+        panic!("expected Perplexity error envelope, got {error:?}");
+    };
+    assert_eq!(response.status(), 429);
     for text in [
         error.to_string(),
         format!("{error:?}"),

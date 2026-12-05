@@ -7,7 +7,31 @@
         "type": "ok",
         "status_code": 200
       },
-      "markdown": "# Example Docs\n\nComplete technical documentation rendered as Markdown."
+      "markdown": "# Example Docs\n\nComplete technical documentation rendered as Markdown.\n\n## Getting Started\n\nInstall the toolchain pinned in `mise.toml` and run the verification suite before opening a pull request.\nEvery crate in the workspace inherits shared compiler and clippy lints through `[lints] workspace = true`.\n\n## Core Concepts\n\n- **Deterministic schemas:** every request and response boundary uses generated types backed by strict validation.\n- **Secret isolation:** credentials wrap opaque types that redact on `Display` and `Debug` and never enter cache keys.\n- **Free sources first:** paid API fallbacks run only after anonymous HTTP fetches fail or when requested explicitly.\n\n## Reference\n\nSee the command reference and error catalog for full flag precedence, environment variables, and cache lifecycle details.\n",
+      "metadata": {
+        "content_type": "text/html; charset=utf-8",
+        "description": "Complete technical documentation for Example Docs.",
+        "fetched_at": "2026-12-04T20:15:30Z",
+        "language": "en-US",
+        "msapplication-config": "/static/images/browserconfig.xml",
+        "msapplication-tilecolor": "#ffffff",
+        "og:description": "Complete technical documentation for Example Docs.",
+        "og:image": "https://example.com/static/images/social-wide.png",
+        "og:locale": "en_US",
+        "og:title": "Example Docs",
+        "og:type": "website",
+        "origin": "cached",
+        "source_url": "https://example.com/docs",
+        "theme-color": "#ffffff",
+        "title": "Example Docs - Reference Guide",
+        "twitter:card": "summary",
+        "twitter:creator": "@exampledocs",
+        "twitter:description": "Complete technical documentation for Example Docs.",
+        "twitter:image": "https://example.com/static/images/social-card.png",
+        "twitter:site": "@exampledocs",
+        "twitter:title": "Example Docs",
+        "viewport": "width=device-width,initial-scale=1.0"
+      }
     }
   ],
   "usage": {

@@ -5,25 +5,51 @@
     {
       "id": "https://pkg.acme.test/crates/widget",
       "title": "widget - Acme Package Registry",
-      "url": "https://pkg.acme.test/crates/widget"
+      "url": "https://pkg.acme.test/crates/widget",
+      "publishedDate": "2026-10-14T00:00:00.000Z",
+      "author": null,
+      "image": "https://pkg.acme.test/assets/og-widget.png",
+      "favicon": "https://pkg.acme.test/favicon.ico",
+      "highlights": [
+        "widget 1.2.0 provides deterministic schema validation, zero-copy record framing, and strict workspace lint inheritance across multi-crate repositories without requiring an async runtime by default.",
+        "Declare shared dependencies and lint rules once in the workspace root manifest under [workspace.lints], then opt member crates in explicitly with [lints] workspace = true so warnings never drift across crates.",
+        "Benchmarks on realistic 4 KiB to 32 KiB payloads show sub-millisecond decoding with bounded memory allocation and predictable error reporting across invalid UTF-8 and unknown enum tags."
+      ]
     },
     {
       "id": "https://docs.acme.test/widget/latest/index.html",
       "title": "widget - Documentation",
-      "url": "https://docs.acme.test/widget/latest/index.html"
+      "url": "https://docs.acme.test/widget/latest/index.html",
+      "author": "Acme Docs Team",
+      "image": "https://docs.acme.test/assets/docs-card.png",
+      "favicon": "https://docs.acme.test/favicon.svg",
+      "highlights": [
+        "The widget reference documents configuration layering from CLI flags, environment variables, and workspace manifests, with explicit precedence rules and zero implicit fallback when strict validation is enabled.",
+        "Every generated API client attaches authentication headers through a redacted credential wrapper so secret material never appears in Debug output, error messages, request URLs, or cache keys.",
+        "Integration suites replay fictional reserved-domain fixtures locally while contract verification compares recursive key shapes against recorded provider snapshots in a separate private repository."
+      ]
     },
     {
       "id": "https://code.example.org/acme/widget",
       "title": "acme/widget",
       "url": "https://code.example.org/acme/widget",
-      "publishedDate": "2026-09-27T00:00:00.000Z"
+      "publishedDate": "2026-09-27T00:00:00.000Z",
+      "author": "A. Rivera",
+      "favicon": "https://code.example.org/favicon.ico",
+      "highlights": [
+        "Repository layout splits pure core logic, generated HTTP bindings, CLI presentation, and server adapters into independent workspace crates with strict lint denial enforced across every target.",
+        "Release automation packages signed archives per target architecture and excludes vendored OpenAPI specifications from published crate tarballs to keep registry downloads minimal and reproducible."
+      ]
     }
   ],
   "searchTime": 124.5,
   "costDollars": {
     "total": 0.007,
     "search": {
-      "neural": 0.007
+      "neural": 0.005
+    },
+    "contents": {
+      "highlights": 0.002
     }
   }
 }

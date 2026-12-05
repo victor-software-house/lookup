@@ -1,0 +1,51 @@
+{
+  "request_id": "ctx-mixed-req-1",
+  "results": [
+    {
+      "url": "https://example.com/docs",
+      "status": {
+        "type": "ok",
+        "status_code": 200
+      },
+      "markdown": "# Example Docs\n\nComplete technical documentation rendered as Markdown for mixed-status replay verification.\n",
+      "metadata": {
+        "content_type": "text/html; charset=utf-8",
+        "description": "Complete technical documentation for Example Docs.",
+        "fetched_at": "2026-12-04T20:16:15Z",
+        "language": "en-US",
+        "msapplication-config": "/static/images/browserconfig.xml",
+        "msapplication-tilecolor": "#ffffff",
+        "og:description": "Complete technical documentation for Example Docs.",
+        "og:image": "https://example.com/static/images/social-wide.png",
+        "og:locale": "en_US",
+        "og:title": "Example Docs",
+        "og:type": "website",
+        "origin": "cached",
+        "source_url": "https://example.com/docs",
+        "theme-color": "#ffffff",
+        "title": "Example Docs - Reference Guide",
+        "twitter:card": "summary",
+        "twitter:creator": "@exampledocs",
+        "twitter:description": "Complete technical documentation for Example Docs.",
+        "twitter:image": "https://example.com/static/images/social-card.png",
+        "twitter:site": "@exampledocs",
+        "twitter:title": "Example Docs",
+        "viewport": "width=device-width,initial-scale=1.0"
+      }
+    },
+    {
+      "url": "https://missing.invalid/does-not-exist",
+      "status": {
+        "type": "crawl_failed",
+        "message": "The page could not be fetched."
+      }
+    }
+  ],
+  "usage": {
+    "fetched_urls": 1,
+    "cost": {
+      "currency": "USD",
+      "total_cost": 0.001
+    }
+  }
+}

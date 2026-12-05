@@ -2,18 +2,89 @@
   "id": "resp-agent-1",
   "object": "response",
   "created_at": 1764700000,
+  "completed_at": 1764700003,
   "status": "completed",
   "model": "openai/gpt-6-luna",
+  "effort": "low@2026-11-11.0",
+  "preset": "fast-search",
+  "background": false,
+  "error": null,
+  "frequency_penalty": 0,
+  "incomplete_details": null,
+  "instructions": null,
+  "max_output_tokens": null,
+  "max_tool_calls": null,
+  "metadata": {},
+  "parallel_tool_calls": true,
+  "presence_penalty": 0,
+  "previous_response_id": null,
+  "prompt_cache_key": null,
+  "reasoning": null,
+  "safety_identifier": null,
+  "service_tier": "default",
+  "store": false,
+  "temperature": 0,
+  "text": {
+    "format": {
+      "type": "text"
+    }
+  },
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "web_search"
+    }
+  ],
+  "top_logprobs": 0,
+  "top_p": 1,
+  "truncation": "disabled",
+  "user": null,
+  "usage": {
+    "input_tokens": 5120,
+    "input_tokens_details": {
+      "cache_creation_input_tokens": 3900,
+      "cache_read_input_tokens": 1220,
+      "cached_tokens": 1220
+    },
+    "output_tokens": 210,
+    "output_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "total_tokens": 5330,
+    "tool_calls_details": {
+      "search_web": {
+        "cost_usd": 0.001,
+        "invocation": 1
+      }
+    },
+    "cost": {
+      "cache_creation_cost": 0.00049,
+      "cache_read_cost": 0.00001,
+      "currency": "USD",
+      "input_cost": 0.0,
+      "output_cost": 0.00011,
+      "tool_calls_cost": 0.001,
+      "tool_calls_cost_details": {
+        "search_web": 0.001
+      },
+      "total_cost": 0.00161
+    }
+  },
   "output": [
     {
       "type": "search_results",
-      "queries": ["workspace lints"],
+      "queries": [
+        "workspace lints"
+      ],
       "results": [
         {
           "id": 1,
           "title": "Manifest Reference - Lints",
           "url": "https://docs.acme.test/reference/manifest.html#the-lints-section",
-          "snippet": "Configure lints once at the workspace level."
+          "snippet": "Configure lints once at the workspace level under [workspace.lints] and opt member crates in with [lints] workspace = true.",
+          "date": "2026-10-01",
+          "last_updated": "2026-11-12",
+          "source": "web"
         }
       ]
     },
@@ -25,7 +96,8 @@
       "content": [
         {
           "type": "output_text",
-          "text": "Workspace lints are declared under [workspace.lints] and inherited with lints.workspace = true."
+          "text": "Workspace lints are declared under [workspace.lints] and inherited with lints.workspace = true.",
+          "annotations": []
         }
       ]
     }

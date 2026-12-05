@@ -1,6 +1,6 @@
 {
   "requestId": "req-exa-answer-fixture-01",
-  "answer": "Specification 4201, titled Streaming Protocol Semantics, was published on June 6, 2026 [1][2].",
+  "answer": "Specification 4201, titled Streaming Protocol Semantics, was published on June 6, 2026 [1][2].\n\nThe specification defines length-prefixed framing over local Unix domain sockets with explicit maximum payload bounds, monotonic protocol version negotiation, and non-blocking graceful shutdown semantics [1].\nImplementations MUST reject frames exceeding the negotiated byte ceiling before allocating full buffers and MUST close the transport cleanly on EOF between message boundaries [3].\n\nThe working group announcement confirmed interoperability testing across three independent implementations prior to publication [2].",
   "citations": [
     {
       "id": "https://specs.acme.test/info/spec-4201/",
@@ -15,12 +15,15 @@
       "id": "https://lists.example.org/archives/protocol-wg/2026/0132.html",
       "title": "Announcement: Spec 4201 published by editors@specs.acme.test",
       "url": "https://lists.example.org/archives/protocol-wg/2026/0132.html",
+      "publishedDate": "2026-06-06T18:10:00.000Z",
+      "favicon": "https://lists.example.org/favicon.ico",
       "author": "editors@specs.acme.test"
     },
     {
       "id": "https://archive.example.net/specs/spec-4201.pdf",
       "title": "Streaming Protocol Semantics (PDF)",
       "url": "https://archive.example.net/specs/spec-4201.pdf",
+      "publishedDate": "2026-06-06T00:00:00.000Z",
       "author": "Rivera, et al."
     }
   ],

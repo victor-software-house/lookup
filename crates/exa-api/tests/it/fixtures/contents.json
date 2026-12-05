@@ -6,7 +6,9 @@
       "title": "widget",
       "url": "https://pkg.acme.test/crates/widget",
       "author": null,
-      "text": "# widget\n\nA generic structured serialization toolkit for test workspaces.\n\n- Version: 1.2.0\n- Repository: https://code.example.org/acme/widget\n- Homepage: https://widget.acme.test\n- Docs: https://docs.acme.test/widget\n- License: MIT OR Apache-2.0\n\n## Overview\n\nWidget parses and emits structured records without runtime reflection.\n"
+      "image": "https://pkg.acme.test/assets/og-widget.png",
+      "favicon": "https://pkg.acme.test/favicon.ico",
+      "text": "# widget\n\nA generic structured serialization toolkit for test workspaces.\n\n- Version: 1.2.0\n- Repository: https://code.example.org/acme/widget\n- Homepage: https://widget.acme.test\n- Docs: https://docs.acme.test/widget\n- License: MIT OR Apache-2.0\n\n## Overview\n\nWidget parses and emits structured records without runtime reflection.\nIt keeps wire decoders strict on required fields while tolerating forward-compatible extension keys that providers add over time.\n\n## Getting Started\n\nAdd `widget` to your workspace root `[workspace.dependencies]` table and inherit it in member crates.\nConfigure shared clippy and compiler lints under `[workspace.lints]` and opt each crate in with `[lints] workspace = true`.\n\n```toml\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\n\n[workspace.lints.clippy]\nall = { level = \"deny\", priority = -1 }\npedantic = { level = \"deny\", priority = -1 }\n```\n\n## Error Handling and Redaction\n\nEvery credential value wraps an opaque secret type whose `Display` and `Debug` implementations print `<redacted>`.\nHTTP transport errors preserve status codes and structured provider error tags without leaking authorization headers or query tokens.\n\n## Caching Semantics\n\nCache keys hash canonical request parameters alongside a truncated provider key digest so responses never cross account boundaries.\nStale-if-error policies return cached entries only when upstream endpoints fail with transient 5xx or network timeouts.\n"
     }
   ],
   "statuses": [
@@ -14,6 +16,14 @@
       "id": "https://pkg.acme.test/crates/widget",
       "status": "success",
       "source": "cached"
+    },
+    {
+      "id": "https://missing.invalid/does-not-exist",
+      "status": "error",
+      "error": {
+        "httpStatusCode": 500,
+        "tag": "CRAWL_UNKNOWN_ERROR"
+      }
     }
   ],
   "costDollars": {
