@@ -39,9 +39,9 @@ mr-boxington = "1.32.0"
 "github:obi1kenobi/cargo-semver-checks" = "0.51.0"
 "github:victor-software-house/qctl" = "0.7.0"
 jq = "1.8.2"
+# generate and check:upstream-specs run in Nushell against .config/openapi-providers.toml.
+nushell = "0.117.0"
 python = "3.15.2"
-# generate converts the vendored Exa description with yq and jq.
-yq = "4.54.1"
 
 # The shared Rust tasks read their toolchains from here and name none.
 [env]

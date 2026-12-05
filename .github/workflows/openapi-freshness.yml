@@ -48,7 +48,7 @@ jobs:
         with:
           token: ${{ steps.app_token.outputs.token }}
 
-      - uses: victor-software-house/actions/mise@709f38b9fd8a10a921917308bb8abe921182ce26 # main, 2026-11-26
+      - uses: victor-software-house/actions/mise@a2d093f28f3eee5b8a578390160140a45836a485 # main, 2026-12-05
         with:
           version: 2026.12.2
           mirror-url: ${{ secrets.RELEASE_MIRROR_URL }}
@@ -56,7 +56,13 @@ jobs:
 
       - name: Check upstream OpenAPI specs
         id: check
-        run: mise run generate:check-upstream -- --apply --report target/openapi-drift.json
+        run: >-
+          mise run generate:check-upstream --
+          --apply
+          --report target/openapi-drift.json
+          --summary-out target/openapi-summary.md
+          --pr-body-out target/openapi-pr.md
+          --issue-body-out target/openapi-issue.md
 
       - name: Regenerate API clients for additive updates
         if: steps.check.outputs.has_additive == 'true' && steps.check.outputs.has_breaking == 'false'
@@ -66,8 +72,59 @@ jobs:
         if: steps.check.outputs.has_additive == 'true' && steps.check.outputs.has_breaking == 'false'
         run: mise run generate:check
 
-      - name: Publish drift pull request or breaking issue
+      - name: Open or update additive drift pull request
+        if: steps.check.outputs.has_additive == 'true' && steps.check.outputs.has_breaking == 'false'
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          token: ${{ steps.app_token.outputs.token }}
+          add-paths: crates
+          branch: ${{ steps.check.outputs.drift_branch }}
+          base: main
+          delete-branch: true
+          author: vsh-changeset-version[bot] <vsh-changeset-version[bot]@users.noreply.github.com>
+          committer: vsh-changeset-version[bot] <vsh-changeset-version[bot]@users.noreply.github.com>
+          commit-message: ${{ steps.check.outputs.commit_message }}
+          title: ${{ steps.check.outputs.pr_title }}
+          body-path: target/openapi-pr.md
+
+      - name: Open or update breaking drift issue
+        if: steps.check.outputs.has_breaking == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          GH_TOKEN: ${{ steps.app_token.outputs.token }}
-          FAIL_ON_OUTAGE: ${{ inputs.fail_on_outage }}
-        run: mise run generate:report-ci -- --report target/openapi-drift.json
+          ISSUE_BODY_PATH: target/openapi-issue.md
+          ISSUE_TITLE: ${{ steps.check.outputs.issue_title }}
+          ISSUE_MARKER: ${{ steps.check.outputs.issue_marker }}
+        with:
+          github-token: ${{ steps.app_token.outputs.token }}
+          script: |
+            const fs = require("node:fs");
+            const body = fs.readFileSync(process.env.ISSUE_BODY_PATH, "utf8");
+            const title = process.env.ISSUE_TITLE;
+            const marker = process.env.ISSUE_MARKER;
+            const { owner, repo } = context.repo;
+            const openIssues = await github.paginate(github.rest.issues.listForRepo, {
+              owner,
+              repo,
+              state: "open",
+              per_page: 100,
+            });
+            const existing = openIssues.find(
+              (item) => !item.pull_request && typeof item.body === "string" && item.body.includes(marker),
+            );
+            if (existing) {
+              await github.rest.issues.update({ owner, repo, issue_number: existing.number, title, body });
+              core.info(`Updated breaking-drift issue #${existing.number}`);
+            } else {
+              const { data } = await github.rest.issues.create({ owner, repo, title, body });
+              core.info(`Opened breaking-drift issue #${data.number}`);
+            }
+            core.setFailed("Upstream OpenAPI freshness check detected breaking changes.");
+
+      - name: Fail on upstream outage when requested
+        if: >-
+          steps.check.outputs.has_breaking == 'false'
+          && steps.check.outputs.has_outage == 'true'
+          && inputs.fail_on_outage
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: core.setFailed("Upstream provider outage recorded and fail_on_outage was requested.");

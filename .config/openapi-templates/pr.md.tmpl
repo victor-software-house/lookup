@@ -1,0 +1,15 @@
+## Motivation
+
+Upstream OpenAPI descriptions changed with additive updates.
+Keeping vendored descriptions and generated clients current catches API drift early.
+
+## Change
+
+Refreshed pinned specs and regenerated Rust API clients for: {{changed_providers}}.
+
+{{summary}}
+
+## Verification
+
+- Regenerated all API clients and verified zero drift in the freshness workflow.
+- Pull request CI runs the full offline and compilation verification suite.
