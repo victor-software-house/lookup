@@ -4,20 +4,23 @@ prefix: LKP
 active: LKP-020
 queue:
   - id: LKP-020
-    title: Native signed macOS Data Protection Keychain with CloudKit sync
-    scope: crates/lookup-core, crates/lookup-cli
+    title: Tiered Apple signing and shared unixd-secrets Data Protection Keychain
+    scope: crates/core, crates/cli, .config/ver.yaml, .github/workflows/release.yml
     outcome: >-
-      Signed macOS releases store and sync API keys through Apple Data Protection
-      Keychain (kSecAttrSynchronizable) without ad-hoc fallbacks, keeping Linux oo7 and
-      keyutils paths separate
+      lookup ships Tier 1 Developer ID signed macOS tarballs then Tier 2 signed notarized .app/.pkg bundles with embedded provisioning profile, backed by unixd-secrets shared Data Protection Keychain (kSecAttrSynchronizable) with zero Login Keychain or ad-hoc fallback, keeping Linux CREDENTIALS_DIRECTORY, oo7, and keyutils isolated
     blocked_by: []
     acceptance:
       - macOS keystore uses native Apple Security framework bindings with kSecAttrSynchronizable and Data Protection entitlements on signed arm64 builds
       - No ad-hoc signing fallback or legacy Login Keychain compatibility shim remains on macOS
       - Linux credential resolution via CREDENTIALS_DIRECTORY, oo7, and keyutils stays isolated and tested
+      - 'Tier 1 darwin-arm64 tarball embeds Info.plist and signs and notarizes via verctl macos_signing: app using 1Password workload signing in the release environment'
+      - lookup-core consumes unixd-secrets MacosKeychain (KeychainSync::ICloud) on macOS with no apple-native-keyring-store, Login Keychain, or ad-hoc fallback, while keeping Linux CREDENTIALS_DIRECTORY, oo7, and keyutils tested
+      - Tier 2 declarative verctl macos bundle and pkg target embeds the Developer ID provisioning profile (keychain-access-groups) and passes verctl signature, Gatekeeper, stapler, and entitlement checks
     plan: docs/design/lookup.md
     notes:
       - 2026-12-04, follows workspace Apple code signing policy (Developer ID arm64 builds with native Data Protection Keychain).
+      - 2026-12-07, shared pure-Rust macOS Data Protection Keychain (Local and ICloud kSecAttrSynchronizable) and Linux CREDENTIALS_DIRECTORY/keyutils live in unixd-secrets (UXD-013) so lookup, unixd-mcp, and future Rust tools share one audited backend; Linux D-Bus Secret Service (oo7) remains layered in lookup-core behind the same keystore seam.
+      - 2026-12-07, Tier 1 and Tier 2 macOS signing use verctl 0.10.0-rc.7 declarative macos_signing and macos config plus GitHub release environment, OP_WORKLOAD_ID, OP_ENVIRONMENT_ID, OP_INTEGRATION_KEY, and MACOS_PROVISIONING_PROFILE.
 archive:
   - id: LKP-029
     title: Raise CLI, daemon, and SSRF test coverage to default 80/75 workspace floors
