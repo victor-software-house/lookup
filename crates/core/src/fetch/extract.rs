@@ -11,6 +11,8 @@ use url::Url;
 use yolowhtml::yolowhtml_dom::Html;
 use yolowhtml::{Options as YoloOptions, ProcessWorkspace, process_with_workspace_then};
 
+use crate::client::render::join_paragraphs;
+
 /// Minimum character length for a JSON prose fragment to be harvested from SPA
 /// hydration payloads (`__NEXT_DATA__` / `__NUXT_DATA__`).
 const MIN_SPA_FRAGMENT_CHARS: usize = 40;
@@ -206,7 +208,7 @@ fn extract_spa_markdown(
     if sections.len() < min_sections {
         return None;
     }
-    let joined = crate::client::render::join_paragraphs(&sections);
+    let joined = join_paragraphs(&sections);
     non_empty_trimmed(&joined)
 }
 
