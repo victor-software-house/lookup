@@ -361,8 +361,7 @@ pub(super) fn push_paragraph(out: &mut String, text: &str) {
         return;
     }
     if !out.is_empty() {
-        out.push('\n');
-        out.push('\n');
+        out.extend(['\n', '\n']);
     }
     out.push_str(trimmed);
 }

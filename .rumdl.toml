@@ -37,3 +37,6 @@ extend-enable = ["MD051", "MD052", "MD057"]
 ".changeset/*.md" = ["MD041"]
 # OpenSpec delta specs start with their operation heading instead of a title.
 "openspec/changes/*/specs/**/spec.md" = ["MD041"]
+# Archived OpenSpec changes are historical records; relative links may point to
+# files that were later moved or deleted.
+"openspec/changes/archive/**" = ["MD057"]

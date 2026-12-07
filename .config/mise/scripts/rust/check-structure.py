@@ -17,6 +17,8 @@ from pathlib import Path
 
 WARN_LIMIT = 500
 FAIL_LIMIT = 800
+TEST_WARN_LIMIT = 500
+TEST_FAIL_LIMIT = 800
 WARN_DIR_FILES = 8
 MAX_DIR_FILES = 12
 SINGLE_INTEGRATION_BINARY = True
@@ -247,18 +249,28 @@ def moved_test_files(files: list[Path]) -> set[Path]:
     return skipped
 
 
-def measure_files(files: list[Path]) -> dict[str, int]:
+def measure_files(files: list[Path], all_rs: list[Path]) -> tuple[dict[str, int], dict[str, int]]:
     skipped = moved_test_files(files)
+    test_dirs = {path.with_suffix("") for path in skipped if path.name != "mod.rs"} | {
+        path.parent for path in skipped if path.name == "mod.rs"
+    }
     test_lines = inline_test_lines(files)
     measured: dict[str, int] = {}
+    measured_tests: dict[str, int] = {}
     for path in files:
         resolved = path.resolve()
-        if resolved in skipped:
-            continue
         key = path.as_posix()
         total = len(path.read_text(encoding="utf-8").splitlines())
+        if resolved in skipped or any(parent in test_dirs for parent in resolved.parents):
+            measured_tests[key] = total
+            continue
         measured[key] = max(0, total - test_lines.get(resolved, 0))
-    return measured
+    for path in all_rs:
+        if "src" in path.parts or "tests" not in path.parts:
+            continue
+        key = path.as_posix()
+        measured_tests[key] = len(path.read_text(encoding="utf-8").splitlines())
+    return measured, measured_tests
 
 
 def count_dir_files(measured: dict[str, int]) -> dict[str, int]:
@@ -279,17 +291,23 @@ def load_toml(path: Path) -> dict | None:
         return None
 
 
-def load_baseline(path: Path) -> tuple[dict[str, int], dict[str, int]]:
+def load_baseline(path: Path) -> tuple[dict[str, int], dict[str, int], dict[str, int]]:
     if not path.is_file():
-        return {}, {}
+        return {}, {}, {}
     with path.open("rb") as fh:
         data = tomllib.load(fh)
     files = {str(k): int(v) for k, v in data.get("files", {}).items()}
     dirs = {str(k): int(v) for k, v in data.get("directories", {}).items()}
-    return files, dirs
+    test_files = {str(k): int(v) for k, v in data.get("test_files", {}).items()}
+    return files, dirs, test_files
 
 
-def write_baseline(path: Path, measured: dict[str, int], dir_counts: dict[str, int]) -> None:
+def write_baseline(
+    path: Path,
+    measured: dict[str, int],
+    dir_counts: dict[str, int],
+    measured_tests: dict[str, int],
+) -> None:
     lines = [
         f"# Tracked Rust source files over {FAIL_LIMIT} non-test lines at adoption.",
         "# Entries may only shrink and must be removed once they drop within limits.",
@@ -309,7 +327,60 @@ def write_baseline(path: Path, measured: dict[str, int], dir_counts: dict[str, i
             lines.extend(["", "[directories]"])
             for name, count in over_dirs:
                 lines.append(f'"{name}" = {count}')
+    if TEST_FAIL_LIMIT > 0:
+        over_tests = [
+            (name, count)
+            for name, count in sorted(measured_tests.items())
+            if count > TEST_FAIL_LIMIT
+        ]
+        if over_tests:
+            lines.extend(["", "[test_files]"])
+            for name, count in over_tests:
+                lines.append(f'"{name}" = {count}')
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def evaluate_test_files(
+    measured_tests: dict[str, int], baseline: dict[str, int]
+) -> tuple[list[str], list[str]]:
+    warnings: list[str] = []
+    errors: list[str] = []
+    if TEST_FAIL_LIMIT <= 0:
+        if TEST_WARN_LIMIT > 0:
+            for name, count in sorted(measured_tests.items()):
+                if count > TEST_WARN_LIMIT:
+                    warnings.append(
+                        f"▲ {name}: {count} test lines (warns over {TEST_WARN_LIMIT})"
+                    )
+        return warnings, errors
+    for name, count in sorted(measured_tests.items()):
+        if count > TEST_FAIL_LIMIT:
+            limit = baseline.get(name)
+            if limit is None:
+                errors.append(
+                    f"✘ {name}: {count} test lines exceeds limit {TEST_FAIL_LIMIT} "
+                    "(split by domain into focused test modules)"
+                )
+            elif count > limit:
+                errors.append(f"✘ {name}: {count} test lines grew past baseline {limit}")
+        elif TEST_WARN_LIMIT > 0 and count > TEST_WARN_LIMIT:
+            warnings.append(
+                f"▲ {name}: {count} test lines "
+                f"(warns over {TEST_WARN_LIMIT}, fails over {TEST_FAIL_LIMIT})"
+            )
+    for name, limit in sorted(baseline.items()):
+        actual = measured_tests.get(name)
+        if actual is None:
+            errors.append(
+                f"✘ {BASELINE_FILE}: stale test file entry {name} "
+                "(file no longer measured); remove it"
+            )
+        elif actual <= TEST_FAIL_LIMIT:
+            errors.append(
+                f"✘ {BASELINE_FILE}: stale test file entry {name} "
+                f"({actual} <= {TEST_FAIL_LIMIT}, was {limit}); remove it"
+            )
+    return warnings, errors
 
 
 def evaluate_files(
@@ -668,18 +739,21 @@ def main() -> int:
 
     all_rs = [p for p in git_ls_files("*.rs") if not is_generated(p) and not is_fixture(p)]
     src_files = [p for p in all_rs if "src" in p.parts]
-    measured = measure_files(src_files)
+    measured, measured_tests = measure_files(src_files, all_rs)
     dir_counts = count_dir_files(measured)
     if args.write_baseline:
-        write_baseline(BASELINE_FILE, measured, dir_counts)
+        write_baseline(BASELINE_FILE, measured, dir_counts, measured_tests)
         return 0
 
-    file_baseline, dir_baseline = load_baseline(BASELINE_FILE)
+    file_baseline, dir_baseline, test_baseline = load_baseline(BASELINE_FILE)
     warnings, errors = evaluate_files(measured, file_baseline)
+    test_warnings, test_errors = evaluate_test_files(measured_tests, test_baseline)
     dir_warnings, dir_errors = evaluate_directories(dir_counts, dir_baseline)
     cargo_warnings, cargo_errors = evaluate_cargo_comments()
+    warnings.extend(test_warnings)
     warnings.extend(dir_warnings)
     warnings.extend(cargo_warnings)
+    errors.extend(test_errors)
     errors.extend(dir_errors)
     errors.extend(cargo_errors)
     errors.extend(evaluate_integration_binaries(all_rs))

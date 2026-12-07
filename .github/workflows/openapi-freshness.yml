@@ -48,9 +48,9 @@ jobs:
         with:
           token: ${{ steps.app_token.outputs.token }}
 
-      - uses: victor-software-house/actions/mise@a2d093f28f3eee5b8a578390160140a45836a485 # main, 2026-12-05
+      - uses: victor-software-house/actions/mise@27b77611aec03e547c2bc1582faa5df2c07ebcd9 # main, 2026-12-05
         with:
-          version: 2026.12.2
+          version: 2026.12.4
           mirror-url: ${{ secrets.RELEASE_MIRROR_URL }}
           mirror-key: ${{ secrets.RELEASE_MIRROR_CI_KEY }}
 

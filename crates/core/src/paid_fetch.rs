@@ -27,6 +27,7 @@ use reqwest::{Client, StatusCode};
 use url::Url;
 
 use crate::cache::{CallTelemetry, PaidMode, classify_failure};
+use crate::client::render::join_paragraphs;
 use crate::config::{PaidFetchProvider, walk_providers};
 use crate::credentials::{SecretBroker, non_empty_env};
 use crate::fetch::{
@@ -736,18 +737,6 @@ async fn fetch_via_parallel(
         last_modified: None,
         telemetry: None,
     })
-}
-
-fn join_paragraphs(parts: &[String]) -> String {
-    let mut out = String::new();
-    for (idx, part) in parts.iter().enumerate() {
-        if idx > 0 {
-            out.push('\n');
-            out.push('\n');
-        }
-        out.push_str(part);
-    }
-    out
 }
 
 /// Strips any accidental echo of an API key from a third-party error string.

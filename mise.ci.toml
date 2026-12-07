@@ -16,3 +16,6 @@ INSTA_UPDATE = "no"
 # cargo package's verify build cannot rewrite those, so restored outputs get a
 # copy.
 MBX_RESTORE_HARDLINK = "0"
+# Silence mbx cache summary and savings banners in CI logs.
+MBX_SUMMARY = "off"
+MBX_SAVINGS = "off"

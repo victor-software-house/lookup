@@ -82,10 +82,24 @@ fn decision_parser_handles_noul_choice_score_and_json_and_rejects_bad_inputs() {
     assert_eq!(from_json.len(), 2);
 
     // Validation errors.
-    let _ = parse_decision_specs(&["dup=A?".to_owned(), "dup=B?".to_owned()]).unwrap_err();
-    let _ = parse_decision_specs(&["empty=choice:|No options".to_owned()]).unwrap_err();
-    let _ = parse_decision_specs(&["bad=score:|No levels".to_owned()]).unwrap_err();
-    let _ = parse_questions_json("{}").unwrap_err();
+    let dup_err = parse_decision_specs(&["dup=A?".to_owned(), "dup=B?".to_owned()]).unwrap_err();
+    assert_eq!(dup_err, "duplicate decision name `dup`");
+    let empty_choice_err =
+        parse_decision_specs(&["empty=choice:|No options".to_owned()]).unwrap_err();
+    assert_eq!(
+        empty_choice_err,
+        "choice decision `empty` requires at least one choice before `|`"
+    );
+    let empty_score_err = parse_decision_specs(&["bad=score:|No levels".to_owned()]).unwrap_err();
+    assert_eq!(
+        empty_score_err,
+        "score decision `bad` requires at least one rubric level"
+    );
+    let empty_json_err = parse_questions_json("{}").unwrap_err();
+    assert_eq!(
+        empty_json_err,
+        "questions JSON object must contain at least one question"
+    );
 }
 
 #[test]
@@ -740,101 +754,4 @@ fn config_parses_decide_section_and_typesafe_provider_key() {
         "typesafe".parse::<ProviderKey>().unwrap(),
         ProviderKey::Typesafe
     );
-}
-
-#[test]
-fn decision_question_and_answer_serde_roundtrip_and_reject_invalid_tags() {
-    let q_noul: DecisionQuestion =
-        serde_json::from_str(r#"{"type":"noul","instructions":"Active?"}"#).unwrap();
-    assert!(matches!(
-        q_noul,
-        DecisionQuestion::Noul {
-            instructions: _,
-            criteria: _
-        }
-    ));
-
-    let q_choice: DecisionQuestion =
-        serde_json::from_str(r#"{"type":"choice","criteria":{"a":null,"b":"preferred"}}"#).unwrap();
-    assert!(matches!(
-        q_choice,
-        DecisionQuestion::Choice {
-            instructions: _,
-            criteria: _
-        }
-    ));
-
-    let q_score: DecisionQuestion =
-        serde_json::from_str(r#"{"type":"score","criteria":["low","high"]}"#).unwrap();
-    assert!(matches!(
-        q_score,
-        DecisionQuestion::Score {
-            instructions: _,
-            criteria: _
-        }
-    ));
-
-    for bad_q in [
-        r#"{"instructions":"missing type"}"#,
-        r#"{"type":123}"#,
-        r#"{"type":"bogus"}"#,
-    ] {
-        let _ = serde_json::from_str::<DecisionQuestion>(bad_q).unwrap_err();
-    }
-
-    let a_noul: DecisionAnswer = serde_json::from_str(
-        r#"{"type":"noul","probability":0.9,"verdict":"yes","unsettled":false}"#,
-    )
-    .unwrap();
-    assert!(matches!(
-        a_noul,
-        DecisionAnswer::Noul {
-            probability: _,
-            verdict: _,
-            unsettled: _
-        }
-    ));
-
-    let a_choice: DecisionAnswer = serde_json::from_str(
-        r#"{"type":"choice","choice":"b","confidence":0.9,"unsettled":false}"#,
-    )
-    .unwrap();
-    assert!(matches!(
-        a_choice,
-        DecisionAnswer::Choice {
-            choice: _,
-            confidence: _,
-            unsettled: _,
-            probabilities: _
-        }
-    ));
-
-    let a_score: DecisionAnswer =
-        serde_json::from_str(r#"{"type":"score","score":0.8,"confidence":0.9,"unsettled":false}"#)
-            .unwrap();
-    assert!(matches!(
-        a_score,
-        DecisionAnswer::Score {
-            score: _,
-            confidence: _,
-            unsettled: _,
-            legend: _,
-            probabilities: _
-        }
-    ));
-
-    let a_refusal: DecisionAnswer =
-        serde_json::from_str(r#"{"type":"refusal","reason":"out of scope","unsettled":true}"#)
-            .unwrap();
-    assert!(matches!(
-        a_refusal,
-        DecisionAnswer::Refusal {
-            reason: _,
-            unsettled: _
-        }
-    ));
-
-    for bad_a in [r#"{"unsettled":true}"#, r#"{"type":"bogus"}"#] {
-        let _ = serde_json::from_str::<DecisionAnswer>(bad_a).unwrap_err();
-    }
 }

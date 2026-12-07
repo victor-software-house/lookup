@@ -119,7 +119,7 @@ async fn mcp_decide_handles_inline_state_blank_page_id_and_invalid_params() {
         "yes"
     );
 
-    let _ = mcp
+    let missing_source = mcp
         .execute_decide(DecideToolParams {
             state: None,
             page_id: None,
@@ -132,6 +132,10 @@ async fn mcp_decide_handles_inline_state_blank_page_id_and_invalid_params() {
         })
         .await
         .unwrap_err();
+    assert_eq!(
+        missing_source.message,
+        "provide exactly one of `state` or `page_id`"
+    );
     ts_server.verify().await;
 }
 
@@ -197,7 +201,7 @@ async fn mcp_fetch_and_search_compose_decide_and_retain_page_id() {
         "yes"
     );
 
-    let _ = mcp
+    let bad_provider = mcp
         .execute_search(SearchToolParams {
             query: "migration".to_owned(),
             limit: Some(5),
@@ -215,6 +219,10 @@ async fn mcp_fetch_and_search_compose_decide_and_retain_page_id() {
         })
         .await
         .unwrap_err();
+    assert_eq!(
+        bad_provider.message,
+        "unknown decide provider `unknown` (expected one of: typesafe, perplexity)"
+    );
 
     origin.verify().await;
     ts_server.verify().await;

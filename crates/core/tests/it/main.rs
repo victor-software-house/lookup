@@ -10,6 +10,7 @@ mod common;
 mod credentials;
 mod daemon;
 mod decisions;
+mod decisions_serde;
 mod fast_fallback;
 mod map_crawl;
 mod sites;
