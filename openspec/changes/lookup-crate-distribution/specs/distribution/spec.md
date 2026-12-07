@@ -6,7 +6,7 @@ The workspace SHALL publish its top-level package as `lookup` from `crates/looku
 
 #### Scenario: Zero-flag binary installation with Cargo
 
-- **WHEN** a user runs `cargo install lookup` with default features
+- **WHEN** a user runs `cargo install lookup` once a stable release is published (or `cargo install lookup --version <rc>` during the prerelease train) with default features
 - **THEN** Cargo compiles and installs the `lookup` executable containing the CLI commands, daemon subcommands, and embedded `lookup mcp` server.
 
 #### Scenario: Zero-CLI Rust SDK import via `lookup`

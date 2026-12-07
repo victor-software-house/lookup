@@ -4,9 +4,9 @@
 
 - [ ] 1.1 Rename `crates/cli` to `crates/lookup`, change the package and library name from `lookup-cli` / `lookup_cli` to `lookup`, and update root `Cargo.toml` (`members`, `default-members`) and `.copier-answers.yml` (`feature_sets` for `lookup`).
   Verify: `cargo metadata --locked --format-version 1` lists `lookup` at `crates/lookup` and removes `lookup-cli`.
-- [ ] 1.2 Add `default = ["cli"]`, `cli`, `mcp`, and `providers` features to `crates/lookup/Cargo.toml`, gate `[[bin]] name = "lookup"` with `required-features = ["cli"]`, and wire `#[cfg(feature = "...")]` plus `#[cfg_attr(docsrs, doc(cfg(...)))]` re-exports in `crates/lookup/src/lib.rs`.
+- [ ] 1.2 Add `default = ["cli"]`, `cli`, `mcp`, and `providers` features to `crates/lookup/Cargo.toml`, gate both `[[bin]] name = "lookup"` and `[[test]] name = "it"` with `required-features = ["cli"]`, and wire `#[cfg(feature = "...")]` plus `#[cfg_attr(docsrs, doc(cfg(...)))]` re-exports in `crates/lookup/src/lib.rs`.
   Verify: CI `verify:lint` and `check:features` pass across `--no-default-features`, `--features mcp`, `--features providers`, default `cli`, and `--all-features`.
-- [ ] 1.3 Update integration tests under `crates/lookup/tests/it/` to import `lookup::` instead of `lookup_cli::` and add a feature-isolation test confirming `lookup-core` stays free of CLI and MCP dependencies.
+- [ ] 1.3 Update integration tests under `crates/lookup/tests/it/` to import `lookup::` instead of `lookup_cli::` and verify in `check:features` and `crates/core` that `--no-default-features` compiles without CLI or MCP dependencies.
   Verify: CI `verify:test`, `verify:coverage`, and `verify:doc` pass on the PR.
 
 ## 2. Distribution metadata, release config, and docs

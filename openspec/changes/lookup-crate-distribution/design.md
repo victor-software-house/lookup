@@ -59,15 +59,23 @@ providers = [
 name = "lookup"
 path = "src/main.rs"
 required-features = ["cli"]
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
+required-features = ["cli"]
 ```
 
 This layout satisfies every common installation path without requiring extra crates or flags for CLI users:
 
-1. `cargo install lookup` enables default features (`cli`) and builds the `lookup` binary with zero extra flags.
+1. `cargo install lookup` enables default features (`cli`) and builds the `lookup` binary with zero extra flags once stable `0.0.1` ships (while on the `rc` train, callers pass `--version 0.0.1-rc.7` because Cargo skips prereleases by default).
 2. `cargo add lookup --no-default-features` compiles only `lookup-core` with zero `clap`, `ctl-core`, or `rmcp` dependencies.
 3. `cargo add lookup --no-default-features --features mcp` exposes `lookup::mcp` over `lookup-core` without CLI dependencies.
 4. `cargo add lookup --no-default-features --features providers` exposes `lookup::api::{exa, firecrawl, parallel, perplexity, typesafe}` for typed provider requests.
 5. `cargo add lookup-core` remains the minimal direct dependency for downstream Rust libraries and future foreign-function bindings (`napi-rs`, `PyO3`, `UniFFI`).
+
+Gating `[[test]] name = "it"` on `required-features = ["cli"]` keeps `--no-default-features` target builds clean while `crates/lookup/tests/it/` exercises the CLI binary and `lookup::cli::output`.
+Feature-isolation checks for `--no-default-features` run through `check:features` and `crates/core` tests, which compile without `cli` or `mcp`.
 
 `crates/lookup/src/lib.rs` gates `pub mod cli`, `pub mod format`, `pub mod mcp`, and `pub mod api` with `#[cfg(feature = "...")]` and `#[cfg_attr(docsrs, doc(cfg(feature = "...")))]` so `docs.rs/lookup` marks every optional module clearly.
 Workspace `check:features` verifies `--no-default-features`, `--no-default-features --features mcp`, `--no-default-features --features providers`, default `cli`, and `--all-features` on every pull request.
