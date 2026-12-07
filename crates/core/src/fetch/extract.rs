@@ -206,14 +206,7 @@ fn extract_spa_markdown(
     if sections.len() < min_sections {
         return None;
     }
-    let mut joined = String::new();
-    for (idx, section) in sections.iter().enumerate() {
-        if idx > 0 {
-            joined.push('\n');
-            joined.push('\n');
-        }
-        joined.push_str(section);
-    }
+    let joined = crate::client::render::join_paragraphs(&sections);
     non_empty_trimmed(&joined)
 }
 

@@ -2,7 +2,6 @@
 //! `lookup-cli`, and `lookup-mcp`.
 
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 
 use url::Url;
 
@@ -13,15 +12,14 @@ use crate::search::{SearchHit, SearchResult, SearchSynthesis};
 /// Joins non-empty text blocks with blank lines (`\n\n`).
 #[must_use]
 pub fn join_paragraphs(parts: &[String]) -> String {
-    let mut out = String::new();
+    let mut blocks = Vec::with_capacity(parts.len().saturating_mul(2));
     for (idx, part) in parts.iter().enumerate() {
         if idx > 0 {
-            out.push('\n');
-            out.push('\n');
+            blocks.push("");
         }
-        out.push_str(part);
+        blocks.push(part.as_str());
     }
-    out
+    blocks.join("\n")
 }
 
 /// Formats an escaped Markdown link `[title](<url>)` when `url` is a valid
@@ -136,18 +134,16 @@ pub fn render_search_body_markdown(
 /// Renders an answer prose block plus optional numbered `## Sources` list.
 #[must_use]
 pub fn render_answer_body_markdown(answer: &str, sources: &[AnswerSource]) -> String {
-    let mut out = answer.to_owned();
+    let mut lines = vec![answer.to_owned()];
     if !sources.is_empty() {
-        out.push('\n');
-        out.push('\n');
-        out.push_str("## Sources");
+        lines.push(String::new());
+        lines.push("## Sources".to_owned());
         for (idx, src) in sources.iter().enumerate() {
-            out.push('\n');
             let link = format_markdown_link(&src.title, &src.url);
-            let _ = write!(out, "{}. {link}", idx + 1);
+            lines.push(format!("{}. {link}", idx + 1));
         }
     }
-    out
+    lines.join("\n")
 }
 
 /// Renders a [`DecideResult`] answer list and optional warnings into Markdown.

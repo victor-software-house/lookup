@@ -362,24 +362,22 @@ impl Present for CrawlOutput {
         if !res.notes.is_empty() {
             fields = fields.row("notes", res.notes.join("; "));
         }
-        let mut body = String::new();
+        let mut lines = Vec::new();
         for (idx, page) in res.pages.iter().enumerate() {
             if idx > 0 {
-                body.push('\n');
-                body.push('\n');
+                lines.push(String::new());
             }
-            let _ = writeln!(
-                body,
+            lines.push(format!(
                 "## Page {} (depth {}, {}): {}",
                 idx + 1,
                 page.depth,
                 page.method,
                 page.final_url
-            );
-            body.push('\n');
-            body.push_str(&page.body);
+            ));
+            lines.push(String::new());
+            lines.push(page.body.clone());
         }
-        Document::new().fields(fields).verbatim(body)
+        Document::new().fields(fields).verbatim(lines.join("\n"))
     }
 }
 

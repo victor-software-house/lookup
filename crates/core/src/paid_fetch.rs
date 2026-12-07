@@ -739,15 +739,7 @@ async fn fetch_via_parallel(
 }
 
 fn join_paragraphs(parts: &[String]) -> String {
-    let mut out = String::new();
-    for (idx, part) in parts.iter().enumerate() {
-        if idx > 0 {
-            out.push('\n');
-            out.push('\n');
-        }
-        out.push_str(part);
-    }
-    out
+    crate::client::render::join_paragraphs(parts)
 }
 
 /// Strips any accidental echo of an API key from a third-party error string.

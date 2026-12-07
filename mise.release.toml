@@ -1,4 +1,4 @@
 # Loaded when MISE_ENV contains `release`: the published verctl tarball (`ver`).
 
 [tools]
-"packslip:victor-software-house/verctl" = "0.10.0-rc.3"
+"packslip:victor-software-house/verctl" = "0.10.0-rc.7"

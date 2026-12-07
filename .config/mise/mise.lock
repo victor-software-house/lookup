@@ -141,25 +141,25 @@ url = "https://github.com/nushell/nushell/releases/download/0.117.0/nu-0.117.0-a
 url_api = "https://api.github.com/repos/nushell/nushell/releases/assets/729066896"
 
 [[tools."packslip:victor-software-house/verctl"]]
-version = "0.10.0-rc.3"
+version = "0.10.0-rc.7"
 backend = "packslip:victor-software-house/verctl"
-specifiers = ["0.10.0-rc.3"]
+specifiers = ["0.10.0-rc.7"]
 
 [tools."packslip:victor-software-house/verctl"."platforms.linux-arm64"]
-checksum = "sha256:02d7b12b7ecf15843cadf1d79145f9acc1b92c2720b9487a58147510672d69c5"
-url = "https://github.com/victor-software-house/verctl/releases/download/v0.10.0-rc.3/ver_0.10.0-rc.3_linux_arm64.tar.gz"
+checksum = "sha256:9215abe516d09487440d0f0675870e4c6fffab58055b7a885bab776c4366174a"
+url = "https://github.com/victor-software-house/verctl/releases/download/v0.10.0-rc.7/ver_0.10.0-rc.7_linux_arm64.tar.gz"
 signer = "sigstore-oidc:https://github.com/victor-software-house/verctl/.github/workflows/release.yml"
 repository_ids = { repository = "1336420517" }
 
 [tools."packslip:victor-software-house/verctl"."platforms.linux-x64"]
-checksum = "sha256:fd10ad5556ff4d469534cae4d52f037cc6356b73854ad736187a7e571ecc7966"
-url = "https://github.com/victor-software-house/verctl/releases/download/v0.10.0-rc.3/ver_0.10.0-rc.3_linux_x64.tar.gz"
+checksum = "sha256:b46467092f6c786b1cdee2239e8634dcec80ed1f44385b8472f879c13fcb3771"
+url = "https://github.com/victor-software-house/verctl/releases/download/v0.10.0-rc.7/ver_0.10.0-rc.7_linux_x64.tar.gz"
 signer = "sigstore-oidc:https://github.com/victor-software-house/verctl/.github/workflows/release.yml"
 repository_ids = { repository = "1336420517" }
 
 [tools."packslip:victor-software-house/verctl"."platforms.macos-arm64"]
-checksum = "sha256:3bc7e33e0e7963859d93435d24548072344feb6256c2f741a542381503888f10"
-url = "https://github.com/victor-software-house/verctl/releases/download/v0.10.0-rc.3/ver_0.10.0-rc.3_macos_arm64.tar.gz"
+checksum = "sha256:030bfe1b1a632661e11023df0e99b72e594a7ddd48509e29d72cb5ae58180759"
+url = "https://github.com/victor-software-house/verctl/releases/download/v0.10.0-rc.7/ver_0.10.0-rc.7_macos_arm64.tar.gz"
 signer = "sigstore-oidc:https://github.com/victor-software-house/verctl/.github/workflows/release.yml"
 repository_ids = { repository = "1336420517" }
 
