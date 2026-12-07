@@ -264,11 +264,11 @@ Credentials resolve in strict precedence so both interactive shells and socket-a
 1. **Process environment:** `EXA_API_KEY`, `PERPLEXITY_API_KEY`, `FIRECRAWL_API_KEY`, `TYPESAFE_API_KEY`, `PARALLEL_API_KEY` (and optional `GITHUB_TOKEN`).
 2. **Configured secret command (`secrets.command`):** Spawns an operator-supplied command (such as `op read` or a local secret helper) with bounded timeout and single-flight coalescing so a burst of requests calls the broker once.
 3. **Native OS credential store (`lookup auth set|status|delete`):**
-   - **macOS:** Uses the Data Protection Keychain (`kSecUseDataProtectionKeychain`, `kSecAttrAccessibleAfterFirstUnlock`, private access group, optional `kSecAttrSynchronizable` iCloud sync) when running as a Developer ID signed `.pkg`/helper bundle — zero prompts across updates and readable while the screen is locked — and falls back to the Legacy Login Keychain (`apple-native-keyring-store`) for unsigned/Homebrew CLI binaries.
-   - **Linux:** Checks `$CREDENTIALS_DIRECTORY` (`systemd` `LoadCredential` / `LoadCredentialEncrypted`), then pure-Rust D-Bus Secret Service ([`oo7`](https://crates.io/crates/oo7), zero `libdbus`/`openssl-sys` C link dependencies so static musl builds stay clean), then Linux kernel `keyutils` (`linux-keyutils-keyring-store`) on headless hosts without D-Bus.
+   - **macOS:** Uses the shared [`unixd-secrets`](https://crates.io/crates/unixd-secrets) Data Protection Keychain backend (`kSecUseDataProtectionKeychain`, `kSecAttrSynchronizable` iCloud Keychain sync, `kSecAttrAccessibleAfterFirstUnlock`, Developer ID signature verification) on signed Tier 2 `.app`/`.pkg` builds with `keychain-access-groups` entitlement, with zero Legacy Login Keychain or ad-hoc signing fallbacks.
+   - **Linux:** Checks `$CREDENTIALS_DIRECTORY` (`systemd` `LoadCredential` / `LoadCredentialEncrypted`), then pure-Rust D-Bus Secret Service ([`oo7`](https://crates.io/crates/oo7), zero `libdbus`/`openssl-sys` C link dependencies so static musl builds stay clean), then Linux kernel `keyutils` (`unixd-secrets`) on headless hosts without D-Bus.
 
 Inside the daemon, resolved keys stay solely in [`unixd-secrets`](https://crates.io/crates/unixd-secrets) (`SecretStore<String>`), which enforces `RLIMIT_CORE = 0`, Linux `PR_SET_DUMPABLE = 0`, `SecretBox` zeroization on expiry/drop, monotonic `Epoch` fencing, and zero-wakeup sweeping.
-The OS credential backend sits behind a small, self-contained trait so it can be extracted into a shared cross-repo crate (such as `unixd-keyring`) once proven here.
+The macOS Data Protection Keychain and Linux `CREDENTIALS_DIRECTORY`/`keyutils` implementations live in `unixd-secrets` (`UXD-013`) so `lookup`, `unixd-mcp`, and other Rust tools share one audited backend, while `lookup-core` layers `oo7` Secret Service on Linux behind the same keystore seam.
 
 ## Cache and daemon
 
@@ -316,9 +316,10 @@ It shares `lookup-core`, `config.toml`, the daemon/cache tiers, and `unixd-secre
 CI runs on GitHub-hosted runners (`verify / Verify`, `template / Template`, `secrets`).
 A weekly scheduled workflow (`.github/workflows/openapi-freshness.yml`) runs `mise run generate:check-upstream` against all five pinned provider OpenAPI descriptions with exponential backoff on transient HTTP `408`/`429`/`5xx` outages.
 Breaking upstream removals, unresolved `$ref` targets, or failed `to-3.0.jq` conversions open or update a single GitHub issue and fail the workflow without modifying `main`, while validated additive updates regenerate clients, verify `mise run generate:check`, and open or update an automated pull request.
-Releases attach:
+Releases use `verctl` declarative macOS signing and packaging in two tiers:
 
-- Developer ID signed, notarized macOS Apple Silicon `.pkg` (carrying the app/helper bundle with `keychain-access-groups` entitlement for Data Protection Keychain) plus signed tarball;
+- Tier 1: Developer ID signed, notarized macOS Apple Silicon `.tar.gz` (`macos_signing: app` with embedded `Info.plist`) plus signed `packslip` manifest;
+- Tier 2: Developer ID signed, notarized, stapled macOS Apple Silicon `.pkg` and `.app.zip` (`macos_signing: installer` with embedded provisioning profile for `keychain-access-groups` and `SMAppService` LaunchAgent);
 - Static Linux (`x86_64` and `aarch64`) binaries and checksums.
 
 ## Non-goals
