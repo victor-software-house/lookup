@@ -6,7 +6,7 @@
   Verify: `mise run verify` and zero IntelliJ `DuplicatedCode` warnings on `crates/*-api/src/lib.rs`.
 - [x] 1.2 Enable `POST /v1/decisions` in `crates/perplexity-api/openapi/to-3.0.jq`, regenerate, and add wiremock fixture tests.
   Verify: `mise run generate:check` and `perplexity-api` integration tests pass.
-- [x] 1.3 Create `crates/typesafe-api` (`lookup-typesafe-api`) with vendored `openapi/typesafe.json`, `to-3.0.jq`, `codegen` output, `.copier-answers.yml` / `.ctl/ver.yaml` registration, and wiremock fixture tests.
+- [x] 1.3 Create `crates/typesafe-api` (`lookup-typesafe-api`) with vendored `openapi/typesafe.json`, `to-3.0.jq`, `codegen` output, `.copier-answers.yml` / `.config/ver.yaml` registration, and wiremock fixture tests.
   Verify: `mise run generate:check`, `mise run template:check`, and `typesafe-api` integration tests pass.
 
 ## 2. Shared Decisions domain, routing, and workspace cleanup

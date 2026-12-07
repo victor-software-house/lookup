@@ -10,7 +10,7 @@ All generated `progenitor` crates (`exa-api`, `firecrawl-api`, `perplexity-api`,
 ### Generated wire crates
 
 - `crates/perplexity-api`: add `"/v1/decisions"` to `openapi/to-3.0.jq` and regenerate `perplexity-3.0.json` and `src/generated.rs`.
-- `crates/typesafe-api`: vendor TypeSafe's OpenAPI 3.1 schema (`openapi/typesafe.json`), convert to OpenAPI 3.0.3 via `openapi/to-3.0.jq`, generate `src/generated.rs` through `crates/codegen`, and register it in `mise-tasks/generate.toml`, `.ctl/ver.yaml`, `.copier-answers.yml`, and workspace `Cargo.toml`.
+- `crates/typesafe-api`: vendor TypeSafe's OpenAPI 3.1 schema (`openapi/typesafe.json`), convert to OpenAPI 3.0.3 via `openapi/to-3.0.jq`, generate `src/generated.rs` through `crates/codegen`, and register it in `mise-tasks/generate.toml`, `.config/ver.yaml`, `.copier-answers.yml`, and workspace `Cargo.toml`.
 
 ### Shared Decisions domain (`crates/core/src/decisions/`)
 
