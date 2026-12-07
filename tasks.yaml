@@ -109,7 +109,7 @@ archive:
 
   - id: LKP-024
     title: Packslip release manifest, usage spec, and shell completions
-    scope: .ctl, crates/cli
+    scope: .config, crates/cli
     outcome: >-
       GitHub Releases ship a signed packslip.sigstore.json manifest with usage spec
       KDL and ctl-core shell completions for bash, zsh, fish, powershell, and elvish
