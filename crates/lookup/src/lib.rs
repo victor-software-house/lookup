@@ -26,7 +26,7 @@ pub use lookup_mcp as mcp;
 #[cfg_attr(docsrs, doc(cfg(feature = "cli")))]
 pub use crate::cli::output;
 
-/// Generated typed provider OpenAPI clients (enabled with the `providers`
+/// Generated typed provider `OpenAPI` clients (enabled with the `providers`
 /// feature).
 #[cfg(feature = "providers")]
 #[cfg_attr(docsrs, doc(cfg(feature = "providers")))]
