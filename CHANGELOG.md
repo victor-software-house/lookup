@@ -1,5 +1,11 @@
 # Changelog
 
+## lookup [0.0.1-rc.7](https://github.com/victor-software-house/lookup/compare/v0.0.1-rc.6...v0.0.1-rc.7) - 2026-12-08
+
+### Breaking
+
+- Promote `crates/cli` (`lookup-cli`) to the canonical `lookup` crate (`crates/lookup`) with `default = ["cli"]`, opt-in `mcp` and `providers` facade features, and `[package.metadata.binstall]` prebuilt archive metadata ([`dfb3f43`](https://github.com/victor-software-house/lookup/commit/dfb3f43109ee2827202ffae79d3be3a168887bae)).
+
 ## lookup-cli 0.0.1-rc.6
 
 - Expose Exa `additionalQueries` (`--additional-query` / MCP `additional_queries`, up to 10 variations on `type=deep`) across `search` and `synthesize`, isolate cache keys by additional queries and effective Exa mode, and auto-route multi-claim Exa inline Decisions (`>= 2` questions) and `additionalQueries` requests to `type=deep` unless `--type` is explicitly set ([`02c2d1c`](https://github.com/victor-software-house/lookup/commit/02c2d1c656a7095018d9456a32dbc46b2016a17e)).

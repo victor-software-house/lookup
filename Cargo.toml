@@ -15,7 +15,7 @@ default-members = ["crates/lookup"]
 resolver = "3"
 
 [workspace.package]
-version = "0.0.1-rc.6"
+version = "0.0.1-rc.7"
 edition = "2024"
 rust-version = "1.100.0"
 license = "MIT"
@@ -25,14 +25,14 @@ repository = "https://github.com/victor-software-house/lookup"
 indoc = "2.0.8"
 insta = { version = "1.49.0", features = ["json"] }
 jiff = { version = "1.1.0", default-features = false, features = ["std"] }
-lookup-api-auth = { path = "crates/api-auth", version = "=0.0.1-rc.6" }
-lookup-core = { path = "crates/core", version = "=0.0.1-rc.6" }
-lookup-exa-api = { path = "crates/exa-api", version = "=0.0.1-rc.6" }
-lookup-firecrawl-api = { path = "crates/firecrawl-api", version = "=0.0.1-rc.6" }
-lookup-mcp = { path = "crates/mcp", version = "=0.0.1-rc.6" }
-lookup-parallel-api = { path = "crates/parallel-api", version = "=0.0.1-rc.6" }
-lookup-perplexity-api = { path = "crates/perplexity-api", version = "=0.0.1-rc.6" }
-lookup-typesafe-api = { path = "crates/typesafe-api", version = "=0.0.1-rc.6" }
+lookup-api-auth = { path = "crates/api-auth", version = "=0.0.1-rc.7" }
+lookup-core = { path = "crates/core", version = "=0.0.1-rc.7" }
+lookup-exa-api = { path = "crates/exa-api", version = "=0.0.1-rc.7" }
+lookup-firecrawl-api = { path = "crates/firecrawl-api", version = "=0.0.1-rc.7" }
+lookup-mcp = { path = "crates/mcp", version = "=0.0.1-rc.7" }
+lookup-parallel-api = { path = "crates/parallel-api", version = "=0.0.1-rc.7" }
+lookup-perplexity-api = { path = "crates/perplexity-api", version = "=0.0.1-rc.7" }
+lookup-typesafe-api = { path = "crates/typesafe-api", version = "=0.0.1-rc.7" }
 progenitor-client = "0.17.0"
 regress = "0.12.0"
 reqwest = { version = "0.13.5", default-features = false }
