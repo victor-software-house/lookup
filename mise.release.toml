@@ -2,5 +2,5 @@
 # and `packslip` for signing the release packslip manifest.
 
 [tools]
-"packslip:victor-software-house/verctl" = "0.10.0-rc.7"
+"packslip:victor-software-house/verctl" = "0.10.0-rc.10"
 packslip = "1.11.5"
