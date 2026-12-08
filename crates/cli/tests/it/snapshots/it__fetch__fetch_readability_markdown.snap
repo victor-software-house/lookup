@@ -1,9 +1,0 @@
----
-source: crates/cli/tests/it/fetch.rs
-expression: result.body
----
-# Rust Systems Guide
-
-This article explains how to extract the primary content of an HTML document cleanly using `dom_smoothie` and convert it to clean Markdown with `htmd`.
-
-Secondary paragraphs provide enough substance for readability scoring to select the article element over surrounding navigation chrome.

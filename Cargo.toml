@@ -2,7 +2,7 @@
 members = [
   "crates/core",
   "crates/mcp",
-  "crates/cli",
+  "crates/lookup",
   "crates/api-auth",
   "crates/exa-api",
   "crates/perplexity-api",
@@ -11,7 +11,7 @@ members = [
   "crates/typesafe-api",
   "crates/codegen",
 ]
-default-members = ["crates/cli"]
+default-members = ["crates/lookup"]
 resolver = "3"
 
 [workspace.package]

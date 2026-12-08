@@ -1,0 +1,264 @@
+---
+source: crates/lookup/tests/it/cli.rs
+expression: spec
+---
+name lookup
+bin lookup
+version "<VERSION>"
+about "Search, fetch, scrape, and synthesize web content, trying free sources first"
+unknown_flags error
+arg_required_else_help #true
+args_override_self #false
+subcommand_required #true
+usage "Usage: lookup [OPTIONS] <COMMAND>"
+flag "-f --format" help="Output representation" global=#true help_heading=Output {
+    arg <FORMAT> {
+        choices {
+            choice json help="Machine JSON. Never contains ANSI"
+            choice markdown help="Body markdown alone, for piping into another tool"
+            choice text help="Body with a short header (URL, final URL, content type, method, notes)"
+        }
+    }
+}
+flag "-c --color" help="Pretty-output colour policy. JSON never contains ANSI" global=#true help_heading=Output default=auto {
+    arg <COLOR> {
+        choices {
+            choice auto help="Colour when the stream is a terminal and the environment allows it"
+            choice always help="Colour, whatever the environment holds"
+            choice never help="No colour, whatever the environment holds"
+        }
+    }
+}
+flag --no-color help="Force colourless pretty output. Wins over `--color`" global=#true help_heading=Output
+flag "-q --quiet" help="Suppress successful pretty output" global=#true help_heading=Output
+flag --stream help="Write each record when the command produces it" global=#true help_heading=Output
+flag --json help="Shorthand for `--format json`" global=#true help_heading=Output
+flag --config help="Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)" global=#true {
+    arg <CONFIG>
+}
+complete config type=path
+cmd fetch display_order=7 args_override_self=#false help="Fetch a URL through the free source order, then optional paid fallbacks" unknown_flags=error {
+    flag --timeout help="Request timeout in seconds (1 to 45; defaults to `[http].timeout`)" {
+        arg <TIMEOUT>
+    }
+    flag --provider help="Run one explicit paid fetch provider (`exa`, `perplexity`, `firecrawl`, `parallel`) with no fallback" {
+        arg <PROVIDER>
+    }
+    flag --subpages help="Also fetch up to N bounded child subpages under the seed URL's path prefix (depth 1)" {
+        arg <SUBPAGES>
+    }
+    flag --highlights-query help="Optional query-focused highlight prompt forwarded to providers that extract passages alongside full Markdown (such as Perplexity Context)" conflicts=--subpages {
+        arg <HIGHLIGHTS_QUERY>
+    }
+    flag --highlights-max-tokens help="Optional per-URL token budget for highlight extraction (1 to 16,384)" conflicts=--subpages {
+        arg <HIGHLIGHTS_MAX_TOKENS>
+    }
+    flag --decide help="Evaluate one or more typed decision specs (`noul`, `choice`, `score`, or JSON) against the full fetched page body in one batched call" var=#true conflicts=--subpages {
+        arg <DECIDE>… var=#true
+    }
+    flag --decide-provider help="Explicit decider provider (`typesafe`, `perplexity`) used with `--decide`" conflicts=--subpages {
+        arg <DECIDE_PROVIDER>
+    }
+    flag --no-paid help="Disable paid provider steps"
+    flag --no-cache help="Skip reading and writing the local cache"
+    flag --refresh help="Bypass fresh cached entries and write the refreshed result"
+    arg <URL> help="URL to fetch (adds `https://` when omitted)"
+}
+cmd map display_order=8 args_override_self=#false help="Discover candidate URLs on a host (`llms.txt`, `sitemap.xml`, 1-hop HTML links, and optional Firecrawl `/v2/map` fallback)" unknown_flags=error {
+    flag --search help="Optional relevance query filtering discovered URLs" {
+        arg <SEARCH>
+    }
+    flag --include-path help="Keep only URLs matching these path prefixes (repeatable)" var=#true {
+        arg <INCLUDE_PATHS>… var=#true
+    }
+    flag --exclude-path help="Exclude URLs matching these path prefixes (repeatable)" var=#true {
+        arg <EXCLUDE_PATHS>… var=#true
+    }
+    flag --include-subdomains help="Include subdomains of the seed host"
+    flag --keep-query-params help="Preserve query parameters instead of collapsing them"
+    flag --limit help="Maximum number of URLs to return (1 to 500)" default="100" {
+        arg <LIMIT>
+    }
+    flag --no-paid help="Disable paid Firecrawl `/v2/map` fallback"
+    arg <URL> help="Seed URL whose host will be mapped"
+}
+cmd crawl display_order=9 args_override_self=#false help="Fetch a seed URL and bounded child pages through the free-first fetch pipeline and cache" unknown_flags=error {
+    flag --max-pages help="Maximum total pages fetched including the seed URL" {
+        arg <MAX_PAGES>
+    }
+    flag --max-depth help="Maximum BFS discovery depth from the seed URL" {
+        arg <MAX_DEPTH>
+    }
+    flag --concurrency help="Maximum concurrent page fetches" {
+        arg <CONCURRENCY>
+    }
+    flag --all-paths help="Allow links outside the seed URL's child path prefix"
+    flag --keep-query-params help="Preserve query parameters instead of collapsing them"
+    flag --include-subdomains help="Include subdomains of the seed host"
+    flag --no-paid help="Disable paid provider steps"
+    flag --no-cache help="Skip reading and writing the local cache"
+    flag --refresh help="Bypass fresh cached entries and write the refreshed result"
+    arg <URL> help="Seed URL to crawl"
+}
+cmd search display_order=10 args_override_self=#false help="Search the web (default order: Exa `lite`, Perplexity `fast`, `DuckDuckGo` HTML)" unknown_flags=error {
+    flag --limit help="Maximum number of hits to return (1 to 20)" default="10" {
+        arg <LIMIT>
+    }
+    flag --include-domain help="Restrict results to one or more domains" var=#true {
+        arg <INCLUDE_DOMAINS>… var=#true
+    }
+    flag --exclude-domain help="Exclude results from one or more domains" var=#true {
+        arg <EXCLUDE_DOMAINS>… var=#true
+    }
+    flag --since help="Inclusive lower bound on publication date (`YYYY-MM-DD`)" {
+        arg <SINCE>
+    }
+    flag --type help="Exa search type (`lite`, `auto`, `deep`), overriding `[exa].search`" {
+        arg <SEARCH_TYPE>
+    }
+    flag --additional-query help="Extra Exa query variants (`additionalQueries`, up to 10; repeatable; Exa `deep` only — auto-routes to `deep` when `--type` is omitted)" var=#true {
+        arg <ADDITIONAL_QUERIES>… var=#true
+    }
+    flag --decision help="Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`, `score:`, or JSON; repeatable; Exa only)" var=#true {
+        arg <DECISIONS>… var=#true
+    }
+    flag --decide help="Evaluate one or more typed decision specs against the returned search hits via standalone decider providers (`typesafe`, `perplexity`)" var=#true {
+        arg <DECIDE>… var=#true
+    }
+    flag --decide-provider help="Explicit decider provider (`typesafe`, `perplexity`) used with `--decide`" {
+        arg <DECIDE_PROVIDER>
+    }
+    flag --provider help="Run one explicit search provider (`exa`, `perplexity`, `parallel`, `duckduckgo`) with no fallback" {
+        arg <PROVIDER>
+    }
+    flag --timeout help="Request timeout in seconds (1 to 45; defaults to `[http].timeout`)" {
+        arg <TIMEOUT>
+    }
+    flag --no-paid help="Disable paid provider steps"
+    flag --no-cache help="Skip reading and writing the local cache"
+    flag --refresh help="Bypass fresh cached entries and write the refreshed result"
+    arg <QUERY> help="Search query text"
+}
+cmd synthesize display_order=11 args_override_self=#false help="Synthesize a grounded Markdown brief across Exa deep (or auto) search results" unknown_flags=error {
+    flag --limit help="Maximum number of supporting hits to return (1 to 20)" default="10" {
+        arg <LIMIT>
+    }
+    flag --include-domain help="Restrict results to one or more domains" var=#true {
+        arg <INCLUDE_DOMAINS>… var=#true
+    }
+    flag --exclude-domain help="Exclude results from one or more domains" var=#true {
+        arg <EXCLUDE_DOMAINS>… var=#true
+    }
+    flag --since help="Inclusive lower bound on publication date (`YYYY-MM-DD`)" {
+        arg <SINCE>
+    }
+    flag --type help="Exa search type (`deep` default, or `auto`; `lite` is rejected)" default=deep {
+        arg <SEARCH_TYPE>
+    }
+    flag --additional-query help="Extra Exa query variants (`additionalQueries`, up to 10; repeatable; `deep` only)" var=#true {
+        arg <ADDITIONAL_QUERIES>… var=#true
+    }
+    flag --decision help="Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`, `score:`, or JSON; repeatable)" var=#true {
+        arg <DECISIONS>… var=#true
+    }
+    flag --timeout help="Request timeout in seconds (1 to 60; defaults to 45 s)" {
+        arg <TIMEOUT>
+    }
+    flag --no-paid help="Disable paid provider steps"
+    flag --no-cache help="Skip reading and writing the local cache"
+    flag --refresh help="Bypass fresh cached entries and write the refreshed result"
+    arg <QUERY> help="Research query to synthesize via Exa deep search"
+}
+cmd answer display_order=12 args_override_self=#false help="Synthesize a cited web answer (default order: Perplexity Agent, Exa `/answer`)" unknown_flags=error {
+    flag --provider help="Run one explicit answer provider (`perplexity`, `exa`) with no fallback" {
+        arg <PROVIDER>
+    }
+    flag --timeout help="Request timeout in seconds (1 to 60; defaults to 30 s)" {
+        arg <TIMEOUT>
+    }
+    flag --no-paid help="Disable paid provider steps"
+    flag --no-cache help="Skip reading and writing the local cache"
+    flag --refresh help="Bypass fresh cached entries and write the refreshed result"
+    arg <QUESTION> help="Natural-language question to answer with web citations"
+}
+cmd decide display_order=13 args_override_self=#false help="Evaluate typed System-1 decision questions (`noul`, `choice`, `score`) over text, a file, stdin, or a fetched URL" unknown_flags=error {
+    flag --text help="Inline text state to evaluate (mutually exclusive with `--file`, `--url`, and piped stdin)" {
+        conflicts "--file" "--url"
+        arg <TEXT>
+    }
+    flag --file help="Local UTF-8 file whose contents become the evaluated state" {
+        conflicts "--text" "--url"
+        arg <FILE>
+    }
+    flag --url help="URL to fetch first through the free-first pipeline before evaluating against its full extracted body" {
+        conflicts "--text" "--file"
+        arg <URL>
+    }
+    flag --question help="Decision question spec (`[NAME=]QUESTION`, `[NAME=]noul:PROMPT`, `[NAME=]choice:a,b|PROMPT`, `[NAME=]score:low,high|PROMPT`, or JSON; repeatable)" var=#true {
+        arg <QUESTIONS>… var=#true
+    }
+    flag --questions-file help="Path to a JSON file containing a `{ \"name\": { \"type\": ... } }` question map" {
+        arg <QUESTIONS_FILE>
+    }
+    flag --provider help="Run one explicit decider provider (`typesafe`, `perplexity`) with no fallback" {
+        arg <PROVIDER>
+    }
+    flag --model help="Override the decider model name (defaults to `[decide]` settings)" {
+        arg <MODEL>
+    }
+    flag --timeout help="Request timeout in seconds (1 to 60; defaults to 30 s)" {
+        arg <TIMEOUT>
+    }
+    flag --no-paid help="Disable paid provider steps"
+    flag --no-cache help="Skip reading and writing the local cache"
+    flag --refresh help="Bypass fresh cached entries and write the refreshed result"
+    complete file type=path
+    complete questions_file type=path
+}
+cmd mcp display_order=14 args_override_self=#false help="Serve the Model Context Protocol (MCP) server over stdin/stdout" unknown_flags=error {
+    flag --default-read-chars help="Default character window returned per MCP `fetch` call" {
+        arg <DEFAULT_READ_CHARS>
+    }
+    flag --max-read-chars help="Hard maximum character window accepted per MCP `fetch` call" {
+        arg <MAX_READ_CHARS>
+    }
+    flag --no-artifacts help="Disable bounded session `lookup://artifacts/{id}` JSON snapshots"
+}
+cmd auth display_order=15 subcommand_required=#true arg_required_else_help=#true args_override_self=#false help="Manage provider API keys in the native OS keystore" unknown_flags=error {
+    cmd set display_order=0 args_override_self=#false help="Store a provider API key in the native OS keystore (reads the key from stdin so secrets never appear on the command line)" unknown_flags=error {
+        arg <PROVIDER> help="Provider name (`exa`, `perplexity`, `firecrawl`, or `typesafe`)"
+    }
+    cmd status display_order=1 args_override_self=#false help="Show configured status and credential source for every paid provider without revealing any secret values" unknown_flags=error
+    cmd delete display_order=2 args_override_self=#false help="Remove a stored provider API key from the native OS keystore" unknown_flags=error {
+        arg <PROVIDER> help="Provider name (`exa`, `perplexity`, `firecrawl`, or `typesafe`)"
+    }
+}
+cmd cache display_order=16 subcommand_required=#true arg_required_else_help=#true args_override_self=#false help="Inspect or clean the on-disk `unixd-cache` store" unknown_flags=error {
+    cmd path display_order=0 args_override_self=#false help="Print the cache root path and current entry count and size" unknown_flags=error
+    cmd prune display_order=1 args_override_self=#false help="Remove expired, unused, and over-cap cache entries" unknown_flags=error
+    cmd clear display_order=2 args_override_self=#false help="Remove every entry from the local cache" unknown_flags=error
+}
+cmd daemon display_order=17 subcommand_required=#true arg_required_else_help=#true args_override_self=#false help="Run or install the optional socket-activated `unixd` daemon" unknown_flags=error {
+    cmd serve display_order=0 args_override_self=#false help="Serve `lookup` RPC requests over a per-user Unix socket" unknown_flags=error {
+        flag --activated help="Adopt a socket-activated listener from `launchd` or `systemd --user`"
+        flag --socket help="Explicit Unix socket path when running in managed mode" {
+            arg <SOCKET>
+        }
+        complete socket type=path
+    }
+    cmd install display_order=1 args_override_self=#false help="Install the user service unit (`launchd` or `systemd --user`)" unknown_flags=error
+    cmd uninstall display_order=2 args_override_self=#false help="Remove the user service unit" unknown_flags=error
+}
+cmd completion display_order=18 args_override_self=#false help="Print the script that loads shell completion for this command" unknown_flags=error {
+    arg <SHELL> help="Shell to load completion into: bash, zsh, fish, powershell, or elvish" {
+        choices {
+            choice bash help=Bash
+            choice zsh help=Zsh
+            choice fish help=Fish
+            choice powershell help="PowerShell, also written `pwsh`" {
+                alias pwsh hide=#true
+            }
+            choice elvish help=Elvish
+        }
+    }
+}

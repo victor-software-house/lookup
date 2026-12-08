@@ -1,0 +1,8 @@
+---
+source: crates/lookup/tests/it/search_answer.rs
+expression: first.notes
+---
+[
+  "exa warning (IGNORED_FIELD): startCrawlDate is ignored; use startPublishedDate instead.",
+  "exa notice (FRESHNESS_FALLBACK): Served from Exa lite search index."
+]

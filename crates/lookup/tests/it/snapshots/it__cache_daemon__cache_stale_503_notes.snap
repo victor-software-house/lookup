@@ -1,0 +1,7 @@
+---
+source: crates/lookup/tests/it/cache_daemon.rs
+expression: stale_notes
+---
+[
+  "served stale cache entry after transient upstream failure"
+]

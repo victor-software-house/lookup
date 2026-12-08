@@ -1,0 +1,5 @@
+---
+source: crates/lookup/tests/it/paid_fetch.rs
+expression: result.highlights.as_deref().unwrap()
+---
+Top comment: Workspace lints caught stale manifest pins.

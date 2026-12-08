@@ -1,5 +1,5 @@
 //! Shared Markdown rendering and text helpers used across `lookup-core`,
-//! `lookup-cli`, and `lookup-mcp`.
+//! `lookup`, and `lookup-mcp`.
 
 use std::collections::BTreeMap;
 

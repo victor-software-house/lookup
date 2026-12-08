@@ -2,7 +2,7 @@
 
 A public Rust CLI and library workspace that searches, fetches, scrapes, and synthesizes web content.
 It tries free sources before paid ones.
-The command is `lookup`; the CLI crate is `lookup-cli`.
+The command is `lookup`; the top-level CLI and facade crate is `lookup` (`crates/lookup`).
 
 Read [`docs/design/lookup.md`](docs/design/lookup.md) before writing code.
 It is the contract, not a sketch.
@@ -15,7 +15,7 @@ This repository's queue is [`tasks.yaml`](tasks.yaml) (`LKP-###`), run with [qct
 Cargo.toml              # workspace root, no root package
 crates/core/            # `lookup-core` pure Rust SDK
 crates/mcp/             # `lookup-mcp` rmcp server over `lookup-core`
-crates/cli/             # `lookup-cli` (`lookup` binary)
+crates/lookup/          # `lookup` (`lookup` binary + feature-gated Rust facade)
 crates/api-auth/        # `lookup-api-auth` shared sensitive header auth macro
 crates/exa-api/         # `lookup-exa-api` generated Exa OpenAPI client
 crates/firecrawl-api/   # `lookup-firecrawl-api` generated Firecrawl OpenAPI client

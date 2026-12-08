@@ -1477,15 +1477,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
-name = "lookup-api-auth"
-version = "0.0.1-rc.6"
-dependencies = [
- "progenitor-client",
- "reqwest",
-]
-
-[[package]]
-name = "lookup-cli"
+name = "lookup"
 version = "0.0.1-rc.6"
 dependencies = [
  "anyhow",
@@ -1494,7 +1486,12 @@ dependencies = [
  "indoc",
  "insta",
  "lookup-core",
+ "lookup-exa-api",
+ "lookup-firecrawl-api",
  "lookup-mcp",
+ "lookup-parallel-api",
+ "lookup-perplexity-api",
+ "lookup-typesafe-api",
  "serde",
  "serde_json",
  "tempfile",
@@ -1502,6 +1499,14 @@ dependencies = [
  "unixd",
  "url",
  "wiremock",
+]
+
+[[package]]
+name = "lookup-api-auth"
+version = "0.0.1-rc.6"
+dependencies = [
+ "progenitor-client",
+ "reqwest",
 ]
 
 [[package]]

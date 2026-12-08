@@ -2,7 +2,7 @@
 //!
 //! `LookupClient` owns a shared [`Config`], [`PaidKeys`], redirect-following
 //! anonymous HTTP client, optional `unixd-cache` handle, and injectable
-//! provider endpoints so Rust applications, `lookup-cli`, `lookup-mcp`, and
+//! provider endpoints so Rust applications, `lookup`, `lookup-mcp`, and
 //! future language bindings share one cohesive entry point.
 
 mod builder;
