@@ -2,6 +2,26 @@
 
 lockfile_version = 5
 
+[[tools.packslip]]
+version = "1.11.5"
+backend = "packslip:packslip.dev"
+specifiers = ["1.11.5"]
+
+[tools.packslip."platforms.linux-arm64"]
+checksum = "sha256:22542a0243235de8edcdceb5e13dc56dd3351efd382cdbc6555f13f7ae9d6493"
+url = "https://packslip.dev/v1.11.5/packslip-v1.11.5-linux-arm64.tar.xz"
+signer = "sigstore-oidc:https://github.com/jdx/packslip/.github/workflows/release.yml"
+
+[tools.packslip."platforms.linux-x64"]
+checksum = "sha256:8f69db2646f31a59ccbee65ffd907bd5d0fb7edca772fcdb416d69359ce8630f"
+url = "https://packslip.dev/v1.11.5/packslip-v1.11.5-linux-x64.tar.xz"
+signer = "sigstore-oidc:https://github.com/jdx/packslip/.github/workflows/release.yml"
+
+[tools.packslip."platforms.macos-arm64"]
+checksum = "sha256:ec9f6b799030f5db24429f8e467a9fc3ed246097262ca9390feca93075b91123"
+url = "https://packslip.dev/v1.11.5/packslip-v1.11.5-darwin-arm64.tar.xz"
+signer = "sigstore-oidc:https://github.com/jdx/packslip/.github/workflows/release.yml"
+
 [[tools."packslip:victor-software-house/verctl"]]
 version = "0.10.0-rc.7"
 backend = "packslip:victor-software-house/verctl"
