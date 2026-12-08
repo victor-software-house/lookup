@@ -1,7 +1,7 @@
 # Virtual workspace release: one shared version in root Cargo.toml,
 # published in dependency order (`lookup-api-auth` -> `lookup-exa-api`,
 # `lookup-firecrawl-api`, `lookup-perplexity-api`, `lookup-typesafe-api` ->
-# `lookup-core` -> `lookup-mcp` -> `lookup-cli`).
+# `lookup-core` -> `lookup-mcp` -> `lookup`).
 owners:
   - any-victor
 
@@ -12,7 +12,7 @@ prepare:
   stage: [Cargo.lock]
 
 packages:
-  - name: lookup-cli
+  - name: lookup
     path: Cargo.toml
     prerelease: rc
     publish:
@@ -55,7 +55,7 @@ patterns:
 
 pins:
   - file: Cargo.toml
-    package: lookup-cli
+    package: lookup
     patterns:
       - lookup-api-auth
       - lookup-core
@@ -76,7 +76,7 @@ packslip:
   manifest: .config/packslip.toml
   attest: true
 
-# Native GitHub Release tarballs for the `lookup` binary (`crates/cli`).
+# Native GitHub Release tarballs for the `lookup` binary (`crates/lookup`).
 assets:
   bin: lookup
   generated:

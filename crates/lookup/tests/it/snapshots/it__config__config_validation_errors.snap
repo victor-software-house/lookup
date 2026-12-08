@@ -1,0 +1,50 @@
+---
+source: crates/lookup/tests/it/config.rs
+expression: errors
+---
+[
+  [
+    "unknown_key",
+    "invalid config: TOML parse error at line 1, column 1\n  |\n1 | mystery = 1\n  | ^^^^^^^\nunknown field `mystery`, expected one of `fetch`, `search`, `answer`, `decide`, `exa`, `parallel`, `perplexity`, `http`, `cache`, `crawl`, `daemon`, `secrets`, `mcp`\n"
+  ],
+  [
+    "bad_duration",
+    "invalid config: TOML parse error at line 2, column 11\n  |\n2 | timeout = \"soon\"\n  |           ^^^^^^\nexpected a non-negative integer in duration\n"
+  ],
+  [
+    "bad_disk_key",
+    "invalid config: TOML parse error at line 2, column 1\n  |\n2 | no_such_limit = 5\n  | ^^^^^^^^^^^^^\nunknown field `no_such_limit`, expected one of `max_entry_bytes`, `hard_entries`, `hard_bytes`, `target_entries`, `target_bytes`, `unused_after`, `sweep_every`, `touch_after`\n"
+  ],
+  [
+    "wrong_answer_provider",
+    "invalid config key `answer.order`: unknown answer provider `duckduckgo` (expected one of: perplexity, exa)"
+  ],
+  [
+    "duplicate_paid_fetch",
+    "invalid config key `fetch.paid`: duplicate provider `exa`"
+  ],
+  [
+    "perplexity_conflict",
+    "invalid config key `perplexity.profile`: cannot set both `perplexity.profile` and `perplexity.effort`/`perplexity.preset`"
+  ],
+  [
+    "bad_mcp_tool",
+    "invalid config key `mcp.tools`: unknown MCP tool `shell`; expected fetch, search, synthesize, answer, decide, map, or crawl"
+  ],
+  [
+    "zero_timeout",
+    "invalid config key `http.timeout`: timeout must be greater than zero"
+  ],
+  [
+    "empty_search_order",
+    "invalid config key `search.order`: provider list must not be empty"
+  ],
+  [
+    "zero_max_concurrent_rpc",
+    "invalid config key `daemon`: `daemon.max_concurrent_rpc` and `daemon.max_frame_bytes` must be at least 1"
+  ],
+  [
+    "zero_mcp_pages",
+    "invalid config key `mcp`: `mcp.max_session_pages` and `mcp.max_session_bytes` must be at least 1"
+  ]
+]

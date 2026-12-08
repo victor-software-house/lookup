@@ -1,0 +1,42 @@
+---
+source: crates/lookup/tests/it/exa_additional_queries.rs
+expression: errors
+---
+[
+  [
+    "Lite/None",
+    "Exa `--additional-query` requires `--type deep` (not `lite`)"
+  ],
+  [
+    "Lite/Some(Exa)",
+    "Exa `--additional-query` requires `--type deep` (not `lite`)"
+  ],
+  [
+    "Auto/None",
+    "Exa `--additional-query` requires `--type deep` (not `auto`)"
+  ],
+  [
+    "Auto/Some(Exa)",
+    "Exa `--additional-query` requires `--type deep` (not `auto`)"
+  ],
+  [
+    "too_many",
+    "Exa `--additional-query` accepts at most 10 query variations (got 11)"
+  ],
+  [
+    "blank",
+    "Exa `--additional-query` entries must not be empty"
+  ],
+  [
+    "Perplexity",
+    "provider `perplexity` does not support `--additional-query`"
+  ],
+  [
+    "Parallel",
+    "provider `parallel` does not support `--additional-query`"
+  ],
+  [
+    "DuckDuckGo",
+    "provider `duckduckgo` does not support `--additional-query`"
+  ]
+]

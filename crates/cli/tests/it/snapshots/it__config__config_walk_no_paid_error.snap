@@ -1,5 +1,0 @@
----
-source: crates/cli/tests/it/config.rs
-expression: err.message
----
-provider `exa` requires paid access and `--no-paid` is set

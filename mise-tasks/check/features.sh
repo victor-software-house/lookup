@@ -8,3 +8,8 @@
 # single crate.
 set -euo pipefail
 cargo check --locked --workspace --all-targets --no-default-features
+cargo check --locked -p lookup --all-targets --no-default-features
+cargo check --locked -p lookup --all-targets --no-default-features --features mcp
+cargo check --locked -p lookup --all-targets --no-default-features --features providers
+cargo check --locked -p lookup --all-targets
+cargo check --locked -p lookup --all-targets --all-features

@@ -15,16 +15,17 @@ api-auth ──► exa-api        ┐
              typesafe-api   ┘    │
                         ┌────────┼────────┬────────────────────┐
                         ▼        ▼        ▼                    ▼
-                       mcp      cli                    future bindings
-                   (lookup-mcp) (lookup-cli + `mcp`    (napi-rs / PyO3 /
-                                 + `daemon` + `auth`)   UniFFI / C ABI)
+                       mcp      lookup                 future bindings
+                   (lookup-mcp) (`lookup` binary +     (napi-rs / PyO3 /
+                                 `mcp` + `daemon` +    UniFFI / C ABI)
+                                 `auth` + facade)
 ```
 
 | Path | Package | Owns |
 |:--|:--|:--|
 | `crates/core` | `lookup-core` | Pure Rust SDK (`LookupClient::builder()`): TOML config, provider walking, fast-fallback fetch, site handlers, search, answer, typed decisions (`noul`, `choice`, `score`), bounded map/crawl, disk + memory caching, per-host capability cache, and OS credential resolution (`unixd-secrets`) |
 | `crates/mcp` | `lookup-mcp` | Reusable [`rmcp`](https://crates.io/crates/rmcp) MCP server over `lookup-core`: `search`, `fetch` (paginated + page resources + optional `decide`), `synthesize`, `answer`, `decide`, `map`, and `crawl` returning both clean Markdown text and `structuredContent` |
-| `crates/cli` | `lookup-cli` | Thin `lookup` binary (`ctl-core` presentation, `fetch`, `search`, `synthesize`, `answer`, `decide`, `map`, `crawl`, `cache`, `auth`, `daemon`, and embedded `lookup mcp` over stdio) |
+| `crates/lookup` | `lookup` | Top-level `lookup` binary (`default = ["cli"]` with `ctl-core` presentation, `fetch`, `search`, `synthesize`, `answer`, `decide`, `map`, `crawl`, `cache`, `auth`, `daemon`, and embedded `lookup mcp` over stdio) and feature-gated Rust facade (`--no-default-features` -> `lookup-core`, `mcp`, `providers`) |
 | `crates/api-auth` | `lookup-api-auth` | Shared `SensitiveHeader` and `define_api_auth!` macro used by every generated API crate |
 | `crates/exa-api` | `lookup-exa-api` | The [Exa](https://exa.ai/docs) client, generated from Exa's OpenAPI description |
 | `crates/perplexity-api` | `lookup-perplexity-api` | The [Perplexity](https://docs.perplexity.ai) Search, Context, Agent, and Decisions API client, generated from Perplexity's OpenAPI description |
@@ -305,7 +306,7 @@ It shares `lookup-core`, `config.toml`, the daemon/cache tiers, and `unixd-secre
 
 ## Output
 
-`lookup-cli` runs through [ctl-core](https://github.com/victor-software-house/ctl-core)'s `App`:
+`lookup` (`crates/lookup`) runs through [ctl-core](https://github.com/victor-software-house/ctl-core)'s `App`:
 
 - `--format text` (default): short header (`url`, `final_url`, `content_type`, `method`, `notes`) plus body.
 - `--format json`: single JSON object with zero ANSI escapes even under `CLICOLOR_FORCE=1`.

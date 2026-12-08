@@ -1,7 +1,0 @@
----
-source: crates/cli/tests/it/search_answer.rs
-expression: ans.notes
----
-[
-  "skipped perplexity: `PERPLEXITY_API_KEY` is not set"
-]

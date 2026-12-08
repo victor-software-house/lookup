@@ -1,0 +1,8 @@
+---
+source: crates/lookup/tests/it/config.rs
+expression: ok.notes
+---
+[
+  "skipped exa: `EXA_API_KEY` is not set",
+  "skipped perplexity: HTTP 503"
+]

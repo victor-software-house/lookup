@@ -51,7 +51,7 @@ reason = "SSRF tests verify cloud metadata IPv4 blocking and public IPv6 allowan
 
 [[allow]]
 paths = [
-  "crates/cli/tests/it/fetch.rs",
+  "crates/lookup/tests/it/fetch.rs",
   "crates/core/tests/it/map_crawl.rs",
 ]
 hosts = ["169.254.169.254"]

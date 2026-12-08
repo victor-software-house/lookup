@@ -1,0 +1,95 @@
+[package]
+name = "lookup"
+version.workspace = true
+description = "Search, fetch, scrape, and synthesize web content, free sources first"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["cli", "search", "fetch", "web", "mcp"]
+categories = ["command-line-utilities", "web-programming::http-client"]
+autotests = false
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs", "--cap-lints", "warn"]
+
+[package.metadata.binstall]
+pkg-fmt = "tgz"
+bin-dir = "{ bin }{ binary-ext }"
+
+[package.metadata.binstall.overrides.aarch64-apple-darwin]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }_{ version }_macos_arm64.tar.gz"
+
+[package.metadata.binstall.overrides.x86_64-unknown-linux-gnu]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }_{ version }_linux_x64.tar.gz"
+
+[package.metadata.binstall.overrides.aarch64-unknown-linux-gnu]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }_{ version }_linux_arm64.tar.gz"
+
+[features]
+default = ["cli"]
+cli = [
+  "mcp",
+  "dep:anyhow",
+  "dep:clap",
+  "dep:ctl-core",
+  "dep:serde",
+  "dep:tokio",
+  "dep:unixd",
+  "dep:url",
+]
+mcp = ["dep:lookup-mcp"]
+providers = [
+  "dep:lookup-exa-api",
+  "dep:lookup-firecrawl-api",
+  "dep:lookup-parallel-api",
+  "dep:lookup-perplexity-api",
+  "dep:lookup-typesafe-api",
+]
+
+[lib]
+name = "lookup"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lookup"
+path = "src/main.rs"
+required-features = ["cli"]
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
+required-features = ["cli"]
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { version = "1.0.105", optional = true }
+clap = { version = "4.6.10", default-features = false, features = [
+  "derive",
+  "env",
+  "std",
+  "string",
+], optional = true }
+ctl-core = { version = "0.8.0-rc.5", features = ["completion", "usage"], optional = true }
+lookup-core.workspace = true
+lookup-exa-api = { workspace = true, optional = true }
+lookup-firecrawl-api = { workspace = true, optional = true }
+lookup-mcp = { workspace = true, optional = true }
+lookup-parallel-api = { workspace = true, optional = true }
+lookup-perplexity-api = { workspace = true, optional = true }
+lookup-typesafe-api = { workspace = true, optional = true }
+serde = { workspace = true, features = ["derive"], optional = true }
+tokio = { workspace = true, features = ["rt-multi-thread"], optional = true }
+unixd = { workspace = true, features = ["cache"], optional = true }
+url = { workspace = true, optional = true }
+
+[dev-dependencies]
+indoc.workspace = true
+insta.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros"] }
+wiremock.workspace = true
