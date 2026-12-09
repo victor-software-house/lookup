@@ -38,6 +38,20 @@ queue:
     plan: openspec/changes/lookup-crate-distribution/proposal.md
     notes:
       - 2026-12-07, crates.io registration window for the lookup name opens after 2026-12-08 09:58 UTC (06:58 BRT); run ver release bootstrap lookup after that timestamp.
+
+  - id: LKP-032
+    title: Retry Perplexity HTTP 429 in lookup answer before falling back to Exa
+    scope: crates/lookup-core Perplexity client and lookup answer provider fallback
+    outcome: >-
+      lookup answer --provider perplexity waits for the retry-after delay on HTTP 429
+      and retries before it falls back to another provider, so parallel calls return
+      Perplexity answers.
+    blocked_by: []
+    acceptance:
+      - A test with a mocked Perplexity endpoint that returns 429 with retry-after 1 and then 200 shows lookup answer returning the Perplexity answer without falling back.
+      - Retries are bounded by a configured count and total wait, after which the existing fallback runs and the result names the fallback.
+    notes:
+      - Four parallel lookup answer --provider perplexity calls on v0.0.1-rc.6 returned three HTTP 429 responses with retry-after 1; lookup fell back to Exa on each without retrying.
 archive:
   - id: LKP-029
     title: Raise CLI, daemon, and SSRF test coverage to default 80/75 workspace floors
