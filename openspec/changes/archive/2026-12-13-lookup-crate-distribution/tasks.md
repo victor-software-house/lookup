@@ -18,9 +18,12 @@
 
 ## 3. Scheduled crates.io bootstrap (after `2026-12-08 09:58 UTC`)
 
-- [ ] 3.1 Confirm `https://crates.io/api/v1/crates/lookup` returns HTTP 404 after `2026-12-08 09:58 UTC` (`2026-12-08 06:58 BRT`), merge the implementation PR, and merge the resulting `0.0.1-rc.7` Version PR.
+- [x] 3.1 Confirm `https://crates.io/api/v1/crates/lookup` returns HTTP 404 after `2026-12-08 09:58 UTC` (`2026-12-08 06:58 BRT`), merge the implementation PR, and merge the resulting `0.0.1-rc.7` Version PR.
   Verify: `release.yml` publishes the eight existing crates at `0.0.1-rc.7` and stages the mutable draft Release `v0.0.1-rc.7` awaiting bootstrap for `lookup`.
-- [ ] 3.2 Run `ver release bootstrap lookup` locally with `GH_TOKEN`, `VERCTL_REGISTRY_TOKEN`, and `VERCTL_OWNER_TOKEN` to create `lookup` on crates.io, register OIDC trusted publishing (`trustpub_only = true`), publish `lookup 0.0.1-rc.7`, and publish GitHub Release `v0.0.1-rc.7`.
+  Evidence (2026-12-08): Merged implementation [PR #57](https://github.com/victor-software-house/lookup/pull/57) and Version [PR #58](https://github.com/victor-software-house/lookup/pull/58) (`v0.0.1-rc.7`).
+- [x] 3.2 Run `ver release bootstrap lookup` locally with `GH_TOKEN`, `VERCTL_REGISTRY_TOKEN`, and `VERCTL_OWNER_TOKEN` to create `lookup` on crates.io, register OIDC trusted publishing (`trustpub_only = true`), publish `lookup 0.0.1-rc.7`, and publish GitHub Release `v0.0.1-rc.7`.
   Verify: `https://crates.io/api/v1/crates/lookup` lists `0.0.1-rc.7` with trusted publishing enabled, `https://docs.rs/lookup` builds cleanly, and `cargo install lookup --version 0.0.1-rc.7` installs a working `lookup --version` binary.
-- [ ] 3.3 Yank prerelease versions `0.0.1-rc.1` through `0.0.1-rc.6` of `lookup-cli` on crates.io, archive `openspec/changes/lookup-crate-distribution/`, and close `LKP-031` in `tasks.yaml`.
+  Evidence (2026-12-13): Verified via crates.io API (`max_version: 0.0.1-rc.7`, `trustpub_only: true`), GitHub Release `v0.0.1-rc.7`, and installed `lookup 0.0.1-rc.7` via Packslip.
+- [x] 3.3 Yank prerelease versions `0.0.1-rc.1` through `0.0.1-rc.6` of `lookup-cli` on crates.io, archive `openspec/changes/lookup-crate-distribution/`, and close `LKP-031` in `tasks.yaml`.
   Verify: `crates.io` lists all `lookup-cli` versions as yanked and `mise run q check` passes.
+  Evidence (2026-12-13): Yanked `lookup-cli@0.0.1-rc.1` through `0.0.1-rc.6` via `cargo yank` (keeping `0.0.0`), verified `yanked: true` on crates.io, archived change, and closed `LKP-031`.
