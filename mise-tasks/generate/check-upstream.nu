@@ -12,7 +12,7 @@
 #USAGE flag "--timeout <secs>" default="25.0" help="Per-request HTTP timeout in seconds"
 #USAGE flag "--fail-on-breaking" help="Exit non-zero immediately when breaking drift is detected"
 
-use ../lib/openapi.nu
+use mise-tasks/lib/openapi.nu
 
 def write-file [path: string, content: string]: nothing -> nothing {
     let parent = ($path | path dirname)
