@@ -2,7 +2,7 @@
 #MISE description="Offline self-test for OpenAPI upstream drift checker and vendored spec integrity"
 #MISE tags=["check"]
 
-use ../lib/openapi.nu
+use mise-tasks/lib/openapi.nu
 
 def assert-true [cond: bool, msg: string]: nothing -> nothing {
     if not $cond {

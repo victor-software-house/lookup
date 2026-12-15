@@ -1,7 +1,7 @@
 #!/usr/bin/env nu
 #MISE description="Convert vendored OpenAPI descriptions to 3.0 and generate all API clients"
 
-use ../lib/openapi.nu
+use mise-tasks/lib/openapi.nu
 
 def main [] {
     let cfg = (openapi load-config)

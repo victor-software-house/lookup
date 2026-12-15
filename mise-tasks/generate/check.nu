@@ -1,7 +1,7 @@
 #!/usr/bin/env nu
 #MISE description="Fail when any committed conversion or generated client differs from a fresh run"
 
-use ../lib/openapi.nu
+use mise-tasks/lib/openapi.nu
 
 def main [] {
     let cfg = (openapi load-config)

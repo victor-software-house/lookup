@@ -45,6 +45,9 @@ python = "3.15.2"
 
 # The shared Rust tasks read their toolchains from here and name none.
 [env]
+# Nushell's module search path, so a task imports a shared module by its path
+# from the root, as in `use mise-tasks/lib/openapi.nu`.
+NU_LIB_DIRS = "{{ config_root }}"
 # format runs rustfmt on the nightly, for its unstable options.
 RUSTFMT_TOOLCHAIN = "+nightly-2026-11-18"
 # doc builds on the nightly, as docs.rs does.
