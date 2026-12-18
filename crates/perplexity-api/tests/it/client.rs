@@ -2,6 +2,7 @@
 //! `/v1/decisions`, and API-key redaction on error responses.
 
 use std::collections::HashMap;
+use std::fmt::{Debug, Display};
 
 use lookup_perplexity_api::{ApiKey, Client, Error, InvalidApiKey, types};
 use rstest::rstest;
@@ -18,7 +19,10 @@ enum RedactSurface {
 }
 
 impl RedactSurface {
-    fn render(self, error: &Error, client: &Client) -> String {
+    fn render<E>(self, error: &Error<E>, client: &Client) -> String
+    where
+        Error<E>: Display + Debug,
+    {
         match self {
             Self::Display => error.to_string(),
             Self::DebugError => format!("{error:?}"),

@@ -2,6 +2,7 @@
 //! opt-in header, `400 max_tokens_exceeded` error decoding, and key redaction.
 
 use std::collections::HashMap;
+use std::fmt::{Debug, Display};
 
 use lookup_typesafe_api::{ApiKey, Client, Error, InvalidApiKey, types};
 use rstest::rstest;
@@ -19,7 +20,10 @@ enum RedactSurface {
 }
 
 impl RedactSurface {
-    fn render(self, error: &Error, client: &Client) -> String {
+    fn render<E>(self, error: &Error<E>, client: &Client) -> String
+    where
+        Error<E>: Display + Debug,
+    {
         match self {
             Self::Display => error.to_string(),
             Self::DebugError => format!("{error:?}"),

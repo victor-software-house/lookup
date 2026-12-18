@@ -4,6 +4,8 @@
 //! The server answers only requests that carry the key in `x-api-key`, so
 //! every passing test also proves the hook sends it.
 
+use std::fmt::{Debug, Display};
+
 use lookup_exa_api::{ApiKey, Client, Error, InvalidApiKey, types};
 use rstest::rstest;
 use wiremock::matchers::{header, method, path};
@@ -19,7 +21,10 @@ enum RedactSurface {
 }
 
 impl RedactSurface {
-    fn render(self, error: &Error, client: &Client) -> String {
+    fn render<E>(self, error: &Error<E>, client: &Client) -> String
+    where
+        Error<E>: Display + Debug,
+    {
         match self {
             Self::Display => error.to_string(),
             Self::DebugError => format!("{error:?}"),

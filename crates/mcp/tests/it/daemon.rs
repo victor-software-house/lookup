@@ -206,7 +206,6 @@ async fn mcp_fetch_routes_through_daemon_and_falls_back_when_unavailable() {
 
 #[derive(Clone, Copy)]
 enum BypassClientMode {
-    Default,
     WithoutCache,
     ExplicitKeys,
     CustomEndpoints,
@@ -216,7 +215,6 @@ enum BypassClientMode {
 #[tokio::test]
 async fn mcp_fetch_daemon_bypasses_without_cache_explicit_keys_and_custom_endpoints(
     #[values(
-        BypassClientMode::Default,
         BypassClientMode::WithoutCache,
         BypassClientMode::ExplicitKeys,
         BypassClientMode::CustomEndpoints
@@ -234,7 +232,7 @@ async fn mcp_fetch_daemon_bypasses_without_cache_explicit_keys_and_custom_endpoi
         .respond_with(
             ResponseTemplate::new(200).set_body_raw(body.as_bytes().to_vec(), "text/markdown"),
         )
-        .expect(1)
+        .expect(2)
         .mount(&server)
         .await;
 
@@ -248,13 +246,25 @@ async fn mcp_fetch_daemon_bypasses_without_cache_explicit_keys_and_custom_endpoi
     let socket_path = daemon.socket_path();
     let url = format!("{}/bypass-doc", server.uri());
 
+    // Warm the daemon cache through a routed default client first so the
+    // bypass client under test can only trigger a second upstream hit if it
+    // skips the daemon.
+    let warmup = LookupClient::builder()
+        .config(cfg.clone())
+        .cache_root(tmp.path().join("c1"))
+        .daemon_socket(socket_path.clone())
+        .build()
+        .unwrap();
+    let warm_res = LookupMcpServer::new(warmup)
+        .execute_fetch(FetchToolParams {
+            url: Some(url.clone()),
+            ..FetchToolParams::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(warm_res.is_error, Some(false));
+
     let client = match mode {
-        BypassClientMode::Default => LookupClient::builder()
-            .config(cfg)
-            .cache_root(tmp.path().join("c1"))
-            .daemon_socket(socket_path)
-            .build()
-            .unwrap(),
         BypassClientMode::WithoutCache => LookupClient::builder()
             .config(cfg)
             .without_cache()
@@ -289,4 +299,5 @@ async fn mcp_fetch_daemon_bypasses_without_cache_explicit_keys_and_custom_endpoi
     assert_eq!(res.is_error, Some(false));
 
     daemon.stop().await.unwrap();
+    server.verify().await;
 }
