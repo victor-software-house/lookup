@@ -8,8 +8,8 @@
 # A lock input is mise.toml, mise.*.toml, a mise lock, .miserc.toml, or
 # mise-tasks/, whose task tools the locks record.
 #
-# For each such commit, the task runs `mise lock` for the lockfile_platforms
-# entries in a detached worktree of that commit.
+# For each such commit, the task runs `mise lock --upgrade` for the
+# lockfile_platforms entries in a detached worktree of that commit.
 # It fails when a lockfile then differs from the commit.
 # The pusher then reviews and commits the change.
 #
@@ -156,8 +156,8 @@ check() (
       exit 1
     fi
     # mise lock reports progress even with --quiet, so its output shows only
-    # when it fails.
-    if ! output=$(isolated MISE_ENV="$profile" mise lock --platform "$platforms" 2>&1); then
+    # when it fails. --upgrade keeps lockfiles on the latest format version.
+    if ! output=$(isolated MISE_ENV="$profile" mise lock --upgrade --platform "$platforms" 2>&1); then
       printf '%s\n' "$output" >&2
       echo "✘ mise lock failed in the $profile profile; see its error above" >&2
       exit 1

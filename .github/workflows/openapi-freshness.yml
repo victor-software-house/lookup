@@ -50,7 +50,7 @@ jobs:
 
       - uses: victor-software-house/actions/mise@27b77611aec03e547c2bc1582faa5df2c07ebcd9 # main, 2026-12-05
         with:
-          version: 2026.12.4
+          version: 2026.12.11
           mirror-url: ${{ secrets.RELEASE_MIRROR_URL }}
           mirror-key: ${{ secrets.RELEASE_MIRROR_CI_KEY }}
 
