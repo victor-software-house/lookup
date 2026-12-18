@@ -19,6 +19,7 @@ use lookup_core::daemon::{
 use lookup_core::fetch::{BarrierError, FetchError};
 use lookup_core::http::{HttpError, build_fetch_client_with};
 use reqwest::StatusCode;
+use rstest::rstest;
 use tokio::time;
 use unixd::cache::{Cache, Limits as CacheLimits};
 use unixd::os::shutdown::Shutdown;
@@ -30,121 +31,138 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use super::common;
 
-#[test]
-fn daemon_fetch_error_maps_http_and_invalid_url_variants() {
-    let target = Url::parse("https://docs.example.test/page").unwrap();
-    let cases = [
-        (
-            FetchError::InvalidUrl("ftp://bad.test".to_owned()),
-            PaidMode::Allowed,
-            "invalid_url",
-            false,
-        ),
-        (
-            FetchError::Http(HttpError::UnsupportedContentType {
-                content_type: "application/pdf".to_owned(),
-            }),
-            PaidMode::Disabled,
-            "unsupported_content_type",
-            false,
-        ),
-        (
-            FetchError::Http(HttpError::UnsupportedContentType {
-                content_type: "application/pdf".to_owned(),
-            }),
-            PaidMode::Allowed,
-            "unsupported_content_type",
-            false,
-        ),
-        (
-            FetchError::Http(HttpError::Timeout),
-            PaidMode::Allowed,
-            "timeout",
-            true,
-        ),
-        (
-            FetchError::Http(HttpError::Status {
-                status: StatusCode::TOO_MANY_REQUESTS,
-                url: target.clone(),
-            }),
-            PaidMode::Allowed,
-            "fetch_failed",
-            true,
-        ),
-        (
-            FetchError::Http(HttpError::Status {
-                status: StatusCode::SERVICE_UNAVAILABLE,
-                url: target.clone(),
-            }),
-            PaidMode::Allowed,
-            "fetch_failed",
-            true,
-        ),
-        (
-            FetchError::Http(HttpError::Status {
-                status: StatusCode::NOT_FOUND,
-                url: target,
-            }),
-            PaidMode::Allowed,
-            "fetch_failed",
-            false,
-        ),
-    ];
+#[derive(Clone, Copy)]
+enum Retryability {
+    Retryable,
+    NonRetryable,
+}
 
-    for (err, paid, expected_code, expected_retryable) in &cases {
-        let mapped = DaemonFetchError::from_fetch(err, *paid);
-        assert_eq!(mapped.code(), *expected_code);
-        assert_eq!(mapped.retryable(), *expected_retryable);
-        assert_ne!(mapped.to_string(), "");
-        let (code, message) = mapped.into_parts();
-        assert_eq!(code, *expected_code);
-        assert_ne!(message, "");
+impl Retryability {
+    fn is_retryable(self) -> bool {
+        matches!(self, Self::Retryable)
     }
 }
 
-#[test]
-fn daemon_fetch_error_maps_barrier_paid_decision_and_daemon_variants() {
-    let target = Url::parse("https://docs.example.test/page").unwrap();
-    let cases = [
-        (
-            FetchError::Barrier(Box::new(BarrierError {
-                vendor: "cloudflare".to_owned(),
-                kind: "challenge".to_owned(),
-                url: target,
-            })),
-            "barrier_blocked",
-            false,
-        ),
-        (FetchError::NoUsableContent, "no_usable_content", false),
-        (
-            FetchError::PaidFailed("missing key".to_owned()),
-            "paid_step_failed",
-            false,
-        ),
-        (
-            FetchError::Decision("invalid decision".to_owned()),
-            "decision_failed",
-            false,
-        ),
-        (
-            FetchError::Daemon {
-                code: "remote_err".to_owned(),
-                message: "remote failure".to_owned(),
-            },
-            "remote_err",
-            false,
-        ),
-    ];
+fn target_url() -> Url {
+    Url::parse("https://docs.example.test/page").unwrap()
+}
 
-    for (err, expected_code, expected_retryable) in &cases {
-        let mapped = DaemonFetchError::from_fetch(err, PaidMode::Allowed);
-        assert_eq!(mapped.code(), *expected_code);
-        assert_eq!(mapped.retryable(), *expected_retryable);
-        assert_ne!(mapped.to_string(), "");
-        let (code, message) = mapped.into_parts();
-        assert_eq!(code, *expected_code);
-        assert_ne!(message, "");
-    }
+#[rstest]
+#[case::invalid_url(
+    &FetchError::InvalidUrl("ftp://bad.test".to_owned()),
+    PaidMode::Allowed,
+    "invalid_url",
+    Retryability::NonRetryable,
+)]
+#[case::unsupported_content_type_no_paid(
+    &FetchError::Http(HttpError::UnsupportedContentType {
+        content_type: "application/pdf".to_owned(),
+    }),
+    PaidMode::Disabled,
+    "unsupported_content_type",
+    Retryability::NonRetryable,
+)]
+#[case::unsupported_content_type_paid(
+    &FetchError::Http(HttpError::UnsupportedContentType {
+        content_type: "application/pdf".to_owned(),
+    }),
+    PaidMode::Allowed,
+    "unsupported_content_type",
+    Retryability::NonRetryable,
+)]
+#[case::timeout(
+    &FetchError::Http(HttpError::Timeout),
+    PaidMode::Allowed,
+    "timeout",
+    Retryability::Retryable,
+)]
+#[case::too_many_requests(
+    &FetchError::Http(HttpError::Status {
+        status: StatusCode::TOO_MANY_REQUESTS,
+        url: target_url(),
+    }),
+    PaidMode::Allowed,
+    "fetch_failed",
+    Retryability::Retryable,
+)]
+#[case::service_unavailable(
+    &FetchError::Http(HttpError::Status {
+        status: StatusCode::SERVICE_UNAVAILABLE,
+        url: target_url(),
+    }),
+    PaidMode::Allowed,
+    "fetch_failed",
+    Retryability::Retryable,
+)]
+#[case::not_found(
+    &FetchError::Http(HttpError::Status {
+        status: StatusCode::NOT_FOUND,
+        url: target_url(),
+    }),
+    PaidMode::Allowed,
+    "fetch_failed",
+    Retryability::NonRetryable,
+)]
+fn daemon_fetch_error_maps_http_and_invalid_url_variants(
+    #[case] err: &FetchError,
+    #[case] paid: PaidMode,
+    #[case] expected_code: &str,
+    #[case] retryability: Retryability,
+) {
+    let mapped = DaemonFetchError::from_fetch(err, paid);
+    assert_eq!(mapped.code(), expected_code);
+    assert_eq!(mapped.retryable(), retryability.is_retryable());
+    assert_ne!(mapped.to_string(), "");
+    let (code, message) = mapped.into_parts();
+    assert_eq!(code, expected_code);
+    assert_ne!(message, "");
+}
+
+#[rstest]
+#[case::barrier(
+    &FetchError::Barrier(Box::new(BarrierError {
+        vendor: "cloudflare".to_owned(),
+        kind: "challenge".to_owned(),
+        url: target_url(),
+    })),
+    "barrier_blocked",
+    Retryability::NonRetryable,
+)]
+#[case::no_usable_content(
+    &FetchError::NoUsableContent,
+    "no_usable_content",
+    Retryability::NonRetryable,
+)]
+#[case::paid_failed(
+    &FetchError::PaidFailed("missing key".to_owned()),
+    "paid_step_failed",
+    Retryability::NonRetryable,
+)]
+#[case::decision(
+    &FetchError::Decision("invalid decision".to_owned()),
+    "decision_failed",
+    Retryability::NonRetryable,
+)]
+#[case::daemon(
+    &FetchError::Daemon {
+        code: "remote_err".to_owned(),
+        message: "remote failure".to_owned(),
+    },
+    "remote_err",
+    Retryability::NonRetryable,
+)]
+fn daemon_fetch_error_maps_barrier_paid_decision_and_daemon_variants(
+    #[case] err: &FetchError,
+    #[case] expected_code: &str,
+    #[case] retryability: Retryability,
+) {
+    let mapped = DaemonFetchError::from_fetch(err, PaidMode::Allowed);
+    assert_eq!(mapped.code(), expected_code);
+    assert_eq!(mapped.retryable(), retryability.is_retryable());
+    assert_ne!(mapped.to_string(), "");
+    let (code, message) = mapped.into_parts();
+    assert_eq!(code, expected_code);
+    assert_ne!(message, "");
 }
 
 #[test]

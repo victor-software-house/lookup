@@ -5,10 +5,28 @@
 //! every passing test also proves the hook sends it.
 
 use lookup_exa_api::{ApiKey, Client, Error, InvalidApiKey, types};
+use rstest::rstest;
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 const KEY: &str = "exa-test-key-123";
+
+#[derive(Clone, Copy)]
+enum RedactSurface {
+    Display,
+    DebugError,
+    DebugClient,
+}
+
+impl RedactSurface {
+    fn render(self, error: &Error, client: &Client) -> String {
+        match self {
+            Self::Display => error.to_string(),
+            Self::DebugError => format!("{error:?}"),
+            Self::DebugClient => format!("{client:?}"),
+        }
+    }
+}
 
 async fn replaying(route: &str, status: u16, body: &str) -> MockServer {
     let server = MockServer::start().await;
@@ -138,8 +156,16 @@ async fn answer_returns_the_recorded_citations() {
     assert_eq!(response.citations.len(), 3);
 }
 
+#[rstest]
 #[tokio::test]
-async fn an_unauthorized_error_leaves_the_key_out() {
+async fn an_unauthorized_error_leaves_the_key_out(
+    #[values(
+        RedactSurface::Display,
+        RedactSurface::DebugError,
+        RedactSurface::DebugClient
+    )]
+    surface: RedactSurface,
+) {
     let server = replaying("/search", 401, include_str!("fixtures/error-401.json")).await;
     let client = client(&server).unwrap();
     let error = client
@@ -154,11 +180,6 @@ async fn an_unauthorized_error_leaves_the_key_out() {
     };
     assert_eq!(response.status(), 401);
     assert_eq!(response.tag, "INVALID_API_KEY");
-    for text in [
-        error.to_string(),
-        format!("{error:?}"),
-        format!("{client:?}"),
-    ] {
-        assert!(!text.contains(KEY), "the key leaked into {text}");
-    }
+    let text = surface.render(&error, &client);
+    assert!(!text.contains(KEY), "the key leaked into {text}");
 }

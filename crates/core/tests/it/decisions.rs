@@ -20,6 +20,7 @@ use lookup_core::decisions::{
 };
 use lookup_core::paid_fetch::PaidKeys;
 use lookup_core::search::SearchEndpoints;
+use rstest::rstest;
 use serde_json::json;
 use unixd::cache::Policy;
 use wiremock::matchers::{body_partial_json, header, header_exists, method, path};
@@ -220,11 +221,32 @@ async fn decide_routes_short_to_typesafe_and_caches_secret_free() {
     assert!(!first.answers.get("auth").unwrap().is_unsettled());
     assert!(first.answers.get("status").unwrap().is_unsettled());
 
-    let key = decide_cache_key(&short_query, &cfg, None, PaidMode::Allowed).unwrap();
-    for secret in [TS_SECRET, PPLX_SECRET] {
-        assert!(!key.digest().contains(secret));
-    }
     ts_server.verify().await;
+}
+
+#[rstest]
+#[case::typesafe(TS_SECRET)]
+#[case::perplexity(PPLX_SECRET)]
+fn decide_cache_key_redacts_secrets(#[case] secret: &str) {
+    let short_questions = parse_decision_specs(&[
+        "auth=Requires API key?".to_owned(),
+        "status=choice:active,archived|Project status?".to_owned(),
+    ])
+    .unwrap();
+    let short_query = DecideQuery {
+        state: "Send Authorization: Bearer YOUR_KEY on every request.".to_owned(),
+        questions: short_questions,
+        model: None,
+        timeout: Duration::from_secs(10),
+    };
+    let key = decide_cache_key(
+        &short_query,
+        &DecideConfig::default(),
+        None,
+        PaidMode::Allowed,
+    )
+    .unwrap();
+    assert!(!key.digest().contains(secret));
 }
 
 #[tokio::test]

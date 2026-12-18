@@ -4,11 +4,29 @@
 
 use jiff::civil::Date;
 use lookup_parallel_api::{ApiKey, Client, Error, InvalidApiKey, types};
+use rstest::rstest;
 use serde_json::json;
 use wiremock::matchers::{body_json, header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 const KEY: &str = "parallel-test-secret-key-987654";
+
+#[derive(Clone, Copy)]
+enum RedactSurface {
+    Display,
+    DebugError,
+    DebugClient,
+}
+
+impl RedactSurface {
+    fn render(self, error: &Error, client: &Client) -> String {
+        match self {
+            Self::Display => error.to_string(),
+            Self::DebugError => format!("{error:?}"),
+            Self::DebugClient => format!("{client:?}"),
+        }
+    }
+}
 
 fn client(server: &MockServer) -> Result<Client, InvalidApiKey> {
     Ok(Client::new_with_client(
@@ -142,8 +160,16 @@ async fn extract_requests_full_content_and_decodes_markdown_and_excerpts() {
     assert_eq!(item.excerpts.len(), 1);
 }
 
+#[rstest]
 #[tokio::test]
-async fn validation_error_422_exposes_typed_body_and_redacts_key() {
+async fn validation_error_422_exposes_typed_body_and_redacts_key(
+    #[values(
+        RedactSurface::Display,
+        RedactSurface::DebugError,
+        RedactSurface::DebugClient
+    )]
+    surface: RedactSurface,
+) {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/v1/search"))
@@ -171,13 +197,8 @@ async fn validation_error_422_exposes_typed_body_and_redacts_key() {
         response.error.as_ref().map(|e| e.ref_id.as_str()),
         Some("err_0123456789abcdef")
     );
-    for text in [
-        error.to_string(),
-        format!("{error:?}"),
-        format!("{client:?}"),
-    ] {
-        assert!(!text.contains(KEY), "the key leaked into {text}");
-    }
+    let text = surface.render(&error, &client);
+    assert!(!text.contains(KEY), "the key leaked into {text}");
 }
 
 #[tokio::test]
@@ -214,8 +235,16 @@ async fn extract_partial_error_decodes_results_and_error_items() {
     assert_eq!(response.errors[0].content, None);
 }
 
+#[rstest]
 #[tokio::test]
-async fn auth_error_401_decodes_code_and_message_and_redacts_key() {
+async fn auth_error_401_decodes_code_and_message_and_redacts_key(
+    #[values(
+        RedactSurface::Display,
+        RedactSurface::DebugError,
+        RedactSurface::DebugClient
+    )]
+    surface: RedactSurface,
+) {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/v1/search"))
@@ -241,11 +270,6 @@ async fn auth_error_401_decodes_code_and_message_and_redacts_key() {
     assert_eq!(response.status(), 401);
     assert_eq!(response.code, Some(16));
     assert_eq!(response.message.as_deref(), Some("Invalid API key (C.1)"));
-    for text in [
-        error.to_string(),
-        format!("{error:?}"),
-        format!("{client:?}"),
-    ] {
-        assert!(!text.contains(KEY), "the key leaked into {text}");
-    }
+    let text = surface.render(&error, &client);
+    assert!(!text.contains(KEY), "the key leaked into {text}");
 }

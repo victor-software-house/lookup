@@ -15,6 +15,7 @@ use lookup::search::{
     MAX_EXA_ADDITIONAL_QUERIES, SearchEndpoints, SearchError, SearchQuery, run_search,
     search_cache_key, search_cached,
 };
+use rstest::rstest;
 use serde_json::{Value, json};
 use wiremock::matchers::{body_partial_json, header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -144,34 +145,81 @@ async fn additional_queries_serialize_auto_route_to_deep_and_isolate_cache_keys(
     exa.verify().await;
 }
 
+#[rstest]
+#[case::lite_default(
+    Some(ExaSearchMode::Lite),
+    None,
+    vec!["cargo workspace lints".to_owned()],
+    "Exa `--additional-query` requires `--type deep` (not `lite`)"
+)]
+#[case::lite_exa(
+    Some(ExaSearchMode::Lite),
+    Some(SearchProvider::Exa),
+    vec!["cargo workspace lints".to_owned()],
+    "Exa `--additional-query` requires `--type deep` (not `lite`)"
+)]
+#[case::auto_default(
+    Some(ExaSearchMode::Auto),
+    None,
+    vec!["cargo workspace lints".to_owned()],
+    "Exa `--additional-query` requires `--type deep` (not `auto`)"
+)]
+#[case::auto_exa(
+    Some(ExaSearchMode::Auto),
+    Some(SearchProvider::Exa),
+    vec!["cargo workspace lints".to_owned()],
+    "Exa `--additional-query` requires `--type deep` (not `auto`)"
+)]
+#[case::too_many(
+    None,
+    Some(SearchProvider::Exa),
+    (0..=MAX_EXA_ADDITIONAL_QUERIES)
+        .map(|i| format!("variant {i}"))
+        .collect(),
+    "Exa `--additional-query` accepts at most 10 query variations (got 11)"
+)]
+#[case::blank(
+    None,
+    Some(SearchProvider::Exa),
+    vec!["   ".to_owned()],
+    "Exa `--additional-query` entries must not be empty"
+)]
+#[case::perplexity(
+    None,
+    Some(SearchProvider::Perplexity),
+    vec!["cargo workspace lints".to_owned()],
+    "provider `perplexity` does not support `--additional-query`"
+)]
+#[case::parallel(
+    None,
+    Some(SearchProvider::Parallel),
+    vec!["cargo workspace lints".to_owned()],
+    "provider `parallel` does not support `--additional-query`"
+)]
+#[case::duckduckgo(
+    None,
+    Some(SearchProvider::DuckDuckGo),
+    vec!["cargo workspace lints".to_owned()],
+    "provider `duckduckgo` does not support `--additional-query`"
+)]
 #[tokio::test]
-async fn additional_queries_reject_invalid_modes_counts_blanks_and_other_providers() {
+async fn additional_queries_reject_invalid_modes_counts_blanks_and_other_providers(
+    #[case] explicit_mode: Option<ExaSearchMode>,
+    #[case] provider: Option<SearchProvider>,
+    #[case] additional_queries: Vec<String>,
+    #[case] expected: &str,
+) {
     let order = default_search_order();
     let keys = exa_keys();
     let endpoints = exa_endpoints("http://127.0.0.1:9");
-    let mut errors = Vec::new();
+    let mut query = base_query("rust lints");
+    query.explicit_exa_type = explicit_mode;
+    query.additional_queries = additional_queries;
 
-    for explicit_mode in [ExaSearchMode::Lite, ExaSearchMode::Auto] {
-        let mut q = base_query("rust lints");
-        q.explicit_exa_type = Some(explicit_mode);
-        q.additional_queries = vec!["cargo workspace lints".to_owned()];
-        for provider in [None, Some(SearchProvider::Exa)] {
-            let err = run_search(&q, &order, provider, PaidMode::Allowed, &keys, &endpoints)
-                .await
-                .unwrap_err();
-            assert!(matches!(err, SearchError::UnsupportedFlag(_)));
-            errors.push((format!("{explicit_mode:?}/{provider:?}"), err.to_string()));
-        }
-    }
-
-    let mut too_many = base_query("rust lints");
-    too_many.additional_queries = (0..=MAX_EXA_ADDITIONAL_QUERIES)
-        .map(|i| format!("variant {i}"))
-        .collect();
     let err = run_search(
-        &too_many,
+        &query,
         &order,
-        Some(SearchProvider::Exa),
+        provider,
         PaidMode::Allowed,
         &keys,
         &endpoints,
@@ -179,45 +227,7 @@ async fn additional_queries_reject_invalid_modes_counts_blanks_and_other_provide
     .await
     .unwrap_err();
     assert!(matches!(err, SearchError::UnsupportedFlag(_)));
-    errors.push(("too_many".to_owned(), err.to_string()));
-
-    let mut blank = base_query("rust lints");
-    blank.additional_queries = vec!["   ".to_owned()];
-    let err = run_search(
-        &blank,
-        &order,
-        Some(SearchProvider::Exa),
-        PaidMode::Allowed,
-        &keys,
-        &endpoints,
-    )
-    .await
-    .unwrap_err();
-    assert!(matches!(err, SearchError::UnsupportedFlag(_)));
-    errors.push(("blank".to_owned(), err.to_string()));
-
-    let mut other_provider = base_query("rust lints");
-    other_provider.additional_queries = vec!["cargo workspace lints".to_owned()];
-    for provider in [
-        SearchProvider::Perplexity,
-        SearchProvider::Parallel,
-        SearchProvider::DuckDuckGo,
-    ] {
-        let err = run_search(
-            &other_provider,
-            &order,
-            Some(provider),
-            PaidMode::Allowed,
-            &keys,
-            &endpoints,
-        )
-        .await
-        .unwrap_err();
-        assert!(matches!(err, SearchError::UnsupportedFlag(_)));
-        errors.push((format!("{provider:?}"), err.to_string()));
-    }
-
-    insta::assert_json_snapshot!("exa_additional_queries_errors", errors);
+    assert_eq!(err.to_string(), expected);
 }
 
 #[tokio::test]

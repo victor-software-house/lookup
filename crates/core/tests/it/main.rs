@@ -26,46 +26,48 @@ use lookup_core::ssrf::{
     is_non_public_ip,
 };
 use reqwest::Client;
+use rstest::rstest;
 use url::Url;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-#[test]
-fn ssrf_ip_classifier_blocks_loopback_private_link_local_metadata_and_cgnat() {
-    for blocked in [
-        IpAddr::V4(Ipv4Addr::LOCALHOST),
-        IpAddr::V4(Ipv4Addr::new(0, 1, 2, 3)),
-        IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1)),
-        IpAddr::V4(Ipv4Addr::new(172, 16, 0, 1)),
-        IpAddr::V4(Ipv4Addr::new(192, 168, 1, 1)),
-        IpAddr::V4(Ipv4Addr::new(169, 254, 169, 254)),
-        IpAddr::V4(Ipv4Addr::new(100, 64, 0, 1)),
-        IpAddr::V4(Ipv4Addr::new(198, 18, 0, 1)),
-        IpAddr::V4(Ipv4Addr::new(192, 0, 2, 1)),
-        IpAddr::V4(Ipv4Addr::new(224, 0, 0, 1)),
-        IpAddr::V4(Ipv4Addr::new(240, 0, 0, 1)),
-        IpAddr::V4(Ipv4Addr::BROADCAST),
-        IpAddr::V4(Ipv4Addr::UNSPECIFIED),
-        IpAddr::V6(Ipv6Addr::LOCALHOST),
-        IpAddr::V6(Ipv6Addr::UNSPECIFIED),
-        IpAddr::V6("ff02::1".parse().unwrap()),
-        IpAddr::V6("2001:db8::1".parse().unwrap()),
-        IpAddr::V6("fe80::1".parse().unwrap()),
-        IpAddr::V6("fc00::1".parse().unwrap()),
-        IpAddr::V6("::ffff:127.0.0.1".parse().unwrap()),
-        IpAddr::V6(Ipv4Addr::new(10, 0, 0, 1).to_ipv6_mapped()),
-    ] {
-        assert!(is_non_public_ip(blocked), "expected blocked IP: {blocked}");
-    }
-    assert!(!is_non_public_ip(IpAddr::V4(Ipv4Addr::new(
-        93, 184, 216, 34
-    ))));
-    assert!(!is_non_public_ip(IpAddr::V6(
-        Ipv4Addr::new(93, 184, 216, 34).to_ipv6_mapped()
-    )));
-    assert!(!is_non_public_ip(IpAddr::V6(
-        "2606:2800:220:1:248:1893:25c8:1946".parse().unwrap()
-    )));
+#[rstest]
+#[case::v4_localhost(IpAddr::V4(Ipv4Addr::LOCALHOST))]
+#[case::v4_zero(IpAddr::V4(Ipv4Addr::new(0, 1, 2, 3)))]
+#[case::v4_private_10(IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1)))]
+#[case::v4_private_172(IpAddr::V4(Ipv4Addr::new(172, 16, 0, 1)))]
+#[case::v4_private_192(IpAddr::V4(Ipv4Addr::new(192, 168, 1, 1)))]
+#[case::v4_link_local(IpAddr::V4(Ipv4Addr::new(169, 254, 169, 254)))]
+#[case::v4_cgnat(IpAddr::V4(Ipv4Addr::new(100, 64, 0, 1)))]
+#[case::v4_benchmark(IpAddr::V4(Ipv4Addr::new(198, 18, 0, 1)))]
+#[case::v4_doc(IpAddr::V4(Ipv4Addr::new(192, 0, 2, 1)))]
+#[case::v4_multicast(IpAddr::V4(Ipv4Addr::new(224, 0, 0, 1)))]
+#[case::v4_reserved(IpAddr::V4(Ipv4Addr::new(240, 0, 0, 1)))]
+#[case::v4_broadcast(IpAddr::V4(Ipv4Addr::BROADCAST))]
+#[case::v4_unspecified(IpAddr::V4(Ipv4Addr::UNSPECIFIED))]
+#[case::v6_localhost(IpAddr::V6(Ipv6Addr::LOCALHOST))]
+#[case::v6_unspecified(IpAddr::V6(Ipv6Addr::UNSPECIFIED))]
+#[case::v6_multicast(IpAddr::V6("ff02::1".parse().unwrap()))]
+#[case::v6_doc(IpAddr::V6("2001:db8::1".parse().unwrap()))]
+#[case::v6_link_local(IpAddr::V6("fe80::1".parse().unwrap()))]
+#[case::v6_unique_local(IpAddr::V6("fc00::1".parse().unwrap()))]
+#[case::v6_mapped_loopback(IpAddr::V6("::ffff:127.0.0.1".parse().unwrap()))]
+#[case::v6_mapped_private(IpAddr::V6(Ipv4Addr::new(10, 0, 0, 1).to_ipv6_mapped()))]
+fn ssrf_ip_classifier_blocks_loopback_private_link_local_metadata_and_cgnat(
+    #[case] blocked: IpAddr,
+) {
+    assert!(is_non_public_ip(blocked), "expected blocked IP: {blocked}");
+}
+
+#[rstest]
+#[case::v4_public(IpAddr::V4(Ipv4Addr::new(93, 184, 216, 34)))]
+#[case::v6_mapped_public(IpAddr::V6(Ipv4Addr::new(93, 184, 216, 34).to_ipv6_mapped()))]
+#[case::v6_public(IpAddr::V6("2606:2800:220:1:248:1893:25c8:1946".parse().unwrap()))]
+fn ssrf_ip_classifier_allows_public_ips(#[case] public_ip: IpAddr) {
+    assert!(
+        !is_non_public_ip(public_ip),
+        "expected public IP: {public_ip}"
+    );
 }
 
 #[test]
@@ -121,18 +123,21 @@ fn ssrf_syntax_policy_and_error_display_cover_all_variants() {
         Err(SsrfError::BlockedHost { host: _ })
     ));
 
-    for local_name in ["http://localhost/", "https://api.localhost./v1"] {
-        let parsed = Url::parse(local_name).unwrap();
-        assert!(matches!(
-            check_url_syntax(&parsed, HostPolicy::PublicOnly),
-            Err(SsrfError::BlockedHost { host: _ })
-        ));
-    }
-
     let public_v4 = Url::parse(&format!("http://{}/", Ipv4Addr::new(93, 184, 216, 34))).unwrap();
     check_url_syntax(&public_v4, HostPolicy::PublicOnly).unwrap();
     let public_domain = Url::parse("https://docs.example.test/guide").unwrap();
     check_url_syntax(&public_domain, HostPolicy::PublicOnly).unwrap();
+}
+
+#[rstest]
+#[case::root("http://localhost/")]
+#[case::sub_dot("https://api.localhost./v1")]
+fn ssrf_syntax_policy_blocks_localhost_names(#[case] local_name: &str) {
+    let parsed = Url::parse(local_name).unwrap();
+    assert!(matches!(
+        check_url_syntax(&parsed, HostPolicy::PublicOnly),
+        Err(SsrfError::BlockedHost { host: _ })
+    ));
 }
 
 #[tokio::test]

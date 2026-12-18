@@ -857,6 +857,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "glob"
+version = "0.3.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
+
+[[package]]
 name = "h2"
 version = "0.4.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1492,6 +1498,7 @@ dependencies = [
  "lookup-parallel-api",
  "lookup-perplexity-api",
  "lookup-typesafe-api",
+ "rstest",
  "serde",
  "serde_json",
  "tempfile",
@@ -1527,6 +1534,7 @@ dependencies = [
  "oo7",
  "quick_cache",
  "reqwest",
+ "rstest",
  "serde",
  "serde_json",
  "tempfile",
@@ -1547,6 +1555,7 @@ dependencies = [
  "progenitor-client",
  "regress",
  "reqwest",
+ "rstest",
  "serde",
  "serde_json",
  "tokio",
@@ -1562,6 +1571,7 @@ dependencies = [
  "progenitor-client",
  "regress",
  "reqwest",
+ "rstest",
  "serde",
  "serde_json",
  "tokio",
@@ -1576,6 +1586,7 @@ dependencies = [
  "insta",
  "lookup-core",
  "rmcp",
+ "rstest",
  "serde",
  "serde_json",
  "tempfile",
@@ -1592,6 +1603,7 @@ dependencies = [
  "lookup-api-auth",
  "progenitor-client",
  "reqwest",
+ "rstest",
  "serde",
  "serde_json",
  "tokio",
@@ -1607,6 +1619,7 @@ dependencies = [
  "progenitor-client",
  "regress",
  "reqwest",
+ "rstest",
  "serde",
  "serde_json",
  "tokio",
@@ -1620,6 +1633,7 @@ dependencies = [
  "lookup-api-auth",
  "progenitor-client",
  "reqwest",
+ "rstest",
  "serde",
  "serde_json",
  "tokio",
@@ -2268,6 +2282,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "relative-path"
+version = "1.9.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ba39f3699c378cd8970968dcbff9c43159ea4cfbd88d43c00b22f2ef10a435d2"
+
+[[package]]
 name = "reqwest"
 version = "0.13.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2349,6 +2369,32 @@ dependencies = [
  "unicode-general-category",
  "unicode-normalization",
  "uuid",
+]
+
+[[package]]
+name = "rstest"
+version = "0.29.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ddccc32d6bd1be19116efd2c550447d9bfc8f1751afa298ca10b97cf843dbcc7"
+dependencies = [
+ "rstest_macros",
+]
+
+[[package]]
+name = "rstest_macros"
+version = "0.29.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "25018259fbc1cbcb0d01b5b3bc2296c1bbe2e20d0e72efe81dde11e860b7e3b4"
+dependencies = [
+ "cfg-if",
+ "glob",
+ "proc-macro2",
+ "quote",
+ "regex",
+ "relative-path",
+ "rustc_version",
+ "syn 3.0.10",
+ "unicode-ident",
 ]
 
 [[package]]

@@ -8,6 +8,7 @@ use lookup_core::fetch::FetchOptions;
 use lookup_core::http::build_fetch_client_with;
 use lookup_core::sites::{GitHubTarget, SiteEndpoints, SiteMatch, fetch_site, match_site};
 use lookup_core::ssrf::HostPolicy;
+use rstest::rstest;
 use serde_json::json;
 use url::Url;
 use wiremock::matchers::{method, path, query_param};
@@ -26,31 +27,31 @@ fn local_client() -> Result<reqwest::Client, reqwest::Error> {
     build_fetch_client_with(&http)
 }
 
-#[test]
-fn non_matching_and_unsafe_urls_return_none_from_every_handler() {
-    for raw in [
-        "https://example.com/article",
-        "https://github.com/settings/tokens",
-        "https://github.com/only-owner",
-        "https://docs.rs/about",
-        "https://crates.io/categories/web-programming",
-        "https://www.npmjs.com/search?q=zod",
-        "https://pypi.org/simple/requests/",
-        "https://stackoverflow.com/tags/rust",
-        "https://news.ycombinator.com/newest",
-        "https://en.wikipedia.org/w/index.php?title=Rust",
-        "https://arxiv.org/list/cs.AI/recent",
-        "https://www.rfc-editor.org/standards",
-        "https://datatracker.ietf.org/wg/httpbis/about/",
-    ] {
-        let parsed = Url::parse(raw).unwrap();
-        assert_eq!(
-            match_site(&parsed),
-            None,
-            "expected None for non-matching URL: {raw}"
-        );
-    }
+#[rstest]
+#[case::example("https://example.com/article")]
+#[case::github_settings("https://github.com/settings/tokens")]
+#[case::github_owner_only("https://github.com/only-owner")]
+#[case::docs_rs_about("https://docs.rs/about")]
+#[case::crates_io_category("https://crates.io/categories/web-programming")]
+#[case::npm_search("https://www.npmjs.com/search?q=zod")]
+#[case::pypi_simple("https://pypi.org/simple/requests/")]
+#[case::stackoverflow_tags("https://stackoverflow.com/tags/rust")]
+#[case::hn_newest("https://news.ycombinator.com/newest")]
+#[case::wikipedia_index("https://en.wikipedia.org/w/index.php?title=Rust")]
+#[case::arxiv_list("https://arxiv.org/list/cs.AI/recent")]
+#[case::rfc_editor_standards("https://www.rfc-editor.org/standards")]
+#[case::ietf_wg("https://datatracker.ietf.org/wg/httpbis/about/")]
+fn non_matching_and_unsafe_urls_return_none_from_every_handler(#[case] raw: &str) {
+    let parsed = Url::parse(raw).unwrap();
+    assert_eq!(
+        match_site(&parsed),
+        None,
+        "expected None for non-matching URL: {raw}"
+    );
+}
 
+#[test]
+fn spot_check_matching_urls_across_handlers() {
     // Spot-check URL shapes across all nine handlers.
     assert_eq!(
         match_site(&Url::parse("https://github.com/acme/widget/blob/main/README.md").unwrap()),

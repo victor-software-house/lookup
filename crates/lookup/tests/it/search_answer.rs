@@ -23,6 +23,7 @@ use lookup::search::{
     SearchEndpoints, SearchError, SearchQuery, parse_duckduckgo_html, run_search, search_cache_key,
     search_cached,
 };
+use rstest::rstest;
 use serde_json::{Value, json};
 use wiremock::matchers::{body_partial_json, header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -107,8 +108,18 @@ async fn assert_exa_lite_wire_body(exa: &MockServer) {
     }
 }
 
+#[derive(Clone, Copy)]
+enum ExaRedactionSurface {
+    Json,
+    CacheKey,
+}
+
+#[rstest]
 #[tokio::test]
-async fn search_exa_lite_with_decisions_warnings_and_caching() {
+async fn search_exa_lite_with_decisions_warnings_and_caching(
+    #[values(ExaRedactionSurface::Json, ExaRedactionSurface::CacheKey)]
+    surface: ExaRedactionSurface,
+) {
     let exa = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/search"))
@@ -201,9 +212,11 @@ async fn search_exa_lite_with_decisions_warnings_and_caching() {
     )
     .unwrap();
     assert_ne!(default_key.digest(), alt_key.digest());
-    for surface in [&json_text, default_key.digest()] {
-        assert!(!surface.contains(EXA_SECRET));
-    }
+    let text = match surface {
+        ExaRedactionSurface::Json => json_text.as_str(),
+        ExaRedactionSurface::CacheKey => default_key.digest(),
+    };
+    assert!(!text.contains(EXA_SECRET));
     assert_exa_lite_wire_body(&exa).await;
     exa.verify().await;
 }
@@ -500,8 +513,11 @@ async fn answer_perplexity_effort_and_profile_reach_request_and_cache() {
     pplx_profile.verify().await;
 }
 
+#[rstest]
 #[tokio::test]
-async fn answer_falls_back_to_exa_and_redacts_secrets() {
+async fn answer_falls_back_to_exa_and_redacts_secrets(
+    #[values(EXA_SECRET, PPLX_SECRET)] secret: &str,
+) {
     let exa = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/answer"))
@@ -557,9 +573,7 @@ async fn answer_falls_back_to_exa_and_redacts_secrets() {
     .to_owned();
     assert_ne!(default_key, alt_key);
     let dump = format!("{json_val} {default_key}");
-    for secret in [EXA_SECRET, PPLX_SECRET] {
-        assert!(!dump.contains(secret));
-    }
+    assert!(!dump.contains(secret));
     exa.verify().await;
 }
 

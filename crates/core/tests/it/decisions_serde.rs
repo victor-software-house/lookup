@@ -1,9 +1,10 @@
 //! Serde wire-format tests for [`DecisionQuestion`] and [`DecisionAnswer`].
 
 use lookup_core::decisions::{DecisionAnswer, DecisionQuestion};
+use rstest::rstest;
 
 #[test]
-fn decision_question_and_answer_serde_roundtrip_and_reject_invalid_tags() {
+fn decision_question_and_answer_serde_roundtrip() {
     let q_noul: DecisionQuestion =
         serde_json::from_str(r#"{"type":"noul","instructions":"Active?"}"#).unwrap();
     assert!(matches!(
@@ -33,18 +34,6 @@ fn decision_question_and_answer_serde_roundtrip_and_reject_invalid_tags() {
             criteria: _
         }
     ));
-
-    for (bad_q, expected) in [
-        (r#"{"instructions":"missing type"}"#, "missing field `type`"),
-        (r#"{"type":123}"#, "`type` must be a string"),
-        (r#"{"type":"bogus"}"#, "unknown variant `bogus`"),
-    ] {
-        let err = serde_json::from_str::<DecisionQuestion>(bad_q).unwrap_err();
-        assert!(
-            err.to_string().contains(expected),
-            "expected `{expected}` in `{err}`"
-        );
-    }
 
     let a_noul: DecisionAnswer = serde_json::from_str(
         r#"{"type":"noul","probability":0.9,"verdict":"yes","unsettled":false}"#,
@@ -97,15 +86,27 @@ fn decision_question_and_answer_serde_roundtrip_and_reject_invalid_tags() {
             unsettled: _
         }
     ));
+}
 
-    for (bad_a, expected) in [
-        (r#"{"unsettled":true}"#, "missing field `type`"),
-        (r#"{"type":"bogus"}"#, "unknown variant `bogus`"),
-    ] {
-        let err = serde_json::from_str::<DecisionAnswer>(bad_a).unwrap_err();
-        assert!(
-            err.to_string().contains(expected),
-            "expected `{expected}` in `{err}`"
-        );
-    }
+#[rstest]
+#[case::missing_type(r#"{"instructions":"missing type"}"#, "missing field `type`")]
+#[case::non_string_type(r#"{"type":123}"#, "`type` must be a string")]
+#[case::unknown_variant(r#"{"type":"bogus"}"#, "unknown variant `bogus`")]
+fn decision_question_rejects_invalid_tags(#[case] raw: &str, #[case] expected: &str) {
+    let err = serde_json::from_str::<DecisionQuestion>(raw).unwrap_err();
+    assert!(
+        err.to_string().contains(expected),
+        "expected `{expected}` in `{err}`"
+    );
+}
+
+#[rstest]
+#[case::missing_type(r#"{"unsettled":true}"#, "missing field `type`")]
+#[case::unknown_variant(r#"{"type":"bogus"}"#, "unknown variant `bogus`")]
+fn decision_answer_rejects_invalid_tags(#[case] raw: &str, #[case] expected: &str) {
+    let err = serde_json::from_str::<DecisionAnswer>(raw).unwrap_err();
+    assert!(
+        err.to_string().contains(expected),
+        "expected `{expected}` in `{err}`"
+    );
 }

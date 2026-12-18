@@ -17,6 +17,7 @@ use lookup::output::{
     DecideOutput, FetchOutput, MapOutput, SearchOutput, StatusOutput,
 };
 use lookup::search::{SearchHit, SearchResult};
+use rstest::rstest;
 use serde_json::Value;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -504,8 +505,12 @@ async fn mount_docs_server() -> MockServer {
     server
 }
 
+#[rstest]
+#[case::text("text")]
+#[case::json("json")]
+#[case::markdown("markdown")]
 #[tokio::test]
-async fn cli_map_and_crawl_cover_formats() {
+async fn cli_map_covers_formats(#[case] fmt: &str) {
     let server = mount_docs_server().await;
     let tmp = common::temp_dir();
     let cache_dir = tmp.path().join("cache");
@@ -513,28 +518,35 @@ async fn cli_map_and_crawl_cover_formats() {
     let cfg_path = common::write_private_hosts_config(tmp.path());
 
     let map_url = format!("{}/", server.uri());
-    for fmt in ["text", "json", "markdown"] {
-        let out = lookup_cmd()
-            .env("LOOKUP_CONFIG", &cfg_path)
-            .env("LOOKUP_CACHE_DIR", &cache_dir)
-            .env("LOOKUP_SOCKET", &absent_sock)
-            .args([
-                "map",
-                &map_url,
-                "--limit",
-                "5",
-                "--no-paid",
-                "--format",
-                fmt,
-            ])
-            .output()
-            .unwrap();
-        assert!(
-            out.status.success(),
-            "map ({fmt}) stderr: {}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-    }
+    let out = lookup_cmd()
+        .env("LOOKUP_CONFIG", &cfg_path)
+        .env("LOOKUP_CACHE_DIR", &cache_dir)
+        .env("LOOKUP_SOCKET", &absent_sock)
+        .args([
+            "map",
+            &map_url,
+            "--limit",
+            "5",
+            "--no-paid",
+            "--format",
+            fmt,
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "map ({fmt}) stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[tokio::test]
+async fn cli_crawl_covers_text_format() {
+    let server = mount_docs_server().await;
+    let tmp = common::temp_dir();
+    let cache_dir = tmp.path().join("cache");
+    let absent_sock = tmp.path().join("absent.sock");
+    let cfg_path = common::write_private_hosts_config(tmp.path());
 
     let docs_url = format!("{}/docs/", server.uri());
     let crawl_out = lookup_cmd()
@@ -656,23 +668,25 @@ fn cli_subcommands_cover_offline_errors_and_text_auth_and_cache() {
         .output()
         .unwrap();
     assert!(!answer_err.status.success());
+}
 
-    for args in [
-        vec!["auth", "status", "--format", "text"],
-        vec!["cache", "path", "--format", "text"],
-        vec!["cache", "prune", "--format", "text"],
-        vec!["cache", "clear", "--format", "text"],
-    ] {
-        let out = lookup_cmd()
-            .env("XDG_CONFIG_HOME", tmp.path().join("cfg"))
-            .env("LOOKUP_CACHE_DIR", &cache_dir)
-            .args(&args)
-            .output()
-            .unwrap();
-        assert!(
-            out.status.success(),
-            "{args:?} stderr: {}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-    }
+#[rstest]
+#[case::auth_status(&["auth", "status", "--format", "text"])]
+#[case::cache_path(&["cache", "path", "--format", "text"])]
+#[case::cache_prune(&["cache", "prune", "--format", "text"])]
+#[case::cache_clear(&["cache", "clear", "--format", "text"])]
+fn cli_offline_text_subcommands_succeed(#[case] args: &[&str]) {
+    let tmp = common::temp_dir();
+    let cache_dir = tmp.path().join("cache");
+    let out = lookup_cmd()
+        .env("XDG_CONFIG_HOME", tmp.path().join("cfg"))
+        .env("LOOKUP_CACHE_DIR", &cache_dir)
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{args:?} stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 }

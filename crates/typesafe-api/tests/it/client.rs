@@ -4,11 +4,29 @@
 use std::collections::HashMap;
 
 use lookup_typesafe_api::{ApiKey, Client, Error, InvalidApiKey, types};
+use rstest::rstest;
 use serde_json::json;
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 const KEY: &str = "ts-test-secret-key-987654";
+
+#[derive(Clone, Copy)]
+enum RedactSurface {
+    Display,
+    DebugError,
+    DebugClient,
+}
+
+impl RedactSurface {
+    fn render(self, error: &Error, client: &Client) -> String {
+        match self {
+            Self::Display => error.to_string(),
+            Self::DebugError => format!("{error:?}"),
+            Self::DebugClient => format!("{client:?}"),
+        }
+    }
+}
 
 fn client(server: &MockServer) -> Result<Client, InvalidApiKey> {
     Ok(Client::new_with_client(
@@ -98,8 +116,16 @@ async fn systemone_deserializes_mixed_answers_and_sends_long_context_header() {
     ));
 }
 
+#[rstest]
 #[tokio::test]
-async fn max_tokens_exceeded_400_exposes_typed_detail_and_redacts_key() {
+async fn max_tokens_exceeded_400_exposes_typed_detail_and_redacts_key(
+    #[values(
+        RedactSurface::Display,
+        RedactSurface::DebugError,
+        RedactSurface::DebugClient
+    )]
+    surface: RedactSurface,
+) {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/v1/systemone"))
@@ -140,17 +166,20 @@ async fn max_tokens_exceeded_400_exposes_typed_detail_and_redacts_key() {
         response.detail.get("error_type").and_then(|v| v.as_str()),
         Some("max_tokens_exceeded")
     );
-    for text in [
-        error.to_string(),
-        format!("{error:?}"),
-        format!("{client:?}"),
-    ] {
-        assert!(!text.contains(KEY), "the key leaked into {text}");
-    }
+    let text = surface.render(&error, &client);
+    assert!(!text.contains(KEY), "the key leaked into {text}");
 }
 
+#[rstest]
 #[tokio::test]
-async fn unauthorized_401_exposes_typed_detail_and_redacts_key() {
+async fn unauthorized_401_exposes_typed_detail_and_redacts_key(
+    #[values(
+        RedactSurface::Display,
+        RedactSurface::DebugError,
+        RedactSurface::DebugClient
+    )]
+    surface: RedactSurface,
+) {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path("/v1/models"))
@@ -164,13 +193,8 @@ async fn unauthorized_401_exposes_typed_detail_and_redacts_key() {
 
     let client = client(&server).unwrap();
     let error = client.models_v1_v1_models_get().send().await.unwrap_err();
-    for text in [
-        error.to_string(),
-        format!("{error:?}"),
-        format!("{client:?}"),
-    ] {
-        assert!(!text.contains(KEY), "the key leaked into {text}");
-    }
+    let text = surface.render(&error, &client);
+    assert!(!text.contains(KEY), "the key leaked into {text}");
 
     let Error::UnexpectedResponse(response) = error else {
         panic!("expected UnexpectedResponse for undocumented 401, got {error:?}");
