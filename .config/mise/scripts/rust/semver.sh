@@ -20,5 +20,5 @@ for candidate in .config/ver.toml .config/ver.yaml .config/ver.yml .config/ver.j
   fi
 done
 
-echo "no release config: semver needs a release config" >&2
-exit 1
+echo "no release config: semver runs once .config/ver.* exists"
+exit 0

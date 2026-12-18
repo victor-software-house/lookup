@@ -11,6 +11,7 @@ use lookup::fetch::{
 use lookup::http::HttpError;
 use lookup::quality::{is_low_quality, passes_quality_gate};
 use lookup::ssrf::HostPolicy;
+use rstest::rstest;
 use url::Url;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -107,39 +108,50 @@ fn md_and_llms_probe_urls_follow_design_contract() {
     );
 }
 
-#[test]
-fn quality_gate_table_covers_both_low_quality_rules() {
-    let nav_lines = (1..=12)
+#[derive(Clone, Copy)]
+enum QualityGateOutcome {
+    ShortRejected,
+    LowQualityRejected,
+    Accepted,
+}
+
+fn nav_lines_fixture() -> String {
+    (1..=12)
         .map(|i| format!("Nav item {i}"))
         .collect::<Vec<_>>()
-        .join("\n");
-    let cases = [
-        ("short body", false, false),
-        (
-            "Please enable JavaScript to continue reading this application page and load interactive widgets properly.",
-            true,
-            false,
-        ),
-        (nav_lines.as_str(), true, false),
-        (
-            "This is a substantive technical paragraph with well over one hundred characters of clear, meaningful prose that requires no JavaScript to read.",
-            false,
-            true,
-        ),
-    ];
+        .join("\n")
+}
 
-    for (input, expect_low_quality, expect_pass) in cases {
-        assert_eq!(
-            is_low_quality(input),
-            expect_low_quality,
-            "is_low_quality mismatch for: {input}"
-        );
-        assert_eq!(
-            passes_quality_gate(input),
-            expect_pass,
-            "passes_quality_gate mismatch for: {input}"
-        );
-    }
+#[rstest]
+#[case::short_body("short body", QualityGateOutcome::ShortRejected)]
+#[case::enable_js(
+    "Please enable JavaScript to continue reading this application page and load interactive widgets properly.",
+    QualityGateOutcome::LowQualityRejected
+)]
+#[case::nav_lines(&nav_lines_fixture(), QualityGateOutcome::LowQualityRejected)]
+#[case::substantive_prose(
+    "This is a substantive technical paragraph with well over one hundred characters of clear, meaningful prose that requires no JavaScript to read.",
+    QualityGateOutcome::Accepted
+)]
+fn quality_gate_table_covers_both_low_quality_rules(
+    #[case] input: &str,
+    #[case] outcome: QualityGateOutcome,
+) {
+    let (expect_low_quality, expect_pass) = match outcome {
+        QualityGateOutcome::ShortRejected => (false, false),
+        QualityGateOutcome::LowQualityRejected => (true, false),
+        QualityGateOutcome::Accepted => (false, true),
+    };
+    assert_eq!(
+        is_low_quality(input),
+        expect_low_quality,
+        "is_low_quality mismatch for: {input}"
+    );
+    assert_eq!(
+        passes_quality_gate(input),
+        expect_pass,
+        "passes_quality_gate mismatch for: {input}"
+    );
 }
 
 #[tokio::test]

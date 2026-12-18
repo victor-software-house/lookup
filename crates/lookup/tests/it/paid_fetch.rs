@@ -16,6 +16,7 @@ use lookup::http::{HttpClient, build_fetch_client_with};
 use lookup::output::FetchOutput;
 use lookup::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys, fetch_with_paid};
 use lookup::ssrf::HostPolicy;
+use rstest::rstest;
 use serde_json::json;
 use url::Url;
 use wiremock::matchers::{body_partial_json, header, method, path};
@@ -239,8 +240,11 @@ async fn mount_paid_fallback_servers() -> (MockServer, MockServer, MockServer, M
     (origin, exa_server, pplx_server, fc_server)
 }
 
+#[rstest]
 #[tokio::test]
-async fn falls_through_from_exa_to_perplexity_context_and_supports_optional_firecrawl() {
+async fn falls_through_from_exa_to_perplexity_context_and_supports_optional_firecrawl(
+    #[values(EXA_SECRET, PPLX_SECRET, FC_SECRET)] secret: &str,
+) {
     let (origin, exa_server, pplx_server, fc_server) = mount_paid_fallback_servers().await;
 
     let free_client = local_client();
@@ -318,9 +322,7 @@ async fn falls_through_from_exa_to_perplexity_context_and_supports_optional_fire
     )
     .unwrap();
     let combined = format!("{keys:?} {result:?} {fc_result:?} {}", cache_key.digest());
-    for secret in [EXA_SECRET, PPLX_SECRET, FC_SECRET] {
-        assert!(!combined.contains(secret), "secret leaked: {secret}");
-    }
+    assert!(!combined.contains(secret), "secret leaked: {secret}");
 }
 
 #[tokio::test]

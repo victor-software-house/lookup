@@ -2,12 +2,34 @@
 //! `/v1/decisions`, and API-key redaction on error responses.
 
 use std::collections::HashMap;
+use std::fmt::{Debug, Display};
 
 use lookup_perplexity_api::{ApiKey, Client, Error, InvalidApiKey, types};
+use rstest::rstest;
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 const KEY: &str = "pplx-test-secret-key-987654";
+
+#[derive(Clone, Copy)]
+enum RedactSurface {
+    Display,
+    DebugError,
+    DebugClient,
+}
+
+impl RedactSurface {
+    fn render<E>(self, error: &Error<E>, client: &Client) -> String
+    where
+        Error<E>: Display + Debug,
+    {
+        match self {
+            Self::Display => error.to_string(),
+            Self::DebugError => format!("{error:?}"),
+            Self::DebugClient => format!("{client:?}"),
+        }
+    }
+}
 
 async fn replaying(route: &str, status: u16, body: &str) -> MockServer {
     let server = MockServer::start().await;
@@ -224,8 +246,16 @@ async fn decisions_deserializes_mixed_noul_choice_and_score_answers() {
     ));
 }
 
+#[rstest]
 #[tokio::test]
-async fn an_unauthorized_error_leaves_the_key_out() {
+async fn an_unauthorized_error_leaves_the_key_out(
+    #[values(
+        RedactSurface::Display,
+        RedactSurface::DebugError,
+        RedactSurface::DebugClient
+    )]
+    surface: RedactSurface,
+) {
     let server = replaying("/search", 401, include_str!("fixtures/error-401.json")).await;
     let client = client(&server).unwrap();
     let query: types::QueryString = "rust".parse().unwrap();
@@ -240,17 +270,20 @@ async fn an_unauthorized_error_leaves_the_key_out() {
         panic!("expected Perplexity error envelope, got {error:?}");
     };
     assert_eq!(response.status(), 401);
-    for text in [
-        error.to_string(),
-        format!("{error:?}"),
-        format!("{client:?}"),
-    ] {
-        assert!(!text.contains(KEY), "the key leaked into {text}");
-    }
+    let text = surface.render(&error, &client);
+    assert!(!text.contains(KEY), "the key leaked into {text}");
 }
 
+#[rstest]
 #[tokio::test]
-async fn rate_limit_429_exposes_error_envelope_and_redacts_key() {
+async fn rate_limit_429_exposes_error_envelope_and_redacts_key(
+    #[values(
+        RedactSurface::Display,
+        RedactSurface::DebugError,
+        RedactSurface::DebugClient
+    )]
+    surface: RedactSurface,
+) {
     let server = replaying("/v1/context", 429, include_str!("fixtures/error-429.json")).await;
     let client = client(&server).unwrap();
     let error = client
@@ -264,11 +297,6 @@ async fn rate_limit_429_exposes_error_envelope_and_redacts_key() {
         panic!("expected Perplexity error envelope, got {error:?}");
     };
     assert_eq!(response.status(), 429);
-    for text in [
-        error.to_string(),
-        format!("{error:?}"),
-        format!("{client:?}"),
-    ] {
-        assert!(!text.contains(KEY), "the key leaked into {text}");
-    }
+    let text = surface.render(&error, &client);
+    assert!(!text.contains(KEY), "the key leaked into {text}");
 }

@@ -1,0 +1,6 @@
+# Loaded when `MISE_ENV` has `semver`: locally through .miserc.toml, and in
+# CI by the Semver job alone.
+# cargo starts cargo-semver-checks under mbx, so it cannot be a lazy tool.
+
+[tools]
+"github:obi1kenobi/cargo-semver-checks" = "0.51.0"

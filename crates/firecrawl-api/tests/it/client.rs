@@ -1,11 +1,34 @@
 //! Replay tests for Firecrawl `POST /scrape` and API-key redaction on error
 //! responses.
 
+use std::fmt::{Debug, Display};
+
 use lookup_firecrawl_api::{ApiKey, Client, Error, InvalidApiKey, types};
+use rstest::rstest;
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 const KEY: &str = "fc-test-secret-key-456789";
+
+#[derive(Clone, Copy)]
+enum RedactSurface {
+    Display,
+    DebugError,
+    DebugClient,
+}
+
+impl RedactSurface {
+    fn render<E>(self, error: &Error<E>, client: &Client) -> String
+    where
+        Error<E>: Display + Debug,
+    {
+        match self {
+            Self::Display => error.to_string(),
+            Self::DebugError => format!("{error:?}"),
+            Self::DebugClient => format!("{client:?}"),
+        }
+    }
+}
 
 async fn replaying(route: &str, status: u16, body: &str) -> MockServer {
     let server = MockServer::start().await;
@@ -56,8 +79,16 @@ async fn scrape_deserializes_recorded_markdown_response() {
     assert!(!String::from_utf8_lossy(&requests[0].body).contains(KEY));
 }
 
+#[rstest]
 #[tokio::test]
-async fn a_payment_error_leaves_the_key_out() {
+async fn a_payment_error_leaves_the_key_out(
+    #[values(
+        RedactSurface::Display,
+        RedactSurface::DebugError,
+        RedactSurface::DebugClient
+    )]
+    surface: RedactSurface,
+) {
     let body = r#"{"success":false,"error":"Insufficient credits","code":"insufficient_credits"}"#;
     let server = replaying("/scrape", 402, body).await;
     let client = client(&server).unwrap();
@@ -73,17 +104,20 @@ async fn a_payment_error_leaves_the_key_out() {
     };
     assert_eq!(response.status(), 402);
     assert_eq!(response.code.as_deref(), Some("insufficient_credits"));
-    for text in [
-        error.to_string(),
-        format!("{error:?}"),
-        format!("{client:?}"),
-    ] {
-        assert!(!text.contains(KEY), "the key leaked into {text}");
-    }
+    let text = surface.render(&error, &client);
+    assert!(!text.contains(KEY), "the key leaked into {text}");
 }
 
+#[rstest]
 #[tokio::test]
-async fn bad_request_400_and_unauthorized_401_decode_and_redact_key() {
+async fn bad_request_400_decodes_and_redacts_key(
+    #[values(
+        RedactSurface::Display,
+        RedactSurface::DebugError,
+        RedactSurface::DebugClient
+    )]
+    surface: RedactSurface,
+) {
     let server = replaying("/scrape", 400, include_str!("fixtures/error-400.json")).await;
     let client_400 = client(&server).unwrap();
     let error_400 = client_400
@@ -97,14 +131,20 @@ async fn bad_request_400_and_unauthorized_401_decode_and_redact_key() {
     };
     assert_eq!(response_400.status(), 400);
     assert_eq!(response_400.code.as_deref(), Some("BAD_REQUEST"));
-    for text in [
-        error_400.to_string(),
-        format!("{error_400:?}"),
-        format!("{client_400:?}"),
-    ] {
-        assert!(!text.contains(KEY), "the key leaked into {text}");
-    }
+    let text = surface.render(&error_400, &client_400);
+    assert!(!text.contains(KEY), "the key leaked into {text}");
+}
 
+#[rstest]
+#[tokio::test]
+async fn unauthorized_401_decodes_and_redacts_key(
+    #[values(
+        RedactSurface::Display,
+        RedactSurface::DebugError,
+        RedactSurface::DebugClient
+    )]
+    surface: RedactSurface,
+) {
     let server_401 = replaying("/scrape", 401, include_str!("fixtures/error-401.json")).await;
     let client_401 = client(&server_401).unwrap();
     let error_401 = client_401
@@ -113,13 +153,8 @@ async fn bad_request_400_and_unauthorized_401_decode_and_redact_key() {
         .send()
         .await
         .unwrap_err();
-    for text in [
-        error_401.to_string(),
-        format!("{error_401:?}"),
-        format!("{client_401:?}"),
-    ] {
-        assert!(!text.contains(KEY), "the key leaked into {text}");
-    }
+    let text = surface.render(&error_401, &client_401);
+    assert!(!text.contains(KEY), "the key leaked into {text}");
     let Error::UnexpectedResponse(response_401) = error_401 else {
         panic!("expected UnexpectedResponse for undocumented 401, got {error_401:?}");
     };
@@ -127,10 +162,8 @@ async fn bad_request_400_and_unauthorized_401_decode_and_redact_key() {
     let body_401: types::ScrapeErrorResponse = response_401.json().await.unwrap();
     assert_eq!(body_401.success, Some(false));
     assert_eq!(body_401.code, None);
-    assert!(
-        body_401
-            .error
-            .as_deref()
-            .is_some_and(|message| message.contains("Unauthorized"))
+    assert_eq!(
+        body_401.error.as_deref(),
+        Some("Unauthorized: Invalid token")
     );
 }
