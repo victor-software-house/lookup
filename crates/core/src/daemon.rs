@@ -655,6 +655,16 @@ pub async fn try_daemon_fetch(
     }
 }
 
+/// Unit options without a process type, pressured exit, or transactions: the
+/// daemon takes no activity transaction, so `launchd` must not treat it as idle
+/// between them.
+fn install_options() -> InstallOptions {
+    let mut options = InstallOptions::new();
+    options.process_type = None;
+    options.pressured_exit = false;
+    options
+}
+
 /// Installs the socket-activated `lookup` service unit (`launchd` on macOS,
 /// `systemd --user` on Linux) pointing at the current executable.
 ///
@@ -670,10 +680,7 @@ pub fn install_service() -> Result<PathBuf, DaemonError> {
         OsString::from("serve"),
         OsString::from("--activated"),
     ];
-    let mut options = InstallOptions::new();
-    options.process_type = None;
-    options.pressured_exit = false;
-    install(&service, &exe, &args, &options).map_err(DaemonError::Service)?;
+    install(&service, &exe, &args, &install_options()).map_err(DaemonError::Service)?;
     service.socket_path().map_err(DaemonError::Service)
 }
 
@@ -685,4 +692,16 @@ pub fn install_service() -> Result<PathBuf, DaemonError> {
 pub fn uninstall_service() -> Result<(), DaemonError> {
     let service = Service::new("lookup", LOOKUP_PROTOCOL);
     uninstall(&service).map_err(DaemonError::Service)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::install_options;
+
+    #[test]
+    fn install_options_keep_process_type_and_pressured_exit_off() {
+        let options = install_options();
+        assert_eq!(options.process_type, None);
+        assert!(!options.pressured_exit);
+    }
 }
