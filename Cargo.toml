@@ -42,7 +42,7 @@ serde = { version = "1.0.229", default-features = false, features = ["std"] }
 serde_json = { version = "1.0.157", default-features = false, features = ["std"] }
 tempfile = "3.27.0"
 tokio = { version = "1.54.1", default-features = false }
-unixd = { version = "0.0.7", default-features = false }
+unixd = { version = "0.1.0-rc.2", default-features = false }
 url = "2.5.9"
 wiremock = "0.6.5"
 

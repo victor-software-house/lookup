@@ -1,4 +1,4 @@
-//! Optional per-user Unix-socket daemon built on `unixd 0.0.7` (`unixd-tokio`
+//! Optional per-user Unix-socket daemon built on `unixd` (`unixd-tokio`
 //! + `unixd-service` + `unixd-os`) for cross-invocation request coalescing.
 
 use std::ffi::OsString;
@@ -411,7 +411,7 @@ impl AsyncRpcHandler for LookupRpcHandler {
 /// How `lookup daemon serve` acquires its listening socket.
 #[derive(Clone, Debug)]
 pub enum DaemonBind {
-    /// Adopt a verified `launchd` / `systemd --user` socket from stdin.
+    /// Adopt a verified socket activated by `launchd` / `systemd --user`.
     Activated,
     /// Bind a private `0600` socket at the given path under a verified
     /// instance lock, cleaning up the socket file on clean exit.
@@ -670,7 +670,10 @@ pub fn install_service() -> Result<PathBuf, DaemonError> {
         OsString::from("serve"),
         OsString::from("--activated"),
     ];
-    install(&service, &exe, &args, &InstallOptions::new()).map_err(DaemonError::Service)?;
+    let mut options = InstallOptions::new();
+    options.process_type = None;
+    options.pressured_exit = false;
+    install(&service, &exe, &args, &options).map_err(DaemonError::Service)?;
     service.socket_path().map_err(DaemonError::Service)
 }
 

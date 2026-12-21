@@ -73,7 +73,7 @@ clap = { version = "4.6.10", default-features = false, features = [
   "std",
   "string",
 ], optional = true }
-ctl-core = { version = "0.8.0-rc.5", features = ["completion", "usage"], optional = true }
+ctl-core = { version = "0.9.0-rc.7", features = ["completion", "usage"], optional = true }
 lookup-core.workspace = true
 lookup-exa-api = { workspace = true, optional = true }
 lookup-firecrawl-api = { workspace = true, optional = true }

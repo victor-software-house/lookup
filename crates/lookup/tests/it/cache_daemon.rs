@@ -49,6 +49,7 @@ impl TestDaemon {
                     idle_timeout: Duration::ZERO,
                     drain_timeout: Duration::from_secs(2),
                     reclaim_on_idle: false,
+                    reclaim_on_pressure: false,
                 },
                 &server_shutdown,
             )
@@ -476,8 +477,8 @@ async fn daemon_cli_serve_managed_handles_rpc_and_idle_exit_and_activated_errors
         "#},
     );
 
-    // 1. `--activated` without launchd/systemd stdin socket exits cleanly with
-    //    error.
+    // 1. `--activated` without launchd/systemd activated socket exits cleanly
+    //    with error.
     let activated_err = lookup_cmd(&cache_dir, &sock_path)
         .env("LOOKUP_CONFIG", &cfg_path)
         .args(["daemon", "serve", "--activated", "--format", "json"])

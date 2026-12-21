@@ -420,6 +420,7 @@ impl DaemonConfig {
             idle_timeout: self.idle_timeout,
             drain_timeout: self.drain_timeout,
             reclaim_on_idle: self.reclaim_on_idle,
+            reclaim_on_pressure: false,
         }
     }
 

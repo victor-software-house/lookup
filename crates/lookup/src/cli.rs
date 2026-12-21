@@ -746,5 +746,5 @@ fn map_fetch_error(error: &FetchError, paid: PaidMode) -> Error {
 }
 
 fn command_error(code: String, message: String) -> Error {
-    Error::new(CommandError::new(message).kind(code))
+    Error::new(CommandError::new(message).code(code))
 }
