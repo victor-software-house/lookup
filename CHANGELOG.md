@@ -1,5 +1,10 @@
 # Changelog
 
+## lookup [0.0.1-rc.8](https://github.com/victor-software-house/lookup/compare/v0.0.1-rc.7...v0.0.1-rc.8) - 2026-12-21
+
+- Move to `ctl-core` 0.9.0-rc.7 and `unixd` 0.1.0-rc.2.
+  `lookup daemon install` now writes a unit that uses named socket activation; a unit installed earlier keeps working ([`7e6a64d`](https://github.com/victor-software-house/lookup/commit/7e6a64d0501d2f9589f488c6986bf3fb8f9ce659)).
+
 ## lookup [0.0.1-rc.7](https://github.com/victor-software-house/lookup/compare/v0.0.1-rc.6...v0.0.1-rc.7) - 2026-12-08
 
 ### Breaking
