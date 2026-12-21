@@ -35,6 +35,23 @@ queue:
       - Retries are bounded by a configured count and total wait, after which the existing fallback runs and the result names the fallback.
     notes:
       - Four parallel lookup answer --provider perplexity calls on v0.0.1-rc.6 returned three HTTP 429 responses with retry-after 1; lookup fell back to Exa on each without retrying.
+
+  - id: LKP-033
+    title: Typed error handling for every provider and fetch step
+    scope: crates/lookup-core and crates/lookup-cli error types and rendering
+    outcome: >-
+      Every failure in lookup (any provider, any fetch step, HTTP status, transport,
+      timeout, decode, auth) is a typed error rendered as one short line naming the
+      source, the class of failure and the key detail; no raw response or Debug dump
+      reaches the output.
+    blocked_by: []
+    acceptance:
+      - One error type covers all providers and fetch steps, with a variant per failure class, and every call site maps into it instead of formatting upstream errors
+      - Pretty output shows one line per failed or skipped source, never headers, cookies or a Debug dump; JSON output carries the same data as fields
+      - A test per failure class (HTTP 4xx, 5xx, 429 with retry-after, timeout, connection error, bad body) asserts the rendered line and the JSON fields for at least two different providers
+    notes:
+      - 'Observed 2026-12-14: lookup answer printed the whole reqwest Response debug dump (every header and Set-Cookie value) under notes for each Perplexity 429. The fault is the generic error path, not Perplexity; retrying a 429 is LKP-032.'
+
 archive:
   - id: LKP-031
     title: Publish and distribute the canonical lookup crate on crates.io
