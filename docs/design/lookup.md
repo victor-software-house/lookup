@@ -73,6 +73,8 @@ order = ["exa", "perplexity", "duckduckgo"] # parallel is also supported
 
 [answer]
 order = ["perplexity", "exa"]
+retry_429_max_retries = 2          # max Perplexity HTTP 429 retries before fallback
+retry_429_max_wait = "5s"          # total Retry-After wait budget before fallback
 
 [decide]
 short_order = ["typesafe", "perplexity"]

@@ -5,6 +5,7 @@
     reason = "integration test helpers panic on setup failure like tests do"
 )]
 
+mod answer_retry;
 mod cache_daemon;
 mod cli;
 mod common;

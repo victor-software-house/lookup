@@ -6,6 +6,8 @@ order = ["perplexity", "duckduckgo"]
 
 [answer]
 order = ["exa"]
+retry_429_max_retries = 4
+retry_429_max_wait = "12s"
 
 [exa]
 search = "auto"

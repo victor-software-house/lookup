@@ -4,16 +4,19 @@
 //! Default provider order is `perplexity` (configured `effort` or `profile`,
 //! defaulting to `fast`), then `exa` (`/answer` with `text: false`).
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use std::{error, fmt};
 
 use lookup_exa_api::{ApiKey as ExaKey, Client as ExaClient, types as exa_types};
 use lookup_perplexity_api::types::error::ConversionError as PerplexityConversionError;
 use lookup_perplexity_api::{
-    ApiKey as PerplexityKey, Client as PerplexityClient, types as pplx_types,
+    ApiKey as PerplexityKey, Client as PerplexityClient, Error as PerplexityError,
+    types as pplx_types,
 };
-use reqwest::Client;
+use reqwest::header::RETRY_AFTER;
+use reqwest::{Client, StatusCode};
 use serde::{Deserialize, Serialize};
+use tokio::time;
 use unixd::cache::{Cache, Error as CacheError, Key, Policy};
 
 use super::provider_cache_part;
@@ -21,7 +24,11 @@ use crate::cache::{
     CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheStatus, CacheableResult, CallTelemetry,
     PaidMode, cached_request,
 };
-use crate::config::{AnswerProvider, PerplexityTarget, walk_providers};
+use crate::config::{
+    AnswerProvider, DEFAULT_ANSWER_RETRY_429_MAX_RETRIES, DEFAULT_ANSWER_RETRY_429_MAX_WAIT,
+    PerplexityTarget, walk_providers,
+};
+use crate::http::parse_retry_after_raw;
 use crate::paid_fetch::{PaidKeys, build_paid_client, redact_secret};
 use crate::render::join_paragraphs;
 
@@ -49,6 +56,24 @@ impl Default for AnswerEndpoints {
     }
 }
 
+/// Bounded HTTP 429 retry policy for `lookup answer` provider calls.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AnswerRetryPolicy {
+    /// Maximum retries after an initial HTTP 429 (`0` disables retries).
+    pub max_retries: usize,
+    /// Total `Retry-After` sleep budget across retries (`0s` disables retries).
+    pub max_wait: Duration,
+}
+
+impl Default for AnswerRetryPolicy {
+    fn default() -> Self {
+        Self {
+            max_retries: DEFAULT_ANSWER_RETRY_429_MAX_RETRIES,
+            max_wait: DEFAULT_ANSWER_RETRY_429_MAX_WAIT,
+        }
+    }
+}
+
 /// Parameters for one `lookup answer` call.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AnswerQuery {
@@ -58,6 +83,8 @@ pub struct AnswerQuery {
     pub perplexity_target: PerplexityTarget,
     /// Request timeout.
     pub timeout: Duration,
+    /// Bounded HTTP 429 retry policy applied before falling back.
+    pub retry_429: AnswerRetryPolicy,
 }
 
 /// One source citation returned beside an answer.
@@ -296,25 +323,8 @@ async fn answer_perplexity(
         }
     };
 
-    let response = client
-        .create_agent()
-        .body_map(|mut body| {
-            body = body.input(pplx_types::Input::StringInput(request.question.clone()));
-            match (&request.perplexity_target, profile_ref) {
-                (PerplexityTarget::Effort(level), _) => {
-                    body = body.effort(Some(level.as_str().to_owned()));
-                }
-                (PerplexityTarget::Profile(_), Some(profile)) => {
-                    body = body.profile(Some(profile));
-                }
-                (PerplexityTarget::Profile(_), None) => {}
-            }
-            body
-        })
-        .send()
-        .await
-        .map_err(|err| redact_secret(&err.to_string(), key))?
-        .into_inner();
+    let response =
+        send_perplexity_agent_with_retry(&client, key, request, profile_ref.as_ref()).await?;
 
     let cost_usd = response
         .usage
@@ -370,6 +380,114 @@ async fn answer_perplexity(
         notes: Vec::new(),
         telemetry: CallTelemetry::from_upstream_cost(cost_usd),
     })
+}
+
+async fn send_perplexity_agent_with_retry(
+    client: &PerplexityClient,
+    key: &str,
+    request: &AnswerQuery,
+    profile_ref: Option<&pplx_types::ProfileReference>,
+) -> Result<pplx_types::ResponsesResponse, String> {
+    let started = Instant::now();
+    let attempts = send_perplexity_agent_attempts(client, key, request, profile_ref, started);
+    time::timeout(request.timeout, attempts)
+        .await
+        .map_err(|elapsed| {
+            format!(
+                "Perplexity request did not finish within {:?}: {elapsed}",
+                request.timeout
+            )
+        })?
+}
+
+async fn send_perplexity_agent_attempts(
+    client: &PerplexityClient,
+    key: &str,
+    request: &AnswerQuery,
+    profile_ref: Option<&pplx_types::ProfileReference>,
+    started: Instant,
+) -> Result<pplx_types::ResponsesResponse, String> {
+    let mut waited = Duration::ZERO;
+    let mut attempt = 0_usize;
+    loop {
+        let send_result = client
+            .create_agent()
+            .body_map(|mut body| {
+                body = body.input(pplx_types::Input::StringInput(request.question.clone()));
+                match (&request.perplexity_target, profile_ref) {
+                    (PerplexityTarget::Effort(level), _) => {
+                        body = body.effort(Some(level.as_str().to_owned()));
+                    }
+                    (PerplexityTarget::Profile(_), Some(profile)) => {
+                        body = body.profile(Some(profile.clone()));
+                    }
+                    (PerplexityTarget::Profile(_), None) => {}
+                }
+                body
+            })
+            .send()
+            .await;
+        match send_result {
+            Ok(resp) => return Ok(resp.into_inner()),
+            Err(err) => {
+                let remaining = request.timeout.saturating_sub(started.elapsed());
+                if let Some(delay) =
+                    next_429_delay(&err, attempt, waited, remaining, request.retry_429)
+                {
+                    time::sleep(delay).await;
+                    waited = waited.saturating_add(delay);
+                    attempt = attempt.saturating_add(1);
+                    continue;
+                }
+                return Err(redact_secret(&err.to_string(), key));
+            }
+        }
+    }
+}
+
+fn next_429_delay<E>(
+    err: &PerplexityError<E>,
+    attempt: usize,
+    waited: Duration,
+    remaining: Duration,
+    policy: AnswerRetryPolicy,
+) -> Option<Duration> {
+    if attempt >= policy.max_retries || policy.max_wait.is_zero() {
+        return None;
+    }
+    let delay = perplexity_429_delay(err)?;
+    let total_wait = waited.checked_add(delay)?;
+    if total_wait > policy.max_wait {
+        return None;
+    }
+    (delay < remaining).then_some(delay)
+}
+
+fn perplexity_429_delay<E>(err: &PerplexityError<E>) -> Option<Duration> {
+    match err {
+        PerplexityError::ErrorResponse(resp) if resp.status() == StatusCode::TOO_MANY_REQUESTS => {
+            Some(
+                parse_retry_after_raw(resp.headers().get(RETRY_AFTER))
+                    .unwrap_or(Duration::from_secs(1)),
+            )
+        }
+        PerplexityError::UnexpectedResponse(resp)
+            if resp.status() == StatusCode::TOO_MANY_REQUESTS =>
+        {
+            Some(
+                parse_retry_after_raw(resp.headers().get(RETRY_AFTER))
+                    .unwrap_or(Duration::from_secs(1)),
+            )
+        }
+        PerplexityError::InvalidRequest(_)
+        | PerplexityError::CommunicationError(_)
+        | PerplexityError::InvalidUpgrade(_)
+        | PerplexityError::ErrorResponse(_)
+        | PerplexityError::ResponseBodyError(_)
+        | PerplexityError::InvalidResponsePayload(..)
+        | PerplexityError::UnexpectedResponse(_)
+        | PerplexityError::Custom(_) => None,
+    }
 }
 
 async fn answer_exa(

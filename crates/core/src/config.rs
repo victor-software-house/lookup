@@ -28,9 +28,11 @@ use std::collections::HashSet;
 use std::hash::Hash;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
+use std::time::Duration;
 use std::{env, error, fmt, fs, io};
 
 use serde::Deserialize;
+use unixd::os::duration::deserialize as deserialize_duration;
 
 use self::limits::RawDecideConfig;
 pub use self::limits::{
@@ -221,17 +223,32 @@ impl Default for SearchConfig {
     }
 }
 
+/// Default maximum HTTP 429 retries for a Perplexity `lookup answer` call.
+pub const DEFAULT_ANSWER_RETRY_429_MAX_RETRIES: usize = 2;
+
+/// Default total HTTP 429 `Retry-After` wait budget for a Perplexity
+/// `lookup answer` call (5 seconds).
+pub const DEFAULT_ANSWER_RETRY_429_MAX_WAIT: Duration = Duration::from_secs(5);
+
 /// Answer provider configuration (`[answer]`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AnswerConfig {
     /// Ordered list of answer providers.
     pub order: Vec<AnswerProvider>,
+    /// Maximum HTTP 429 retries before failing over to the next provider
+    /// (default `2`; `0` disables retries).
+    pub retry_429_max_retries: usize,
+    /// Total wait budget across HTTP 429 `Retry-After` delays before failing
+    /// over to the next provider (default `5s`; `0s` disables retries).
+    pub retry_429_max_wait: Duration,
 }
 
 impl Default for AnswerConfig {
     fn default() -> Self {
         Self {
             order: default_answer_order(),
+            retry_429_max_retries: DEFAULT_ANSWER_RETRY_429_MAX_RETRIES,
+            retry_429_max_wait: DEFAULT_ANSWER_RETRY_429_MAX_WAIT,
         }
     }
 }
@@ -382,6 +399,19 @@ struct RawSearchConfig {
 #[serde(deny_unknown_fields)]
 struct RawAnswerConfig {
     order: Option<Vec<String>>,
+    retry_429_max_retries: Option<usize>,
+    #[serde(default, deserialize_with = "deserialize_opt_duration")]
+    retry_429_max_wait: Option<Duration>,
+}
+
+fn deserialize_opt_duration<'de, D>(deserializer: D) -> Result<Option<Duration>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    struct DurationValue(#[serde(deserialize_with = "deserialize_duration")] Duration);
+
+    Ok(Option::<DurationValue>::deserialize(deserializer)?.map(|wrapped| wrapped.0))
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -536,6 +566,14 @@ pub fn parse_config(toml_text: &str) -> Result<Config, ConfigError> {
         },
         answer: AnswerConfig {
             order: answer_order,
+            retry_429_max_retries: raw
+                .answer
+                .retry_429_max_retries
+                .unwrap_or(DEFAULT_ANSWER_RETRY_429_MAX_RETRIES),
+            retry_429_max_wait: raw
+                .answer
+                .retry_429_max_wait
+                .unwrap_or(DEFAULT_ANSWER_RETRY_429_MAX_WAIT),
         },
         decide,
         exa: raw.exa,
