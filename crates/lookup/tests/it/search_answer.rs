@@ -8,7 +8,9 @@ use std::time::Duration;
 
 use ctl_core::document::Block;
 use ctl_core::prelude::Present as _;
-use lookup::answer::{AnswerEndpoints, AnswerQuery, answer_cache_key, answer_cached, run_answer};
+use lookup::answer::{
+    AnswerEndpoints, AnswerQuery, AnswerRetryPolicy, answer_cache_key, answer_cached, run_answer,
+};
 use lookup::cache::{CachePolicy, CacheStatus, CallTelemetry, PaidMode, open_cache};
 use lookup::client::{LookupClient, SynthesizeCallOptions};
 use lookup::config::{
@@ -448,6 +450,7 @@ async fn answer_perplexity_effort_and_profile_reach_request_and_cache() {
         question: "How do Rust workspace lints work?".to_owned(),
         perplexity_target: PerplexityTarget::Effort(PerplexityEffort::Low),
         timeout: Duration::from_secs(10),
+        retry_429: AnswerRetryPolicy::default(),
     };
     let ep_effort = AnswerEndpoints {
         perplexity: pplx_effort.uri(),
@@ -492,6 +495,7 @@ async fn answer_perplexity_effort_and_profile_reach_request_and_cache() {
         question: "How do Rust workspace lints work?".to_owned(),
         perplexity_target: PerplexityTarget::Profile("custom-research-1".to_owned()),
         timeout: Duration::from_secs(10),
+        retry_429: AnswerRetryPolicy::default(),
     };
     let ep_profile = AnswerEndpoints {
         perplexity: pplx_profile.uri(),
@@ -539,6 +543,7 @@ async fn answer_falls_back_to_exa_and_redacts_secrets(
         question: "How do Rust workspace lints work?".to_owned(),
         perplexity_target: PerplexityTarget::Effort(PerplexityEffort::Fast),
         timeout: Duration::from_secs(10),
+        retry_429: AnswerRetryPolicy::default(),
     };
     let keys = PaidKeys {
         exa: Some(EXA_SECRET.to_owned()),

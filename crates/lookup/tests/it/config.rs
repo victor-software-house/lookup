@@ -39,6 +39,8 @@ fn missing_default_file_and_empty_toml_yield_compiled_defaults() {
         defaults.answer.order,
         vec![AnswerProvider::Perplexity, AnswerProvider::Exa]
     );
+    assert_eq!(defaults.answer.retry_429_max_retries, 2);
+    assert_eq!(defaults.answer.retry_429_max_wait, Duration::from_secs(5));
     assert_eq!(defaults.exa.search, ExaSearchMode::Lite);
     assert_eq!(
         defaults.perplexity.target,
@@ -73,6 +75,8 @@ fn custom_toml_overrides_providers_caches_http_crawl_daemon_secrets_and_mcp() {
         vec![SearchProvider::Perplexity, SearchProvider::DuckDuckGo]
     );
     assert_eq!(config.answer.order, vec![AnswerProvider::Exa]);
+    assert_eq!(config.answer.retry_429_max_retries, 4);
+    assert_eq!(config.answer.retry_429_max_wait, Duration::from_secs(12));
     assert_eq!(config.exa.search, ExaSearchMode::Auto);
     assert_eq!(
         config.perplexity.target,

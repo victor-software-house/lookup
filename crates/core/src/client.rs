@@ -27,7 +27,8 @@ pub use self::options::{
     SearchCallOptions, SynthesizeCallOptions,
 };
 use crate::answer::{
-    AnswerEndpoints, AnswerError, AnswerQuery, AnswerResult, answer_cache_key, run_answer,
+    AnswerEndpoints, AnswerError, AnswerQuery, AnswerResult, AnswerRetryPolicy, answer_cache_key,
+    run_answer,
 };
 use crate::cache::{
     CachePolicy, CacheSpec, CacheStatus, CallTelemetry, PaidMode, cached_request,
@@ -467,6 +468,10 @@ impl LookupClient {
             question: options.question,
             perplexity_target: self.inner.config.perplexity.target.clone(),
             timeout: options.timeout.unwrap_or(Duration::from_secs(30)),
+            retry_429: AnswerRetryPolicy {
+                max_retries: self.inner.config.answer.retry_429_max_retries,
+                max_wait: self.inner.config.answer.retry_429_max_wait,
+            },
         };
         let ttl = Policy::new(
             self.inner.config.cache.ttl.answer.fresh,
