@@ -1,5 +1,11 @@
 # Changelog
 
+## lookup [0.0.1-rc.9](https://github.com/victor-software-house/lookup/compare/v0.0.1-rc.8...v0.0.1-rc.9) - 2026-12-22
+
+### Breaking
+
+- Retry Perplexity HTTP 429 responses in `lookup answer` using `Retry-After` up to configurable `[answer]` count (`retry_429_max_retries`, default `2`) and total wait (`retry_429_max_wait`, default `5s`) bounds, all within the request timeout, before falling back to the next provider ([`aad30bc`](https://github.com/victor-software-house/lookup/commit/aad30bc8ffa0c20cf428eba5e64d409fccb40d08)).
+
 ## lookup [0.0.1-rc.8](https://github.com/victor-software-house/lookup/compare/v0.0.1-rc.7...v0.0.1-rc.8) - 2026-12-21
 
 - Move to `ctl-core` 0.9.0-rc.7 and `unixd` 0.1.0-rc.2.
