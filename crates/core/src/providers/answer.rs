@@ -388,8 +388,8 @@ async fn send_perplexity_agent_with_retry(
     request: &AnswerQuery,
     profile_ref: Option<&pplx_types::ProfileReference>,
 ) -> Result<pplx_types::ResponsesResponse, String> {
-    let deadline = Instant::now() + request.timeout;
-    let attempts = send_perplexity_agent_attempts(client, key, request, profile_ref, deadline);
+    let started = Instant::now();
+    let attempts = send_perplexity_agent_attempts(client, key, request, profile_ref, started);
     time::timeout(request.timeout, attempts)
         .await
         .map_err(|elapsed| {
@@ -405,7 +405,7 @@ async fn send_perplexity_agent_attempts(
     key: &str,
     request: &AnswerQuery,
     profile_ref: Option<&pplx_types::ProfileReference>,
-    deadline: Instant,
+    started: Instant,
 ) -> Result<pplx_types::ResponsesResponse, String> {
     let mut waited = Duration::ZERO;
     let mut attempt = 0_usize;
@@ -430,8 +430,9 @@ async fn send_perplexity_agent_attempts(
         match send_result {
             Ok(resp) => return Ok(resp.into_inner()),
             Err(err) => {
+                let remaining = request.timeout.saturating_sub(started.elapsed());
                 if let Some(delay) =
-                    next_429_delay(&err, attempt, waited, deadline, request.retry_429)
+                    next_429_delay(&err, attempt, waited, remaining, request.retry_429)
                 {
                     time::sleep(delay).await;
                     waited = waited.saturating_add(delay);
@@ -448,7 +449,7 @@ fn next_429_delay<E>(
     err: &PerplexityError<E>,
     attempt: usize,
     waited: Duration,
-    deadline: Instant,
+    remaining: Duration,
     policy: AnswerRetryPolicy,
 ) -> Option<Duration> {
     if attempt >= policy.max_retries || policy.max_wait.is_zero() {
@@ -459,7 +460,6 @@ fn next_429_delay<E>(
     if total_wait > policy.max_wait {
         return None;
     }
-    let remaining = deadline.checked_duration_since(Instant::now())?;
     (delay < remaining).then_some(delay)
 }
 
