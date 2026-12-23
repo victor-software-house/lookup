@@ -6,7 +6,8 @@ message: Multiline Rust string must be indented inside indoc!/dedent! or live in
 note: >-
   Move multi-line configs, scripts, and test inputs into real fixture files
   under tests/fixtures/ or src/assets/, or indent short inline text inside
-  indoc!, formatdoc!, writedoc!, printdoc!, eprintdoc!, concatdoc!, or dedent!.
+  indoc!, formatdoc!, writedoc!, printdoc!, eprintdoc!, concatdoc!, dedent!,
+  or auto-dedenting code_block(...) blocks inside doc!/skill!/topic!.
   Flush-left column-0 lines inside those macros are also rejected. Insta
   @r#"..."# inline snapshots and `\` line continuations are allowed.
 ignores:
@@ -60,6 +61,30 @@ rule:
                       kind: identifier
                       regex: '^(?:(?:format|write|e?print|concat|in)doc|dedent)$'
                       stopBy: neighbor
+              - all:
+                  - inside:
+                      kind: token_tree
+                      stopBy: neighbor
+                      any:
+                        - follows:
+                            kind: identifier
+                            regex: '^code_block$'
+                            stopBy: neighbor
+                        - follows:
+                            kind: token_tree
+                            not:
+                              regex: '^\(\s*verbatim\b'
+                            stopBy: neighbor
+                            follows:
+                              kind: identifier
+                              regex: '^code_block$'
+                              stopBy: neighbor
+                  - inside:
+                      kind: macro_invocation
+                      stopBy: end
+                      has:
+                        field: macro
+                        regex: '(?:^|::)(?:doc|skill|topic)$'
         - regex: '\r?\n[^\s"]'
         - regex: '(?s)\r?\n"[^\n]*\r?\n'
         - regex: '\r?\n"[^#\s][^\n]*"#*$'

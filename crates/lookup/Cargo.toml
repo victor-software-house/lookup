@@ -73,7 +73,7 @@ clap = { version = "4.6.10", default-features = false, features = [
   "std",
   "string",
 ], optional = true }
-ctl-core = { version = "=0.9.0-rc.9", features = [
+ctl-core = { version = "=0.9.0-rc.10", features = [
   "completion",
   "describe",
   "skill",
