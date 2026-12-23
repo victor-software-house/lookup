@@ -1,5 +1,11 @@
 # Changelog
 
+## lookup [0.0.1-rc.10](https://github.com/victor-software-house/lookup/compare/v0.0.1-rc.9...v0.0.1-rc.10) - 2026-12-23
+
+### Breaking
+
+- Adopt `ctl-core` `0.9.0-rc.9` structured `Document` AST, native progressive `lookup skill` (`providers`, `auth`, `decisions`, `config`), and `lookup describe`, pack the generated Tier 1 skill stub into release archives via `packslip`, and list `parallel` in `lookup auth set|delete` ([`b8ff5af`](https://github.com/victor-software-house/lookup/commit/b8ff5af32a0f5fa469275d3d52087af59119a681)).
+
 ## lookup [0.0.1-rc.9](https://github.com/victor-software-house/lookup/compare/v0.0.1-rc.8...v0.0.1-rc.9) - 2026-12-22
 
 ### Breaking
