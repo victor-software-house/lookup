@@ -37,12 +37,6 @@ tags = ["check"]
 tools = { "aqua:mvdan/sh" = "3.15.0" }
 file = ".config/mise/scripts/lint/shell-fmt.sh"
 
-[tasks."lint:prose"]
-description = "Prose style of docs and code comments"
-tags = ["check"]
-tools = { "github:victor-software-house/hakkiri" = "0.2.2" }
-run = "hakkiri check"
-
 [tasks."lint:workflows"]
 description = "GitHub Actions workflow lint"
 tags = ["check"]

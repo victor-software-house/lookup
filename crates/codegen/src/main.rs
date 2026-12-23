@@ -28,7 +28,9 @@ use progenitor_impl::{GenerationSettings, Generator, HooksMode, InterfaceStyle, 
 use quote::{ToTokens, quote};
 use schemars::schema::{InstanceType, SchemaObject};
 use syn::visit::{self, Visit};
-use syn::{Block, ImplItem, Item, Path, PathArguments, Stmt, Type};
+use syn::{
+    Attribute, Block, Expr, ExprLit, ImplItem, Item, Lit, Meta, Path, PathArguments, Stmt, Type,
+};
 
 /// Written before the generated items. Each allowance is an `expect`, so a
 /// lint that stops firing after a regeneration fails the build.
@@ -121,6 +123,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     document_send_errors(&mut file.items);
     let uses_concrete_self = has_non_self_impl(&file.items);
     let items_after_statements = has_items_after_statements(&file);
+    let doc_link_with_quotes = has_doc_link_with_quotes(&file);
     let body = file.into_token_stream().to_string();
     let mut extra = String::new();
     if body.contains(". unwrap ()") || body.contains(".unwrap()") {
@@ -143,7 +146,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     {
         extra.push_str(SAME_FN_IF_COND_EXPECT);
     }
-    if body.contains("['") || body.contains("[\"") {
+    if doc_link_with_quotes {
         extra.push_str(DOC_LINK_QUOTES_EXPECT);
     }
     fs::write(output, format!("{PRELUDE}{extra}{doc_expect}{body}"))?;
@@ -489,12 +492,52 @@ fn has_items_after_statements(file: &syn::File) -> bool {
     finder.found
 }
 
+/// Reports whether any `#[doc = "..."]` attribute contains bracketed quoted
+/// text such as `['foo']` or `["foo"]`, matching
+/// `clippy::doc_link_with_quotes`.
+fn has_doc_link_with_quotes(file: &syn::File) -> bool {
+    struct Finder {
+        found: bool,
+    }
+
+    impl<'ast> Visit<'ast> for Finder {
+        fn visit_attribute(&mut self, i: &'ast Attribute) {
+            if self.found {
+                return;
+            }
+            if i.path().is_ident("doc")
+                && let Meta::NameValue(nv) = &i.meta
+                && let Expr::Lit(ExprLit {
+                    lit: Lit::Str(text),
+                    attrs: _,
+                }) = &nv.value
+            {
+                let value = text.value();
+                if value.contains("['") || value.contains(r#"[""#) {
+                    self.found = true;
+                    return;
+                }
+            }
+            visit::visit_attribute(self, i);
+        }
+    }
+
+    let mut finder = Finder { found: false };
+    finder.visit_file(file);
+    finder.found
+}
+
 /// Appends an `# Errors` doc section to every generated `pub async fn send`
 /// builder method so generated crates document their error contract.
 fn document_send_errors(items: &mut [Item]) {
-    let errors_doc: syn::Attribute = syn::parse_quote!(
-        #[doc = "\n# Errors\n\nReturns an error when building, sending, or decoding the request fails."]
-    );
+    let errors_docs: [Attribute; 4] = [
+        syn::parse_quote!(#[doc = ""]),
+        syn::parse_quote!(#[doc = "# Errors"]),
+        syn::parse_quote!(#[doc = ""]),
+        syn::parse_quote!(
+            #[doc = "Returns an error when building, sending, or decoding the request fails."]
+        ),
+    ];
     for item in items {
         if let Item::Mod(module) = item {
             if let Some((_, inner)) = &mut module.content {
@@ -509,7 +552,7 @@ fn document_send_errors(items: &mut [Item]) {
                     && function.sig.asyncness.is_some()
                     && function.sig.ident == "send"
                 {
-                    function.attrs.push(errors_doc.clone());
+                    function.attrs.extend(errors_docs.iter().cloned());
                 }
             }
         }

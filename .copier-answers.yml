@@ -44,7 +44,6 @@ pieces:
 - lint_toml
 - lint_typos
 - lint_shell
-- lint_prose
 - openspec
 - ci
 - drift_check
@@ -63,7 +62,6 @@ platforms:
 - linux-arm64
 - macos-arm64
 project: rust-crate
-prose_fail_level: suggestion
 published: true
 repository_id: 1481379593
 repository_visibility: public

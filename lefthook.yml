@@ -55,6 +55,12 @@ pre-push:
     typos:
       env: *hookenv
       run: mise run lint:typos {push_files}
+    # lint:shell and format:shell pick the shell scripts from the push, by name
+    # or shebang.
+    shell:
+      env: *hookenv
+      # Quoted: ":::" contains ": ", which YAML reads as a mapping.
+      run: "mise run lint:shell {push_files} ::: format:shell {push_files}"
     specs:
       glob: ["openspec/*", "openspec/**/*"]
       env: *hookenv

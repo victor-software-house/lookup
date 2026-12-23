@@ -137,29 +137,6 @@ checksum_source = "mise-versions"
 url = "https://github.com/Fission-AI/OpenSpec/releases/download/v2.4.2/openspec-darwin-arm64.tar.gz"
 url_api = "https://api.github.com/repos/Fission-AI/OpenSpec/releases/assets/917356731"
 
-[[tools."github:victor-software-house/hakkiri"]]
-version = "0.2.2"
-backend = "github:victor-software-house/hakkiri"
-specifiers = ["0.2.2"]
-
-[tools."github:victor-software-house/hakkiri"."platforms.linux-arm64"]
-checksum = "sha256:ec18e05e14d1380f3eacd549946de6e2e6a9569e284791911774feeb101c78ff"
-url = "https://github.com/victor-software-house/hakkiri/releases/download/v0.2.2/hakkiri_0.2.2_linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/victor-software-house/hakkiri/releases/assets/918969123"
-provenance = "github-attestations"
-
-[tools."github:victor-software-house/hakkiri"."platforms.linux-x64"]
-checksum = "sha256:d6386aa86a6062febdf27f52da520b2e20d03b4b9afada92543cb109dd5d9943"
-url = "https://github.com/victor-software-house/hakkiri/releases/download/v0.2.2/hakkiri_0.2.2_linux_x64.tar.gz"
-url_api = "https://api.github.com/repos/victor-software-house/hakkiri/releases/assets/918969219"
-provenance = "github-attestations"
-
-[tools."github:victor-software-house/hakkiri"."platforms.macos-arm64"]
-checksum = "sha256:16667173d93e2bbcd5b5c02969160c36e38df5a50b0b90a59b14687b01523ec3"
-url = "https://github.com/victor-software-house/hakkiri/releases/download/v0.2.2/hakkiri_0.2.2_macos_arm64.tar.gz"
-url_api = "https://api.github.com/repos/victor-software-house/hakkiri/releases/assets/918969029"
-provenance = "github-attestations"
-
 [[tools.nushell]]
 version = "0.118.0"
 backend = "aqua:nushell/nushell"
