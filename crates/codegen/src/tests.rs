@@ -181,6 +181,30 @@ fn detects_doc_link_with_quotes_only_in_doc_attrs() {
     let double_quoted: syn::File =
         syn::parse_str(r##"#[doc = r#"see ["foo"]"#] struct C;"##).unwrap();
     assert!(has_doc_link_with_quotes(&double_quoted));
+
+    let inline_code: syn::File =
+        syn::parse_str(r##"#[doc = ""] #[doc = r#"`["a"]` and ``['b']`` here"#] struct D;"##)
+            .unwrap();
+    assert!(!has_doc_link_with_quotes(&inline_code));
+
+    let before_code: syn::File =
+        syn::parse_str(r#"#[doc = "see ['a'] and `ok`"] struct E;"#).unwrap();
+    assert!(has_doc_link_with_quotes(&before_code));
+
+    let unclosed_tick: syn::File = syn::parse_str(r#"#[doc = "see `['a']"] struct F;"#).unwrap();
+    assert!(has_doc_link_with_quotes(&unclosed_tick));
+
+    let fenced: syn::File = syn::parse_str(
+        r##"#[doc = "```json"] #[doc = r#"["a"]"#] #[doc = "```"] #[doc = "~~~"] #[doc = "['b']"] #[doc = "~~~"] struct G;"##,
+    )
+    .unwrap();
+    assert!(!has_doc_link_with_quotes(&fenced));
+
+    let after_fence: syn::File = syn::parse_str(
+        r#"#[doc = "```"] #[doc = "['inside']"] #[doc = "```"] #[doc = "line1"] #[doc = "['outside']"] struct H;"#,
+    )
+    .unwrap();
+    assert!(has_doc_link_with_quotes(&after_fence));
 }
 
 #[test]

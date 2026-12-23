@@ -493,11 +493,12 @@ fn has_items_after_statements(file: &syn::File) -> bool {
 }
 
 /// Reports whether any `#[doc = "..."]` attribute contains bracketed quoted
-/// text such as `['foo']` or `["foo"]`, matching
-/// `clippy::doc_link_with_quotes`.
+/// text such as `['foo']` or `["foo"]` in prose (outside inline code spans and
+/// fenced code blocks), matching `clippy::doc_link_with_quotes`.
 fn has_doc_link_with_quotes(file: &syn::File) -> bool {
     struct Finder {
         found: bool,
+        fence: Option<(u8, usize)>,
     }
 
     impl<'ast> Visit<'ast> for Finder {
@@ -511,20 +512,78 @@ fn has_doc_link_with_quotes(file: &syn::File) -> bool {
                     lit: Lit::Str(text),
                     attrs: _,
                 }) = &nv.value
+                && doc_prose_has_quoted_bracket(&text.value(), &mut self.fence)
             {
-                let value = text.value();
-                if value.contains("['") || value.contains(r#"[""#) {
-                    self.found = true;
-                    return;
-                }
+                self.found = true;
+                return;
             }
             visit::visit_attribute(self, i);
         }
     }
 
-    let mut finder = Finder { found: false };
+    let mut finder = Finder {
+        found: false,
+        fence: None,
+    };
     finder.visit_file(file);
     finder.found
+}
+
+fn has_quoted_bracket(text: &str) -> bool {
+    text.contains("['") || text.contains(r#"[""#)
+}
+
+fn fence_delimiter(line: &str) -> Option<(u8, usize)> {
+    let trimmed = line.trim_start();
+    let first = trimmed.as_bytes().first().copied()?;
+    if !matches!(first, b'`' | b'~') {
+        return None;
+    }
+    let len = trimmed.bytes().take_while(|&b| b == first).count();
+    (len >= 3).then_some((first, len))
+}
+
+fn is_closing_fence(line: &str, fch: u8, flen: usize) -> bool {
+    let trimmed = line.trim_start();
+    let len = trimmed.bytes().take_while(|&b| b == fch).count();
+    len >= flen && trimmed.bytes().skip(len).all(|b| b.is_ascii_whitespace())
+}
+
+fn prose_has_quoted_bracket(prose: &str) -> bool {
+    let mut rest = prose;
+    while let Some(tick) = rest.find('`') {
+        if has_quoted_bracket(&rest[..tick]) {
+            return true;
+        }
+        let after = &rest[tick..];
+        let ticks = after.bytes().take_while(|&b| b == b'`').count();
+        let delim = &after[..ticks];
+        let body = &after[ticks..];
+        let Some(end) = body.find(delim) else {
+            return has_quoted_bracket(body);
+        };
+        rest = &body[end + ticks..];
+    }
+    has_quoted_bracket(rest)
+}
+
+fn doc_prose_has_quoted_bracket(doc: &str, fence: &mut Option<(u8, usize)>) -> bool {
+    let mut prose = String::new();
+    for line in doc.lines() {
+        if let Some((fch, flen)) = *fence {
+            if is_closing_fence(line, fch, flen) {
+                *fence = None;
+            }
+            continue;
+        }
+        if let Some(opening) = fence_delimiter(line) {
+            *fence = Some(opening);
+            continue;
+        }
+        prose.push(' ');
+        prose.push_str(line);
+    }
+    prose_has_quoted_bracket(&prose)
 }
 
 /// Appends an `# Errors` doc section to every generated `pub async fn send`
