@@ -29,12 +29,12 @@
 #
 # conftest reads the policy's defaults.yaml, the repository's parameters and
 # exceptions (.github/workflow-policy/config.yaml), and
-# .github/actionlint.yaml's runner labels. Each --namespace is a rule from the
+# .github/arbitre.yaml's runner labels. Each --namespace is a rule from the
 # workflow_policy answer, or one of the repository's own packages in
 # .github/workflow-policy/ that workflow_policy_namespaces lists.
 #
 # GitHub runs only the repository root's workflows. Like lint:workflows, this
-# script checks the root's workflows with the actionlint.yaml at the root. A
+# script checks the root's workflows with the arbitre.yaml at the root. A
 # render below the root, such as cli/, reads its own .github/workflow-policy/
 # when it keeps one, and the root's otherwise.
 #
@@ -55,7 +55,7 @@ files=$(git ls-files \
   ':(exclude,glob)**/tests/fixtures/**' \
   ':(exclude,glob)**/testdata/**') || exit 1
 [ -n "$files" ] || exit 0
-commit=c36ca36fe657ad69a0f5e445c1be0628fe63b02a
+commit=d28604022bd5671838ffd0357064e195b5d8b658
 policy=$(git rev-parse --git-path "workflow-policy/$commit") || exit 1
 texts=$(git rev-parse --git-path "workflow-texts.$$.yaml") || exit 1
 trap 'rm -f "$texts"' EXIT
@@ -77,7 +77,7 @@ if [ ! -d "$policy" ]; then
   trap 'rm -rf "${policy:?}.part"; rmdir "$policy.lock" 2>/dev/null; rm -f "$texts"' EXIT
   if [ ! -d "$policy" ]; then
     rm -rf "${policy:?}.part"
-    url='git::https://github.com/victor-software-house/actions.git//policy?ref=c36ca36fe657ad69a0f5e445c1be0628fe63b02a'
+    url='git::https://github.com/victor-software-house/actions.git//policy?ref=d28604022bd5671838ffd0357064e195b5d8b658'
     if conftest pull --absolute-paths -p "$policy.part" "$url"; then
       mv "$policy.part" "$policy"
     fi
@@ -92,7 +92,7 @@ if [ -d "$render/.github/workflow-policy" ]; then settings="$render/.github/work
 set -- -p "$policy" --data "$policy/defaults.yaml" --data "$texts"
 if [ -d "$settings" ]; then set -- "$@" -p "$settings"; fi
 if [ -f "$settings/config.yaml" ]; then set -- "$@" --data "$settings/config.yaml"; fi
-if [ -f .github/actionlint.yaml ]; then set -- "$@" --data .github/actionlint.yaml; fi
+if [ -f .github/arbitre.yaml ]; then set -- "$@" --data .github/arbitre.yaml; fi
 set -- "$@" --namespace workflow_drafts
 set -- "$@" --namespace workflow_concurrency
 set -- "$@" --namespace workflow_labels

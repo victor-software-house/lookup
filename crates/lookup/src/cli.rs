@@ -3,6 +3,7 @@
 mod daemon;
 mod decide;
 pub mod output;
+mod skill;
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -363,7 +364,8 @@ pub enum AuthAction {
     /// Store a provider API key in the native OS keystore (reads the key from
     /// stdin so secrets never appear on the command line).
     Set {
-        /// Provider name (`exa`, `perplexity`, `firecrawl`, or `typesafe`).
+        /// Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, or
+        /// `typesafe`).
         provider: ProviderKey,
     },
     /// Show configured status and credential source for every paid provider
@@ -371,9 +373,16 @@ pub enum AuthAction {
     Status,
     /// Remove a stored provider API key from the native OS keystore.
     Delete {
-        /// Provider name (`exa`, `perplexity`, `firecrawl`, or `typesafe`).
+        /// Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, or
+        /// `typesafe`).
         provider: ProviderKey,
     },
+}
+
+/// Builds the configured `ctl-core` [`App`] for `lookup` (for contract tests).
+#[must_use]
+pub fn app() -> App<Cli> {
+    build_app()
 }
 
 /// Runs `lookup` against process arguments.
@@ -391,17 +400,19 @@ where
 }
 
 fn build_app() -> App<Cli> {
-    App::<Cli>::new("lookup")
+    let app = App::<Cli>::new("lookup")
         .mounted_as("lookup")
         .completion()
         .formats(formats())
+        .skill(skill::doc())
         .view(|cli| {
             if matches!(cli.command, Command::Completion(_)) {
                 shell::view(cli.output.format)
             } else {
                 cli.output.view()
             }
-        })
+        });
+    skill::configure_meta(app)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

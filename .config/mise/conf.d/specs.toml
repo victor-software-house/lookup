@@ -6,7 +6,7 @@ run = "openspec validate --all --strict --no-interactive"
 # mise refuses OpenSpec's GitHub attestations, because they name its package
 # tag. So mise checks the release by its checksum alone.
 [tasks.specs.tools]
-"github:Fission-AI/OpenSpec" = { version = "2.2.0", github_attestations = false }
+"github:Fission-AI/OpenSpec" = { version = "2.4.2", github_attestations = false }
 
 [tasks."specs:budget"]
 description = "Fail each OpenSpec change file over its word budget"

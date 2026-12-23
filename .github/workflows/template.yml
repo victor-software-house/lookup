@@ -42,14 +42,14 @@ jobs:
   # It installs its tools through the release mirror with a session token.
   template:
     if: ${{ !github.event.pull_request.draft }}
-    uses: victor-software-house/actions/.github/workflows/template-check.yml@c36ca36fe657ad69a0f5e445c1be0628fe63b02a # main, 2026-12-18
+    uses: victor-software-house/actions/.github/workflows/template-check.yml@d28604022bd5671838ffd0357064e195b5d8b658 # main, 2026-12-21
     permissions:
       contents: read
       # The mise action exchanges it for the mirror's session token.
       id-token: write
       issues: write
     with:
-      mise-version: 2026.12.11
+      mise-version: 2026.12.15
       runner: ubuntu-26.04
       # A pull request that changes none of these files skips the check, which
       # still reports. The list has every file the template renders, whole
@@ -61,7 +61,7 @@ jobs:
         .config/insta.yaml
         .config/mise/**
         .editorconfig
-        .github/actionlint.yaml
+        .github/arbitre.yaml
         .github/workflows/ci.yml
         .github/workflows/secrets.yml
         .github/workflows/template.yml

@@ -1,6 +1,9 @@
 use openapiv3::OpenAPI;
 
-use super::{has_non_self_impl, remove_client_new, strip_optional_request_defaults};
+use super::{
+    document_send_errors, has_doc_link_with_quotes, has_items_after_statements, has_non_self_impl,
+    remove_client_new, strip_optional_request_defaults,
+};
 
 fn detects(src: &str) -> bool {
     let file: syn::File = syn::parse_str(src).unwrap();
@@ -151,4 +154,80 @@ fn removes_client_new_and_fails_when_missing() {
         err.to_string(),
         "expected one generated Client::new, found 0"
     );
+}
+
+#[test]
+fn detects_items_after_statements_in_blocks() {
+    let clean: syn::File = syn::parse_str("fn f() { struct S; let x = 1; }").unwrap();
+    assert!(!has_items_after_statements(&clean));
+
+    let after: syn::File =
+        syn::parse_str("fn f() { let x = 1; struct S; { let y = 2; } }").unwrap();
+    assert!(has_items_after_statements(&after));
+}
+
+#[test]
+fn detects_doc_link_with_quotes_only_in_doc_attrs() {
+    let code_only: syn::File = syn::parse_str(r#"fn f() -> [&'static str; 1] { ["a"] }"#).unwrap();
+    assert!(!has_doc_link_with_quotes(&code_only));
+
+    let clean_doc: syn::File = syn::parse_str(r#"#[doc = "plain [link]"] struct A;"#).unwrap();
+    assert!(!has_doc_link_with_quotes(&clean_doc));
+
+    let single_quoted: syn::File =
+        syn::parse_str(r#"#[doc = "see ['foo']"] #[doc = "second"] struct B;"#).unwrap();
+    assert!(has_doc_link_with_quotes(&single_quoted));
+
+    let double_quoted: syn::File =
+        syn::parse_str(r##"#[doc = r#"see ["foo"]"#] struct C;"##).unwrap();
+    assert!(has_doc_link_with_quotes(&double_quoted));
+
+    let inline_code: syn::File =
+        syn::parse_str(r##"#[doc = ""] #[doc = r#"`["a"]` and ``['b']`` here"#] struct D;"##)
+            .unwrap();
+    assert!(!has_doc_link_with_quotes(&inline_code));
+
+    let before_code: syn::File =
+        syn::parse_str(r#"#[doc = "see ['a'] and `ok`"] struct E;"#).unwrap();
+    assert!(has_doc_link_with_quotes(&before_code));
+
+    let unclosed_tick: syn::File = syn::parse_str(r#"#[doc = "see `['a']"] struct F;"#).unwrap();
+    assert!(has_doc_link_with_quotes(&unclosed_tick));
+
+    let fenced: syn::File = syn::parse_str(
+        r##"#[doc = "```json"] #[doc = r#"["a"]"#] #[doc = "```"] #[doc = "~~~"] #[doc = "['b']"] #[doc = "~~~"] struct G;"##,
+    )
+    .unwrap();
+    assert!(!has_doc_link_with_quotes(&fenced));
+
+    let after_fence: syn::File = syn::parse_str(
+        r#"#[doc = "```"] #[doc = "['inside']"] #[doc = "```"] #[doc = "line1"] #[doc = "['outside']"] struct H;"#,
+    )
+    .unwrap();
+    assert!(has_doc_link_with_quotes(&after_fence));
+}
+
+#[test]
+fn documents_public_async_send_methods() {
+    let mut file: syn::File = syn::parse_str(
+        "mod builder { impl Req { pub async fn send(&self) {} pub fn build(&self) {} } }",
+    )
+    .unwrap();
+    document_send_errors(&mut file.items);
+
+    let syn::Item::Mod(module) = &file.items[0] else {
+        panic!("expected module");
+    };
+    let (_, items) = module.content.as_ref().unwrap();
+    let syn::Item::Impl(block) = &items[0] else {
+        panic!("expected impl");
+    };
+    let syn::ImplItem::Fn(send_fn) = &block.items[0] else {
+        panic!("expected send fn");
+    };
+    let syn::ImplItem::Fn(build_fn) = &block.items[1] else {
+        panic!("expected build fn");
+    };
+    assert_eq!(send_fn.attrs.len(), 4);
+    assert_eq!(build_fn.attrs.len(), 0);
 }

@@ -82,6 +82,8 @@ assets:
   generated:
     - path: share/usage/{bin}.kdl
       run: ["{binary}", "--usage-spec"]
+    - path: share/skills/lookup/SKILL.md
+      run: ["{binary}", "skill", "--stub"]
   darwin-arm64: {}
   linux-x64: {}
   linux-arm64:

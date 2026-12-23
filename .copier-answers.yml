@@ -1,5 +1,5 @@
 # Changes here will be overwritten by Copier; edit with `copier update --data`.
-_commit: v0.0.239
+_commit: v0.0.245
 _src_path: https://github.com/victor-software-house/templates.git
 build_os: linux
 cargo_min_publish_age: 3 days
@@ -44,7 +44,6 @@ pieces:
 - lint_toml
 - lint_typos
 - lint_shell
-- lint_prose
 - openspec
 - ci
 - drift_check
@@ -63,7 +62,6 @@ platforms:
 - linux-arm64
 - macos-arm64
 project: rust-crate
-prose_fail_level: suggestion
 published: true
 repository_id: 1481379593
 repository_visibility: public
@@ -104,7 +102,7 @@ rust_structure_test_max_lines: 800
 rust_structure_test_warn_lines: 500
 rust_structure_warn_dir_files: 8
 rust_structure_warn_lines: 500
-rust_version: 1.100.0
+rust_version: 1.100.1
 test_profiles: []
 tokio: true
 verify_tasks:

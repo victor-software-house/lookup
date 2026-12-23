@@ -12,3 +12,8 @@ kind = "cli-spec"
 format = "usage"
 bin = "lookup"
 archive = "share/usage/lookup.kdl"
+
+[[resource]]
+kind = "skill"
+name = "lookup"
+archive = "share/skills/lookup"
