@@ -3,4 +3,4 @@
 # cargo starts cargo-semver-checks under mbx, so it cannot be a lazy tool.
 
 [tools]
-"github:obi1kenobi/cargo-semver-checks" = "0.51.0"
+"github:obi1kenobi/cargo-semver-checks" = "0.52.0"

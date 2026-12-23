@@ -22,12 +22,12 @@ run = "cargo clippy --locked --workspace --all-targets --all-features -- -D warn
 
 [tasks."lint:patterns"]
 description = "Rust ast-grep practice rules under .ast-grep/rules/"
-tools = { "aqua:ast-grep/ast-grep" = "0.51.3" }
+tools = { "aqua:ast-grep/ast-grep" = "0.51.4" }
 file = ".config/mise/scripts/rust/patterns.sh"
 
 [tasks."check:structure"]
 description = "Rust source file size limits against structure-baseline.toml"
-tools = { "aqua:ast-grep/ast-grep" = "0.51.3", python = "3.15.2" }
+tools = { "aqua:ast-grep/ast-grep" = "0.51.4", python = "3.15.3" }
 file = ".config/mise/scripts/rust/check-structure.py"
 
 [tasks.test]
@@ -58,22 +58,22 @@ run = [
 
 [tasks."update:own"]
 description = "Update owned crates past the publish-age cooldown (network)"
-tools = { nushell = "0.117.0" }
+tools = { nushell = "0.118.0" }
 file = ".config/mise/scripts/rust/update-own.nu"
 
 [tasks."check:versions"]
 description = "Manifest versions match the default branch outside a Version PR"
-tools = { "packslip:victor-software-house/verctl" = "0.10.0-rc.13" }
+tools = { "packslip:victor-software-house/verctl" = "0.10.0-rc.15" }
 file = ".config/mise/scripts/rust/check-versions.sh"
 
 [tasks."check:registry"]
 description = "Registry state and the release gate (network)"
-tools = { "packslip:victor-software-house/verctl" = "0.10.0-rc.13" }
+tools = { "packslip:victor-software-house/verctl" = "0.10.0-rc.15" }
 file = ".config/mise/scripts/rust/check-registry.sh"
 
 [tasks.semver]
 description = "Public API changes against the last release (network)"
-tools = { "packslip:victor-software-house/verctl" = "0.10.0-rc.13" }
+tools = { "packslip:victor-software-house/verctl" = "0.10.0-rc.15" }
 file = ".config/mise/scripts/rust/semver.sh"
 
 [tasks.doc]

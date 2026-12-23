@@ -802,8 +802,27 @@ def is_parent_path(raw: str) -> bool:
     return ".." in Path(raw.replace("\\", "/")).parts
 
 
+def root_workspace_excludes() -> list[Path]:
+    root_data = load_toml(Path("Cargo.toml")) or {}
+    workspace = root_data.get("workspace")
+    if not isinstance(workspace, dict):
+        return []
+    return [Path(strip_dot_slash(str(entry))) for entry in workspace.get("exclude", [])]
+
+
+def is_standalone_workspace(manifest: Path, data: dict[str, object], excluded: list[Path]) -> bool:
+    """Whether a manifest is its own workspace root that the root workspace excludes.
+
+    It cannot inherit a dependency from the root workspace, so it needs a `..` path.
+    """
+    if not isinstance(data.get("workspace"), dict):
+        return False
+    return any(manifest.is_relative_to(entry) for entry in excluded)
+
+
 def evaluate_cargo_parent_paths() -> list[str]:
     perf_path = Path(PERF_MANIFEST).as_posix()
+    excluded = root_workspace_excludes()
     errors: list[str] = []
     for manifest in git_ls_files("Cargo.toml", "**/Cargo.toml"):
         if is_generated(manifest) or is_fixture(manifest):
@@ -814,6 +833,8 @@ def evaluate_cargo_parent_paths() -> list[str]:
         try:
             data = tomllib.loads(manifest.read_text(encoding="utf-8"))
         except (OSError, tomllib.TOMLDecodeError):
+            continue
+        if is_standalone_workspace(manifest, data, excluded):
             continue
         for dep_table in iter_manifest_dep_tables(data):
             for name, spec in dep_table.items():

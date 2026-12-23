@@ -4,6 +4,10 @@
 # A hash is not a word, yet a short one can spell a typo, such as 71c9abd.
 extend-ignore-re = ["\\[`[0-9a-f]{7,40}`\\]"]
 
+[default.extend-words]
+# arbitre lints the workflows.
+arbitre = "arbitre"
+
 [files]
 # Vendored OpenAPI specs, generated clients, and recorded API fixtures carry
 # upstream text outside this repository's prose.

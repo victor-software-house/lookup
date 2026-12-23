@@ -7,6 +7,7 @@ use std::process::Command;
 use ctl_core::prelude::Present as _;
 use indoc::{formatdoc, indoc};
 use lookup::answer::{AnswerResult, AnswerSource};
+use lookup::cli;
 use lookup::crawl::{CrawlResult, CrawledPage};
 use lookup::credentials::{ProviderKey, ProviderStatus};
 use lookup::decisions::{DecideResult, DecideRoute, DecisionAnswer, DecisionCalibration};
@@ -688,5 +689,50 @@ fn cli_offline_text_subcommands_succeed(#[case] args: &[&str]) {
         out.status.success(),
         "{args:?} stderr: {}",
         String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn skill_contract_stub_topics_describe_and_agent_help_work() {
+    let app = cli::app();
+    app.verify_skill().expect("lookup SkillDoc passes contract");
+
+    let stub_out = lookup_cmd().args(["skill", "--stub"]).output().unwrap();
+    assert!(stub_out.status.success());
+    let stub_text = String::from_utf8(stub_out.stdout).unwrap();
+    app.verify_skill_stub(&stub_text)
+        .expect("`lookup skill --stub` passes contract");
+
+    let topic_out = lookup_cmd().args(["skill", "auth"]).output().unwrap();
+    assert!(topic_out.status.success());
+    let topic_text = String::from_utf8(topic_out.stdout).unwrap();
+    assert!(
+        topic_text
+            .lines()
+            .any(|line| line == "# lookup skill: auth")
+    );
+
+    let describe_out = lookup_cmd()
+        .args(["describe", "fetch", "--json"])
+        .output()
+        .unwrap();
+    assert!(describe_out.status.success());
+    let describe_json: Value = serde_json::from_slice(&describe_out.stdout).unwrap();
+    assert_eq!(describe_json["path"], serde_json::json!(["fetch"]));
+
+    let help_out = lookup_cmd().arg("--help").output().unwrap();
+    assert!(help_out.status.success());
+    let help_text = String::from_utf8(help_out.stdout).unwrap();
+    assert!(help_text.lines().any(|line| line == "Agent"));
+
+    let auth_help = lookup_cmd()
+        .args(["auth", "set", "--help"])
+        .output()
+        .unwrap();
+    assert!(auth_help.status.success());
+    let auth_text = String::from_utf8(auth_help.stdout).unwrap();
+    assert!(
+        auth_text.lines().any(|line| line.contains("parallel")),
+        "lookup auth set --help must list parallel: {auth_text}"
     );
 }

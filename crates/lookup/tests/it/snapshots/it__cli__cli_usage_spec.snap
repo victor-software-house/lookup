@@ -226,11 +226,11 @@ cmd mcp display_order=14 args_override_self=#false help="Serve the Model Context
 }
 cmd auth display_order=15 subcommand_required=#true arg_required_else_help=#true args_override_self=#false help="Manage provider API keys in the native OS keystore" unknown_flags=error {
     cmd set display_order=0 args_override_self=#false help="Store a provider API key in the native OS keystore (reads the key from stdin so secrets never appear on the command line)" unknown_flags=error {
-        arg <PROVIDER> help="Provider name (`exa`, `perplexity`, `firecrawl`, or `typesafe`)"
+        arg <PROVIDER> help="Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, or `typesafe`)"
     }
     cmd status display_order=1 args_override_self=#false help="Show configured status and credential source for every paid provider without revealing any secret values" unknown_flags=error
     cmd delete display_order=2 args_override_self=#false help="Remove a stored provider API key from the native OS keystore" unknown_flags=error {
-        arg <PROVIDER> help="Provider name (`exa`, `perplexity`, `firecrawl`, or `typesafe`)"
+        arg <PROVIDER> help="Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, or `typesafe`)"
     }
 }
 cmd cache display_order=16 subcommand_required=#true arg_required_else_help=#true args_override_self=#false help="Inspect or clean the on-disk `unixd-cache` store" unknown_flags=error {
