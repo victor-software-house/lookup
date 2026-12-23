@@ -485,15 +485,15 @@ dependencies = [
 
 [[package]]
 name = "ctl-agents"
-version = "0.9.0-rc.10"
+version = "0.9.0-rc.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d2bc491fbefd79a79f16838b4d53486ef4f681b60699c44d3b0749fab07ed273"
+checksum = "92faf1b5e69b186f73c056dc9b75e5e97cbbb11d9993457afadf1ca8cac4f033"
 
 [[package]]
 name = "ctl-core"
-version = "0.9.0-rc.10"
+version = "0.9.0-rc.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "56320a002e2cf5fbe864cdc7f265b081efa002fa9b7149bb6f239afd1a46a541"
+checksum = "08de1cc7456ef071028792a470bf051825fdc0259c0079373a39f3d488c08180"
 dependencies = [
  "anyhow",
  "bon",
@@ -509,32 +509,35 @@ dependencies = [
  "indoc",
  "serde",
  "serde_json",
+ "unindent",
 ]
 
 [[package]]
 name = "ctl-layout"
-version = "0.9.0-rc.10"
+version = "0.9.0-rc.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9518f2da44b46d87ab286aaee04008a0024204f1132af849c1860f744528ce1d"
+checksum = "d8db2b301026a0899106a65fe60ae0fbd0130bb9795017ae080ed10d2d1fd188"
 dependencies = [
  "ctl-text",
 ]
 
 [[package]]
 name = "ctl-macros"
-version = "0.9.0-rc.10"
+version = "0.9.0-rc.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e80c38b73d076de5db9c0c6b5bb44e61a8da050816b38709394e0026c13c91be"
+checksum = "d1b8b3eb4dce42a6a959c5a21a1c979f86996943fc4b2f8f5f19014df3b6068c"
 dependencies = [
+ "litrs",
  "proc-macro2",
  "quote",
+ "unindent",
 ]
 
 [[package]]
 name = "ctl-term"
-version = "0.9.0-rc.10"
+version = "0.9.0-rc.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "12167235b3429c0d2d4f57b5036d75d819492927509f5f2410c50036a3e5d37e"
+checksum = "385775a71b7e12247ea1dc1cce89fcf11a59f87cf5c47e53c82cc8dad7210104"
 dependencies = [
  "anstyle",
  "ctl-text",
@@ -543,9 +546,9 @@ dependencies = [
 
 [[package]]
 name = "ctl-text"
-version = "0.9.0-rc.10"
+version = "0.9.0-rc.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a0f5d829eb3a8fa5a8c859433e83bb405f95163f1c1c338940d54db52667f6fb"
+checksum = "5d82df90bced8bfd2dcaca6f7c7fa4e94051a6daae68bd102ca92a7f22412c66"
 dependencies = [
  "anstyle",
  "unicode-bidi",
@@ -3391,6 +3394,12 @@ name = "unicode-width"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
+
+[[package]]
+name = "unindent"
+version = "0.2.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2734a9ebeb5b6c72e53d2d1ef57ad41d1a4a9940fc87439f194d6f007da1bc34"
 
 [[package]]
 name = "unixd"
