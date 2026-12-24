@@ -1,5 +1,12 @@
 # Changelog
 
+## lookup [0.0.1-rc.11](https://github.com/victor-software-house/lookup/compare/v0.0.1-rc.10...v0.0.1-rc.11) - 2026-12-24
+
+### Breaking
+
+- Upgrade `ctl-core` to `0.9.0-rc.13` with aligned skill tables and CLI surface snapshots.
+  Add D8-A CLI skill details and D11 MCP server instructions ([`7493cbd`](https://github.com/victor-software-house/lookup/commit/7493cbd6258270b441fb31beaca0190faf2c3a7b)).
+
 ## lookup [0.0.1-rc.10](https://github.com/victor-software-house/lookup/compare/v0.0.1-rc.9...v0.0.1-rc.10) - 2026-12-23
 
 ### Breaking
