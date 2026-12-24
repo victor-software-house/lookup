@@ -4,14 +4,19 @@
 //! Default provider order is `perplexity` (configured `effort` or `profile`,
 //! defaulting to `fast`), then `exa` (`/answer` with `text: false`).
 
+use std::error::Error;
+use std::fmt;
 use std::time::{Duration, Instant};
-use std::{error, fmt};
 
-use lookup_exa_api::{ApiKey as ExaKey, Client as ExaClient, types as exa_types};
+use lookup_exa_api::types::AnswerResponseAnswer;
+use lookup_exa_api::{ApiKey as ExaKey, Client as ExaClient};
 use lookup_perplexity_api::types::error::ConversionError as PerplexityConversionError;
+use lookup_perplexity_api::types::{
+    Input, OutputItem, ProfileReference, ProfileReferenceId, ProfileReferenceType,
+    ResponsesResponse,
+};
 use lookup_perplexity_api::{
     ApiKey as PerplexityKey, Client as PerplexityClient, Error as PerplexityError,
-    types as pplx_types,
 };
 use reqwest::header::RETRY_AFTER;
 use reqwest::{Client, StatusCode};
@@ -134,7 +139,7 @@ impl fmt::Display for AnswerError {
     }
 }
 
-impl error::Error for AnswerError {}
+impl Error for AnswerError {}
 
 /// Builds the deterministic `unixd-cache` key for an `answer` call.
 ///
@@ -267,8 +272,8 @@ pub async fn run_answer(
 
     match walk {
         Ok(mut success) => {
-            success.value.notes.splice(0..0, success.notes);
-            Ok(success.value)
+            success.output.notes.splice(0..0, success.notes);
+            Ok(success.output)
         }
         Err(walk_err) => {
             let detail = if walk_err.notes.is_empty() {
@@ -311,12 +316,12 @@ async fn answer_perplexity(
     let profile_ref = match &request.perplexity_target {
         PerplexityTarget::Effort(_) => None,
         PerplexityTarget::Profile(id) => {
-            let parsed_id: pplx_types::ProfileReferenceId = id
+            let parsed_id: ProfileReferenceId = id
                 .parse()
                 .map_err(|err| format!("invalid Perplexity profile ID `{id}`: {err}"))?;
-            let built: pplx_types::ProfileReference = pplx_types::ProfileReference::builder()
+            let built: ProfileReference = ProfileReference::builder()
                 .id(parsed_id)
-                .type_(pplx_types::ProfileReferenceType::Custom)
+                .type_(ProfileReferenceType::Custom)
                 .try_into()
                 .map_err(|err: PerplexityConversionError| err.to_string())?;
             Some(built)
@@ -335,14 +340,14 @@ async fn answer_perplexity(
     let mut sources = Vec::new();
     for item in response.output {
         match item {
-            pplx_types::OutputItem::MessageOutputItem(msg) => {
+            OutputItem::MessageOutputItem(msg) => {
                 for part in msg.content {
                     if !part.text.trim().is_empty() {
                         text_parts.push(part.text);
                     }
                 }
             }
-            pplx_types::OutputItem::SearchResultsOutputItem(search_item) => {
+            OutputItem::SearchResultsOutputItem(search_item) => {
                 for result in search_item.results {
                     sources.push(AnswerSource {
                         title: result.title,
@@ -350,22 +355,22 @@ async fn answer_perplexity(
                     });
                 }
             }
-            pplx_types::OutputItem::ImageSearchResultsOutputItem(_)
-            | pplx_types::OutputItem::FetchUrlResultsOutputItem(_)
-            | pplx_types::OutputItem::FinanceResultsOutputItem(_)
-            | pplx_types::OutputItem::PeopleSearchResultsOutputItem(_)
-            | pplx_types::OutputItem::FunctionCallOutputItem(_)
-            | pplx_types::OutputItem::SandboxResultsOutputItem(_)
-            | pplx_types::OutputItem::SandboxWriteFileOutputItem(_)
-            | pplx_types::OutputItem::SandboxReadFileOutputItem(_)
-            | pplx_types::OutputItem::ShareFileOutputItem(_)
-            | pplx_types::OutputItem::SkillLoadedOutputItem(_)
-            | pplx_types::OutputItem::McpListToolsOutputItem(_)
-            | pplx_types::OutputItem::McpCallOutputItem(_)
-            | pplx_types::OutputItem::McpApprovalRequestOutputItem(_)
-            | pplx_types::OutputItem::ToolSearchOutputItem(_)
-            | pplx_types::OutputItem::ProgramOutputItem(_)
-            | pplx_types::OutputItem::ProgramResultOutputItem(_) => {}
+            OutputItem::ImageSearchResultsOutputItem(_)
+            | OutputItem::FetchUrlResultsOutputItem(_)
+            | OutputItem::FinanceResultsOutputItem(_)
+            | OutputItem::PeopleSearchResultsOutputItem(_)
+            | OutputItem::FunctionCallOutputItem(_)
+            | OutputItem::SandboxResultsOutputItem(_)
+            | OutputItem::SandboxWriteFileOutputItem(_)
+            | OutputItem::SandboxReadFileOutputItem(_)
+            | OutputItem::ShareFileOutputItem(_)
+            | OutputItem::SkillLoadedOutputItem(_)
+            | OutputItem::McpListToolsOutputItem(_)
+            | OutputItem::McpCallOutputItem(_)
+            | OutputItem::McpApprovalRequestOutputItem(_)
+            | OutputItem::ToolSearchOutputItem(_)
+            | OutputItem::ProgramOutputItem(_)
+            | OutputItem::ProgramResultOutputItem(_) => {}
         }
     }
     let answer = join_paragraphs(&text_parts);
@@ -386,8 +391,8 @@ async fn send_perplexity_agent_with_retry(
     client: &PerplexityClient,
     key: &str,
     request: &AnswerQuery,
-    profile_ref: Option<&pplx_types::ProfileReference>,
-) -> Result<pplx_types::ResponsesResponse, String> {
+    profile_ref: Option<&ProfileReference>,
+) -> Result<ResponsesResponse, String> {
     let started = Instant::now();
     let attempts = send_perplexity_agent_attempts(client, key, request, profile_ref, started);
     time::timeout(request.timeout, attempts)
@@ -404,16 +409,16 @@ async fn send_perplexity_agent_attempts(
     client: &PerplexityClient,
     key: &str,
     request: &AnswerQuery,
-    profile_ref: Option<&pplx_types::ProfileReference>,
+    profile_ref: Option<&ProfileReference>,
     started: Instant,
-) -> Result<pplx_types::ResponsesResponse, String> {
+) -> Result<ResponsesResponse, String> {
     let mut waited = Duration::ZERO;
     let mut attempt = 0_usize;
     loop {
         let send_result = client
             .create_agent()
             .body_map(|mut body| {
-                body = body.input(pplx_types::Input::StringInput(request.question.clone()));
+                body = body.input(Input::StringInput(request.question.clone()));
                 match (&request.perplexity_target, profile_ref) {
                     (PerplexityTarget::Effort(level), _) => {
                         body = body.effort(Some(level.as_str().to_owned()));
@@ -510,10 +515,8 @@ async fn answer_exa(
         .and_then(|cost| cost.total)
         .map(f64::from);
     let answer = match response.answer {
-        exa_types::AnswerResponseAnswer::String(text) => text,
-        exa_types::AnswerResponseAnswer::Object(map) => {
-            serde_json::to_string(&map).unwrap_or_default()
-        }
+        AnswerResponseAnswer::String(text) => text,
+        AnswerResponseAnswer::Object(map) => serde_json::to_string(&map).unwrap_or_default(),
     };
     if answer.trim().is_empty() {
         return Err("Exa answer returned an empty response".to_owned());

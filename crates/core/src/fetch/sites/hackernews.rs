@@ -30,10 +30,10 @@ pub(super) fn match_hackernews(host: &str, segments: &[&str], url: &Url) -> Opti
 }
 
 #[derive(Deserialize)]
-struct HnItem {
+struct HnEntry {
     id: u64,
     #[serde(rename = "type")]
-    kind: Option<String>,
+    category: Option<String>,
     by: Option<String>,
     title: Option<String>,
     url: Option<String>,
@@ -56,7 +56,7 @@ pub(super) async fn fetch_hackernews(ctx: &SiteContext<'_>, item_id: u64) -> Opt
     )?;
     let payload = ctx.fetch_text(&item_url, "application/json").await?;
     let mut truncated = payload.truncated;
-    let root: HnItem = serde_json::from_str(&payload.body).ok()?;
+    let root: HnEntry = serde_json::from_str(&payload.body).ok()?;
     if root.deleted || root.dead {
         return None;
     }
@@ -72,8 +72,8 @@ pub(super) async fn fetch_hackernews(ctx: &SiteContext<'_>, item_id: u64) -> Opt
         );
 
     let mut meta = Vec::new();
-    if let Some(kind) = root.kind.as_deref() {
-        meta.push(format!("- Type: {kind}"));
+    if let Some(category) = root.category.as_deref() {
+        meta.push(format!("- Type: {category}"));
     }
     if let Some(by) = root.by.as_deref() {
         meta.push(format!("- Author: {by}"));
@@ -105,7 +105,7 @@ pub(super) async fn fetch_hackernews(ctx: &SiteContext<'_>, item_id: u64) -> Opt
         .copied()
         .take(MAX_TOP_LEVEL_COMMENTS)
         .collect();
-    let (top_map, top_trunc) = fetch_hn_items(ctx, &top_ids).await;
+    let (top_map, top_trunc) = fetch_hn_entries(ctx, &top_ids).await;
     truncated |= top_trunc;
 
     let remaining_budget = MAX_TOTAL_COMMENTS.saturating_sub(top_ids.len());
@@ -120,7 +120,7 @@ pub(super) async fn fetch_hackernews(ctx: &SiteContext<'_>, item_id: u64) -> Opt
             }
         }
     }
-    let (reply_map, reply_trunc) = fetch_hn_items(ctx, &reply_ids).await;
+    let (reply_map, reply_trunc) = fetch_hn_entries(ctx, &reply_ids).await;
     truncated |= reply_trunc;
 
     if let Some(comments_md) = render_hn_comments(&top_ids, &top_map, &reply_map, &item_url) {
@@ -129,7 +129,7 @@ pub(super) async fn fetch_hackernews(ctx: &SiteContext<'_>, item_id: u64) -> Opt
 
     Some(ctx.build_result(SiteOutput {
         final_url: item_url,
-        content_type: "text/markdown",
+        mime: "text/markdown",
         method: "site:hackernews",
         body: out,
         truncated,
@@ -138,8 +138,8 @@ pub(super) async fn fetch_hackernews(ctx: &SiteContext<'_>, item_id: u64) -> Opt
 
 fn render_hn_comments(
     top_ids: &[u64],
-    top_map: &HashMap<u64, HnItem>,
-    reply_map: &HashMap<u64, HnItem>,
+    top_map: &HashMap<u64, HnEntry>,
+    reply_map: &HashMap<u64, HnEntry>,
     base_url: &Url,
 ) -> Option<String> {
     let mut sections = Vec::new();
@@ -187,14 +187,14 @@ fn render_hn_comments(
     Some(rendered)
 }
 
-async fn fetch_hn_items(ctx: &SiteContext<'_>, ids: &[u64]) -> (HashMap<u64, HnItem>, bool) {
+async fn fetch_hn_entries(ctx: &SiteContext<'_>, ids: &[u64]) -> (HashMap<u64, HnEntry>, bool) {
     let mut items = HashMap::new();
     let mut truncated = false;
     if ids.is_empty() {
         return (items, truncated);
     }
 
-    let mut set: JoinSet<(Option<HnItem>, bool)> = JoinSet::new();
+    let mut set: JoinSet<(Option<HnEntry>, bool)> = JoinSet::new();
     let mut iter = ids.iter().copied();
     loop {
         while set.len() < MAX_CONCURRENT_FETCHES {
@@ -223,7 +223,7 @@ async fn fetch_hn_items(ctx: &SiteContext<'_>, ids: &[u64]) -> (HashMap<u64, HnI
                 else {
                     return (None, false);
                 };
-                let parsed = serde_json::from_str::<HnItem>(&payload.body).ok();
+                let parsed = serde_json::from_str::<HnEntry>(&payload.body).ok();
                 (parsed, payload.truncated)
             });
         }

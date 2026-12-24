@@ -70,8 +70,8 @@ impl ProgressReporter {
     }
 
     pub(crate) async fn report(&self, completed: usize, total: usize, message: String) {
-        let progress = u32::try_from(completed).map_or(f64::from(u32::MAX), f64::from);
-        let total_units = u32::try_from(total).map_or(f64::from(u32::MAX), f64::from);
+        let progress = u32::try_from(completed).map_or_else(|_| f64::from(u32::MAX), f64::from);
+        let total_units = u32::try_from(total).map_or_else(|_| f64::from(u32::MAX), f64::from);
         let param = ProgressNotificationParam::new(self.token.clone(), progress)
             .with_total(total_units)
             .with_message(message);
@@ -159,7 +159,7 @@ pub struct SearchToolParams {
     pub since: Option<String>,
     /// Exa search type (`lite`, `auto`, `deep`).
     #[serde(default, rename = "type")]
-    pub search_type: Option<String>,
+    pub search_mode: Option<String>,
     /// Extra Exa query variants (`additionalQueries`, up to 10; Exa `deep`
     /// only — auto-routes to `deep` when `type` is omitted).
     #[serde(default)]
@@ -442,7 +442,7 @@ impl LookupMcpServer {
             ),
             None => None,
         };
-        let search_type = match params.search_type.as_deref() {
+        let search_mode = match params.search_mode.as_deref() {
             Some(raw) => Some(
                 raw.parse::<ExaSearchMode>()
                     .map_err(|err| McpError::invalid_params(err.to_string(), None))?,
@@ -455,7 +455,7 @@ impl LookupMcpServer {
         opts.include_domains = params.include_domains;
         opts.exclude_domains = params.exclude_domains;
         opts.since = params.since;
-        opts.search_type = search_type;
+        opts.search_mode = search_mode;
         opts.additional_queries = params.additional_queries;
         opts.decisions = params.decisions;
         opts.decide = params.decide;

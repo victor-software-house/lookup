@@ -1,12 +1,13 @@
 //! Optional per-user Unix-socket daemon built on `unixd` (`unixd-tokio`
 //! + `unixd-service` + `unixd-os`) for cross-invocation request coalescing.
 
+use std::error::Error;
 use std::ffi::OsString;
 use std::os::unix::net::UnixListener as StdUnixListener;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
-use std::{env, error, fmt, fs, io};
+use std::{env, fmt, fs, io};
 
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
@@ -97,13 +98,13 @@ impl DaemonFetchError {
                 message: format!("invalid URL: {url}"),
                 retryable: false,
             },
-            FetchError::Http(HttpError::UnsupportedContentType { content_type }) => {
+            FetchError::Http(HttpError::UnsupportedMedia { mime }) => {
                 let message = match paid {
                     PaidMode::Disabled => format!(
-                        "content type `{content_type}` cannot be converted locally and `--no-paid` is set"
+                        "content type `{mime}` cannot be converted locally and `--no-paid` is set"
                     ),
                     PaidMode::Allowed => {
-                        format!("content type `{content_type}` cannot be converted locally")
+                        format!("content type `{mime}` cannot be converted locally")
                     }
                 };
                 Self {
@@ -136,7 +137,7 @@ impl DaemonFetchError {
                 code: "barrier_blocked".to_owned(),
                 message: format!(
                     "blocked by {} {} barrier at {}",
-                    barrier.vendor, barrier.kind, barrier.url
+                    barrier.vendor, barrier.category, barrier.url
                 ),
                 retryable: false,
             },
@@ -382,9 +383,9 @@ impl AsyncRpcHandler for LookupRpcHandler {
                 .await
                 .map_err(|err| DaemonFetchError::from_fetch(&err, paid))?;
                 if let Some(remaining_fresh) = cached.remaining_fresh {
-                    memory.insert(digest, cached.value.clone(), remaining_fresh);
+                    memory.insert(digest, cached.payload.clone(), remaining_fresh);
                 }
-                Ok(cached.value)
+                Ok(cached.payload)
             }),
         )
         .await
@@ -450,8 +451,8 @@ impl fmt::Display for DaemonError {
     }
 }
 
-impl error::Error for DaemonError {
-    fn source(&self) -> Option<&(dyn error::Error + 'static)> {
+impl Error for DaemonError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Service(err) => Some(err),
             Self::Cache(err) => Some(err),

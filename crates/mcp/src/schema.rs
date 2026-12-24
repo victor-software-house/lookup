@@ -171,7 +171,8 @@ pub struct FetchToolOutput {
     /// Final URL after redirects or alternate probes.
     pub final_url: String,
     /// Resolved response content type.
-    pub content_type: String,
+    #[serde(rename = "content_type")]
+    pub mime: String,
     /// Fetch step that produced `body`.
     pub method: String,
     /// Whether the fetched response hit the byte cap and was truncated.
@@ -209,7 +210,7 @@ impl FetchToolOutput {
             artifact_uri: None,
             url: stored.result.url,
             final_url: stored.result.final_url,
-            content_type: stored.result.content_type,
+            mime: stored.result.mime,
             method: stored.result.method,
             truncated: stored.result.truncated,
             highlights: stored.result.highlights,
@@ -228,7 +229,7 @@ impl FetchToolOutput {
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(tag = "status", rename_all = "lowercase")]
-pub enum BatchFetchItem {
+pub enum BatchFetchEntry {
     /// Page fetched and sliced cleanly.
     Page(Box<FetchToolOutput>),
     /// Per-URL fetch failure.
@@ -249,7 +250,7 @@ pub struct BatchFetchToolOutput {
     /// Count of URLs that failed.
     pub failed: usize,
     /// Ordered per-URL results matching the caller's `urls` array.
-    pub results: Vec<BatchFetchItem>,
+    pub results: Vec<BatchFetchEntry>,
     /// Canonical session artifact resource URI (`lookup://artifacts/<id>`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub artifact_uri: Option<String>,
@@ -279,8 +280,8 @@ pub struct FetchOutputSchema {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub final_url: Option<String>,
     /// Resolved response content type (single mode).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub content_type: Option<String>,
+    #[serde(rename = "content_type", skip_serializing_if = "Option::is_none")]
+    pub mime: Option<String>,
     /// Winning fetch step (single mode).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub method: Option<String>,
@@ -319,7 +320,7 @@ pub struct FetchOutputSchema {
     pub failed: Option<usize>,
     /// Ordered per-URL results (batch mode).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub results: Option<Vec<BatchFetchItem>>,
+    pub results: Option<Vec<BatchFetchEntry>>,
 }
 
 /// One ranked search result hit.

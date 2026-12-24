@@ -73,7 +73,7 @@ clap = { version = "4.6.10", default-features = false, features = [
   "std",
   "string",
 ], optional = true }
-ctl-core = { version = "=0.9.0-rc.11", features = [
+ctl-core = { version = "=0.9.0-rc.13", features = [
   "completion",
   "describe",
   "skill",
@@ -92,6 +92,7 @@ unixd = { workspace = true, features = ["cache"], optional = true }
 url = { workspace = true, optional = true }
 
 [dev-dependencies]
+ctl-fixture = { version = "=0.9.0-rc.13", default-features = false }
 indoc.workspace = true
 insta.workspace = true
 rstest.workspace = true

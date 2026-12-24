@@ -12,7 +12,7 @@ use url::Url;
 
 use super::host_cache::HostCapabilityCache;
 use super::{FetchResult, record_fallback, result_from_probe_payload};
-use crate::http::{HttpError, HttpOutcome, HttpRequestOptions, MediaKind, get_text_with};
+use crate::http::{HttpError, HttpOutcome, HttpRequestOptions, MediaClass, get_text_with};
 use crate::quality::passes_quality_gate;
 
 /// Per-probe timeout ceiling for concurrent `llms-full.txt` / `llms.txt` /
@@ -104,7 +104,9 @@ fn parent_directories(path: &str) -> Vec<String> {
     };
     let mut dirs = Vec::new();
     for depth in (1..=dir_depth).rev() {
-        dirs.push(format!("/{}/", segments[..depth].join("/")));
+        if let Some(prefix) = segments.get(..depth) {
+            dirs.push(format!("/{}/", prefix.join("/")));
+        }
     }
     dirs
 }
@@ -236,8 +238,8 @@ async fn execute_single_probe(spec: SingleProbe) -> (Option<FetchResult>, bool) 
     match get_text_with(&spec.client, &spec.candidate_url, &req_opts).await {
         Ok(HttpOutcome::Payload(payload))
             if matches!(
-                payload.media_kind,
-                MediaKind::Markdown | MediaKind::PlainText
+                payload.media_class,
+                MediaClass::Markdown | MediaClass::PlainText
             ) =>
         {
             (
@@ -250,8 +252,7 @@ async fn execute_single_probe(spec: SingleProbe) -> (Option<FetchResult>, bool) 
                 true,
             )
         }
-        Ok(HttpOutcome::Payload(_))
-        | Err(HttpError::UnsupportedContentType { content_type: _ }) => (None, true),
+        Ok(HttpOutcome::Payload(_)) | Err(HttpError::UnsupportedMedia { mime: _ }) => (None, true),
         Err(HttpError::Status { status, url: _ }) => {
             let is_definitive = matches!(status.as_u16(), 400 | 404 | 405 | 406 | 410);
             (None, is_definitive)
@@ -295,27 +296,31 @@ async fn run_ordered_probes(
         let Ok((index, outcome, definitive_miss)) = joined else {
             continue;
         };
-        slots[index] = match outcome {
-            Some(result) if passes_quality_gate(&result.body) => ProbeSlot::Passed(result),
-            other => {
-                if tracked_negative_index == Some(index) && definitive_miss {
-                    tracked_definitive_miss = true;
+        if let Some(slot) = slots.get_mut(index) {
+            *slot = match outcome {
+                Some(result) if passes_quality_gate(&result.body) => ProbeSlot::Passed(result),
+                other => {
+                    if tracked_negative_index == Some(index) && definitive_miss {
+                        tracked_definitive_miss = true;
+                    }
+                    ProbeSlot::Failed {
+                        candidate: other,
+                        definitive_miss,
+                    }
                 }
-                ProbeSlot::Failed {
-                    candidate: other,
-                    definitive_miss,
-                }
-            }
-        };
+            };
+        }
         if let Some(winner_index) = first_ready_winner(&slots) {
             set.abort_all();
-            if let ProbeSlot::Passed(winner) = mem::replace(
-                &mut slots[winner_index],
-                ProbeSlot::Failed {
-                    candidate: None,
-                    definitive_miss: false,
-                },
-            ) {
+            if let Some(slot) = slots.get_mut(winner_index)
+                && let ProbeSlot::Passed(winner) = mem::replace(
+                    slot,
+                    ProbeSlot::Failed {
+                        candidate: None,
+                        definitive_miss: false,
+                    },
+                )
+            {
                 return ProbeReport {
                     winner: Some(winner),
                     tracked_definitive_miss,

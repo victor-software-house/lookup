@@ -143,6 +143,7 @@ impl SessionPageStore {
             state.order.remove(pos);
             state.order.push_back(id.to_owned());
         }
+        drop(state);
         Some(page)
     }
 
@@ -362,6 +363,7 @@ impl SessionArtifactStore {
         state.total_bytes = state.total_bytes.saturating_add(bytes);
         state.order.push_back(id.clone());
         state.artifacts.insert(id, entry.clone());
+        drop(state);
         Some(entry)
     }
 
@@ -378,6 +380,7 @@ impl SessionArtifactStore {
             state.order.remove(pos);
             state.order.push_back(id.to_owned());
         }
+        drop(state);
         Some(artifact)
     }
 

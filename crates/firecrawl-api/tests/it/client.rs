@@ -3,7 +3,9 @@
 
 use std::fmt::{Debug, Display};
 
+use lookup_firecrawl_api::types::ScrapeAndExtractFromUrlResponse;
 use lookup_firecrawl_api::{ApiKey, Client, Error, InvalidApiKey, types};
+use reqwest::Client as HttpClient;
 use rstest::rstest;
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -44,7 +46,7 @@ async fn replaying(route: &str, status: u16, body: &str) -> MockServer {
 fn client(server: &MockServer) -> Result<Client, InvalidApiKey> {
     Ok(Client::new_with_client(
         &server.uri(),
-        reqwest::Client::new(),
+        HttpClient::new(),
         ApiKey::new(KEY)?,
     ))
 }
@@ -60,7 +62,7 @@ async fn scrape_deserializes_recorded_markdown_response() {
         .await
         .unwrap()
         .into_inner();
-    let types::ScrapeAndExtractFromUrlResponse::ScrapeResponse(scrape) = response else {
+    let ScrapeAndExtractFromUrlResponse::ScrapeResponse(scrape) = response else {
         panic!("expected ScrapeResponse, got {response:?}");
     };
     assert_eq!(scrape.success, Some(true));

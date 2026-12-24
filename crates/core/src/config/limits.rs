@@ -9,6 +9,7 @@ use unixd::os::duration::deserialize as deserialize_duration;
 use unixd::protocol::{Lifecycle as DaemonLifecycle, Limits as DaemonLimits};
 use unixd::secrets::SecretLimits;
 
+use super::{ConfigError, EmptyPolicy, parse_provider_list};
 use crate::providers::DecideProvider;
 
 /// Default decision-provider order for states at or under
@@ -95,21 +96,21 @@ pub(super) struct RawDecideConfig {
 }
 
 impl RawDecideConfig {
-    pub(super) fn resolve(self) -> Result<DecideConfig, super::ConfigError> {
+    pub(super) fn resolve(self) -> Result<DecideConfig, ConfigError> {
         let defaults = DecideConfig::default();
         let short_order = match self.short_order {
-            Some(list) => super::parse_provider_list::<DecideProvider>(
+            Some(list) => parse_provider_list::<DecideProvider>(
                 "decide.short_order",
                 &list,
-                super::EmptyPolicy::Reject,
+                EmptyPolicy::Reject,
             )?,
             None => defaults.short_order,
         };
         let long_order = match self.long_order {
-            Some(list) => super::parse_provider_list::<DecideProvider>(
+            Some(list) => parse_provider_list::<DecideProvider>(
                 "decide.long_order",
                 &list,
-                super::EmptyPolicy::Reject,
+                EmptyPolicy::Reject,
             )?,
             None => defaults.long_order,
         };
@@ -117,7 +118,7 @@ impl RawDecideConfig {
             .long_context_bytes
             .unwrap_or(defaults.long_context_bytes);
         if long_context_bytes == 0 {
-            return Err(super::ConfigError::Invalid {
+            return Err(ConfigError::Invalid {
                 key: "decide.long_context_bytes",
                 message: "must be at least 1 byte".to_owned(),
             });
@@ -149,7 +150,7 @@ impl RawDecideConfig {
             || !(0.0..=1.0).contains(&noul_unsettled_high)
             || noul_unsettled_low >= noul_unsettled_high
         {
-            return Err(super::ConfigError::Invalid {
+            return Err(ConfigError::Invalid {
                 key: "decide.noul_unsettled_low",
                 message: "must satisfy 0.0 <= noul_unsettled_low < noul_unsettled_high <= 1.0"
                     .to_owned(),
@@ -157,7 +158,7 @@ impl RawDecideConfig {
         }
         let min_confidence = self.min_confidence.unwrap_or(defaults.min_confidence);
         if !min_confidence.is_finite() || !(0.0..=1.0).contains(&min_confidence) {
-            return Err(super::ConfigError::Invalid {
+            return Err(ConfigError::Invalid {
                 key: "decide.min_confidence",
                 message: "must be a finite number between 0.0 and 1.0".to_owned(),
             });
@@ -166,7 +167,7 @@ impl RawDecideConfig {
             .exa_dilution_limit
             .unwrap_or(defaults.exa_dilution_limit);
         if exa_dilution_limit == 0 {
-            return Err(super::ConfigError::Invalid {
+            return Err(ConfigError::Invalid {
                 key: "decide.exa_dilution_limit",
                 message: "must be at least 1".to_owned(),
             });
@@ -193,13 +194,13 @@ fn non_empty_model(
     key: &'static str,
     raw: Option<String>,
     default: String,
-) -> Result<String, super::ConfigError> {
+) -> Result<String, ConfigError> {
     let Some(candidate) = raw else {
         return Ok(default);
     };
     let trimmed = candidate.trim();
     if trimmed.is_empty() {
-        return Err(super::ConfigError::Invalid {
+        return Err(ConfigError::Invalid {
             key,
             message: "model name must not be empty".to_owned(),
         });

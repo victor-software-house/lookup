@@ -7,8 +7,9 @@
 //! being silently dropped.
 
 use std::collections::BTreeMap;
+use std::error::Error;
+use std::fmt;
 use std::time::Duration;
-use std::{error, fmt};
 
 use jiff::civil::Date as CivilDate;
 use reqwest::Client;
@@ -26,7 +27,7 @@ use crate::cache::{
     PaidMode, cached_request,
 };
 use crate::config::{
-    ExaSearchMode, HttpConfig, ParallelSearchMode, PerplexitySearchType, SearchProvider,
+    ExaSearchMode, HttpConfig, ParallelSearchMode, PerplexitySearchMode, SearchProvider,
     walk_providers,
 };
 use crate::decisions::{DecisionAnswer, DecisionCalibration};
@@ -83,12 +84,12 @@ pub struct SearchQuery {
     pub exa_mode: ExaSearchMode,
     /// Explicit `--type` CLI override when set by the caller (rejected on
     /// non-Exa providers).
-    pub explicit_exa_type: Option<ExaSearchMode>,
+    pub explicit_exa_mode: Option<ExaSearchMode>,
     /// Additional Exa query variations for deep-search variants (1 to 10
     /// non-empty strings; Exa only).
     pub additional_queries: Vec<String>,
     /// Perplexity search type (`fast`, `web`).
-    pub perplexity_type: PerplexitySearchType,
+    pub perplexity_mode: PerplexitySearchMode,
     /// Parallel search mode (`turbo`, `fast`, `basic`, `advanced`).
     pub parallel_mode: ParallelSearchMode,
     /// Optional Parallel `fetch_policy.max_age_seconds` freshness ceiling.
@@ -204,7 +205,7 @@ impl fmt::Display for SearchError {
     }
 }
 
-impl error::Error for SearchError {}
+impl Error for SearchError {}
 
 /// Builds the deterministic `unixd-cache` key for a `search` call.
 ///
@@ -233,7 +234,7 @@ pub fn search_cache_key(
         .part("exclude", request.exclude_domains.join(","))?
         .part("since", request.since.as_deref().unwrap_or(""))?
         .part("exa_mode", effective_exa_mode.as_str())?
-        .part("pplx_type", request.perplexity_type.as_str())?
+        .part("pplx_type", request.perplexity_mode.as_str())?
         .part("decisions", request.decisions.join("\u{1f}"))?
         .part("paid", paid_part)?
         .part("only", provider_part)?;
@@ -366,7 +367,7 @@ pub async fn run_search(
     if let Some(chosen) = only {
         validate_provider_flags(chosen, request)?;
     } else if !request.additional_queries.is_empty()
-        && let Some(explicit) = request.explicit_exa_type
+        && let Some(explicit) = request.explicit_exa_mode
         && explicit != ExaSearchMode::Deep
     {
         return Err(SearchError::UnsupportedFlag(format!(
@@ -404,8 +405,8 @@ pub async fn run_search(
 
     match walk {
         Ok(mut success) => {
-            success.value.notes.splice(0..0, success.notes);
-            Ok(success.value)
+            success.output.notes.splice(0..0, success.notes);
+            Ok(success.output)
         }
         Err(walk_err) => {
             let detail = if walk_err.notes.is_empty() {
@@ -450,7 +451,7 @@ pub(crate) fn validate_additional_queries(raw: &[String]) -> Result<Vec<String>,
 /// a single `lite` highlight pass.
 #[must_use]
 pub(crate) fn resolved_exa_search_mode(request: &SearchQuery) -> (ExaSearchMode, Option<String>) {
-    if let Some(explicit) = request.explicit_exa_type {
+    if let Some(explicit) = request.explicit_exa_mode {
         return (explicit, None);
     }
     if !request.additional_queries.is_empty() && request.exa_mode != ExaSearchMode::Deep {
@@ -477,7 +478,7 @@ fn validate_non_exa_flags(provider_name: &str, request: &SearchQuery) -> Result<
             "provider `{provider_name}` does not support synthesis; use Exa or `lookup answer`"
         )));
     }
-    if request.explicit_exa_type.is_some() {
+    if request.explicit_exa_mode.is_some() {
         return Err(SearchError::UnsupportedFlag(format!(
             "provider `{provider_name}` does not support `--type`"
         )));
@@ -503,7 +504,7 @@ pub(crate) fn validate_provider_flags(
         SearchProvider::Exa => {
             validate_additional_queries(&request.additional_queries)?;
             if !request.additional_queries.is_empty()
-                && let Some(explicit) = request.explicit_exa_type
+                && let Some(explicit) = request.explicit_exa_mode
                 && explicit != ExaSearchMode::Deep
             {
                 return Err(SearchError::UnsupportedFlag(format!(

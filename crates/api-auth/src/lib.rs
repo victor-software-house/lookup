@@ -21,7 +21,7 @@ pub use reqwest::header::{AUTHORIZATION, HeaderName, HeaderValue};
 #[derive(Clone)]
 pub struct SensitiveHeader {
     name: HeaderName,
-    value: HeaderValue,
+    secret: HeaderValue,
 }
 
 impl SensitiveHeader {
@@ -30,9 +30,9 @@ impl SensitiveHeader {
     /// Returns `None` if `key` contains bytes an HTTP header cannot carry.
     #[must_use]
     pub fn from_raw(name: HeaderName, key: &str) -> Option<Self> {
-        let mut value = HeaderValue::from_str(key).ok()?;
-        value.set_sensitive(true);
-        Some(Self { name, value })
+        let mut secret = HeaderValue::from_str(key).ok()?;
+        secret.set_sensitive(true);
+        Some(Self { name, secret })
     }
 
     /// Wraps `key` as a sensitive `Bearer <key>` value for the `Authorization`
@@ -48,7 +48,7 @@ impl SensitiveHeader {
     pub fn apply(&self, request: &mut Request) {
         request
             .headers_mut()
-            .insert(self.name.clone(), self.value.clone());
+            .insert(self.name.clone(), self.secret.clone());
     }
 }
 

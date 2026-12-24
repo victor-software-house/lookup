@@ -289,7 +289,7 @@ pub(crate) async fn fetch_site_with_deadline(
 
 pub(super) struct SiteOutput<'a> {
     pub final_url: Url,
-    pub content_type: &'a str,
+    pub mime: &'a str,
     pub method: &'a str,
     pub body: String,
     pub truncated: bool,
@@ -326,7 +326,7 @@ impl SiteContext<'_> {
         FetchResult {
             url: self.requested.to_string(),
             final_url: output.final_url.to_string(),
-            content_type: output.content_type.to_owned(),
+            mime: output.mime.to_owned(),
             method: output.method.to_owned(),
             body: output.body,
             highlights: None,

@@ -6,9 +6,8 @@ use std::collections::BTreeMap;
 
 use jiff::civil::Date as CivilDate;
 use lookup_parallel_api::types::error::ConversionError as ParallelConversionError;
-use lookup_parallel_api::{
-    ApiKey as ParallelKey, Client as ParallelClient, types as parallel_types,
-};
+use lookup_parallel_api::types::{AdvancedSearchSettings, FetchPolicy, Mode, SourcePolicy};
+use lookup_parallel_api::{ApiKey as ParallelKey, Client as ParallelClient};
 use reqwest::Client;
 
 use super::search::{SearchHit, SearchQuery, SearchResult};
@@ -25,10 +24,10 @@ pub(crate) async fn search_parallel(
     let api_key = ParallelKey::new(key).map_err(|err| err.to_string())?;
     let client = ParallelClient::new_with_client(base_url, http.clone(), api_key);
     let mode = match request.parallel_mode {
-        ParallelSearchMode::Turbo => parallel_types::Mode::Turbo,
-        ParallelSearchMode::Fast => parallel_types::Mode::Fast,
-        ParallelSearchMode::Basic => parallel_types::Mode::Basic,
-        ParallelSearchMode::Advanced => parallel_types::Mode::Advanced,
+        ParallelSearchMode::Turbo => Mode::Turbo,
+        ParallelSearchMode::Fast => Mode::Fast,
+        ParallelSearchMode::Basic => Mode::Basic,
+        ParallelSearchMode::Advanced => Mode::Advanced,
     };
     let max_results = i64::try_from(request.limit.clamp(1, 20)).unwrap_or(20);
     let source_policy = if request.include_domains.is_empty()
@@ -37,7 +36,7 @@ pub(crate) async fn search_parallel(
     {
         None
     } else {
-        let mut policy = parallel_types::SourcePolicy::builder();
+        let mut policy = SourcePolicy::builder();
         if !request.include_domains.is_empty() {
             policy = policy.include_domains(request.include_domains.clone());
         }
@@ -47,7 +46,7 @@ pub(crate) async fn search_parallel(
         if let Some(date) = since_date {
             policy = policy.after_date(Some(date));
         }
-        let built: parallel_types::SourcePolicy = policy
+        let built: SourcePolicy = policy
             .try_into()
             .map_err(|err: ParallelConversionError| err.to_string())?;
         Some(built)
@@ -56,7 +55,7 @@ pub(crate) async fn search_parallel(
         Some(seconds) => {
             let max_age = i64::try_from(seconds)
                 .map_err(|err| format!("invalid parallel.max_age_seconds: {err}"))?;
-            let built: parallel_types::FetchPolicy = parallel_types::FetchPolicy::builder()
+            let built: FetchPolicy = FetchPolicy::builder()
                 .max_age_seconds(Some(max_age))
                 .try_into()
                 .map_err(|err: ParallelConversionError| err.to_string())?;
@@ -64,13 +63,12 @@ pub(crate) async fn search_parallel(
         }
         None => None,
     };
-    let advanced: parallel_types::AdvancedSearchSettings =
-        parallel_types::AdvancedSearchSettings::builder()
-            .max_results(Some(max_results))
-            .source_policy(source_policy)
-            .fetch_policy(fetch_policy)
-            .try_into()
-            .map_err(|err: ParallelConversionError| err.to_string())?;
+    let advanced: AdvancedSearchSettings = AdvancedSearchSettings::builder()
+        .max_results(Some(max_results))
+        .source_policy(source_policy)
+        .fetch_policy(fetch_policy)
+        .try_into()
+        .map_err(|err: ParallelConversionError| err.to_string())?;
 
     let response = client
         .search()

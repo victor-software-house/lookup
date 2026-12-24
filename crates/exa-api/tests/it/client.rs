@@ -6,7 +6,9 @@
 
 use std::fmt::{Debug, Display};
 
+use lookup_exa_api::types::SearchResponse;
 use lookup_exa_api::{ApiKey, Client, Error, InvalidApiKey, types};
+use reqwest::Client as HttpClient;
 use rstest::rstest;
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -47,7 +49,7 @@ async fn replaying(route: &str, status: u16, body: &str) -> MockServer {
 fn client(server: &MockServer) -> Result<Client, InvalidApiKey> {
     Ok(Client::new_with_client(
         &server.uri(),
-        reqwest::Client::new(),
+        HttpClient::new(),
         ApiKey::new(KEY)?,
     ))
 }
@@ -63,7 +65,7 @@ async fn search_returns_the_recorded_results() {
         .await
         .unwrap()
         .into_inner();
-    let types::SearchResponse::ResultsResponse(response) = response else {
+    let SearchResponse::ResultsResponse(response) = response else {
         panic!("a search without outputSchema returns results, got {response:?}");
     };
     assert_eq!(response.results.len(), 3);
@@ -114,7 +116,7 @@ async fn search_synthesis_deserializes_deep_output_and_grounding() {
         .await
         .unwrap()
         .into_inner();
-    let types::SearchResponse::SynthesisResponse(response) = response else {
+    let SearchResponse::SynthesisResponse(response) = response else {
         panic!("expected SynthesisResponse, got {response:?}");
     };
     assert_eq!(response.results.len(), 3);
@@ -138,7 +140,7 @@ async fn search_decisions_deserializes_mixed_answers_warnings_and_notices() {
         .await
         .unwrap()
         .into_inner();
-    let types::SearchResponse::ResultsResponse(response) = response else {
+    let SearchResponse::ResultsResponse(response) = response else {
         panic!("expected ResultsResponse, got {response:?}");
     };
     let decisions = response.decisions.expect("expected decisions output");

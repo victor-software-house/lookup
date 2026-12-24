@@ -1,0 +1,36 @@
+---
+source: crates/lookup/tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+Usage: lookup daemon install [OPTIONS]
+
+Install the user service unit (`launchd` or `systemd --user`)
+
+Output
+┌────┬────────────┬──────────────────────┬─────────────────────────────────────┐
+│ -f ┆ --format   ┆ [json|markdown|text] ┆ Output representation [env:         │
+│    ┆            ┆                      ┆ LOOKUP_FORMAT]                      │
+│ -c ┆ --color    ┆ [auto|always|never]  ┆ Pretty-output colour policy. JSON   │
+│    ┆            ┆                      ┆ never contains ANSI [default: auto] │
+│    ┆            ┆                      ┆ [env: LOOKUP_COLOR]                 │
+│    ┆ --no-color ┆                      ┆ Force colourless pretty output.     │
+│    ┆            ┆                      ┆ Wins over `--color`                 │
+│ -q ┆ --quiet    ┆                      ┆ Suppress successful pretty output   │
+│    ┆            ┆                      ┆ [env: LOOKUP_QUIET]                 │
+│    ┆ --stream   ┆                      ┆ Write each record when the command  │
+│    ┆            ┆                      ┆ produces it [env: LOOKUP_STREAM]    │
+│    ┆ --json     ┆                      ┆ Shorthand for `--format json` [env: │
+│    ┆            ┆                      ┆ LOOKUP_JSON]                        │
+└────┴────────────┴──────────────────────┴─────────────────────────────────────┘
+
+Options
+┌──┬──────────┬────────┬──────────────────────────────────────────────────┐
+│  ┆ --config ┆ CONFIG ┆ Optional TOML configuration file path (overrides │
+│  ┆          ┆        ┆ `LOOKUP_CONFIG`) [env: LOOKUP_CONFIG]            │
+└──┴──────────┴────────┴──────────────────────────────────────────────────┘
+
+Help
+┌────┬────────┬──┬──────────────────────────────────────┐
+│ -h ┆ --help ┆  ┆ Print help (see a summary with '-h') │
+└────┴────────┴──┴──────────────────────────────────────┘

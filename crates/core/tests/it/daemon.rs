@@ -4,7 +4,7 @@
 //! `try_daemon_fetch` fallback behavior.
 
 use std::error::Error as _;
-use std::io;
+use std::io::Error as IoError;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -55,16 +55,16 @@ fn target_url() -> Url {
     Retryability::NonRetryable,
 )]
 #[case::unsupported_content_type_no_paid(
-    &FetchError::Http(HttpError::UnsupportedContentType {
-        content_type: "application/pdf".to_owned(),
+    &FetchError::Http(HttpError::UnsupportedMedia {
+        mime: "application/pdf".to_owned(),
     }),
     PaidMode::Disabled,
     "unsupported_content_type",
     Retryability::NonRetryable,
 )]
 #[case::unsupported_content_type_paid(
-    &FetchError::Http(HttpError::UnsupportedContentType {
-        content_type: "application/pdf".to_owned(),
+    &FetchError::Http(HttpError::UnsupportedMedia {
+        mime: "application/pdf".to_owned(),
     }),
     PaidMode::Allowed,
     "unsupported_content_type",
@@ -122,7 +122,7 @@ fn daemon_fetch_error_maps_http_and_invalid_url_variants(
 #[case::barrier(
     &FetchError::Barrier(Box::new(BarrierError {
         vendor: "cloudflare".to_owned(),
-        kind: "challenge".to_owned(),
+        category: "challenge".to_owned(),
         url: target_url(),
     })),
     "barrier_blocked",
@@ -167,7 +167,7 @@ fn daemon_fetch_error_maps_barrier_paid_decision_and_daemon_variants(
 
 #[test]
 fn daemon_error_display_and_source_cover_variants() {
-    let io_err = DaemonError::Io(io::Error::other("disk full"));
+    let io_err = DaemonError::Io(IoError::other("disk full"));
     assert_eq!(io_err.to_string(), "daemon I/O error: disk full");
     assert!(io_err.source().is_some());
 

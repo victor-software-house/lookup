@@ -9,8 +9,9 @@ mod parallel_search;
 mod perplexity_search;
 pub mod search;
 
+use std::error::Error;
 use std::str::FromStr;
-use std::{env, error, fmt};
+use std::{env, fmt};
 
 use serde::{Deserialize, Serialize};
 
@@ -71,7 +72,7 @@ impl FromStr for PaidFetchProvider {
             "parallel" => Ok(Self::Parallel),
             other => Err(ParseProviderError {
                 command: "fetch",
-                value: other.to_owned(),
+                rejected: other.to_owned(),
                 allowed: "exa, perplexity, firecrawl, parallel",
             }),
         }
@@ -134,7 +135,7 @@ impl FromStr for SearchProvider {
             "duckduckgo" => Ok(Self::DuckDuckGo),
             other => Err(ParseProviderError {
                 command: "search",
-                value: other.to_owned(),
+                rejected: other.to_owned(),
                 allowed: "exa, perplexity, parallel, duckduckgo",
             }),
         }
@@ -186,7 +187,7 @@ impl FromStr for AnswerProvider {
             "exa" => Ok(Self::Exa),
             other => Err(ParseProviderError {
                 command: "answer",
-                value: other.to_owned(),
+                rejected: other.to_owned(),
                 allowed: "perplexity, exa",
             }),
         }
@@ -238,7 +239,7 @@ impl FromStr for DecideProvider {
             "perplexity" => Ok(Self::Perplexity),
             other => Err(ParseProviderError {
                 command: "decide",
-                value: other.to_owned(),
+                rejected: other.to_owned(),
                 allowed: "typesafe, perplexity",
             }),
         }
@@ -252,7 +253,7 @@ pub struct ParseProviderError {
     /// Command that rejected the provider name.
     pub command: &'static str,
     /// Rejected provider name.
-    pub value: String,
+    pub rejected: String,
     /// Comma-separated list of supported names.
     pub allowed: &'static str,
 }
@@ -261,15 +262,15 @@ impl fmt::Display for ParseProviderError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "unknown {command} provider `{value}` (expected one of: {allowed})",
+            "unknown {command} provider `{rejected}` (expected one of: {allowed})",
             command = self.command,
-            value = self.value,
+            rejected = self.rejected,
             allowed = self.allowed,
         )
     }
 }
 
-impl error::Error for ParseProviderError {}
+impl Error for ParseProviderError {}
 
 /// Shared metadata implemented by every command's provider enum so one ordered
 /// walk serves `fetch`, `search`, and `answer`.
@@ -333,7 +334,7 @@ pub struct WalkSuccess<P, T> {
     /// Provider that answered the request.
     pub provider: P,
     /// Provider output payload.
-    pub value: T,
+    pub output: T,
     /// Notes explaining each provider skipped before `provider` succeeded.
     pub notes: Vec<String>,
 }
@@ -353,7 +354,7 @@ impl fmt::Display for WalkError {
     }
 }
 
-impl error::Error for WalkError {}
+impl Error for WalkError {}
 
 /// Checks whether environment variable `name` is set and non-empty.
 #[must_use]
@@ -389,11 +390,11 @@ pub async fn walk_providers<P, T, E, K, F, Fut>(
     mut run: F,
 ) -> Result<WalkSuccess<P, T>, WalkError>
 where
-    P: ProviderSpec,
+    P: ProviderSpec + Send + Sync,
     E: fmt::Display,
-    K: Fn(&'static str) -> bool,
-    F: FnMut(P) -> Fut,
-    Fut: Future<Output = Result<T, E>>,
+    K: Fn(&'static str) -> bool + Send,
+    F: FnMut(P) -> Fut + Send,
+    Fut: Future<Output = Result<T, E>> + Send,
 {
     let no_paid = paid == PaidMode::Disabled;
     if let Some(provider) = only {
@@ -417,9 +418,9 @@ where
             });
         }
         return match run(provider).await {
-            Ok(value) => Ok(WalkSuccess {
+            Ok(output) => Ok(WalkSuccess {
                 provider,
-                value,
+                output,
                 notes: Vec::new(),
             }),
             Err(err) => Err(WalkError {
@@ -448,10 +449,10 @@ where
             continue;
         }
         match run(provider).await {
-            Ok(value) => {
+            Ok(output) => {
                 return Ok(WalkSuccess {
                     provider,
-                    value,
+                    output,
                     notes,
                 });
             }

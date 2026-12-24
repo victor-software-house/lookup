@@ -2,8 +2,13 @@ avoid-breaking-exported-api = false
 # Use an enum or two methods in place of a bool arg.
 # Call sites stay clear, and the compiler checks new modes.
 max-fn-params-bools = 0
+# Keep qualified paths at most two segments; ast-grep enforces the same limit on relative paths.
+absolute-paths-max-segments = 2
+allow-dbg-in-tests = true
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-large-stack-frames-in-tests = true
 allow-panic-in-tests = true
 # Common acronyms allowed unbackticked in doc comments; ".." keeps Clippy's defaults.
 doc-valid-idents = ["QoS", ".."]

@@ -6,7 +6,7 @@ use std::time::Duration;
 use lookup::cache::{CachePolicy, PaidMode, open_cache};
 use lookup::client::{LookupClient, SearchCallOptions, SynthesizeCallOptions};
 use lookup::config::{
-    Config, ExaSearchMode, ParallelSearchMode, PerplexitySearchType, SearchProvider,
+    Config, ExaSearchMode, ParallelSearchMode, PerplexitySearchMode, SearchProvider,
     default_search_order,
 };
 use lookup::decisions::DecisionCalibration;
@@ -32,9 +32,9 @@ fn base_query(query: &str) -> SearchQuery {
         exclude_domains: Vec::new(),
         since: None,
         exa_mode: ExaSearchMode::Lite,
-        explicit_exa_type: None,
+        explicit_exa_mode: None,
         additional_queries: Vec::new(),
-        perplexity_type: PerplexitySearchType::Fast,
+        perplexity_mode: PerplexitySearchMode::Fast,
         parallel_mode: ParallelSearchMode::Fast,
         parallel_max_age_seconds: None,
         decisions: Vec::new(),
@@ -213,7 +213,7 @@ async fn additional_queries_reject_invalid_modes_counts_blanks_and_other_provide
     let keys = exa_keys();
     let endpoints = exa_endpoints("http://127.0.0.1:9");
     let mut query = base_query("rust lints");
-    query.explicit_exa_type = explicit_mode;
+    query.explicit_exa_mode = explicit_mode;
     query.additional_queries = additional_queries;
 
     let err = run_search(
@@ -284,7 +284,7 @@ async fn multi_claim_decisions_auto_route_to_deep_and_respect_explicit_lite_over
         .await;
 
     let mut explicit_lite = multi.clone();
-    explicit_lite.explicit_exa_type = Some(ExaSearchMode::Lite);
+    explicit_lite.explicit_exa_mode = Some(ExaSearchMode::Lite);
     let stayed_lite = run_search(
         &explicit_lite,
         &order,

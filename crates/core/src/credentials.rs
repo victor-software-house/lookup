@@ -18,6 +18,7 @@
 pub mod native;
 
 use std::collections::HashMap;
+use std::error::Error;
 use std::io::BufRead;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -25,7 +26,7 @@ use std::process::Stdio;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use std::{env, error, fmt, fs, io};
+use std::{env, fmt, fs, io};
 
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncReadExt as _;
@@ -186,8 +187,8 @@ impl fmt::Display for CredentialError {
     }
 }
 
-impl error::Error for CredentialError {
-    fn source(&self) -> Option<&(dyn error::Error + 'static)> {
+impl Error for CredentialError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Io(err) => Some(err),
             Self::EmptySecret | Self::Unavailable(_) | Self::Backend(_) => None,
@@ -591,8 +592,7 @@ async fn run_secret_command(
         let mut text = match String::from_utf8(buf) {
             Ok(text) => text,
             Err(err) => {
-                let mut bytes = err.into_bytes();
-                bytes.zeroize();
+                err.into_bytes().zeroize();
                 return Err("secrets.command produced non-UTF-8 output".to_owned());
             }
         };

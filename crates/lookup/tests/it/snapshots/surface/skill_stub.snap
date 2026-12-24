@@ -1,0 +1,33 @@
+---
+source: crates/lookup/tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+---
+name: lookup
+description: Search, fetch, scrape, crawl, map, answer, and evaluate web content from the terminal, trying free sources first. Use when reading documentation pages as Markdown, searching the web, running cited answers or typed decisions, or managing lookup auth, cache, and daemon.
+license: MIT
+compatibility: Requires `lookup` on PATH; optional paid provider keys via `lookup auth` or environment variables.
+allowed-tools: Bash(lookup:*)
+---
+
+# lookup
+
+Search, fetch, scrape, crawl, map, answer, and evaluate web content from the terminal, trying free sources first. Use when reading documentation pages as Markdown, searching the web, running cited answers or typed decisions, or managing lookup auth, cache, and daemon.
+
+## Live guide
+
+Run `lookup skill` directly without piping to load the current CLI guide.
+
+Confirm that output ends with `[lookup:skill] end of guide` so you know nothing was truncated.
+
+If tool output is truncated, write it to a temporary file and read it in chunks:
+
+```sh
+lookup skill > "${TMPDIR:-/tmp}/lookup-skill.md"
+```
+
+## Deep dives and exact schemas
+
+- Run `lookup skill <topic>` (or `lookup skill --topics`) for deep-dive reference guides.
+- Run `lookup describe <command> --json` or `lookup <command> --help` for exact flags, defaults, and input schemas.

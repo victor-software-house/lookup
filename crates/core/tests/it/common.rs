@@ -1,12 +1,12 @@
 //! Shared fixture and scratch-directory helpers for `lookup-core` integration
 //! tests.
 
-use std::fs;
+use std::fs::{self, Permissions};
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 
-use tempfile::TempDir;
+use tempfile::{Builder, TempDir};
 
 /// Allocates an isolated temporary directory for one test case.
 pub(super) fn temp_dir() -> TempDir {
@@ -16,10 +16,7 @@ pub(super) fn temp_dir() -> TempDir {
 /// Allocates a short `/tmp/lkp-*` temporary directory so Unix socket paths stay
 /// well below macOS's 104-byte `SUN_LEN` limit.
 pub(super) fn short_temp_dir() -> TempDir {
-    tempfile::Builder::new()
-        .prefix("lkp-")
-        .tempdir_in("/tmp")
-        .unwrap()
+    Builder::new().prefix("lkp-").tempdir_in("/tmp").unwrap()
 }
 
 /// Creates a symlink directory to verify private-directory guards reject
@@ -42,7 +39,7 @@ pub(super) fn create_stale_socket(path: &Path) {
 pub(super) fn write_executable_script(dir: &Path, name: &str, body: &str) -> PathBuf {
     let path = dir.join(name);
     fs::write(&path, body).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
+    fs::set_permissions(&path, Permissions::from_mode(0o700)).unwrap();
     path
 }
 

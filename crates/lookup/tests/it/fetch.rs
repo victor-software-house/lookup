@@ -171,7 +171,7 @@ async fn step_2_and_3_direct_markdown_sends_identity_and_accept_headers() {
         .await
         .unwrap();
     assert_eq!(result.method, "direct-markdown");
-    assert_eq!(result.content_type, "text/markdown");
+    assert_eq!(result.mime, "text/markdown");
     assert_eq!(result.body, body);
     assert!(!result.truncated);
 
@@ -393,8 +393,7 @@ async fn retries_429_once_rejects_pdf_and_marks_truncation() {
     .unwrap_err();
     assert!(matches!(
         pdf_err,
-        FetchError::Http(HttpError::UnsupportedContentType { ref content_type })
-            if content_type == "application/pdf"
+        FetchError::Http(HttpError::UnsupportedMedia { ref mime }) if mime == "application/pdf"
     ));
 
     // Truncation sets truncated = true and trims partial trailing UTF-8 bytes

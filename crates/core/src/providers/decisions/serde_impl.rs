@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
-use serde::de::{self, Deserializer};
+use serde::de::{Deserializer, Error as DeError};
 use serde_json::{Map, Value};
 
 use super::{DecisionAnswer, DecisionQuestion, NoulCriteria, NoulVerdict};
@@ -47,7 +47,7 @@ impl<'de> Deserialize<'de> for DecisionQuestion {
         match kind.as_str() {
             "noul" => {
                 let fields: NoulQuestionFields =
-                    serde_json::from_value(rest).map_err(de::Error::custom)?;
+                    serde_json::from_value(rest).map_err(DeError::custom)?;
                 Ok(Self::Noul {
                     instructions: fields.instructions,
                     criteria: fields.criteria,
@@ -55,7 +55,7 @@ impl<'de> Deserialize<'de> for DecisionQuestion {
             }
             "choice" => {
                 let fields: ChoiceQuestionFields =
-                    serde_json::from_value(rest).map_err(de::Error::custom)?;
+                    serde_json::from_value(rest).map_err(DeError::custom)?;
                 Ok(Self::Choice {
                     instructions: fields.instructions,
                     criteria: fields.criteria,
@@ -63,13 +63,13 @@ impl<'de> Deserialize<'de> for DecisionQuestion {
             }
             "score" => {
                 let fields: ScoreQuestionFields =
-                    serde_json::from_value(rest).map_err(de::Error::custom)?;
+                    serde_json::from_value(rest).map_err(DeError::custom)?;
                 Ok(Self::Score {
                     instructions: fields.instructions,
                     criteria: fields.criteria,
                 })
             }
-            other => Err(de::Error::unknown_variant(
+            other => Err(DeError::unknown_variant(
                 other,
                 &["noul", "choice", "score"],
             )),
@@ -126,7 +126,7 @@ impl<'de> Deserialize<'de> for DecisionAnswer {
         match kind.as_str() {
             "noul" => {
                 let fields: NoulAnswerFields =
-                    serde_json::from_value(rest).map_err(de::Error::custom)?;
+                    serde_json::from_value(rest).map_err(DeError::custom)?;
                 Ok(Self::Noul {
                     probability: fields.probability,
                     verdict: fields.verdict,
@@ -135,7 +135,7 @@ impl<'de> Deserialize<'de> for DecisionAnswer {
             }
             "choice" => {
                 let fields: ChoiceAnswerFields =
-                    serde_json::from_value(rest).map_err(de::Error::custom)?;
+                    serde_json::from_value(rest).map_err(DeError::custom)?;
                 Ok(Self::Choice {
                     choice: fields.choice,
                     confidence: fields.confidence,
@@ -145,7 +145,7 @@ impl<'de> Deserialize<'de> for DecisionAnswer {
             }
             "score" => {
                 let fields: ScoreAnswerFields =
-                    serde_json::from_value(rest).map_err(de::Error::custom)?;
+                    serde_json::from_value(rest).map_err(DeError::custom)?;
                 Ok(Self::Score {
                     score: fields.score,
                     confidence: fields.confidence,
@@ -156,13 +156,13 @@ impl<'de> Deserialize<'de> for DecisionAnswer {
             }
             "refusal" => {
                 let fields: RefusalAnswerFields =
-                    serde_json::from_value(rest).map_err(de::Error::custom)?;
+                    serde_json::from_value(rest).map_err(DeError::custom)?;
                 Ok(Self::Refusal {
                     reason: fields.reason,
                     unsettled: fields.unsettled,
                 })
             }
-            other => Err(de::Error::unknown_variant(
+            other => Err(DeError::unknown_variant(
                 other,
                 &["noul", "choice", "score", "refusal"],
             )),
@@ -170,7 +170,7 @@ impl<'de> Deserialize<'de> for DecisionAnswer {
     }
 }
 
-fn extract_type_tag<E: de::Error>(map: &mut Map<String, Value>) -> Result<String, E> {
+fn extract_type_tag<E: DeError>(map: &mut Map<String, Value>) -> Result<String, E> {
     let raw = map.remove("type").ok_or_else(|| E::missing_field("type"))?;
     match raw {
         Value::String(tag) => Ok(tag),

@@ -6,6 +6,7 @@
     clippy::match_same_arms,
     clippy::must_use_candidate,
     clippy::return_self_not_must_use,
+    clippy::str_to_string,
     clippy::struct_field_names,
     clippy::uninlined_format_args,
     clippy::unnecessary_trailing_comma,

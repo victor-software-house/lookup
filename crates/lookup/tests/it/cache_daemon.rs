@@ -6,7 +6,7 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
 
-use indoc::formatdoc;
+use indoc::{formatdoc, indoc};
 use lookup::cache::{CACHE_SCHEMA_VERSION, CachePolicy, PaidMode, fetch_cached};
 use lookup::config::{Config, HttpConfig};
 use lookup::daemon::{
@@ -16,6 +16,7 @@ use lookup::fetch::{FetchOptions, FetchResult};
 use lookup::http::build_fetch_client_with;
 use lookup::ssrf::HostPolicy;
 use serde_json::Value;
+use tempfile::{Builder, TempDir};
 use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time;
 use unixd::cache::{Cache, Limits as CacheLimits, ManualClock};
@@ -120,11 +121,8 @@ fn local_daemon_handler(cache: Cache) -> LookupRpcHandler {
     LookupRpcHandler::with_config(cache, client, &config)
 }
 
-fn short_tempdir() -> tempfile::TempDir {
-    tempfile::Builder::new()
-        .prefix("lkp-")
-        .tempdir_in("/tmp")
-        .unwrap()
+fn short_tempdir() -> TempDir {
+    Builder::new().prefix("lkp-").tempdir_in("/tmp").unwrap()
 }
 
 fn lookup_cmd(cache_dir: &Path, socket_path: &Path) -> Command {
@@ -467,7 +465,7 @@ async fn daemon_cli_serve_managed_handles_rpc_and_idle_exit_and_activated_errors
     let cfg_path = common::write_file(
         tmp.path(),
         "daemon.toml",
-        indoc::indoc! {r#"
+        indoc! {r#"
             [http]
             allow_private_hosts = true
 

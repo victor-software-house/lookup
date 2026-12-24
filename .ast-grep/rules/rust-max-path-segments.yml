@@ -1,0 +1,77 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: max-path-segments
+language: rust
+severity: error
+message: Rust path exceeds two segments; import or alias the parent module or type with `use`
+note: >-
+  Keep qualified references outside `use` declarations at most two segments deep
+  (`Type::Variant`, `module::item`, `io::Result`). Import deeper types or enums
+  at the top of the module (aliasing with `as` when needed) instead of spelling
+  out `a::b::c` or `generated::client::Error::Decode` inline.
+ignores:
+  - "crates/exa-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated.rs"
+  - "crates/typesafe-api/src/generated.rs"
+  - "crates/parallel-api/src/generated.rs"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
+  - "crates/*/tests/it/fixtures/**"
+rule:
+  all:
+    - any:
+        - kind: scoped_identifier
+        - kind: scoped_type_identifier
+    - any:
+        - has:
+            field: path
+            any:
+              - kind: scoped_identifier
+              - kind: scoped_type_identifier
+            has:
+              field: path
+              regex: '.+'
+        - has:
+            field: path
+            kind: generic_type
+            has:
+              field: type
+              any:
+                - kind: scoped_identifier
+                - kind: scoped_type_identifier
+    - not:
+        regex: '^(?:Self|[A-Z])::'
+    - not:
+        any:
+          - inside:
+              kind: use_declaration
+              stopBy: end
+          - inside:
+              kind: attribute_item
+              stopBy: end
+          - inside:
+              kind: inner_attribute_item
+              stopBy: end
+          - inside:
+              kind: visibility_modifier
+              stopBy: end
+          - inside:
+              kind: scoped_identifier
+              field: path
+          - inside:
+              kind: scoped_type_identifier
+              field: path
+          - inside:
+              kind: generic_type
+              field: type
+              inside:
+                kind: scoped_identifier
+                field: path
+                stopBy: neighbor
+          - inside:
+              kind: generic_type
+              field: type
+              inside:
+                kind: scoped_type_identifier
+                field: path
+                stopBy: neighbor

@@ -1,0 +1,61 @@
+---
+source: crates/lookup/tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+Usage: lookup [OPTIONS] <COMMAND>
+
+Search, fetch, scrape, and synthesize web content, trying free sources first
+
+Commands
+┌────────────┬─────────────────────────────────────────────────────────────────┐
+│ fetch      ┆ Fetch a URL through the free source order, then optional paid   │
+│            ┆ fallbacks                                                       │
+│ map        ┆ Discover candidate URLs on a host (`llms.txt`, `sitemap.xml`,   │
+│            ┆ 1-hop HTML links, and optional Firecrawl `/v2/map` fallback)    │
+│ crawl      ┆ Fetch a seed URL and bounded child pages through the free-first │
+│            ┆ fetch pipeline and cache                                        │
+│ search     ┆ Search the web (default order: Exa `lite`, Perplexity `fast`,   │
+│            ┆ `DuckDuckGo` HTML)                                              │
+│ synthesize ┆ Synthesize a grounded Markdown brief across Exa deep (or auto)  │
+│            ┆ search results                                                  │
+│ answer     ┆ Synthesize a cited web answer (default order: Perplexity Agent, │
+│            ┆ Exa `/answer`)                                                  │
+│ decide     ┆ Evaluate typed System-1 decision questions (`noul`, `choice`,   │
+│            ┆ `score`) over text, a file, stdin, or a fetched URL             │
+│ mcp        ┆ Serve the Model Context Protocol (MCP) server over stdin/stdout │
+│ auth       ┆ Manage provider API keys in the native OS keystore              │
+│ cache      ┆ Inspect or clean the on-disk `unixd-cache` store                │
+│ daemon     ┆ Run or install the optional socket-activated `unixd` daemon     │
+│ completion ┆ Print the script that loads shell completion for this command   │
+│ help       ┆ Print this message or the help of the given subcommand(s)       │
+└────────────┴─────────────────────────────────────────────────────────────────┘
+
+Output
+┌────┬────────────┬──────────────────────┬─────────────────────────────────────┐
+│ -f ┆ --format   ┆ [json|markdown|text] ┆ Output representation [env:         │
+│    ┆            ┆                      ┆ LOOKUP_FORMAT]                      │
+│ -c ┆ --color    ┆ [auto|always|never]  ┆ Pretty-output colour policy. JSON   │
+│    ┆            ┆                      ┆ never contains ANSI [default: auto] │
+│    ┆            ┆                      ┆ [env: LOOKUP_COLOR]                 │
+│    ┆ --no-color ┆                      ┆ Force colourless pretty output.     │
+│    ┆            ┆                      ┆ Wins over `--color`                 │
+│ -q ┆ --quiet    ┆                      ┆ Suppress successful pretty output   │
+│    ┆            ┆                      ┆ [env: LOOKUP_QUIET]                 │
+│    ┆ --stream   ┆                      ┆ Write each record when the command  │
+│    ┆            ┆                      ┆ produces it [env: LOOKUP_STREAM]    │
+│    ┆ --json     ┆                      ┆ Shorthand for `--format json` [env: │
+│    ┆            ┆                      ┆ LOOKUP_JSON]                        │
+└────┴────────────┴──────────────────────┴─────────────────────────────────────┘
+
+Options
+┌────┬───────────┬────────┬──────────────────────────────────────────────────┐
+│    ┆ --config  ┆ CONFIG ┆ Optional TOML configuration file path (overrides │
+│    ┆           ┆        ┆ `LOOKUP_CONFIG`) [env: LOOKUP_CONFIG]            │
+│ -V ┆ --version ┆        ┆ Print version                                    │
+└────┴───────────┴────────┴──────────────────────────────────────────────────┘
+
+Help
+┌────┬────────┬──┬─────────────────────────────────────┐
+│ -h ┆ --help ┆  ┆ Print help (see more with '--help') │
+└────┴────────┴──┴─────────────────────────────────────┘

@@ -4,7 +4,12 @@
 use std::collections::HashMap;
 use std::fmt::{Debug, Display};
 
-use lookup_typesafe_api::{ApiKey, Client, Error, InvalidApiKey, types};
+use lookup_typesafe_api::types::{
+    Answer, NoulQuestion, NoulQuestionType, Question,
+    SystemoneV1SystemonePostTypeSafeDangerZoneLongContext, TypeSafeErrorResponse,
+};
+use lookup_typesafe_api::{ApiKey, Client, Error, InvalidApiKey};
+use reqwest::Client as HttpClient;
 use rstest::rstest;
 use serde_json::json;
 use wiremock::matchers::{header, method, path};
@@ -35,7 +40,7 @@ impl RedactSurface {
 fn client(server: &MockServer) -> Result<Client, InvalidApiKey> {
     Ok(Client::new_with_client(
         &server.uri(),
-        reqwest::Client::new(),
+        HttpClient::new(),
         ApiKey::new(KEY)?,
     ))
 }
@@ -81,10 +86,10 @@ async fn systemone_deserializes_mixed_answers_and_sends_long_context_header() {
     let mut questions = HashMap::new();
     questions.insert(
         "billing".to_owned(),
-        types::Question::NoulQuestion(types::NoulQuestion {
+        Question::NoulQuestion(NoulQuestion {
             criteria: None,
             instructions: Some(json!("Is this message about billing?")),
-            type_: types::NoulQuestionType::Noul,
+            type_: NoulQuestionType::Noul,
         }),
     );
 
@@ -92,7 +97,7 @@ async fn systemone_deserializes_mixed_answers_and_sends_long_context_header() {
         .unwrap()
         .systemone_v1_systemone_post()
         .type_safe_danger_zone_long_context(
-            types::SystemoneV1SystemonePostTypeSafeDangerZoneLongContext::True,
+            SystemoneV1SystemonePostTypeSafeDangerZoneLongContext::True,
         )
         .body_map(|body| {
             body.model("jev-latest")
@@ -108,15 +113,15 @@ async fn systemone_deserializes_mixed_answers_and_sends_long_context_header() {
     assert_eq!(response.usage.input_tokens, 120);
     assert!(matches!(
         response.answers.get("billing"),
-        Some(types::Answer::NoulAnswer(n)) if (n.noul - 0.98).abs() < 1e-6
+        Some(Answer::NoulAnswer(n)) if (n.noul - 0.98).abs() < 1e-6
     ));
     assert!(matches!(
         response.answers.get("tone"),
-        Some(types::Answer::ChoiceAnswer(c)) if c.choice == "calm"
+        Some(Answer::ChoiceAnswer(c)) if c.choice == "calm"
     ));
     assert!(matches!(
         response.answers.get("urgency"),
-        Some(types::Answer::ScoreAnswer(s)) if (s.score - 1.72).abs() < 1e-6
+        Some(Answer::ScoreAnswer(s)) if (s.score - 1.72).abs() < 1e-6
     ));
 }
 
@@ -144,10 +149,10 @@ async fn max_tokens_exceeded_400_exposes_typed_detail_and_redacts_key(
     let mut questions = HashMap::new();
     questions.insert(
         "q".to_owned(),
-        types::Question::NoulQuestion(types::NoulQuestion {
+        Question::NoulQuestion(NoulQuestion {
             criteria: None,
             instructions: Some(json!("Question?")),
-            type_: types::NoulQuestionType::Noul,
+            type_: NoulQuestionType::Noul,
         }),
     );
     let client = client(&server).unwrap();
@@ -204,7 +209,7 @@ async fn unauthorized_401_exposes_typed_detail_and_redacts_key(
         panic!("expected UnexpectedResponse for undocumented 401, got {error:?}");
     };
     assert_eq!(response.status(), 401);
-    let body: types::TypeSafeErrorResponse = response.json().await.unwrap();
+    let body: TypeSafeErrorResponse = response.json().await.unwrap();
     assert_eq!(
         body.detail.get("error_type").and_then(|v| v.as_str()),
         Some("authentication_error")
@@ -231,10 +236,10 @@ async fn systemone_preserves_batch_when_unknown_answer_variant_appears() {
     let mut questions = HashMap::new();
     questions.insert(
         "billing".to_owned(),
-        types::Question::NoulQuestion(types::NoulQuestion {
+        Question::NoulQuestion(NoulQuestion {
             criteria: None,
             instructions: Some(json!("Billing?")),
-            type_: types::NoulQuestionType::Noul,
+            type_: NoulQuestionType::Noul,
         }),
     );
 
@@ -253,10 +258,10 @@ async fn systemone_preserves_batch_when_unknown_answer_variant_appears() {
 
     assert!(matches!(
         response.answers.get("billing"),
-        Some(types::Answer::NoulAnswer(n)) if (n.noul - 0.97).abs() < 1e-6
+        Some(Answer::NoulAnswer(n)) if (n.noul - 0.97).abs() < 1e-6
     ));
     assert!(matches!(
         response.answers.get("future"),
-        Some(types::Answer::JsonValue(raw)) if raw["type"] == "future_widget"
+        Some(Answer::JsonValue(raw)) if raw["type"] == "future_widget"
     ));
 }

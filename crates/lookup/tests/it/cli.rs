@@ -277,7 +277,7 @@ fn command_output_present_covers_fetch_map_and_crawl_variants() {
     let rich_fetch = CommandOutput::Fetch(FetchOutput::from(FetchResult {
         url: "https://docs.example.test/page".to_owned(),
         final_url: "https://docs.example.test/page".to_owned(),
-        content_type: "text/markdown".to_owned(),
+        mime: "text/markdown".to_owned(),
         method: "direct-markdown".to_owned(),
         body: indoc! {"
             # Page
@@ -299,7 +299,7 @@ fn command_output_present_covers_fetch_map_and_crawl_variants() {
     let plain_fetch = CommandOutput::Fetch(FetchOutput::from(FetchResult {
         url: "https://docs.example.test/plain".to_owned(),
         final_url: "https://docs.example.test/plain".to_owned(),
-        content_type: "text/markdown".to_owned(),
+        mime: "text/markdown".to_owned(),
         method: "direct-markdown".to_owned(),
         body: "Plain body.".to_owned(),
         truncated: false,

@@ -1,0 +1,22 @@
+---
+source: crates/lookup/tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+# lookup skill: providers
+
+Free-first fetch order, paid fallbacks, search modes, and highlights
+
+## Free-first fetch order
+
+`lookup fetch <url>` probes free paths first: direct Markdown content negotiation (`Accept: text/markdown`), host `llms.txt` / site handlers, and HTML-to-Markdown readability extraction.
+
+## Paid fallbacks and explicit providers
+
+- **Fetch fallbacks** (default order `exa`, `perplexity`; optional `firecrawl`, `parallel`): override once with `--provider <name>` or skip all with `--no-paid`.
+- **Search** (`lookup search <query>`): default order is `exa` (`lite`), `perplexity` (`fast`), then free `duckduckgo` HTML. Optional `parallel` is supported via `--provider parallel` or config.
+- **Deep synthesis** (`lookup synthesize <query>`): defaults to Exa `deep` (or `--type auto`); passing `--additional-query` (up to 10 variants) automatically routes to Exa `deep`, and inline `--decision` evaluates structured checks.
+- **Cited answers** (`lookup answer <question>`): default order is `perplexity` Agent, then `exa` `/answer`.
+- **Subpages and highlights**: use `lookup fetch <url> --subpages <n>` for depth-1 child fetches, or `--highlights-query <prompt>` (mutually exclusive with `--subpages`) for focused passages.
+
+[lookup:skill:providers] end of topic v<VERSION>

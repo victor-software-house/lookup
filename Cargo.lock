@@ -21,6 +21,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3019c0b8d883a8a17df3129e417ef463c087807d245e8881a31d583dee1c0519"
 dependencies = [
  "cfg-if",
+ "getrandom 0.3.4",
  "getrandom 0.4.3",
  "once_cell",
  "serde",
@@ -485,15 +486,15 @@ dependencies = [
 
 [[package]]
 name = "ctl-agents"
-version = "0.9.0-rc.11"
+version = "0.9.0-rc.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "92faf1b5e69b186f73c056dc9b75e5e97cbbb11d9993457afadf1ca8cac4f033"
+checksum = "427332b831435f49ed971dfbd82b57729fdb56dda253b52bbbeb5017f25dfc31"
 
 [[package]]
 name = "ctl-core"
-version = "0.9.0-rc.11"
+version = "0.9.0-rc.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "08de1cc7456ef071028792a470bf051825fdc0259c0079373a39f3d488c08180"
+checksum = "c96714ff636c9111302434bb98a6c45abf16cfe2bc004aea7d915052d4a7ebfd"
 dependencies = [
  "anyhow",
  "bon",
@@ -513,19 +514,30 @@ dependencies = [
 ]
 
 [[package]]
-name = "ctl-layout"
-version = "0.9.0-rc.11"
+name = "ctl-fixture"
+version = "0.9.0-rc.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d8db2b301026a0899106a65fe60ae0fbd0130bb9795017ae080ed10d2d1fd188"
+checksum = "44018f4a031409c22e1e5bd0acaca0ada371e1baa03fb9724c99a4f0ff4c16d4"
+dependencies = [
+ "bon",
+ "ctl-agents",
+ "tempfile",
+]
+
+[[package]]
+name = "ctl-layout"
+version = "0.9.0-rc.13"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7517fbfd767c65d6725882c453fdb61b13bea4039242f2d47490820af7fb933d"
 dependencies = [
  "ctl-text",
 ]
 
 [[package]]
 name = "ctl-macros"
-version = "0.9.0-rc.11"
+version = "0.9.0-rc.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d1b8b3eb4dce42a6a959c5a21a1c979f86996943fc4b2f8f5f19014df3b6068c"
+checksum = "5df114cdb32c450da61181975429d21e806409952827d38da913de8793ddfa01"
 dependencies = [
  "litrs",
  "proc-macro2",
@@ -535,9 +547,9 @@ dependencies = [
 
 [[package]]
 name = "ctl-term"
-version = "0.9.0-rc.11"
+version = "0.9.0-rc.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "385775a71b7e12247ea1dc1cce89fcf11a59f87cf5c47e53c82cc8dad7210104"
+checksum = "cc93d595874e45744621edb4f1775ab44f38b180592ddecc146570d53a044c93"
 dependencies = [
  "anstyle",
  "ctl-text",
@@ -546,9 +558,9 @@ dependencies = [
 
 [[package]]
 name = "ctl-text"
-version = "0.9.0-rc.11"
+version = "0.9.0-rc.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5d82df90bced8bfd2dcaca6f7c7fa4e94051a6daae68bd102ca92a7f22412c66"
+checksum = "3b74256796312ebd1db1d02daa8324d1b23432a89fc57034915bceb6d13168ac"
 dependencies = [
  "anstyle",
  "unicode-bidi",
@@ -732,7 +744,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1574,6 +1586,7 @@ dependencies = [
  "anyhow",
  "clap",
  "ctl-core",
+ "ctl-fixture",
  "indoc",
  "insta",
  "lookup-core",
@@ -2213,7 +2226,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2517,7 +2530,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2574,7 +2587,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2996,10 +3009,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -3711,7 +3724,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]

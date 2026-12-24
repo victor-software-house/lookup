@@ -130,7 +130,7 @@ fn estimate_bytes(key: &str, result: &FetchResult) -> u64 {
     let total = key.len()
         + result.url.len()
         + result.final_url.len()
-        + result.content_type.len()
+        + result.mime.len()
         + result.method.len()
         + result.body.len()
         + notes_bytes

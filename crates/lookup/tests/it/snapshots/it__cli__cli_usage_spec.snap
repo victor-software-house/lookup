@@ -1,5 +1,6 @@
 ---
 source: crates/lookup/tests/it/cli.rs
+assertion_line: 233
 expression: spec
 ---
 name lookup
@@ -114,7 +115,7 @@ cmd search display_order=10 args_override_self=#false help="Search the web (defa
         arg <SINCE>
     }
     flag --type help="Exa search type (`lite`, `auto`, `deep`), overriding `[exa].search`" {
-        arg <SEARCH_TYPE>
+        arg <search_type>
     }
     flag --additional-query help="Extra Exa query variants (`additionalQueries`, up to 10; repeatable; Exa `deep` only — auto-routes to `deep` when `--type` is omitted)" var=#true {
         arg <ADDITIONAL_QUERIES>… var=#true
@@ -153,7 +154,7 @@ cmd synthesize display_order=11 args_override_self=#false help="Synthesize a gro
         arg <SINCE>
     }
     flag --type help="Exa search type (`deep` default, or `auto`; `lite` is rejected)" default=deep {
-        arg <SEARCH_TYPE>
+        arg <search_type>
     }
     flag --additional-query help="Extra Exa query variants (`additionalQueries`, up to 10; repeatable; `deep` only)" var=#true {
         arg <ADDITIONAL_QUERIES>… var=#true

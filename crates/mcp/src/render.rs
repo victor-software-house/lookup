@@ -16,7 +16,7 @@ use lookup_core::render::{
 use lookup_core::search::SearchResult;
 use rmcp::model::{Annotations, Resource, ResourceTemplate, Role};
 
-use crate::schema::{BatchFetchItem, FetchToolOutput, TelemetryOutput};
+use crate::schema::{BatchFetchEntry, FetchToolOutput, TelemetryOutput};
 use crate::store::{
     ARTIFACT_URI_PREFIX, ArtifactMeta, PAGE_URI_PREFIX, SessionArtifactStore, StoredPage,
 };
@@ -185,12 +185,12 @@ pub(crate) fn render_fetch_markdown(
 /// preserving caller URL order.
 #[must_use]
 pub(crate) fn render_batch_fetch_markdown(
-    items: &[(BatchFetchItem, Option<BTreeMap<String, DecisionAnswer>>)],
+    items: &[(BatchFetchEntry, Option<BTreeMap<String, DecisionAnswer>>)],
     artifact_uri: Option<&str>,
 ) -> String {
     let succeeded = items
         .iter()
-        .filter(|(item, _)| matches!(item, BatchFetchItem::Page(_)))
+        .filter(|(item, _)| matches!(item, BatchFetchEntry::Page(_)))
         .count();
     let failed = items.len().saturating_sub(succeeded);
     let mut lines = vec![format!(
@@ -204,7 +204,7 @@ pub(crate) fn render_batch_fetch_markdown(
     for (idx, (item, decisions)) in items.iter().enumerate() {
         lines.push(String::new());
         match item {
-            BatchFetchItem::Page(page) => {
+            BatchFetchEntry::Page(page) => {
                 lines.push(format!("## {}. {}", idx + 1, page.final_url));
                 lines.push(String::new());
                 lines.push(render_fetch_markdown(
@@ -212,7 +212,7 @@ pub(crate) fn render_batch_fetch_markdown(
                     decisions.as_ref().unwrap_or(&empty_decisions),
                 ));
             }
-            BatchFetchItem::Error { url, error } => {
+            BatchFetchEntry::Error { url, error } => {
                 lines.push(format!("## {}. {url} (error)", idx + 1));
                 lines.push(String::new());
                 lines.push(format!("error: {error}"));

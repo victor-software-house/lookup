@@ -162,7 +162,7 @@ async fn keystore_round_trip_status_redaction_and_unixd_secrets_caching() {
 
     // Blank and oversized stdin lines are rejected cleanly.
     assert!(matches!(
-        read_secret_line("   \n".as_bytes()),
+        read_secret_line(b"   \n".as_slice()),
         Err(CredentialError::EmptySecret)
     ));
     assert!(matches!(

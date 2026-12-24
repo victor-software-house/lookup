@@ -442,7 +442,7 @@ async fn host_capability_cache_and_daemon_memory_hot_tier_skip_repeat_work() {
     let sample = |label: &str| FetchResult {
         url: format!("https://example.com/{label}"),
         final_url: format!("https://example.com/{label}"),
-        content_type: "text/markdown".to_owned(),
+        mime: "text/markdown".to_owned(),
         method: "direct-markdown".to_owned(),
         body: format!("body-{label}"),
         highlights: None,

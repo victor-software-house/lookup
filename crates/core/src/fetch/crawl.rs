@@ -8,9 +8,10 @@
 //! `unixd-cache`.
 
 use std::collections::{HashSet, VecDeque};
+use std::error::Error;
+use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
-use std::{error, fmt};
 
 use serde::{Deserialize, Serialize};
 use tokio::sync::{Semaphore, mpsc};
@@ -155,7 +156,7 @@ impl fmt::Display for CrawlError {
     }
 }
 
-impl error::Error for CrawlError {}
+impl Error for CrawlError {}
 
 #[derive(Clone, Copy)]
 enum QueryPolicy {
@@ -418,9 +419,9 @@ fn child_path_prefix(seed_path: &str) -> String {
     }
     let last_seg = seed_path.rsplit('/').next().unwrap_or("");
     if last_seg.contains('.') {
-        return match seed_path.rfind('/') {
-            Some(0) | None => "/".to_owned(),
-            Some(idx) => format!("{}/", &seed_path[..idx]),
+        return match seed_path.rsplit_once('/') {
+            Some(("", _)) | None => "/".to_owned(),
+            Some((dir, _)) => format!("{dir}/"),
         };
     }
     format!("{seed_path}/")

@@ -1,0 +1,78 @@
+---
+source: crates/lookup/tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+Usage: lookup synthesize [OPTIONS] <QUERY>
+
+Synthesize a grounded Markdown brief across Exa deep (or auto) search results
+
+Arguments
+┌──┬───────┬──┬──────────────────────────────────────────────────┐
+│  ┆ QUERY ┆  ┆ Research query to synthesize via Exa deep search │
+└──┴───────┴──┴──────────────────────────────────────────────────┘
+
+Options
+┌──┬────────────────────┬────────────────────┬─────────────────────────────────┐
+│  ┆ --limit            ┆ LIMIT              ┆ Maximum number of supporting    │
+│  ┆                    ┆                    ┆ hits to return (1 to 20)        │
+│  ┆                    ┆                    ┆ [default: 10] [env:             │
+│  ┆                    ┆                    ┆ LOOKUP_LIMIT]                   │
+│  ┆ --include-domain   ┆ INCLUDE_DOMAINS    ┆ Restrict results to one or more │
+│  ┆                    ┆                    ┆ domains [env:                   │
+│  ┆                    ┆                    ┆ LOOKUP_INCLUDE_DOMAIN]          │
+│  ┆ --exclude-domain   ┆ EXCLUDE_DOMAINS    ┆ Exclude results from one or     │
+│  ┆                    ┆                    ┆ more domains [env:              │
+│  ┆                    ┆                    ┆ LOOKUP_EXCLUDE_DOMAIN]          │
+│  ┆ --since            ┆ SINCE              ┆ Inclusive lower bound on        │
+│  ┆                    ┆                    ┆ publication date (`YYYY-MM-DD`) │
+│  ┆                    ┆                    ┆ [env: LOOKUP_SINCE]             │
+│  ┆ --type             ┆ search_type        ┆ Exa search type (`deep`         │
+│  ┆                    ┆                    ┆ default, or `auto`; `lite` is   │
+│  ┆                    ┆                    ┆ rejected) [default: deep] [env: │
+│  ┆                    ┆                    ┆ LOOKUP_TYPE]                    │
+│  ┆ --additional-query ┆ ADDITIONAL_QUERIES ┆ Extra Exa query variants        │
+│  ┆                    ┆                    ┆ (`additionalQueries`, up to 10; │
+│  ┆                    ┆                    ┆ repeatable; `deep` only) [env:  │
+│  ┆                    ┆                    ┆ LOOKUP_ADDITIONAL_QUERY]        │
+│  ┆ --decision         ┆ DECISIONS          ┆ Attach an Exa Decisions         │
+│  ┆                    ┆                    ┆ question (`[NAME=]QUESTION`,    │
+│  ┆                    ┆                    ┆ `noul:`, `choice:`, `score:`,   │
+│  ┆                    ┆                    ┆ or JSON; repeatable) [env:      │
+│  ┆                    ┆                    ┆ LOOKUP_DECISION]                │
+│  ┆ --timeout          ┆ TIMEOUT            ┆ Request timeout in seconds (1   │
+│  ┆                    ┆                    ┆ to 60; defaults to 45 s) [env:  │
+│  ┆                    ┆                    ┆ LOOKUP_TIMEOUT]                 │
+│  ┆ --no-paid          ┆                    ┆ Disable paid provider steps     │
+│  ┆ --no-cache         ┆                    ┆ Skip reading and writing the    │
+│  ┆                    ┆                    ┆ local cache                     │
+│  ┆ --refresh          ┆                    ┆ Bypass fresh cached entries and │
+│  ┆                    ┆                    ┆ write the refreshed result      │
+│  ┆                    ┆                    ┆ [env: LOOKUP_REFRESH]           │
+│  ┆ --config           ┆ CONFIG             ┆ Optional TOML configuration     │
+│  ┆                    ┆                    ┆ file path (overrides            │
+│  ┆                    ┆                    ┆ `LOOKUP_CONFIG`) [env:          │
+│  ┆                    ┆                    ┆ LOOKUP_CONFIG]                  │
+└──┴────────────────────┴────────────────────┴─────────────────────────────────┘
+
+Output
+┌────┬────────────┬──────────────────────┬─────────────────────────────────────┐
+│ -f ┆ --format   ┆ [json|markdown|text] ┆ Output representation [env:         │
+│    ┆            ┆                      ┆ LOOKUP_FORMAT]                      │
+│ -c ┆ --color    ┆ [auto|always|never]  ┆ Pretty-output colour policy. JSON   │
+│    ┆            ┆                      ┆ never contains ANSI [default: auto] │
+│    ┆            ┆                      ┆ [env: LOOKUP_COLOR]                 │
+│    ┆ --no-color ┆                      ┆ Force colourless pretty output.     │
+│    ┆            ┆                      ┆ Wins over `--color`                 │
+│ -q ┆ --quiet    ┆                      ┆ Suppress successful pretty output   │
+│    ┆            ┆                      ┆ [env: LOOKUP_QUIET]                 │
+│    ┆ --stream   ┆                      ┆ Write each record when the command  │
+│    ┆            ┆                      ┆ produces it [env: LOOKUP_STREAM]    │
+│    ┆ --json     ┆                      ┆ Shorthand for `--format json` [env: │
+│    ┆            ┆                      ┆ LOOKUP_JSON]                        │
+└────┴────────────┴──────────────────────┴─────────────────────────────────────┘
+
+Help
+┌────┬────────┬──┬──────────────────────────────────────┐
+│ -h ┆ --help ┆  ┆ Print help (see a summary with '-h') │
+└────┴────────┴──┴──────────────────────────────────────┘

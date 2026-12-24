@@ -1,0 +1,13 @@
+---
+source: crates/lookup/tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+# lookup skill topics
+
+| Topic       | Command                  | Summary                                                               |
+| ----------- | ------------------------ | --------------------------------------------------------------------- |
+| `providers` | `lookup skill providers` | Free-first fetch order, paid fallbacks, search modes, and highlights  |
+| `auth`      | `lookup skill auth`      | Storing and checking paid provider API keys in the OS keystore or env |
+| `decisions` | `lookup skill decisions` | Typed System-1 decisions (noul, choice, score) and short/long routes  |
+| `config`    | `lookup skill config`    | TOML configuration, disk cache, and background daemon                 |
