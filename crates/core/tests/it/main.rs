@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use indoc::indoc;
 use lookup_core::client::{FetchCallOptions, LookupClient};
-use lookup_core::config::{Config, HttpConfig};
+use lookup_core::config::{Config, ConfigError, HttpConfig, parse_config};
 use lookup_core::ssrf::{
     HostPolicy, PublicOnlyDnsResolver, SsrfError, check_public_url, check_url_syntax,
     is_non_public_ip,
@@ -222,4 +222,39 @@ async fn lookup_client_rejects_private_hosts_by_default_and_allows_opt_in() {
         .unwrap();
     assert_eq!(hit.method, "direct-markdown");
     assert_eq!(hit.body, body);
+
+    let uncached_client = LookupClient::builder()
+        .config({
+            let mut uncached = Config::default();
+            uncached.http.allow_private_hosts = true;
+            uncached
+        })
+        .without_cache()
+        .build()
+        .unwrap();
+    let uncached_hit = uncached_client
+        .fetch(&target, FetchCallOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(uncached_hit.method, "direct-markdown");
+    assert_eq!(uncached_hit.body, body);
+}
+
+#[rstest]
+#[case::zero_long_context("decide.long_context_bytes = 0", "decide.long_context_bytes")]
+#[case::inverted_noul_band(
+    "decide = { noul_unsettled_low = 0.7, noul_unsettled_high = 0.5 }",
+    "decide.noul_unsettled_low"
+)]
+#[case::confidence_above_one("decide.min_confidence = 1.5", "decide.min_confidence")]
+#[case::zero_exa_dilution("decide.exa_dilution_limit = 0", "decide.exa_dilution_limit")]
+#[case::blank_typesafe_model(r#"decide.typesafe_model = "   ""#, "decide.typesafe_model")]
+fn parse_config_rejects_invalid_decide_limits(#[case] toml_text: &str, #[case] expected_key: &str) {
+    let err = parse_config(toml_text).unwrap_err();
+    match err {
+        ConfigError::Invalid { key, message: _ } => assert_eq!(key, expected_key),
+        other @ (ConfigError::Io { .. } | ConfigError::Parse { .. }) => {
+            panic!("expected ConfigError::Invalid for {expected_key}, got {other:?}")
+        }
+    }
 }

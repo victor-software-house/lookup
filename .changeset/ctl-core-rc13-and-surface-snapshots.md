@@ -1,5 +1,5 @@
 ---
-"lookup": patch
+"lookup": patch!
 ---
 
 Upgrade `ctl-core` to `0.9.0-rc.13` with aligned skill tables and CLI surface snapshots.
