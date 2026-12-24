@@ -251,10 +251,9 @@ async fn lookup_client_rejects_private_hosts_by_default_and_allows_opt_in() {
 #[case::blank_typesafe_model(r#"decide.typesafe_model = "   ""#, "decide.typesafe_model")]
 fn parse_config_rejects_invalid_decide_limits(#[case] toml_text: &str, #[case] expected_key: &str) {
     let err = parse_config(toml_text).unwrap_err();
-    match err {
-        ConfigError::Invalid { key, message: _ } => assert_eq!(key, expected_key),
-        other @ (ConfigError::Io { .. } | ConfigError::Parse { .. }) => {
-            panic!("expected ConfigError::Invalid for {expected_key}, got {other:?}")
-        }
-    }
+    let key = match err {
+        ConfigError::Invalid { key, message: _ } => Some(key),
+        ConfigError::Io { path: _, source: _ } | ConfigError::Parse(_) => None,
+    };
+    assert_eq!(key, Some(expected_key), "unexpected error: {err:?}");
 }
