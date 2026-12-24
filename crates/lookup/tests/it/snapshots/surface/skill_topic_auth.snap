@@ -1,0 +1,30 @@
+---
+source: crates/lookup/tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+# lookup skill: auth
+
+Storing and checking paid provider API keys in the OS keystore or env
+
+## Supported providers and environment variables
+
+| Provider   | Keystore name | Environment variable |
+| ---------- | ------------- | -------------------- |
+| Exa        | `exa`         | `EXA_API_KEY`        |
+| Perplexity | `perplexity`  | `PERPLEXITY_API_KEY` |
+| Firecrawl  | `firecrawl`   | `FIRECRAWL_API_KEY`  |
+| Parallel   | `parallel`    | `PARALLEL_API_KEY`   |
+| TypeSafe   | `typesafe`    | `TYPESAFE_API_KEY`   |
+
+## Safe credential management
+
+- Inspect status without printing secrets: `lookup auth status --json`.
+- Store a key in the native OS keystore via stdin (never pass secrets as CLI arguments):
+
+  ```sh
+  printf '%s' "$EXA_API_KEY" | lookup auth set exa
+  ```
+- Remove a stored key: `lookup auth delete <provider>`.
+
+[lookup:skill:auth] end of topic v<VERSION>

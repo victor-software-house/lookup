@@ -20,16 +20,19 @@ use reqwest::{Client, StatusCode};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-pub use self::extract::{BarrierInfo, HtmlInspection, find_alternate_markdown_links, inspect_html};
+pub use self::extract::{
+    AccessBarrier, HtmlInspection, find_alternate_markdown_links, inspect_html,
+};
 pub use self::host_cache::HostCapabilityCache;
 use self::probes::{ProbeContext, probe_llms_txt, race_markdown_probes};
 pub use self::probes::{derive_llms_probe_urls, derive_md_probe_url};
+use self::sites::SiteEndpoints;
 use crate::cache::CallTelemetry;
 use crate::config::HttpConfig;
 use crate::decisions::DecisionAnswer;
 use crate::http::{
     ConditionalHeaders, DEFAULT_TIMEOUT, DEFAULT_TTFB_TIMEOUT, FETCH_ACCEPT_HEADER, HttpError,
-    HttpOutcome, HttpPayload, HttpRequestOptions, MAX_BODY_BYTES, MAX_RETRY_AFTER, MediaKind,
+    HttpOutcome, HttpPayload, HttpRequestOptions, MAX_BODY_BYTES, MAX_RETRY_AFTER, MediaClass,
     build_fetch_client_with, get_text_with,
 };
 use crate::quality::{has_minimum_length, passes_quality_gate};
@@ -114,7 +117,8 @@ pub struct FetchResult {
     /// Final URL after redirects (or probe URL that served the body).
     pub final_url: String,
     /// Content type of the winning response.
-    pub content_type: String,
+    #[serde(rename = "content_type")]
+    pub mime: String,
     /// Fetch step that produced [`Self::body`].
     pub method: String,
     /// Markdown or text content body.
@@ -174,9 +178,9 @@ pub(crate) enum FreeFetchOutcome {
 pub struct BarrierError {
     /// Classified barrier vendor (`cloudflare`, `datadome`, `generic`, ...).
     pub vendor: String,
-    /// Barrier kind (`challenge`, `captcha`, `login_wall`, `interstitial`,
+    /// Barrier category (`challenge`, `captcha`, `login_wall`, `interstitial`,
     /// `block`).
-    pub kind: String,
+    pub category: String,
     /// Final URL that returned the barrier page.
     pub url: Url,
 }
@@ -218,7 +222,7 @@ impl fmt::Display for FetchError {
                 write!(
                     f,
                     "blocked by {} {} barrier at {}",
-                    barrier.vendor, barrier.kind, barrier.url
+                    barrier.vendor, barrier.category, barrier.url
                 )
             }
             Self::NoUsableContent => {
@@ -273,11 +277,15 @@ fn repair_scheme(input: &str) -> String {
     if lower.starts_with("https://") || lower.starts_with("http://") {
         return input.to_owned();
     }
-    if lower.starts_with("https:/") {
-        return format!("https://{}", &input["https:/".len()..]);
+    if lower.starts_with("https:/")
+        && let Some(rest) = input.get("https:/".len()..)
+    {
+        return format!("https://{rest}");
     }
-    if lower.starts_with("http:/") {
-        return format!("http://{}", &input["http:/".len()..]);
+    if lower.starts_with("http:/")
+        && let Some(rest) = input.get("http:/".len()..)
+    {
+        return format!("http://{rest}");
     }
     if input.contains("://") {
         return input.to_owned();
@@ -346,7 +354,7 @@ pub(crate) async fn fetch_free_conditional(
             client,
             &url,
             options,
-            &sites::SiteEndpoints::default(),
+            &SiteEndpoints::default(),
             site_deadline.min(deadline),
         )
         .await
@@ -378,8 +386,8 @@ pub(crate) async fn fetch_free_conditional(
         HttpOutcome::Payload(payload) => payload,
     };
 
-    match primary.media_kind {
-        MediaKind::Markdown => {
+    match primary.media_class {
+        MediaClass::Markdown => {
             return Ok(FreeFetchOutcome::Fetched(result_from_primary_payload(
                 &url,
                 primary,
@@ -387,7 +395,7 @@ pub(crate) async fn fetch_free_conditional(
                 vec![],
             )));
         }
-        MediaKind::PlainText | MediaKind::OtherText => {
+        MediaClass::PlainText | MediaClass::OtherText => {
             return Ok(FreeFetchOutcome::Fetched(result_from_primary_payload(
                 &url,
                 primary,
@@ -395,12 +403,12 @@ pub(crate) async fn fetch_free_conditional(
                 vec![],
             )));
         }
-        MediaKind::Binary => {
-            return Err(FetchError::Http(HttpError::UnsupportedContentType {
-                content_type: primary.content_type,
+        MediaClass::Binary => {
+            return Err(FetchError::Http(HttpError::UnsupportedMedia {
+                mime: primary.mime,
             }));
         }
-        MediaKind::Html => {}
+        MediaClass::Html => {}
     }
 
     fetch_html_steps(client, &url, primary, deadline, options)
@@ -426,7 +434,7 @@ async fn fetch_html_steps(
     {
         return Err(FetchError::Barrier(Box::new(BarrierError {
             vendor: barrier.vendor,
-            kind: barrier.kind,
+            category: barrier.category,
             url: primary.final_url,
         })));
     }
@@ -491,7 +499,7 @@ fn primary_extracted_result(
     FetchResult {
         url: requested.to_string(),
         final_url: primary.final_url.to_string(),
-        content_type: primary.content_type.clone(),
+        mime: primary.mime.clone(),
         method: method.to_owned(),
         body,
         highlights: None,
@@ -513,7 +521,7 @@ fn result_from_primary_payload(
     FetchResult {
         url: requested.to_string(),
         final_url: payload.final_url.to_string(),
-        content_type: payload.content_type,
+        mime: payload.mime,
         method: method.to_owned(),
         body: payload.body,
         highlights: None,
@@ -535,7 +543,7 @@ pub(super) fn result_from_probe_payload(
     FetchResult {
         url: requested.to_string(),
         final_url: payload.final_url.to_string(),
-        content_type: payload.content_type,
+        mime: payload.mime,
         method: method.to_owned(),
         body: payload.body,
         highlights: None,

@@ -25,11 +25,13 @@
 mod limits;
 
 use std::collections::HashSet;
+use std::error::Error;
 use std::hash::Hash;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::time::Duration;
-use std::{env, error, fmt, fs, io};
+use std::{env, fmt, fs, io};
 
 use serde::Deserialize;
 use unixd::os::duration::deserialize as deserialize_duration;
@@ -86,7 +88,7 @@ impl FromStr for ExaSearchMode {
             "deep" => Ok(Self::Deep),
             other => Err(ParseProviderError {
                 command: "exa.search",
-                value: other.to_owned(),
+                rejected: other.to_owned(),
                 allowed: "lite, auto, deep",
             }),
         }
@@ -96,7 +98,7 @@ impl FromStr for ExaSearchMode {
 /// Perplexity Search API `search_type`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum PerplexitySearchType {
+pub enum PerplexitySearchMode {
     /// Low-latency, low-cost search (`$1 / 1k`).
     #[default]
     Fast,
@@ -104,7 +106,7 @@ pub enum PerplexitySearchType {
     Web,
 }
 
-impl PerplexitySearchType {
+impl PerplexitySearchMode {
     /// Wire value sent to Perplexity `/search`.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -115,7 +117,7 @@ impl PerplexitySearchType {
     }
 }
 
-impl fmt::Display for PerplexitySearchType {
+impl fmt::Display for PerplexitySearchMode {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -306,7 +308,7 @@ impl FromStr for ParallelSearchMode {
             "advanced" => Ok(Self::Advanced),
             other => Err(ParseProviderError {
                 command: "parallel.search",
-                value: other.to_owned(),
+                rejected: other.to_owned(),
                 allowed: "turbo, fast, basic, advanced",
             }),
         }
@@ -331,7 +333,7 @@ pub struct PerplexityConfig {
     /// Agent API effort level or saved profile ID.
     pub target: PerplexityTarget,
     /// Search API `search_type` (`fast` or `web`).
-    pub search: PerplexitySearchType,
+    pub search: PerplexitySearchMode,
 }
 
 /// Validated `lookup` configuration.
@@ -409,9 +411,9 @@ where
     D: serde::Deserializer<'de>,
 {
     #[derive(Deserialize)]
-    struct DurationValue(#[serde(deserialize_with = "deserialize_duration")] Duration);
+    struct ParsedDuration(#[serde(deserialize_with = "deserialize_duration")] Duration);
 
-    Ok(Option::<DurationValue>::deserialize(deserializer)?.map(|wrapped| wrapped.0))
+    Ok(Option::<ParsedDuration>::deserialize(deserializer)?.map(|wrapped| wrapped.0))
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -420,7 +422,7 @@ struct RawPerplexityConfig {
     effort: Option<PerplexityEffort>,
     preset: Option<PerplexityEffort>,
     profile: Option<String>,
-    search: Option<PerplexitySearchType>,
+    search: Option<PerplexitySearchMode>,
 }
 
 /// Why loading or validating a configuration file failed.
@@ -456,8 +458,8 @@ impl fmt::Display for ConfigError {
     }
 }
 
-impl error::Error for ConfigError {
-    fn source(&self) -> Option<&(dyn error::Error + 'static)> {
+impl Error for ConfigError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Io { path: _, source } => Some(source),
             Self::Parse(_) | Self::Invalid { key: _, message: _ } => None,
@@ -504,7 +506,7 @@ pub fn load_config(explicit_path: Option<&Path>) -> Result<Config, ConfigError> 
     };
     match fs::read_to_string(&path) {
         Ok(text) => parse_config(&text),
-        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Config::default()),
+        Err(err) if err.kind() == ErrorKind::NotFound => Ok(Config::default()),
         Err(source) => Err(ConfigError::Io { path, source }),
     }
 }

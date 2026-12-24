@@ -30,12 +30,12 @@ thread_local! {
 /// Anti-bot, captcha, login-wall, or WAF barrier classified during HTML
 /// extraction.
 #[derive(Clone, Debug, PartialEq)]
-pub struct BarrierInfo {
+pub struct AccessBarrier {
     /// Vendor identifier (for example `cloudflare`, `datadome`, or `generic`).
     pub vendor: String,
     /// Barrier category (`challenge`, `captcha`, `login_wall`, `interstitial`,
     /// or `block`).
-    pub kind: String,
+    pub category: String,
     /// Matching rule identifier from `yolowhtml`.
     pub rule_id: String,
     /// Confidence score in `[0.0, 1.0]`.
@@ -50,7 +50,7 @@ pub struct HtmlInspection {
     /// Extracted page title, if present.
     pub title: Option<String>,
     /// Anti-bot / paywall / WAF barrier signal, if detected.
-    pub barrier: Option<BarrierInfo>,
+    pub barrier: Option<AccessBarrier>,
     /// Same-origin `<head> <link rel="alternate">` Markdown URLs.
     pub alternate_markdown_links: Vec<Url>,
     /// Fallback Markdown extracted from embedded SPA JSON (`__NEXT_DATA__`,
@@ -81,9 +81,9 @@ pub fn inspect_html(html: &str, final_url: &Url, status: u16) -> HtmlInspection 
 
     let markdown = non_empty_trimmed(&doc.markdown);
     let title = doc.metadata.title.as_deref().and_then(non_empty_trimmed);
-    let barrier = doc.barrier.map(|b| BarrierInfo {
+    let barrier = doc.barrier.map(|b| AccessBarrier {
         vendor: b.vendor.to_owned(),
-        kind: b.kind.as_str().to_owned(),
+        category: b.kind.as_str().to_owned(),
         rule_id: b.rule_id.to_owned(),
         confidence: b.confidence,
     });

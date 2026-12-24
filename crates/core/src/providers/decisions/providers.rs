@@ -3,8 +3,21 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use lookup_perplexity_api::types::{
+    Answer as PplxAnswer, ChoiceQuestionCriteriaValue, ChoiceQuestionInstructions,
+    ChoiceQuestionType as PplxChoiceQuestionType, CriteriaItem, NoulCriteriaFalse,
+    NoulCriteriaTrue, NoulQuestionInstructions, NoulQuestionType as PplxNoulQuestionType,
+    Question as PplxQuestion, ScoreAnswerLegendValue, ScoreQuestionInstructions,
+    ScoreQuestionType as PplxScoreQuestionType, State as PplxState,
+};
 use lookup_perplexity_api::{
     ApiKey as PerplexityKey, Client as PerplexityClient, types as pplx_types,
+};
+use lookup_typesafe_api::types::{
+    Answer as TsAnswer, ChoiceQuestionType as TsChoiceQuestionType,
+    NoulQuestionType as TsNoulQuestionType, Question as TsQuestion,
+    ScoreQuestionType as TsScoreQuestionType,
+    SystemoneV1SystemonePostTypeSafeDangerZoneLongContext,
 };
 use lookup_typesafe_api::{
     ApiKey as TypesafeKey, Client as TypesafeClient, Error as TypesafeError, types as ts_types,
@@ -319,7 +332,7 @@ async fn call_typesafe(
     let mut req = client.systemone_v1_systemone_post();
     if long_context == LongContextHeader::DangerZone {
         req = req.type_safe_danger_zone_long_context(
-            ts_types::SystemoneV1SystemonePostTypeSafeDangerZoneLongContext::True,
+            SystemoneV1SystemonePostTypeSafeDangerZoneLongContext::True,
         );
     }
     let response = req
@@ -333,10 +346,11 @@ async fn call_typesafe(
         .map_err(|err| classify_typesafe_error(&err, key))?
         .into_inner();
 
-    let mut answers = BTreeMap::new();
-    for (name, raw) in response.answers {
-        answers.insert(name, decode_typesafe_answer(raw, ctx.calibration));
-    }
+    let answers: BTreeMap<String, DecisionAnswer> = response
+        .answers
+        .into_iter()
+        .map(|(name, raw)| (name, decode_typesafe_answer(raw, ctx.calibration)))
+        .collect();
     let warnings = if long_context == LongContextHeader::DangerZone {
         vec![DecisionWarning {
             code: LONG_CONTEXT_WARNING_CODE.to_owned(),
@@ -391,7 +405,7 @@ fn typesafe_err_msg(failure: TypesafeFailure) -> String {
 
 fn build_typesafe_questions(
     questions: &BTreeMap<String, DecisionQuestion>,
-) -> HashMap<String, ts_types::Question> {
+) -> HashMap<String, TsQuestion> {
     questions
         .iter()
         .map(|(name, question)| {
@@ -399,8 +413,8 @@ fn build_typesafe_questions(
                 DecisionQuestion::Noul {
                     instructions,
                     criteria,
-                } => ts_types::Question::NoulQuestion(ts_types::NoulQuestion {
-                    type_: ts_types::NoulQuestionType::Noul,
+                } => TsQuestion::NoulQuestion(ts_types::NoulQuestion {
+                    type_: TsNoulQuestionType::Noul,
                     instructions: instructions.clone().map(Value::String),
                     criteria: criteria.as_ref().map(|c| ts_types::NoulCriteria {
                         true_: c.true_criteria.clone().map(Value::String),
@@ -410,8 +424,8 @@ fn build_typesafe_questions(
                 DecisionQuestion::Choice {
                     instructions,
                     criteria,
-                } => ts_types::Question::ChoiceQuestion(ts_types::ChoiceQuestion {
-                    type_: ts_types::ChoiceQuestionType::Choice,
+                } => TsQuestion::ChoiceQuestion(ts_types::ChoiceQuestion {
+                    type_: TsChoiceQuestionType::Choice,
                     instructions: instructions.clone().map(Value::String),
                     criteria: criteria
                         .iter()
@@ -421,8 +435,8 @@ fn build_typesafe_questions(
                 DecisionQuestion::Score {
                     instructions,
                     criteria,
-                } => ts_types::Question::ScoreQuestion(ts_types::ScoreQuestion {
-                    type_: ts_types::ScoreQuestionType::Score,
+                } => TsQuestion::ScoreQuestion(ts_types::ScoreQuestion {
+                    type_: TsScoreQuestionType::Score,
                     instructions: instructions.clone().map(Value::String),
                     criteria: criteria.iter().cloned().map(Value::String).collect(),
                 }),
@@ -432,19 +446,16 @@ fn build_typesafe_questions(
         .collect()
 }
 
-fn decode_typesafe_answer(
-    answer: ts_types::Answer,
-    calibration: DecisionCalibration,
-) -> DecisionAnswer {
+fn decode_typesafe_answer(answer: TsAnswer, calibration: DecisionCalibration) -> DecisionAnswer {
     match answer {
-        ts_types::Answer::NoulAnswer(v) => DecisionAnswer::noul(v.noul, calibration),
-        ts_types::Answer::ChoiceAnswer(v) => DecisionAnswer::choice(
+        TsAnswer::NoulAnswer(v) => DecisionAnswer::noul(v.noul, calibration),
+        TsAnswer::ChoiceAnswer(v) => DecisionAnswer::choice(
             v.choice,
             v.confidence,
             v.probabilities.into_iter().collect(),
             calibration,
         ),
-        ts_types::Answer::ScoreAnswer(v) => {
+        TsAnswer::ScoreAnswer(v) => {
             let legend = v
                 .legend
                 .into_iter()
@@ -461,10 +472,10 @@ fn decode_typesafe_answer(
                 calibration,
             )
         }
-        ts_types::Answer::BoxAnswer(_) => DecisionAnswer::refusal(Some(
+        TsAnswer::BoxAnswer(_) => DecisionAnswer::refusal(Some(
             "box answers are not supported in text mode".to_owned(),
         )),
-        ts_types::Answer::JsonValue(_) => {
+        TsAnswer::JsonValue(_) => {
             DecisionAnswer::refusal(Some("unsupported TypeSafe answer type".to_owned()))
         }
     }
@@ -488,7 +499,7 @@ async fn call_perplexity(
         .decisions_v1_decisions_post()
         .body_map(|body| {
             body.model(model)
-                .state(pplx_types::State::String(ctx.query.state.clone()))
+                .state(PplxState::String(ctx.query.state.clone()))
                 .questions(questions)
         })
         .send()
@@ -496,10 +507,11 @@ async fn call_perplexity(
         .map_err(|err| redact_secret(&err.to_string(), key))?
         .into_inner();
 
-    let mut answers = BTreeMap::new();
-    for (name, raw) in response.answers {
-        answers.insert(name, decode_perplexity_answer(raw, ctx.calibration));
-    }
+    let answers: BTreeMap<String, DecisionAnswer> = response
+        .answers
+        .into_iter()
+        .map(|(name, raw)| (name, decode_perplexity_answer(raw, ctx.calibration)))
+        .collect();
     Ok(DecideResult {
         provider: DecideProvider::Perplexity.as_str().to_owned(),
         model: response.model,
@@ -518,7 +530,7 @@ async fn call_perplexity(
 
 fn build_perplexity_questions(
     questions: &BTreeMap<String, DecisionQuestion>,
-) -> HashMap<String, pplx_types::Question> {
+) -> HashMap<String, PplxQuestion> {
     questions
         .iter()
         .map(|(name, question)| {
@@ -526,37 +538,26 @@ fn build_perplexity_questions(
                 DecisionQuestion::Noul {
                     instructions,
                     criteria,
-                } => pplx_types::Question::NoulQuestion(pplx_types::NoulQuestion {
-                    type_: pplx_types::NoulQuestionType::Noul,
-                    instructions: instructions
-                        .clone()
-                        .map(pplx_types::NoulQuestionInstructions::String),
+                } => PplxQuestion::NoulQuestion(pplx_types::NoulQuestion {
+                    type_: PplxNoulQuestionType::Noul,
+                    instructions: instructions.clone().map(NoulQuestionInstructions::String),
                     criteria: criteria.as_ref().map(|c| pplx_types::NoulCriteria {
-                        true_: c
-                            .true_criteria
-                            .clone()
-                            .map(pplx_types::NoulCriteriaTrue::String),
-                        false_: c
-                            .false_criteria
-                            .clone()
-                            .map(pplx_types::NoulCriteriaFalse::String),
+                        true_: c.true_criteria.clone().map(NoulCriteriaTrue::String),
+                        false_: c.false_criteria.clone().map(NoulCriteriaFalse::String),
                     }),
                 }),
                 DecisionQuestion::Choice {
                     instructions,
                     criteria,
-                } => pplx_types::Question::ChoiceQuestion(pplx_types::ChoiceQuestion {
-                    type_: pplx_types::ChoiceQuestionType::Choice,
-                    instructions: instructions
-                        .clone()
-                        .map(pplx_types::ChoiceQuestionInstructions::String),
+                } => PplxQuestion::ChoiceQuestion(pplx_types::ChoiceQuestion {
+                    type_: PplxChoiceQuestionType::Choice,
+                    instructions: instructions.clone().map(ChoiceQuestionInstructions::String),
                     criteria: criteria
                         .iter()
                         .map(|(k, v)| {
                             (
                                 k.clone(),
-                                v.clone()
-                                    .map(pplx_types::ChoiceQuestionCriteriaValue::String),
+                                v.clone().map(ChoiceQuestionCriteriaValue::String),
                             )
                         })
                         .collect(),
@@ -564,16 +565,10 @@ fn build_perplexity_questions(
                 DecisionQuestion::Score {
                     instructions,
                     criteria,
-                } => pplx_types::Question::ScoreQuestion(pplx_types::ScoreQuestion {
-                    type_: pplx_types::ScoreQuestionType::Score,
-                    instructions: instructions
-                        .clone()
-                        .map(pplx_types::ScoreQuestionInstructions::String),
-                    criteria: criteria
-                        .iter()
-                        .cloned()
-                        .map(pplx_types::CriteriaItem::String)
-                        .collect(),
+                } => PplxQuestion::ScoreQuestion(pplx_types::ScoreQuestion {
+                    type_: PplxScoreQuestionType::Score,
+                    instructions: instructions.clone().map(ScoreQuestionInstructions::String),
+                    criteria: criteria.iter().cloned().map(CriteriaItem::String).collect(),
                 }),
             };
             (name.clone(), wire)
@@ -582,30 +577,26 @@ fn build_perplexity_questions(
 }
 
 fn decode_perplexity_answer(
-    answer: pplx_types::Answer,
+    answer: PplxAnswer,
     calibration: DecisionCalibration,
 ) -> DecisionAnswer {
     match answer {
-        pplx_types::Answer::NoulAnswer(v) => DecisionAnswer::noul(v.noul, calibration),
-        pplx_types::Answer::ChoiceAnswer(v) => DecisionAnswer::choice(
+        PplxAnswer::NoulAnswer(v) => DecisionAnswer::noul(v.noul, calibration),
+        PplxAnswer::ChoiceAnswer(v) => DecisionAnswer::choice(
             v.choice,
             v.confidence,
             v.probabilities.into_iter().collect(),
             calibration,
         ),
-        pplx_types::Answer::ScoreAnswer(v) => {
+        PplxAnswer::ScoreAnswer(v) => {
             let legend = v
                 .legend
                 .into_iter()
                 .map(|(k, val)| {
                     let rendered = match val {
-                        pplx_types::ScoreAnswerLegendValue::String(s) => s,
-                        pplx_types::ScoreAnswerLegendValue::Object(map) => {
-                            Value::Object(map).to_string()
-                        }
-                        pplx_types::ScoreAnswerLegendValue::Array(arr) => {
-                            Value::Array(arr).to_string()
-                        }
+                        ScoreAnswerLegendValue::String(s) => s,
+                        ScoreAnswerLegendValue::Object(map) => Value::Object(map).to_string(),
+                        ScoreAnswerLegendValue::Array(arr) => Value::Array(arr).to_string(),
                     };
                     (k, rendered)
                 })
@@ -618,7 +609,7 @@ fn decode_perplexity_answer(
                 calibration,
             )
         }
-        pplx_types::Answer::LocateAnswer(_) => DecisionAnswer::refusal(Some(
+        PplxAnswer::LocateAnswer(_) => DecisionAnswer::refusal(Some(
             "locate answers are not supported in text mode".to_owned(),
         )),
     }

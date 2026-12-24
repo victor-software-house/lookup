@@ -15,7 +15,7 @@ use lookup::cache::{CachePolicy, CacheStatus, CallTelemetry, PaidMode, open_cach
 use lookup::client::{LookupClient, SynthesizeCallOptions};
 use lookup::config::{
     AnswerProvider, Config, ExaSearchMode, ParallelSearchMode, PerplexityEffort,
-    PerplexitySearchType, PerplexityTarget, SearchProvider, default_answer_order,
+    PerplexitySearchMode, PerplexityTarget, SearchProvider, default_answer_order,
     default_search_order,
 };
 use lookup::decisions::{DecisionAnswer, DecisionCalibration, NoulVerdict};
@@ -44,9 +44,9 @@ fn base_search_query(query: &str) -> SearchQuery {
         exclude_domains: Vec::new(),
         since: None,
         exa_mode: ExaSearchMode::Lite,
-        explicit_exa_type: None,
+        explicit_exa_mode: None,
         additional_queries: Vec::new(),
-        perplexity_type: PerplexitySearchType::Fast,
+        perplexity_mode: PerplexitySearchMode::Fast,
         parallel_mode: ParallelSearchMode::Fast,
         parallel_max_age_seconds: None,
         decisions: Vec::new(),
@@ -334,7 +334,7 @@ async fn search_rejects_unsupported_flags_and_preserves_fallback_errors() {
     assert!(matches!(ddg_err, SearchError::UnsupportedFlag(_)));
 
     let mut pplx_type = base_search_query("rust");
-    pplx_type.explicit_exa_type = Some(ExaSearchMode::Deep);
+    pplx_type.explicit_exa_mode = Some(ExaSearchMode::Deep);
     let type_err = run_search(
         &pplx_type,
         &order,
@@ -643,7 +643,7 @@ async fn synthesize_exa_deep_decodes_grounding_and_rejects_lite() {
     insta::assert_snapshot!("synthesize_exa_deep_rendered", rendered);
 
     let mut lite_opts = SynthesizeCallOptions::new("rust 1.100 workspace lints");
-    lite_opts.search_type = ExaSearchMode::Lite;
+    lite_opts.search_mode = ExaSearchMode::Lite;
     let err = client.synthesize(lite_opts).await.unwrap_err();
     assert!(matches!(err, SearchError::UnsupportedFlag(_)));
 
@@ -757,7 +757,7 @@ async fn search_parallel_rejects_exa_only_flags() {
     let order = default_search_order();
 
     let mut bad_type = base_search_query("rust 1.100 cargo lints");
-    bad_type.explicit_exa_type = Some(ExaSearchMode::Deep);
+    bad_type.explicit_exa_mode = Some(ExaSearchMode::Deep);
     let err = run_search(
         &bad_type,
         &order,

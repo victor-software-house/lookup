@@ -258,27 +258,35 @@ rule:
                     kind: block
                     stopBy: end
                     has:
-                      all:
-                        - matches: snapshot-macro
-                        - has:
-                            kind: token_tree
-                            has:
-                              kind: identifier
-                              pattern: $AGG
-                              precedes:
-                                all:
-                                  - regex: '^\.$'
-                                  - precedes:
-                                      all:
-                                        - kind: identifier
-                                        - regex: '^join$'
-                                        - precedes:
-                                            all:
-                                              - kind: token_tree
-                                              - regex: '^\(\s*"\\n"\s*\)$'
-                                            stopBy: neighbor
-                                      stopBy: neighbor
-                                stopBy: neighbor
+                      any:
+                        - all:
+                            - matches: snapshot-macro
+                            - has:
+                                kind: token_tree
+                                has:
+                                  kind: identifier
+                                  pattern: $AGG
+                                  precedes:
+                                    all:
+                                      - regex: '^\.$'
+                                      - precedes:
+                                          all:
+                                            - kind: identifier
+                                            - regex: '^join$'
+                                            - precedes:
+                                                all:
+                                                  - kind: token_tree
+                                                  - regex: '^\(\s*"\\n"\s*\)$'
+                                                stopBy: neighbor
+                                          stopBy: neighbor
+                                    stopBy: neighbor
+                        - all:
+                            - matches: assert-macro
+                            - has:
+                                kind: token_tree
+                                has:
+                                  kind: identifier
+                                  pattern: $AGG
                       stopBy: end
             - all:
                 - matches: snapshot-macro

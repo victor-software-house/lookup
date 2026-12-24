@@ -2,7 +2,7 @@
 //! `wikipedia`, `arxiv`, and `rfc`).
 
 use std::cmp::Reverse;
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use serde::Deserialize;
@@ -38,11 +38,11 @@ pub(super) fn match_knowledge_site(host: &str, segments: &[&str]) -> Option<Site
     }
 
     if (host == "arxiv.org" || host == "www.arxiv.org")
-        && matches!(segments.first().copied(), Some("abs" | "pdf" | "html"))
-        && segments.len() >= 2
-        && segments[1..].iter().all(|s| is_safe_segment(s))
+        && let ["abs" | "pdf" | "html", tail @ ..] = segments
+        && !tail.is_empty()
+        && tail.iter().all(|s| is_safe_segment(s))
     {
-        let raw = segments[1..].join("/");
+        let raw = tail.join("/");
         let id = raw.trim_end_matches(".pdf").to_owned();
         if !id.is_empty() {
             return Some(SiteMatch::Arxiv { id });
@@ -111,8 +111,8 @@ fn parse_rfc_segment(seg: &str) -> Option<u32> {
 #[derive(Deserialize)]
 #[serde(bound(deserialize = "T: Deserialize<'de>"))]
 struct StackResponse<T> {
-    #[serde(default = "Vec::new")]
-    items: Vec<T>,
+    #[serde(rename = "items", default = "Vec::new")]
+    entries: Vec<T>,
 }
 
 #[derive(Deserialize)]
@@ -158,7 +158,7 @@ pub(super) async fn fetch_stackoverflow(
     let q_payload = ctx.fetch_text(&q_url, "application/json").await?;
     let mut truncated = q_payload.truncated;
     let q_env: StackResponse<StackQuestion> = serde_json::from_str(&q_payload.body).ok()?;
-    let question = q_env.items.into_iter().next()?;
+    let question = q_env.entries.into_iter().next()?;
 
     let mut out = format!("# {}", decode_xml_entities(&question.title));
     let mut meta = vec![format!("- Site: {site_param}")];
@@ -195,7 +195,7 @@ pub(super) async fn fetch_stackoverflow(
         && let Ok(a_env) = serde_json::from_str::<StackResponse<StackAnswer>>(&a_payload.body)
     {
         truncated |= a_payload.truncated;
-        let answers = a_env.items;
+        let answers = a_env.entries;
         let (comments_by_answer, batch_trunc) =
             fetch_answer_comments_map(ctx, site_param, &answers).await;
         truncated |= batch_trunc;
@@ -224,7 +224,7 @@ pub(super) async fn fetch_stackoverflow(
 
     Some(ctx.build_result(SiteOutput {
         final_url: q_url,
-        content_type: "text/markdown",
+        mime: "text/markdown",
         method: "site:stackoverflow",
         body: out,
         truncated,
@@ -235,12 +235,12 @@ async fn fetch_answer_comments_map(
     ctx: &SiteContext<'_>,
     site_param: &str,
     answers: &[StackAnswer],
-) -> (HashMap<u64, Vec<StackComment>>, bool) {
+) -> (BTreeMap<u64, Vec<StackComment>>, bool) {
     let answer_ids: Vec<String> = answers
         .iter()
         .filter_map(|a| a.answer_id.map(|id| id.to_string()))
         .collect();
-    let mut by_answer: HashMap<u64, Vec<StackComment>> = HashMap::new();
+    let mut by_answer: BTreeMap<u64, Vec<StackComment>> = BTreeMap::new();
     if answer_ids.is_empty() {
         return (by_answer, false);
     }
@@ -274,7 +274,7 @@ async fn fetch_stack_comments(
         return (Vec::new(), false);
     };
     let items = serde_json::from_str::<StackResponse<StackComment>>(&payload.body)
-        .map_or_else(|_err| Vec::new(), |env| env.items);
+        .map_or_else(|_err| Vec::new(), |env| env.entries);
     (items, payload.truncated)
 }
 
@@ -367,7 +367,7 @@ pub(super) async fn fetch_wikipedia(
 
     Some(ctx.build_result(SiteOutput {
         final_url: summary_url,
-        content_type: "text/markdown",
+        mime: "text/markdown",
         method: "site:wikipedia",
         body: out,
         truncated,
@@ -410,7 +410,7 @@ pub(super) async fn fetch_arxiv(ctx: &SiteContext<'_>, id: &str) -> Option<Fetch
     push_paragraph(&mut out, &summary);
     Some(ctx.build_result(SiteOutput {
         final_url: api_url,
-        content_type: "text/markdown",
+        mime: "text/markdown",
         method: "site:arxiv",
         body: out,
         truncated: payload.truncated,
@@ -422,7 +422,7 @@ pub(super) async fn fetch_rfc(ctx: &SiteContext<'_>, number: u32) -> Option<Fetc
     let payload = ctx.fetch_text(&txt_url, "text/plain").await?;
     Some(ctx.build_result(SiteOutput {
         final_url: payload.final_url,
-        content_type: "text/plain",
+        mime: "text/plain",
         method: "site:rfc",
         body: payload.body,
         truncated: payload.truncated,
@@ -433,21 +433,19 @@ fn find_tag_body<'a>(xml: &'a str, tag: &str) -> Option<(&'a str, &'a str)> {
     let open = format!("<{tag}");
     let close = format!("</{tag}>");
     let mut cursor = xml;
-    while let Some(pos) = cursor.find(&open) {
-        let after_name = &cursor[pos + open.len()..];
+    while let Some((_before, after_name)) = cursor.split_once(&open) {
         let next = after_name.as_bytes().first().copied()?;
         if !matches!(next, b'>' | b' ' | b'\t' | b'\r' | b'\n' | b'/') {
             cursor = after_name;
             continue;
         }
-        let gt = after_name.find('>')?;
-        if after_name[..gt].ends_with('/') {
-            cursor = &after_name[gt + 1..];
+        let (attrs, body_start) = after_name.split_once('>')?;
+        if attrs.ends_with('/') {
+            cursor = body_start;
             continue;
         }
-        let body_start = &after_name[gt + 1..];
-        let end_pos = body_start.find(&close)?;
-        return Some((&body_start[..end_pos], &body_start[end_pos + close.len()..]));
+        let (body, rest) = body_start.split_once(&close)?;
+        return Some((body, rest));
     }
     None
 }

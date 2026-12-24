@@ -77,7 +77,8 @@ pub struct FetchOutput {
     /// Final URL after redirects or alternate probes.
     pub final_url: String,
     /// Resolved media type.
-    pub content_type: String,
+    #[serde(rename = "content_type")]
+    pub mime: String,
     /// Free or paid fetch method that succeeded.
     pub method: String,
     /// Whether the body was truncated.
@@ -104,7 +105,7 @@ impl From<FetchResult> for FetchOutput {
         Self {
             url: result.url,
             final_url: result.final_url,
-            content_type: result.content_type,
+            mime: result.mime,
             method: result.method,
             truncated: result.truncated,
             highlights: result.highlights,
@@ -121,7 +122,7 @@ impl Present for FetchOutput {
         let mut fields = Fields::new()
             .row("url", self.url.as_str())
             .row("final_url", self.final_url.as_str())
-            .row("content_type", self.content_type.as_str())
+            .row("content_type", self.mime.as_str())
             .row("method", self.method.as_str());
         if self.truncated {
             fields = fields.row("truncated", "true");

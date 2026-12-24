@@ -1,8 +1,9 @@
 //! Builder and build-error types for [`LookupClient`].
 
+use std::error::Error;
+use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::{error, fmt};
 
 use unixd::cache::Error as CacheError;
 
@@ -35,8 +36,8 @@ impl fmt::Display for ClientBuildError {
     }
 }
 
-impl error::Error for ClientBuildError {
-    fn source(&self) -> Option<&(dyn error::Error + 'static)> {
+impl Error for ClientBuildError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Http(err) => Some(err),
             Self::Cache(err) => Some(err),

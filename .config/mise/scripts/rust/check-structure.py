@@ -983,50 +983,82 @@ def split_cfg_args(text: str) -> list[str]:
     return parts
 
 
-def eval_cfg_for_profile(expr: str, profile: tuple[str, str] | None) -> bool | None:
+MACOS_AARCH64_TARGET: dict[str, str | None] = {
+    "os": "macos",
+    "env": "",
+    "family": "unix",
+    "vendor": "apple",
+    "arch": "aarch64",
+    "pointer_width": "64",
+}
+
+CFG_TARGET_FIELDS: tuple[tuple[str, str], ...] = (
+    ("target_os=", "os"),
+    ("target_env=", "env"),
+    ("target_family=", "family"),
+    ("target_vendor=", "vendor"),
+    ("target_pointer_width=", "pointer_width"),
+    ("target_arch=", "arch"),
+)
+
+SEMVER_COMPARATOR_RE = re.compile(r"^(?:\^|~|=|>=|<=|>|<)?\s*(\d+)(?:\.(\d+))?(?:\.(\d+))?")
+
+
+def eval_cfg(expr: str, target: dict[str, str | None]) -> bool | None:
     s = re.sub(r"\s+\(", "(", expr.strip())
     if s.startswith("all(") and s.endswith(")"):
-        values = [eval_cfg_for_profile(arg, profile) for arg in split_cfg_args(s[4:-1])]
+        values = [eval_cfg(arg, target) for arg in split_cfg_args(s[4:-1])]
         if any(v is False for v in values):
             return False
         if all(v is True for v in values):
             return True
         return None
     if s.startswith("any(") and s.endswith(")"):
-        values = [eval_cfg_for_profile(arg, profile) for arg in split_cfg_args(s[4:-1])]
+        values = [eval_cfg(arg, target) for arg in split_cfg_args(s[4:-1])]
         if any(v is True for v in values):
             return True
         if all(v is False for v in values):
             return False
         return None
     if s.startswith("not(") and s.endswith(")"):
-        inner = eval_cfg_for_profile(s[4:-1], profile)
+        inner = eval_cfg(s[4:-1], target)
         return None if inner is None else (not inner)
     compact = re.sub(r"\s+", "", s).lower()
-    if compact in ("unix", 'target_family="unix"', 'target_os="linux"', 'target_env="musl"'):
-        return True
-    if compact in ("windows", 'target_family="windows"'):
-        return False
-    if compact.startswith("target_os="):
-        return compact == 'target_os="linux"'
-    if compact.startswith("target_env="):
-        return compact == 'target_env="musl"'
-    if compact.startswith("target_family="):
-        return compact == 'target_family="unix"'
-    if compact.startswith("target_vendor="):
-        return compact == 'target_vendor="unknown"'
-    if compact.startswith("target_pointer_width="):
-        return None if profile is None else compact == f'target_pointer_width="{profile[1]}"'
-    if compact.startswith("target_arch="):
-        return None if profile is None else compact == f'target_arch="{profile[0]}"'
+    if compact == "unix":
+        return target["family"] == "unix"
+    if compact == "windows":
+        return target["family"] == "windows"
+    for prefix, field in CFG_TARGET_FIELDS:
+        if compact.startswith(prefix):
+            val = target[field]
+            return None if val is None else compact == f'{prefix}"{val}"'
     return None
+
+
+def musl_target_dict(profile: tuple[str, str] | None) -> dict[str, str | None]:
+    return {
+        "os": "linux",
+        "env": "musl",
+        "family": "unix",
+        "vendor": "unknown",
+        "arch": None if profile is None else profile[0],
+        "pointer_width": None if profile is None else profile[1],
+    }
 
 
 def target_cfg_covers_musl(cfg_key: str, profiles: list[tuple[str, str] | None]) -> bool:
     key = re.sub(r"\s+\(", "(", cfg_key.strip())
     if key.startswith("cfg(") and key.endswith(")"):
-        return any(eval_cfg_for_profile(key[4:-1], profile) is True for profile in profiles)
+        return any(eval_cfg(key[4:-1], musl_target_dict(profile)) is True for profile in profiles)
     return "musl" in key.lower()
+
+
+def target_cfg_applies_macos_aarch64(cfg_key: str, *, strict: bool) -> bool:
+    key = re.sub(r"\s+\(", "(", cfg_key.strip())
+    if key.startswith("cfg(") and key.endswith(")"):
+        res = eval_cfg(key[4:-1], MACOS_AARCH64_TARGET)
+        return res is True if strict else res is not False
+    return key.lower() == "aarch64-apple-darwin"
 
 
 def manifest_declares_musl_allocator(
@@ -1121,6 +1153,160 @@ def evaluate_musl_allocator(all_rs: list[Path]) -> list[str]:
     return errors
 
 
+def is_sha2_entry(name: str, spec: object) -> bool:
+    if isinstance(spec, dict) and isinstance(spec.get("package"), str):
+        return spec["package"] == "sha2"
+    return name == "sha2"
+
+
+SHA2_ASM_FEATURES = frozenset({"asm", "asm-aarch64"})
+
+
+def spec_has_asm(spec: object) -> bool:
+    if not isinstance(spec, dict):
+        return False
+    features = spec.get("features")
+    return isinstance(features, list) and any(f in SHA2_ASM_FEATURES for f in features)
+
+
+def sha2_req_needs_asm(req: str) -> bool:
+    parts = [part.strip() for part in req.split(",") if part.strip()]
+    if not parts:
+        return False
+    for part in parts:
+        if "*" in part:
+            return True
+        m = SEMVER_COMPARATOR_RE.match(part)
+        if not m:
+            continue
+        major = int(m.group(1))
+        minor = int(m.group(2)) if m.group(2) is not None else 0
+        if major == 0 and minor < 11:
+            return True
+    return False
+
+
+def iter_sha2_specs(
+    table: object,
+) -> list[tuple[str | None, bool, bool]]:
+    if not isinstance(table, dict):
+        return []
+    found: list[tuple[str | None, bool, bool]] = []
+    for name, spec in table.items():
+        if not is_sha2_entry(str(name), spec):
+            continue
+        if isinstance(spec, str):
+            found.append((spec, False, False))
+        elif isinstance(spec, dict):
+            ver = spec.get("version")
+            ws = spec.get("workspace") is True
+            found.append((ver if isinstance(ver, str) else None, ws, spec_has_asm(spec)))
+    return found
+
+
+def sha2_major_minor(req: str) -> tuple[int, int] | None:
+    for part in (p.strip() for p in req.split(",") if p.strip()):
+        m = SEMVER_COMPARATOR_RE.match(part)
+        if m:
+            return int(m.group(1)), int(m.group(2)) if m.group(2) is not None else 0
+    return None
+
+
+def evaluate_sha2_acceleration() -> list[str]:
+    manifests = workspace_manifests()
+    root = Path("Cargo.toml")
+    if root.is_file() and root not in manifests:
+        manifests = [root, *manifests]
+
+    parsed: list[tuple[Path, dict[str, object]]] = []
+    for manifest in manifests:
+        try:
+            data = tomllib.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+        parsed.append((manifest, data))
+
+    ws_sha2_ver: str | None = None
+    ws_sha2_asm = False
+    for manifest, data in parsed:
+        if manifest != root:
+            continue
+        ws_table = data.get("workspace")
+        if not isinstance(ws_table, dict):
+            continue
+        for ver, _ws, has_asm in iter_sha2_specs(ws_table.get("dependencies")):
+            if ver is not None:
+                ws_sha2_ver = ver
+            if has_asm:
+                ws_sha2_asm = True
+
+    errors: list[str] = []
+    ws_dep_referenced = False
+    for manifest, data in parsed:
+        applicable: dict[str, list[tuple[str | None, bool, bool]]] = {
+            "dependencies": [],
+            "build-dependencies": [],
+        }
+        asm_versions: dict[str, set[tuple[int, int] | None]] = {
+            "dependencies": set(),
+            "build-dependencies": set(),
+        }
+        for section in ("dependencies", "build-dependencies"):
+            specs = iter_sha2_specs(data.get(section))
+            if any(is_ws for _, is_ws, _ in specs):
+                ws_dep_referenced = True
+            applicable[section].extend(specs)
+            for ver, is_ws, has_asm in specs:
+                if has_asm:
+                    eff = ws_sha2_ver if is_ws else ver
+                    asm_versions[section].add(sha2_major_minor(eff) if eff else None)
+        targets = data.get("target")
+        if isinstance(targets, dict):
+            for cfg_key, cfg_table in targets.items():
+                if not isinstance(cfg_table, dict):
+                    continue
+                applies = target_cfg_applies_macos_aarch64(str(cfg_key), strict=False)
+                covers = target_cfg_applies_macos_aarch64(str(cfg_key), strict=True)
+                for section in ("dependencies", "build-dependencies"):
+                    specs = iter_sha2_specs(cfg_table.get(section))
+                    if any(is_ws for _, is_ws, _ in specs):
+                        ws_dep_referenced = True
+                    if applies:
+                        applicable[section].extend(specs)
+                    if covers:
+                        for ver, is_ws, has_asm in specs:
+                            if has_asm:
+                                eff = ws_sha2_ver if is_ws else ver
+                                asm_versions[section].add(sha2_major_minor(eff) if eff else None)
+
+        reported = False
+        for section in ("dependencies", "build-dependencies"):
+            for ver, is_ws, has_asm in applicable[section]:
+                effective_ver = ws_sha2_ver if is_ws else ver
+                if effective_ver is None or not sha2_req_needs_asm(effective_ver):
+                    continue
+                ver_key = sha2_major_minor(effective_ver)
+                effective_asm = has_asm or (ver_key in asm_versions[section]) or (is_ws and ws_sha2_asm)
+                if not effective_asm:
+                    errors.append(
+                        f"✘ {manifest.as_posix()}: direct sha2 {effective_ver!r} lacks automatic ARMv8 SHA "
+                        "acceleration on Apple Silicon; upgrade to sha2 >= 0.11 or enable features = [\"asm\"] "
+                        "for macOS aarch64"
+                    )
+                    reported = True
+                    break
+            if reported:
+                break
+
+    if ws_sha2_ver is not None and not ws_dep_referenced and sha2_req_needs_asm(ws_sha2_ver) and not ws_sha2_asm:
+        errors.append(
+            f"✘ {root.as_posix()}: [workspace.dependencies] sha2 {ws_sha2_ver!r} lacks automatic ARMv8 SHA "
+            "acceleration on Apple Silicon; upgrade to sha2 >= 0.11 or enable features = [\"asm\"] "
+            "for macOS aarch64"
+        )
+    return errors
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check Rust structural limits.")
     parser.add_argument(
@@ -1153,6 +1339,7 @@ def main() -> int:
     errors.extend(evaluate_fixture_suffixes())
     errors.extend(evaluate_cargo_parent_paths())
     errors.extend(evaluate_musl_allocator(all_rs))
+    errors.extend(evaluate_sha2_acceleration())
     for line in warnings:
         print(line, file=sys.stderr)
     for line in errors:

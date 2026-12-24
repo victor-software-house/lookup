@@ -57,11 +57,10 @@ pub(super) fn match_github(host: &str, segments: &[&str]) -> Option<GitHubTarget
     if host != "github.com" && host != "www.github.com" {
         return None;
     }
-    if segments.len() < 2 {
+    let [owner, raw_repo, rest @ ..] = segments else {
         return None;
-    }
-    let owner = segments[0];
-    let repo = segments[1].trim_end_matches(".git");
+    };
+    let repo = raw_repo.trim_end_matches(".git");
     if !is_safe_segment(owner)
         || !is_safe_segment(repo)
         || RESERVED_TOP_LEVEL.contains(&owner.to_ascii_lowercase().as_str())
@@ -69,39 +68,41 @@ pub(super) fn match_github(host: &str, segments: &[&str]) -> Option<GitHubTarget
         return None;
     }
 
-    match segments.get(2).copied() {
-        None => Some(GitHubTarget::Repo {
-            owner: owner.to_owned(),
+    match rest {
+        [] => Some(GitHubTarget::Repo {
+            owner: (*owner).to_owned(),
             repo: repo.to_owned(),
         }),
-        Some("blob") if segments.len() >= 5 && segments[3..].iter().all(|s| is_safe_segment(s)) => {
+        ["blob", git_ref, path @ ..]
+            if !path.is_empty()
+                && is_safe_segment(git_ref)
+                && path.iter().all(|s| is_safe_segment(s)) =>
+        {
             Some(GitHubTarget::Blob {
-                owner: owner.to_owned(),
+                owner: (*owner).to_owned(),
                 repo: repo.to_owned(),
-                git_ref: segments[3].to_owned(),
-                path: segments[4..].join("/"),
+                git_ref: (*git_ref).to_owned(),
+                path: path.join("/"),
             })
         }
-        Some("tree") if segments.len() == 4 && is_safe_segment(segments[3]) => {
-            Some(GitHubTarget::Tree {
-                owner: owner.to_owned(),
-                repo: repo.to_owned(),
-                git_ref: segments[3].to_owned(),
-                path: String::new(),
-            })
-        }
-        Some("issues") if segments.len() == 4 => {
-            let number = segments[3].parse::<u64>().ok()?;
+        ["tree", git_ref] if is_safe_segment(git_ref) => Some(GitHubTarget::Tree {
+            owner: (*owner).to_owned(),
+            repo: repo.to_owned(),
+            git_ref: (*git_ref).to_owned(),
+            path: String::new(),
+        }),
+        ["issues", num] => {
+            let number = num.parse::<u64>().ok()?;
             Some(GitHubTarget::Issue {
-                owner: owner.to_owned(),
+                owner: (*owner).to_owned(),
                 repo: repo.to_owned(),
                 number,
             })
         }
-        Some("pull") if segments.len() >= 4 => {
-            let number = segments[3].parse::<u64>().ok()?;
+        ["pull", num, ..] => {
+            let number = num.parse::<u64>().ok()?;
             Some(GitHubTarget::Pull {
-                owner: owner.to_owned(),
+                owner: (*owner).to_owned(),
                 repo: repo.to_owned(),
                 number,
             })
@@ -155,7 +156,7 @@ async fn fetch_blob(
     let payload = ctx.fetch_text(&raw_url, "text/plain, */*;q=0.8").await?;
     Some(ctx.build_result(SiteOutput {
         final_url: payload.final_url,
-        content_type: &payload.content_type,
+        mime: &payload.mime,
         method: "site:github",
         body: payload.body,
         truncated: payload.truncated,
@@ -231,7 +232,7 @@ async fn fetch_repo(ctx: &SiteContext<'_>, owner: &str, repo: &str) -> Option<Fe
 
     Some(ctx.build_result(SiteOutput {
         final_url: api_url,
-        content_type: "text/markdown",
+        mime: "text/markdown",
         method: "site:github",
         body: out,
         truncated,
@@ -242,7 +243,7 @@ async fn fetch_repo(ctx: &SiteContext<'_>, owner: &str, repo: &str) -> Option<Fe
 struct TreeEntryApi {
     name: String,
     #[serde(rename = "type")]
-    kind: String,
+    category: String,
     size: Option<u64>,
 }
 
@@ -274,12 +275,12 @@ async fn fetch_tree(
             .size
             .filter(|sz| *sz > 0)
             .map_or_else(String::new, |sz| format!(" ({sz} bytes)"));
-        lines.push(format!("- [{}] {}{size}", entry.kind, entry.name));
+        lines.push(format!("- [{}] {}{size}", entry.category, entry.name));
     }
     push_paragraph(&mut out, &lines.join("\n"));
     Some(ctx.build_result(SiteOutput {
         final_url: api_url,
-        content_type: "text/markdown",
+        mime: "text/markdown",
         method: "site:github",
         body: out,
         truncated,
@@ -370,7 +371,7 @@ async fn fetch_issue_or_pull(
 
     Some(ctx.build_result(SiteOutput {
         final_url: api_url,
-        content_type: "text/markdown",
+        mime: "text/markdown",
         method: "site:github",
         body: out,
         truncated,

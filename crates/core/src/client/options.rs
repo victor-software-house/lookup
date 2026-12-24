@@ -48,7 +48,7 @@ pub struct SearchCallOptions {
     /// Inclusive publication date floor (`YYYY-MM-DD`).
     pub since: Option<String>,
     /// Explicit Exa search mode override (`lite`, `auto`, `deep`).
-    pub search_type: Option<ExaSearchMode>,
+    pub search_mode: Option<ExaSearchMode>,
     /// Additional Exa query variations (1 to 10 non-empty strings; deep-search
     /// variants only).
     pub additional_queries: Vec<String>,
@@ -83,7 +83,7 @@ impl SearchCallOptions {
             include_domains: Vec::new(),
             exclude_domains: Vec::new(),
             since: None,
-            search_type: None,
+            search_mode: None,
             additional_queries: Vec::new(),
             decisions: Vec::new(),
             decide: Vec::new(),
@@ -148,7 +148,7 @@ pub struct SynthesizeCallOptions {
     pub since: Option<String>,
     /// Exa search mode (`deep` by default; `auto` also supported; `lite`
     /// rejected).
-    pub search_type: ExaSearchMode,
+    pub search_mode: ExaSearchMode,
     /// Additional Exa query variations (1 to 10 non-empty strings; requires
     /// `deep`).
     pub additional_queries: Vec<String>,
@@ -172,7 +172,7 @@ impl SynthesizeCallOptions {
             include_domains: Vec::new(),
             exclude_domains: Vec::new(),
             since: None,
-            search_type: ExaSearchMode::Deep,
+            search_mode: ExaSearchMode::Deep,
             additional_queries: Vec::new(),
             decisions: Vec::new(),
             timeout: None,

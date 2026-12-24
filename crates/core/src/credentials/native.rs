@@ -106,10 +106,12 @@ async fn platform_delete(service: &str, account: &str) -> Result<bool, Credentia
 
 #[cfg(target_os = "macos")]
 fn macos_get(service: &str, account: &str) -> Result<Option<KeystoreRead>, CredentialError> {
-    use apple_native_keyring_store::{keychain, protected};
+    use apple_native_keyring_store::keychain::Store as KeychainStore;
+    use apple_native_keyring_store::protected::Store as ProtectedStore;
+    use keyring_core::Error as KeyringError;
     use keyring_core::api::CredentialStoreApi as _;
 
-    if let Ok(store) = protected::Store::new()
+    if let Ok(store) = ProtectedStore::new()
         && let Ok(entry) = store.build(service, account, None)
     {
         match entry.get_password() {
@@ -123,7 +125,7 @@ fn macos_get(service: &str, account: &str) -> Result<Option<KeystoreRead>, Crede
         }
     }
 
-    let store = keychain::Store::new().map_err(|err| {
+    let store = KeychainStore::new().map_err(|err| {
         CredentialError::Unavailable(format!("macOS Keychain unavailable: {err}"))
     })?;
     let entry = store
@@ -134,7 +136,7 @@ fn macos_get(service: &str, account: &str) -> Result<Option<KeystoreRead>, Crede
             secret,
             backend: "macos-keychain",
         })),
-        Ok(_) | Err(keyring_core::Error::NoEntry) => Ok(None),
+        Ok(_) | Err(KeyringError::NoEntry) => Ok(None),
         Err(err) => Err(CredentialError::Backend(format!(
             "macOS Keychain read error: {err}"
         ))),
@@ -143,10 +145,11 @@ fn macos_get(service: &str, account: &str) -> Result<Option<KeystoreRead>, Crede
 
 #[cfg(target_os = "macos")]
 fn macos_set(service: &str, account: &str, secret: &str) -> Result<&'static str, CredentialError> {
-    use apple_native_keyring_store::{keychain, protected};
+    use apple_native_keyring_store::keychain::Store as KeychainStore;
+    use apple_native_keyring_store::protected::Store as ProtectedStore;
     use keyring_core::api::CredentialStoreApi as _;
 
-    if let Ok(store) = protected::Store::new()
+    if let Ok(store) = ProtectedStore::new()
         && let Ok(entry) = store.build(service, account, None)
     {
         if entry.set_password(secret).is_ok() {
@@ -157,7 +160,7 @@ fn macos_set(service: &str, account: &str, secret: &str) -> Result<&'static str,
         let _ = entry.delete_credential();
     }
 
-    let store = keychain::Store::new().map_err(|err| {
+    let store = KeychainStore::new().map_err(|err| {
         CredentialError::Unavailable(format!("macOS Keychain unavailable: {err}"))
     })?;
     let entry = store
@@ -171,18 +174,20 @@ fn macos_set(service: &str, account: &str, secret: &str) -> Result<&'static str,
 
 #[cfg(target_os = "macos")]
 fn macos_delete(service: &str, account: &str) -> Result<bool, CredentialError> {
-    use apple_native_keyring_store::{keychain, protected};
+    use apple_native_keyring_store::keychain::Store as KeychainStore;
+    use apple_native_keyring_store::protected::Store as ProtectedStore;
+    use keyring_core::Error as KeyringError;
     use keyring_core::api::CredentialStoreApi as _;
 
     let mut deleted = false;
-    if let Ok(store) = protected::Store::new()
+    if let Ok(store) = ProtectedStore::new()
         && let Ok(entry) = store.build(service, account, None)
         && entry.delete_credential().is_ok()
     {
         deleted = true;
     }
 
-    let store = match keychain::Store::new() {
+    let store = match KeychainStore::new() {
         Ok(store) => store,
         Err(_) if deleted => return Ok(true),
         Err(err) => {
@@ -202,7 +207,7 @@ fn macos_delete(service: &str, account: &str) -> Result<bool, CredentialError> {
     };
     match entry.delete_credential() {
         Ok(()) => Ok(true),
-        Err(keyring_core::Error::NoEntry) => Ok(deleted),
+        Err(KeyringError::NoEntry) => Ok(deleted),
         Err(_) if deleted => Ok(true),
         Err(err) => Err(CredentialError::Backend(format!(
             "macOS Keychain delete error: {err}"
@@ -262,7 +267,9 @@ async fn linux_oo7_get(
     service: &str,
     account: &str,
 ) -> Result<Option<KeystoreRead>, CredentialError> {
-    let keyring = oo7::Keyring::new().await.map_err(|err| {
+    use oo7::Keyring;
+
+    let keyring = Keyring::new().await.map_err(|err| {
         CredentialError::Unavailable(format!("Secret Service unavailable: {err}"))
     })?;
     let attrs = [("service", service), ("account", account)];
@@ -287,20 +294,24 @@ async fn linux_oo7_get(
 
 #[cfg(target_os = "linux")]
 async fn linux_oo7_set(service: &str, account: &str, secret: &str) -> Result<(), CredentialError> {
-    let keyring = oo7::Keyring::new().await.map_err(|err| {
+    use oo7::{Keyring, Secret};
+
+    let keyring = Keyring::new().await.map_err(|err| {
         CredentialError::Unavailable(format!("Secret Service unavailable: {err}"))
     })?;
     let attrs = [("service", service), ("account", account)];
     let label = format!("{service} {account}");
     keyring
-        .create_item(&label, &attrs, oo7::Secret::text(secret), true)
+        .create_item(&label, &attrs, Secret::text(secret), true)
         .await
         .map_err(|err| CredentialError::Backend(format!("Secret Service write error: {err}")))
 }
 
 #[cfg(target_os = "linux")]
 async fn linux_oo7_delete(service: &str, account: &str) -> Result<bool, CredentialError> {
-    let keyring = oo7::Keyring::new().await.map_err(|err| {
+    use oo7::Keyring;
+
+    let keyring = Keyring::new().await.map_err(|err| {
         CredentialError::Unavailable(format!("Secret Service unavailable: {err}"))
     })?;
     let attrs = [("service", service), ("account", account)];
@@ -323,6 +334,7 @@ fn linux_keyutils_get(
     service: &str,
     account: &str,
 ) -> Result<Option<KeystoreRead>, CredentialError> {
+    use keyring_core::Error as KeyringError;
     use keyring_core::api::CredentialStoreApi as _;
     use linux_keyutils_keyring_store::Store;
 
@@ -336,7 +348,7 @@ fn linux_keyutils_get(
             secret,
             backend: "linux-keyutils",
         })),
-        Ok(_) | Err(keyring_core::Error::NoEntry) => Ok(None),
+        Ok(_) | Err(KeyringError::NoEntry) => Ok(None),
         Err(err) => Err(CredentialError::Backend(format!(
             "keyutils read error: {err}"
         ))),
@@ -365,6 +377,7 @@ fn linux_keyutils_set(
 
 #[cfg(target_os = "linux")]
 fn linux_keyutils_delete(service: &str, account: &str) -> Result<bool, CredentialError> {
+    use keyring_core::Error as KeyringError;
     use keyring_core::api::CredentialStoreApi as _;
     use linux_keyutils_keyring_store::Store;
 
@@ -375,7 +388,7 @@ fn linux_keyutils_delete(service: &str, account: &str) -> Result<bool, Credentia
         .map_err(|err| CredentialError::Backend(format!("keyutils entry error: {err}")))?;
     match entry.delete_credential() {
         Ok(()) => Ok(true),
-        Err(keyring_core::Error::NoEntry) => Ok(false),
+        Err(KeyringError::NoEntry) => Ok(false),
         Err(err) => Err(CredentialError::Backend(format!(
             "keyutils delete error: {err}"
         ))),

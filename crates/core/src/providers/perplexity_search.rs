@@ -4,13 +4,14 @@ use std::collections::BTreeMap;
 use std::num::NonZeroU64;
 
 use jiff::civil::Date as CivilDate;
+use lookup_perplexity_api::types::{ApiSearchRequestSearchType, Query};
 use lookup_perplexity_api::{
     ApiKey as PerplexityKey, Client as PerplexityClient, types as pplx_types,
 };
 use reqwest::Client;
 
 use super::search::{SearchHit, SearchQuery, SearchResult};
-use crate::config::PerplexitySearchType;
+use crate::config::PerplexitySearchMode;
 use crate::paid_fetch::redact_secret;
 
 pub(crate) async fn search_perplexity(
@@ -26,9 +27,9 @@ pub(crate) async fn search_perplexity(
         .query
         .parse()
         .map_err(|err| format!("query rejected by Perplexity schema: {err}"))?;
-    let search_type = match request.perplexity_type {
-        PerplexitySearchType::Fast => pplx_types::ApiSearchRequestSearchType::Fast,
-        PerplexitySearchType::Web => pplx_types::ApiSearchRequestSearchType::Web,
+    let search_type = match request.perplexity_mode {
+        PerplexitySearchMode::Fast => ApiSearchRequestSearchType::Fast,
+        PerplexitySearchMode::Web => ApiSearchRequestSearchType::Web,
     };
     let max_results = NonZeroU64::new(request.limit.clamp(1, 20)).unwrap_or(NonZeroU64::MIN);
 
@@ -55,7 +56,7 @@ pub(crate) async fn search_perplexity(
         .search_search_post()
         .body_map(|mut body| {
             body = body
-                .query(pplx_types::Query::String(query_str))
+                .query(Query::String(query_str))
                 .search_type(search_type)
                 .max_results(max_results);
             if !domains.is_empty() {
@@ -86,7 +87,7 @@ pub(crate) async fn search_perplexity(
         .collect();
     Ok(SearchResult {
         query: request.query.clone(),
-        method: format!("perplexity-{}", request.perplexity_type),
+        method: format!("perplexity-{}", request.perplexity_mode),
         results: hits,
         decisions: BTreeMap::new(),
         synthesis: None,

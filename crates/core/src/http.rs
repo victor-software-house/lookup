@@ -44,7 +44,7 @@ pub const FETCH_ACCEPT_HEADER: &str = "text/markdown, text/plain;q=0.9, text/htm
 
 /// High-level media category classified from an HTTP `Content-Type` header.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MediaKind {
+pub enum MediaClass {
     /// `text/markdown` or `text/x-markdown`.
     Markdown,
     /// `text/plain`.
@@ -120,9 +120,9 @@ pub struct HttpPayload {
     /// HTTP status code.
     pub status: StatusCode,
     /// Normalized media essence (for example `text/html`), if present.
-    pub content_type: String,
-    /// Classified media kind.
-    pub media_kind: MediaKind,
+    pub mime: String,
+    /// Classified media category.
+    pub media_class: MediaClass,
     /// UTF-8 response body, truncated cleanly if [`Self::truncated`] is `true`.
     pub body: String,
     /// Whether the body exceeded the byte cap and was truncated.
@@ -148,9 +148,9 @@ pub enum HttpError {
         url: Url,
     },
     /// Binary or document body that requires a paid conversion step.
-    UnsupportedContentType {
+    UnsupportedMedia {
         /// Reported media type.
-        content_type: String,
+        mime: String,
     },
 }
 
@@ -160,11 +160,8 @@ impl fmt::Display for HttpError {
             Self::Transport(error) => write!(f, "HTTP request failed: {error}"),
             Self::Timeout => f.write_str("request timed out"),
             Self::Status { status, url } => write!(f, "HTTP {status} from {url}"),
-            Self::UnsupportedContentType { content_type } => {
-                write!(
-                    f,
-                    "unsupported binary or document content type: {content_type}"
-                )
+            Self::UnsupportedMedia { mime } => {
+                write!(f, "unsupported binary or document content type: {mime}")
             }
         }
     }
@@ -176,7 +173,7 @@ impl Error for HttpError {
             Self::Transport(error) => Some(error),
             Self::Timeout
             | Self::Status { status: _, url: _ }
-            | Self::UnsupportedContentType { content_type: _ } => None,
+            | Self::UnsupportedMedia { mime: _ } => None,
         }
     }
 }
@@ -292,22 +289,22 @@ pub async fn get_text_with(
             url: final_url,
         });
     }
-    let content_type = response
+    let mime = response
         .headers()
         .get(CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
         .map_or_default(media_essence);
-    let media_kind = classify_media(&content_type);
-    if media_kind == MediaKind::Binary {
-        return Err(HttpError::UnsupportedContentType { content_type });
+    let media_class = classify_media(&mime);
+    if media_class == MediaClass::Binary {
+        return Err(HttpError::UnsupportedMedia { mime });
     }
     let (body, truncated) =
         read_bounded_utf8(response, options.deadline, options.max_body_bytes).await?;
     Ok(HttpOutcome::Payload(HttpPayload {
         final_url,
         status,
-        content_type,
-        media_kind,
+        mime,
+        media_class,
         body,
         truncated,
         etag: validators.etag,
@@ -406,8 +403,10 @@ pub(crate) async fn read_bounded_utf8(
             Err(error) => return Err(HttpError::Transport(error)),
         };
         let room = cap.saturating_sub(bytes.len());
-        if chunk.len() > room {
-            bytes.extend_from_slice(&chunk[..room]);
+        if let Some(head) = chunk.get(..room)
+            && chunk.len() > room
+        {
+            bytes.extend_from_slice(head);
             truncated = true;
             break;
         }
@@ -467,13 +466,13 @@ pub fn media_essence(raw: &str) -> String {
         .to_ascii_lowercase()
 }
 
-/// Classifies a lowercase media essence into [`MediaKind`].
+/// Classifies a lowercase media essence into [`MediaClass`].
 #[must_use]
-pub fn classify_media(essence: &str) -> MediaKind {
+pub fn classify_media(essence: &str) -> MediaClass {
     match essence {
-        "text/markdown" | "text/x-markdown" => MediaKind::Markdown,
-        "text/plain" => MediaKind::PlainText,
-        "text/html" | "application/xhtml+xml" | "" => MediaKind::Html,
+        "text/markdown" | "text/x-markdown" => MediaClass::Markdown,
+        "text/plain" => MediaClass::PlainText,
+        "text/html" | "application/xhtml+xml" | "" => MediaClass::Html,
         other
             if other.starts_with("text/")
                 || other == "application/json"
@@ -481,8 +480,8 @@ pub fn classify_media(essence: &str) -> MediaKind {
                 || other.ends_with("+json")
                 || other.ends_with("+xml") =>
         {
-            MediaKind::OtherText
+            MediaClass::OtherText
         }
-        _ => MediaKind::Binary,
+        _ => MediaClass::Binary,
     }
 }

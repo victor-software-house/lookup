@@ -1,4 +1,5 @@
 use openapiv3::OpenAPI;
+use syn::{ImplItem, Item};
 
 use super::{
     document_send_errors, has_doc_link_with_quotes, has_items_after_statements, has_non_self_impl,
@@ -125,7 +126,7 @@ fn removes_client_new_and_fails_when_missing() {
         .items
         .iter()
         .filter_map(|item| {
-            let syn::Item::Impl(block) = item else {
+            let Item::Impl(block) = item else {
                 return None;
             };
             Some(
@@ -133,7 +134,7 @@ fn removes_client_new_and_fails_when_missing() {
                     .items
                     .iter()
                     .filter_map(|member| {
-                        let syn::ImplItem::Fn(func) = member else {
+                        let ImplItem::Fn(func) = member else {
                             return None;
                         };
                         Some(func.sig.ident.to_string())
@@ -215,17 +216,17 @@ fn documents_public_async_send_methods() {
     .unwrap();
     document_send_errors(&mut file.items);
 
-    let syn::Item::Mod(module) = &file.items[0] else {
+    let Item::Mod(module) = &file.items[0] else {
         panic!("expected module");
     };
     let (_, items) = module.content.as_ref().unwrap();
-    let syn::Item::Impl(block) = &items[0] else {
+    let Item::Impl(block) = &items[0] else {
         panic!("expected impl");
     };
-    let syn::ImplItem::Fn(send_fn) = &block.items[0] else {
+    let ImplItem::Fn(send_fn) = &block.items[0] else {
         panic!("expected send fn");
     };
-    let syn::ImplItem::Fn(build_fn) = &block.items[1] else {
+    let ImplItem::Fn(build_fn) = &block.items[1] else {
         panic!("expected build fn");
     };
     assert_eq!(send_fn.attrs.len(), 4);

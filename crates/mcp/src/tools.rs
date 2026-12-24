@@ -25,7 +25,7 @@ use crate::render::{
     render_search_markdown,
 };
 use crate::schema::{
-    BatchFetchItem, BatchFetchToolOutput, CrawlToolOutput, FetchToolOutput, MapToolOutput,
+    BatchFetchEntry, BatchFetchToolOutput, CrawlToolOutput, FetchToolOutput, MapToolOutput,
     SearchToolOutput,
 };
 use crate::store::{SessionArtifactStore, SessionPageStore};
@@ -58,7 +58,7 @@ pub struct SynthesizeToolParams {
     pub since: Option<String>,
     /// Exa search type (`deep` default, or `auto`; `lite` is rejected).
     #[serde(default, rename = "type")]
-    pub search_type: Option<String>,
+    pub search_mode: Option<String>,
     /// Extra Exa query variants (`additionalQueries`, up to 10; `deep` only).
     #[serde(default)]
     pub additional_queries: Vec<String>,
@@ -171,7 +171,7 @@ pub(crate) async fn run_batch_fetch(
     let total = urls.len();
     let slots = fetch_batch_concurrent(client, &urls, &call_opts, progress).await;
 
-    let mut render_items: Vec<(BatchFetchItem, Option<BTreeMap<String, DecisionAnswer>>)> =
+    let mut render_items: Vec<(BatchFetchEntry, Option<BTreeMap<String, DecisionAnswer>>)> =
         Vec::with_capacity(total);
     let mut results = Vec::with_capacity(total);
     let mut resource_links = Vec::new();
@@ -188,12 +188,12 @@ pub(crate) async fn run_batch_fetch(
                     resource_links.push(ContentBlock::resource_link(page_resource(&stored)));
                 }
                 let output = FetchToolOutput::from_stored(stored, offset, length);
-                let item = BatchFetchItem::Page(Box::new(output));
+                let item = BatchFetchEntry::Page(Box::new(output));
                 render_items.push((item.clone(), Some(raw_decisions)));
                 results.push(item);
             }
             Err(error) => {
-                let item = BatchFetchItem::Error { url, error };
+                let item = BatchFetchEntry::Error { url, error };
                 render_items.push((item.clone(), None));
                 results.push(item);
             }
@@ -285,7 +285,7 @@ pub(crate) async fn run_synthesize_tool(
     artifacts: &SessionArtifactStore,
     params: SynthesizeToolParams,
 ) -> Result<CallToolResult, McpError> {
-    let search_type = match params.search_type.as_deref() {
+    let search_mode = match params.search_mode.as_deref() {
         Some(raw) => raw
             .parse::<ExaSearchMode>()
             .map_err(|err| McpError::invalid_params(err.to_string(), None))?,
@@ -296,7 +296,7 @@ pub(crate) async fn run_synthesize_tool(
     opts.include_domains = params.include_domains;
     opts.exclude_domains = params.exclude_domains;
     opts.since = params.since;
-    opts.search_type = search_type;
+    opts.search_mode = search_mode;
     opts.additional_queries = params.additional_queries;
     opts.decisions = params.decisions;
     opts.paid = if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed };

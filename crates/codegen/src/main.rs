@@ -27,9 +27,10 @@ use openapiv3::{
 use progenitor_impl::{GenerationSettings, Generator, HooksMode, InterfaceStyle, TypeImpl};
 use quote::{ToTokens, quote};
 use schemars::schema::{InstanceType, SchemaObject};
-use syn::visit::{self, Visit};
+use syn::visit::{Visit, visit_attribute, visit_block, visit_path};
 use syn::{
     Attribute, Block, Expr, ExprLit, ImplItem, Item, Lit, Meta, Path, PathArguments, Stmt, Type,
+    Visibility,
 };
 
 /// Written before the generated items. Each allowance is an `expect`, so a
@@ -43,6 +44,7 @@ const PRELUDE: &str = indoc! {r#"
         clippy::match_same_arms,
         clippy::must_use_candidate,
         clippy::return_self_not_must_use,
+        clippy::str_to_string,
         clippy::struct_field_names,
         clippy::uninlined_format_args,
         clippy::unnecessary_trailing_comma,
@@ -167,7 +169,7 @@ impl<'ast> Visit<'ast> for SelfPathFinder<'_> {
             self.found = true;
             return;
         }
-        visit::visit_path(self, i);
+        visit_path(self, i);
     }
 }
 
@@ -483,7 +485,7 @@ fn has_items_after_statements(file: &syn::File) -> bool {
                     seen_statement = true;
                 }
             }
-            visit::visit_block(self, i);
+            visit_block(self, i);
         }
     }
 
@@ -517,7 +519,7 @@ fn has_doc_link_with_quotes(file: &syn::File) -> bool {
                 self.found = true;
                 return;
             }
-            visit::visit_attribute(self, i);
+            visit_attribute(self, i);
         }
     }
 
@@ -552,17 +554,23 @@ fn is_closing_fence(line: &str, fch: u8, flen: usize) -> bool {
 fn prose_has_quoted_bracket(prose: &str) -> bool {
     let mut rest = prose;
     while let Some(tick) = rest.find('`') {
-        if has_quoted_bracket(&rest[..tick]) {
+        let Some((before, after)) = rest.split_at_checked(tick) else {
+            break;
+        };
+        if has_quoted_bracket(before) {
             return true;
         }
-        let after = &rest[tick..];
         let ticks = after.bytes().take_while(|&b| b == b'`').count();
-        let delim = &after[..ticks];
-        let body = &after[ticks..];
+        let Some((delim, body)) = after.split_at_checked(ticks) else {
+            break;
+        };
         let Some(end) = body.find(delim) else {
             return has_quoted_bracket(body);
         };
-        rest = &body[end + ticks..];
+        let Some(next) = body.get(end.saturating_add(ticks)..) else {
+            break;
+        };
+        rest = next;
     }
     has_quoted_bracket(rest)
 }
@@ -607,7 +615,7 @@ fn document_send_errors(items: &mut [Item]) {
         {
             for member in &mut block.items {
                 if let ImplItem::Fn(function) = member
-                    && matches!(function.vis, syn::Visibility::Public(_))
+                    && matches!(function.vis, Visibility::Public(_))
                     && function.sig.asyncness.is_some()
                     && function.sig.ident == "send"
                 {

@@ -5,8 +5,9 @@
 //! unspecified, multicast, or broadcast addresses unless explicitly allowed by
 //! [`HostPolicy::AllowPrivate`].
 
+use std::error::Error;
+use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
-use std::{error, fmt};
 
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use tokio::net::lookup_host;
@@ -75,7 +76,7 @@ impl fmt::Display for SsrfError {
     }
 }
 
-impl error::Error for SsrfError {}
+impl Error for SsrfError {}
 
 /// Returns `true` when `ip` is non-public (loopback, private, link-local,
 /// cloud metadata, CGNAT, multicast, broadcast, or unspecified).
@@ -207,7 +208,7 @@ pub async fn check_public_url(url: &Url, policy: HostPolicy) -> Result<(), SsrfE
 #[derive(Clone, Copy, Debug, Default)]
 pub struct PublicOnlyDnsResolver;
 
-fn box_err(err: SsrfError) -> Box<dyn error::Error + Send + Sync> {
+fn box_err(err: SsrfError) -> Box<dyn Error + Send + Sync> {
     Box::new(err)
 }
 

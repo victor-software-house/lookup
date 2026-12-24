@@ -51,10 +51,33 @@ collect_generated_globs() {
 }
 
 want_format=1
+run_paths=1
+path_args=()
+after_double_dash=0
 for arg in "$@"; do
+  if [ "$after_double_dash" -eq 1 ]; then
+    path_args+=("$arg")
+    continue
+  fi
   case $arg in
+    --)
+      after_double_dash=1
+      path_args+=("$arg")
+      ;;
     -U | --update-all | -i | --interactive | --format | --format=* | --json | --json=*)
       want_format=0
+      run_paths=0
+      ;;
+    -f | --filter | --filter=* | -r | --rule | --rule=*)
+      run_paths=0
+      ;;
+    --inline-rules | --inline-rules=* | -c | --config | --config=*)
+      run_paths=0
+      ;;
+    --error | --error=* | --warning | --warning=* | --info | --info=*) ;;
+    --hint | --hint=* | --off | --off=*) ;;
+    *)
+      path_args+=("$arg")
       ;;
   esac
 done
@@ -65,11 +88,18 @@ fi
 generated_globs=()
 collect_generated_globs
 
+status=0
 ast-grep scan --globs '*.rs' \
   ${generated_globs[@]+"${generated_globs[@]}"} \
   ${format_args[@]+"${format_args[@]}"} \
-  --error=unused-suppression --error=no-suppress-all "$@"
+  --error=unused-suppression --error=no-suppress-all "$@" || status=1
+if [ "$run_paths" -eq 1 ] && [ -f .config/mise/scripts/rust/check-paths.py ]; then
+  python3 .config/mise/scripts/rust/check-paths.py \
+    ${generated_globs[@]+"${generated_globs[@]}"} \
+    ${path_args[@]+"${path_args[@]}"} || status=1
+fi
 if compgen -G '.ast-grep/tests/*.yml' >/dev/null ||
   compgen -G '.ast-grep/tests/*.yaml' >/dev/null; then
-  ast-grep test --skip-snapshot-tests
+  ast-grep test --skip-snapshot-tests || status=1
 fi
+exit "$status"

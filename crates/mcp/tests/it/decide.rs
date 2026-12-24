@@ -208,7 +208,7 @@ async fn mcp_fetch_and_search_compose_decide_and_retain_page_id() {
             include_domains: Vec::new(),
             exclude_domains: Vec::new(),
             since: None,
-            search_type: None,
+            search_mode: None,
             additional_queries: Vec::new(),
             decisions: Vec::new(),
             decide: vec!["ok=Valid?".to_owned()],

@@ -1,0 +1,5173 @@
+---
+source: crates/lookup/tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+{
+  "name": "lookup",
+  "version": "<VERSION>",
+  "about": "Search, fetch, scrape, and synthesize web content, trying free sources first",
+  "arguments": [
+    {
+      "id": "format",
+      "short": "f",
+      "long": "format",
+      "value_names": [
+        "FORMAT"
+      ],
+      "help": "Output representation",
+      "env": "LOOKUP_FORMAT",
+      "possible_values": [
+        "json",
+        "markdown",
+        "text"
+      ],
+      "requirement": "optional",
+      "scope": "global",
+      "hidden": false,
+      "takes_values": true
+    },
+    {
+      "id": "color",
+      "short": "c",
+      "long": "color",
+      "value_names": [
+        "COLOR"
+      ],
+      "help": "Pretty-output colour policy. JSON never contains ANSI",
+      "env": "LOOKUP_COLOR",
+      "default_values": [
+        "auto"
+      ],
+      "possible_values": [
+        "auto",
+        "always",
+        "never"
+      ],
+      "requirement": "optional",
+      "scope": "global",
+      "hidden": false,
+      "takes_values": true
+    },
+    {
+      "id": "no_color",
+      "long": "no-color",
+      "value_names": [
+        "NO_COLOR"
+      ],
+      "help": "Force colourless pretty output. Wins over `--color`",
+      "default_values": [
+        "false"
+      ],
+      "requirement": "optional",
+      "scope": "global",
+      "hidden": false,
+      "takes_values": false
+    },
+    {
+      "id": "quiet",
+      "short": "q",
+      "long": "quiet",
+      "value_names": [
+        "QUIET"
+      ],
+      "help": "Suppress successful pretty output",
+      "env": "LOOKUP_QUIET",
+      "default_values": [
+        "false"
+      ],
+      "requirement": "optional",
+      "scope": "global",
+      "hidden": false,
+      "takes_values": false
+    },
+    {
+      "id": "stream",
+      "long": "stream",
+      "value_names": [
+        "STREAM"
+      ],
+      "help": "Write each record when the command produces it",
+      "env": "LOOKUP_STREAM",
+      "default_values": [
+        "false"
+      ],
+      "requirement": "optional",
+      "scope": "global",
+      "hidden": false,
+      "takes_values": false
+    },
+    {
+      "id": "json",
+      "long": "json",
+      "help": "Shorthand for `--format json`",
+      "env": "LOOKUP_JSON",
+      "default_values": [
+        "false"
+      ],
+      "requirement": "optional",
+      "scope": "global",
+      "hidden": false,
+      "takes_values": false
+    },
+    {
+      "id": "config",
+      "long": "config",
+      "value_names": [
+        "CONFIG"
+      ],
+      "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+      "env": "LOOKUP_CONFIG",
+      "requirement": "optional",
+      "scope": "global",
+      "hidden": false,
+      "takes_values": true
+    }
+  ],
+  "groups": [
+    {
+      "path": [
+        "auth"
+      ],
+      "about": "Manage provider API keys in the native OS keystore",
+      "hidden": false,
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ]
+    },
+    {
+      "path": [
+        "cache"
+      ],
+      "about": "Inspect or clean the on-disk `unixd-cache` store",
+      "hidden": false,
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ]
+    },
+    {
+      "path": [
+        "daemon"
+      ],
+      "about": "Run or install the optional socket-activated `unixd` daemon",
+      "hidden": false,
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "path": [
+        "fetch"
+      ],
+      "about": "Fetch a URL through the free source order, then optional paid fallbacks",
+      "hidden": false,
+      "aliases": [],
+      "arguments": [
+        {
+          "id": "url",
+          "index": 1,
+          "value_names": [
+            "URL"
+          ],
+          "help": "URL to fetch (adds `https://` when omitted)",
+          "requirement": "required",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "timeout",
+          "long": "timeout",
+          "value_names": [
+            "TIMEOUT"
+          ],
+          "help": "Request timeout in seconds (1 to 45; defaults to `[http].timeout`)",
+          "env": "LOOKUP_TIMEOUT",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "provider",
+          "long": "provider",
+          "value_names": [
+            "PROVIDER"
+          ],
+          "help": "Run one explicit paid fetch provider (`exa`, `perplexity`, `firecrawl`, `parallel`) with no fallback",
+          "env": "LOOKUP_PROVIDER",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "subpages",
+          "long": "subpages",
+          "value_names": [
+            "SUBPAGES"
+          ],
+          "help": "Also fetch up to N bounded child subpages under the seed URL's path prefix (depth 1)",
+          "env": "LOOKUP_SUBPAGES",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "highlights_query",
+          "long": "highlights-query",
+          "value_names": [
+            "HIGHLIGHTS_QUERY"
+          ],
+          "help": "Optional query-focused highlight prompt forwarded to providers that extract passages alongside full Markdown (such as Perplexity Context)",
+          "env": "LOOKUP_HIGHLIGHTS_QUERY",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "highlights_max_tokens",
+          "long": "highlights-max-tokens",
+          "value_names": [
+            "HIGHLIGHTS_MAX_TOKENS"
+          ],
+          "help": "Optional per-URL token budget for highlight extraction (1 to 16,384)",
+          "env": "LOOKUP_HIGHLIGHTS_MAX_TOKENS",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "decide",
+          "long": "decide",
+          "value_names": [
+            "DECIDE"
+          ],
+          "help": "Evaluate one or more typed decision specs (`noul`, `choice`, `score`, or JSON) against the full fetched page body in one batched call",
+          "env": "LOOKUP_DECIDE",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "decide_provider",
+          "long": "decide-provider",
+          "value_names": [
+            "DECIDE_PROVIDER"
+          ],
+          "help": "Explicit decider provider (`typesafe`, `perplexity`) used with `--decide`",
+          "env": "LOOKUP_DECIDE_PROVIDER",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_paid",
+          "long": "no-paid",
+          "value_names": [
+            "NO_PAID"
+          ],
+          "help": "Disable paid provider steps",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "no_cache",
+          "long": "no-cache",
+          "value_names": [
+            "NO_CACHE"
+          ],
+          "help": "Skip reading and writing the local cache",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "refresh",
+          "long": "refresh",
+          "value_names": [
+            "REFRESH"
+          ],
+          "help": "Bypass fresh cached entries and write the refreshed result",
+          "env": "LOOKUP_REFRESH",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        }
+      ],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "decide": {
+            "description": "Evaluate one or more typed decision specs (`noul`, `choice`, `score`, or JSON) against the full fetched page body in one batched call",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-flag": "--decide"
+          },
+          "decide-provider": {
+            "description": "Explicit decider provider (`typesafe`, `perplexity`) used with `--decide`",
+            "type": "string",
+            "x-ctl-flag": "--decide-provider"
+          },
+          "highlights-max-tokens": {
+            "description": "Optional per-URL token budget for highlight extraction (1 to 16,384)",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--highlights-max-tokens"
+          },
+          "highlights-query": {
+            "description": "Optional query-focused highlight prompt forwarded to providers that extract passages alongside full Markdown (such as Perplexity Context)",
+            "type": "string",
+            "x-ctl-flag": "--highlights-query"
+          },
+          "no-cache": {
+            "default": false,
+            "description": "Skip reading and writing the local cache",
+            "type": "boolean",
+            "x-ctl-flag": "--no-cache"
+          },
+          "no-paid": {
+            "default": false,
+            "description": "Disable paid provider steps",
+            "type": "boolean",
+            "x-ctl-flag": "--no-paid"
+          },
+          "provider": {
+            "description": "Run one explicit paid fetch provider (`exa`, `perplexity`, `firecrawl`, `parallel`) with no fallback",
+            "type": "string",
+            "x-ctl-flag": "--provider"
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          },
+          "refresh": {
+            "default": false,
+            "description": "Bypass fresh cached entries and write the refreshed result",
+            "type": "boolean",
+            "x-ctl-flag": "--refresh"
+          },
+          "subpages": {
+            "description": "Also fetch up to N bounded child subpages under the seed URL's path prefix (depth 1)",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--subpages"
+          },
+          "timeout": {
+            "description": "Request timeout in seconds (1 to 45; defaults to `[http].timeout`)",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--timeout"
+          },
+          "url": {
+            "description": "URL to fetch (adds `https://` when omitted)",
+            "type": "string",
+            "x-ctl-positional": 0
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object",
+        "x-ctl-conflicts": [
+          [
+            "decide",
+            "subpages"
+          ],
+          [
+            "decide-provider",
+            "subpages"
+          ],
+          [
+            "highlights-max-tokens",
+            "subpages"
+          ],
+          [
+            "highlights-query",
+            "subpages"
+          ]
+        ]
+      },
+      "hints": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": true
+      },
+      "errors": [
+        {
+          "kind": "invalid_config",
+          "exit_code": 1,
+          "description": "TOML config failed to load or validate"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "fetch",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "map"
+      ],
+      "about": "Discover candidate URLs on a host (`llms.txt`, `sitemap.xml`, 1-hop HTML links, and optional Firecrawl `/v2/map` fallback)",
+      "hidden": false,
+      "aliases": [],
+      "arguments": [
+        {
+          "id": "url",
+          "index": 1,
+          "value_names": [
+            "URL"
+          ],
+          "help": "Seed URL whose host will be mapped",
+          "requirement": "required",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "search",
+          "long": "search",
+          "value_names": [
+            "SEARCH"
+          ],
+          "help": "Optional relevance query filtering discovered URLs",
+          "env": "LOOKUP_SEARCH",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "include_paths",
+          "long": "include-path",
+          "value_names": [
+            "INCLUDE_PATHS"
+          ],
+          "help": "Keep only URLs matching these path prefixes (repeatable)",
+          "env": "LOOKUP_INCLUDE_PATH",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "exclude_paths",
+          "long": "exclude-path",
+          "value_names": [
+            "EXCLUDE_PATHS"
+          ],
+          "help": "Exclude URLs matching these path prefixes (repeatable)",
+          "env": "LOOKUP_EXCLUDE_PATH",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "include_subdomains",
+          "long": "include-subdomains",
+          "value_names": [
+            "INCLUDE_SUBDOMAINS"
+          ],
+          "help": "Include subdomains of the seed host",
+          "env": "LOOKUP_INCLUDE_SUBDOMAINS",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "keep_query_params",
+          "long": "keep-query-params",
+          "value_names": [
+            "KEEP_QUERY_PARAMS"
+          ],
+          "help": "Preserve query parameters instead of collapsing them",
+          "env": "LOOKUP_KEEP_QUERY_PARAMS",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "limit",
+          "long": "limit",
+          "value_names": [
+            "LIMIT"
+          ],
+          "help": "Maximum number of URLs to return (1 to 500)",
+          "env": "LOOKUP_LIMIT",
+          "default_values": [
+            "100"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_paid",
+          "long": "no-paid",
+          "value_names": [
+            "NO_PAID"
+          ],
+          "help": "Disable paid Firecrawl `/v2/map` fallback",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        }
+      ],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "exclude-path": {
+            "description": "Exclude URLs matching these path prefixes (repeatable)",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-flag": "--exclude-path"
+          },
+          "include-path": {
+            "description": "Keep only URLs matching these path prefixes (repeatable)",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-flag": "--include-path"
+          },
+          "include-subdomains": {
+            "default": false,
+            "description": "Include subdomains of the seed host",
+            "type": "boolean",
+            "x-ctl-flag": "--include-subdomains"
+          },
+          "keep-query-params": {
+            "default": false,
+            "description": "Preserve query parameters instead of collapsing them",
+            "type": "boolean",
+            "x-ctl-flag": "--keep-query-params"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Maximum number of URLs to return (1 to 500)",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--limit"
+          },
+          "no-paid": {
+            "default": false,
+            "description": "Disable paid Firecrawl `/v2/map` fallback",
+            "type": "boolean",
+            "x-ctl-flag": "--no-paid"
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          },
+          "search": {
+            "description": "Optional relevance query filtering discovered URLs",
+            "type": "string",
+            "x-ctl-flag": "--search"
+          },
+          "url": {
+            "description": "Seed URL whose host will be mapped",
+            "type": "string",
+            "x-ctl-positional": 0
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": true
+      },
+      "errors": [
+        {
+          "kind": "invalid_config",
+          "exit_code": 1,
+          "description": "TOML config failed to load or validate"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "map",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "crawl"
+      ],
+      "about": "Fetch a seed URL and bounded child pages through the free-first fetch pipeline and cache",
+      "hidden": false,
+      "aliases": [],
+      "arguments": [
+        {
+          "id": "url",
+          "index": 1,
+          "value_names": [
+            "URL"
+          ],
+          "help": "Seed URL to crawl",
+          "requirement": "required",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "max_pages",
+          "long": "max-pages",
+          "value_names": [
+            "MAX_PAGES"
+          ],
+          "help": "Maximum total pages fetched including the seed URL",
+          "env": "LOOKUP_MAX_PAGES",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "max_depth",
+          "long": "max-depth",
+          "value_names": [
+            "MAX_DEPTH"
+          ],
+          "help": "Maximum BFS discovery depth from the seed URL",
+          "env": "LOOKUP_MAX_DEPTH",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "concurrency",
+          "long": "concurrency",
+          "value_names": [
+            "CONCURRENCY"
+          ],
+          "help": "Maximum concurrent page fetches",
+          "env": "LOOKUP_CONCURRENCY",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "all_paths",
+          "long": "all-paths",
+          "value_names": [
+            "ALL_PATHS"
+          ],
+          "help": "Allow links outside the seed URL's child path prefix",
+          "env": "LOOKUP_ALL_PATHS",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "keep_query_params",
+          "long": "keep-query-params",
+          "value_names": [
+            "KEEP_QUERY_PARAMS"
+          ],
+          "help": "Preserve query parameters instead of collapsing them",
+          "env": "LOOKUP_KEEP_QUERY_PARAMS",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "include_subdomains",
+          "long": "include-subdomains",
+          "value_names": [
+            "INCLUDE_SUBDOMAINS"
+          ],
+          "help": "Include subdomains of the seed host",
+          "env": "LOOKUP_INCLUDE_SUBDOMAINS",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "no_paid",
+          "long": "no-paid",
+          "value_names": [
+            "NO_PAID"
+          ],
+          "help": "Disable paid provider steps",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "no_cache",
+          "long": "no-cache",
+          "value_names": [
+            "NO_CACHE"
+          ],
+          "help": "Skip reading and writing the local cache",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "refresh",
+          "long": "refresh",
+          "value_names": [
+            "REFRESH"
+          ],
+          "help": "Bypass fresh cached entries and write the refreshed result",
+          "env": "LOOKUP_REFRESH",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        }
+      ],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "all-paths": {
+            "default": false,
+            "description": "Allow links outside the seed URL's child path prefix",
+            "type": "boolean",
+            "x-ctl-flag": "--all-paths"
+          },
+          "concurrency": {
+            "description": "Maximum concurrent page fetches",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--concurrency"
+          },
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "include-subdomains": {
+            "default": false,
+            "description": "Include subdomains of the seed host",
+            "type": "boolean",
+            "x-ctl-flag": "--include-subdomains"
+          },
+          "keep-query-params": {
+            "default": false,
+            "description": "Preserve query parameters instead of collapsing them",
+            "type": "boolean",
+            "x-ctl-flag": "--keep-query-params"
+          },
+          "max-depth": {
+            "description": "Maximum BFS discovery depth from the seed URL",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--max-depth"
+          },
+          "max-pages": {
+            "description": "Maximum total pages fetched including the seed URL",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--max-pages"
+          },
+          "no-cache": {
+            "default": false,
+            "description": "Skip reading and writing the local cache",
+            "type": "boolean",
+            "x-ctl-flag": "--no-cache"
+          },
+          "no-paid": {
+            "default": false,
+            "description": "Disable paid provider steps",
+            "type": "boolean",
+            "x-ctl-flag": "--no-paid"
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          },
+          "refresh": {
+            "default": false,
+            "description": "Bypass fresh cached entries and write the refreshed result",
+            "type": "boolean",
+            "x-ctl-flag": "--refresh"
+          },
+          "url": {
+            "description": "Seed URL to crawl",
+            "type": "string",
+            "x-ctl-positional": 0
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": true
+      },
+      "errors": [
+        {
+          "kind": "invalid_config",
+          "exit_code": 1,
+          "description": "TOML config failed to load or validate"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "crawl",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "search"
+      ],
+      "about": "Search the web (default order: Exa `lite`, Perplexity `fast`, `DuckDuckGo` HTML)",
+      "hidden": false,
+      "aliases": [],
+      "arguments": [
+        {
+          "id": "query",
+          "index": 1,
+          "value_names": [
+            "QUERY"
+          ],
+          "help": "Search query text",
+          "requirement": "required",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "limit",
+          "long": "limit",
+          "value_names": [
+            "LIMIT"
+          ],
+          "help": "Maximum number of hits to return (1 to 20)",
+          "env": "LOOKUP_LIMIT",
+          "default_values": [
+            "10"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "include_domains",
+          "long": "include-domain",
+          "value_names": [
+            "INCLUDE_DOMAINS"
+          ],
+          "help": "Restrict results to one or more domains",
+          "env": "LOOKUP_INCLUDE_DOMAIN",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "exclude_domains",
+          "long": "exclude-domain",
+          "value_names": [
+            "EXCLUDE_DOMAINS"
+          ],
+          "help": "Exclude results from one or more domains",
+          "env": "LOOKUP_EXCLUDE_DOMAIN",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "since",
+          "long": "since",
+          "value_names": [
+            "SINCE"
+          ],
+          "help": "Inclusive lower bound on publication date (`YYYY-MM-DD`)",
+          "env": "LOOKUP_SINCE",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "search_type",
+          "long": "type",
+          "value_names": [
+            "search_type"
+          ],
+          "help": "Exa search type (`lite`, `auto`, `deep`), overriding `[exa].search`",
+          "env": "LOOKUP_TYPE",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "additional_queries",
+          "long": "additional-query",
+          "value_names": [
+            "ADDITIONAL_QUERIES"
+          ],
+          "help": "Extra Exa query variants (`additionalQueries`, up to 10; repeatable; Exa `deep` only — auto-routes to `deep` when `--type` is omitted)",
+          "env": "LOOKUP_ADDITIONAL_QUERY",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "decisions",
+          "long": "decision",
+          "value_names": [
+            "DECISIONS"
+          ],
+          "help": "Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`, `score:`, or JSON; repeatable; Exa only)",
+          "env": "LOOKUP_DECISION",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "decide",
+          "long": "decide",
+          "value_names": [
+            "DECIDE"
+          ],
+          "help": "Evaluate one or more typed decision specs against the returned search hits via standalone decider providers (`typesafe`, `perplexity`)",
+          "env": "LOOKUP_DECIDE",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "decide_provider",
+          "long": "decide-provider",
+          "value_names": [
+            "DECIDE_PROVIDER"
+          ],
+          "help": "Explicit decider provider (`typesafe`, `perplexity`) used with `--decide`",
+          "env": "LOOKUP_DECIDE_PROVIDER",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "provider",
+          "long": "provider",
+          "value_names": [
+            "PROVIDER"
+          ],
+          "help": "Run one explicit search provider (`exa`, `perplexity`, `parallel`, `duckduckgo`) with no fallback",
+          "env": "LOOKUP_PROVIDER",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "timeout",
+          "long": "timeout",
+          "value_names": [
+            "TIMEOUT"
+          ],
+          "help": "Request timeout in seconds (1 to 45; defaults to `[http].timeout`)",
+          "env": "LOOKUP_TIMEOUT",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_paid",
+          "long": "no-paid",
+          "value_names": [
+            "NO_PAID"
+          ],
+          "help": "Disable paid provider steps",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "no_cache",
+          "long": "no-cache",
+          "value_names": [
+            "NO_CACHE"
+          ],
+          "help": "Skip reading and writing the local cache",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "refresh",
+          "long": "refresh",
+          "value_names": [
+            "REFRESH"
+          ],
+          "help": "Bypass fresh cached entries and write the refreshed result",
+          "env": "LOOKUP_REFRESH",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        }
+      ],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "additional-query": {
+            "description": "Extra Exa query variants (`additionalQueries`, up to 10; repeatable; Exa `deep` only — auto-routes to `deep` when `--type` is omitted)",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-flag": "--additional-query"
+          },
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "decide": {
+            "description": "Evaluate one or more typed decision specs against the returned search hits via standalone decider providers (`typesafe`, `perplexity`)",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-flag": "--decide"
+          },
+          "decide-provider": {
+            "description": "Explicit decider provider (`typesafe`, `perplexity`) used with `--decide`",
+            "type": "string",
+            "x-ctl-flag": "--decide-provider"
+          },
+          "decision": {
+            "description": "Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`, `score:`, or JSON; repeatable; Exa only)",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-flag": "--decision"
+          },
+          "exclude-domain": {
+            "description": "Exclude results from one or more domains",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-flag": "--exclude-domain"
+          },
+          "include-domain": {
+            "description": "Restrict results to one or more domains",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-flag": "--include-domain"
+          },
+          "limit": {
+            "default": 10,
+            "description": "Maximum number of hits to return (1 to 20)",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--limit"
+          },
+          "no-cache": {
+            "default": false,
+            "description": "Skip reading and writing the local cache",
+            "type": "boolean",
+            "x-ctl-flag": "--no-cache"
+          },
+          "no-paid": {
+            "default": false,
+            "description": "Disable paid provider steps",
+            "type": "boolean",
+            "x-ctl-flag": "--no-paid"
+          },
+          "provider": {
+            "description": "Run one explicit search provider (`exa`, `perplexity`, `parallel`, `duckduckgo`) with no fallback",
+            "type": "string",
+            "x-ctl-flag": "--provider"
+          },
+          "query": {
+            "description": "Search query text",
+            "type": "string",
+            "x-ctl-positional": 0
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          },
+          "refresh": {
+            "default": false,
+            "description": "Bypass fresh cached entries and write the refreshed result",
+            "type": "boolean",
+            "x-ctl-flag": "--refresh"
+          },
+          "since": {
+            "description": "Inclusive lower bound on publication date (`YYYY-MM-DD`)",
+            "type": "string",
+            "x-ctl-flag": "--since"
+          },
+          "timeout": {
+            "description": "Request timeout in seconds (1 to 45; defaults to `[http].timeout`)",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--timeout"
+          },
+          "type": {
+            "description": "Exa search type (`lite`, `auto`, `deep`), overriding `[exa].search`",
+            "type": "string",
+            "x-ctl-flag": "--type"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": true
+      },
+      "errors": [
+        {
+          "kind": "invalid_config",
+          "exit_code": 1,
+          "description": "TOML config failed to load or validate"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "search",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "synthesize"
+      ],
+      "about": "Synthesize a grounded Markdown brief across Exa deep (or auto) search results",
+      "hidden": false,
+      "aliases": [],
+      "arguments": [
+        {
+          "id": "query",
+          "index": 1,
+          "value_names": [
+            "QUERY"
+          ],
+          "help": "Research query to synthesize via Exa deep search",
+          "requirement": "required",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "limit",
+          "long": "limit",
+          "value_names": [
+            "LIMIT"
+          ],
+          "help": "Maximum number of supporting hits to return (1 to 20)",
+          "env": "LOOKUP_LIMIT",
+          "default_values": [
+            "10"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "include_domains",
+          "long": "include-domain",
+          "value_names": [
+            "INCLUDE_DOMAINS"
+          ],
+          "help": "Restrict results to one or more domains",
+          "env": "LOOKUP_INCLUDE_DOMAIN",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "exclude_domains",
+          "long": "exclude-domain",
+          "value_names": [
+            "EXCLUDE_DOMAINS"
+          ],
+          "help": "Exclude results from one or more domains",
+          "env": "LOOKUP_EXCLUDE_DOMAIN",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "since",
+          "long": "since",
+          "value_names": [
+            "SINCE"
+          ],
+          "help": "Inclusive lower bound on publication date (`YYYY-MM-DD`)",
+          "env": "LOOKUP_SINCE",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "search_type",
+          "long": "type",
+          "value_names": [
+            "search_type"
+          ],
+          "help": "Exa search type (`deep` default, or `auto`; `lite` is rejected)",
+          "env": "LOOKUP_TYPE",
+          "default_values": [
+            "deep"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "additional_queries",
+          "long": "additional-query",
+          "value_names": [
+            "ADDITIONAL_QUERIES"
+          ],
+          "help": "Extra Exa query variants (`additionalQueries`, up to 10; repeatable; `deep` only)",
+          "env": "LOOKUP_ADDITIONAL_QUERY",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "decisions",
+          "long": "decision",
+          "value_names": [
+            "DECISIONS"
+          ],
+          "help": "Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`, `score:`, or JSON; repeatable)",
+          "env": "LOOKUP_DECISION",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "timeout",
+          "long": "timeout",
+          "value_names": [
+            "TIMEOUT"
+          ],
+          "help": "Request timeout in seconds (1 to 60; defaults to 45 s)",
+          "env": "LOOKUP_TIMEOUT",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_paid",
+          "long": "no-paid",
+          "value_names": [
+            "NO_PAID"
+          ],
+          "help": "Disable paid provider steps",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "no_cache",
+          "long": "no-cache",
+          "value_names": [
+            "NO_CACHE"
+          ],
+          "help": "Skip reading and writing the local cache",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "refresh",
+          "long": "refresh",
+          "value_names": [
+            "REFRESH"
+          ],
+          "help": "Bypass fresh cached entries and write the refreshed result",
+          "env": "LOOKUP_REFRESH",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        }
+      ],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "additional-query": {
+            "description": "Extra Exa query variants (`additionalQueries`, up to 10; repeatable; `deep` only)",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-flag": "--additional-query"
+          },
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "decision": {
+            "description": "Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`, `score:`, or JSON; repeatable)",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-flag": "--decision"
+          },
+          "exclude-domain": {
+            "description": "Exclude results from one or more domains",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-flag": "--exclude-domain"
+          },
+          "include-domain": {
+            "description": "Restrict results to one or more domains",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-flag": "--include-domain"
+          },
+          "limit": {
+            "default": 10,
+            "description": "Maximum number of supporting hits to return (1 to 20)",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--limit"
+          },
+          "no-cache": {
+            "default": false,
+            "description": "Skip reading and writing the local cache",
+            "type": "boolean",
+            "x-ctl-flag": "--no-cache"
+          },
+          "no-paid": {
+            "default": false,
+            "description": "Disable paid provider steps",
+            "type": "boolean",
+            "x-ctl-flag": "--no-paid"
+          },
+          "query": {
+            "description": "Research query to synthesize via Exa deep search",
+            "type": "string",
+            "x-ctl-positional": 0
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          },
+          "refresh": {
+            "default": false,
+            "description": "Bypass fresh cached entries and write the refreshed result",
+            "type": "boolean",
+            "x-ctl-flag": "--refresh"
+          },
+          "since": {
+            "description": "Inclusive lower bound on publication date (`YYYY-MM-DD`)",
+            "type": "string",
+            "x-ctl-flag": "--since"
+          },
+          "timeout": {
+            "description": "Request timeout in seconds (1 to 60; defaults to 45 s)",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--timeout"
+          },
+          "type": {
+            "default": "deep",
+            "description": "Exa search type (`deep` default, or `auto`; `lite` is rejected)",
+            "type": "string",
+            "x-ctl-flag": "--type"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": true
+      },
+      "errors": [
+        {
+          "kind": "invalid_config",
+          "exit_code": 1,
+          "description": "TOML config failed to load or validate"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "synthesize",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "answer"
+      ],
+      "about": "Synthesize a cited web answer (default order: Perplexity Agent, Exa `/answer`)",
+      "hidden": false,
+      "aliases": [],
+      "arguments": [
+        {
+          "id": "question",
+          "index": 1,
+          "value_names": [
+            "QUESTION"
+          ],
+          "help": "Natural-language question to answer with web citations",
+          "requirement": "required",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "provider",
+          "long": "provider",
+          "value_names": [
+            "PROVIDER"
+          ],
+          "help": "Run one explicit answer provider (`perplexity`, `exa`) with no fallback",
+          "env": "LOOKUP_PROVIDER",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "timeout",
+          "long": "timeout",
+          "value_names": [
+            "TIMEOUT"
+          ],
+          "help": "Request timeout in seconds (1 to 60; defaults to 30 s)",
+          "env": "LOOKUP_TIMEOUT",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_paid",
+          "long": "no-paid",
+          "value_names": [
+            "NO_PAID"
+          ],
+          "help": "Disable paid provider steps",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "no_cache",
+          "long": "no-cache",
+          "value_names": [
+            "NO_CACHE"
+          ],
+          "help": "Skip reading and writing the local cache",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "refresh",
+          "long": "refresh",
+          "value_names": [
+            "REFRESH"
+          ],
+          "help": "Bypass fresh cached entries and write the refreshed result",
+          "env": "LOOKUP_REFRESH",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        }
+      ],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "no-cache": {
+            "default": false,
+            "description": "Skip reading and writing the local cache",
+            "type": "boolean",
+            "x-ctl-flag": "--no-cache"
+          },
+          "no-paid": {
+            "default": false,
+            "description": "Disable paid provider steps",
+            "type": "boolean",
+            "x-ctl-flag": "--no-paid"
+          },
+          "provider": {
+            "description": "Run one explicit answer provider (`perplexity`, `exa`) with no fallback",
+            "type": "string",
+            "x-ctl-flag": "--provider"
+          },
+          "question": {
+            "description": "Natural-language question to answer with web citations",
+            "type": "string",
+            "x-ctl-positional": 0
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          },
+          "refresh": {
+            "default": false,
+            "description": "Bypass fresh cached entries and write the refreshed result",
+            "type": "boolean",
+            "x-ctl-flag": "--refresh"
+          },
+          "timeout": {
+            "description": "Request timeout in seconds (1 to 60; defaults to 30 s)",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--timeout"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": true
+      },
+      "errors": [
+        {
+          "kind": "invalid_config",
+          "exit_code": 1,
+          "description": "TOML config failed to load or validate"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "answer",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "decide"
+      ],
+      "about": "Evaluate typed System-1 decision questions (`noul`, `choice`, `score`) over text, a file, stdin, or a fetched URL",
+      "hidden": false,
+      "aliases": [],
+      "arguments": [
+        {
+          "id": "text",
+          "long": "text",
+          "value_names": [
+            "TEXT"
+          ],
+          "help": "Inline text state to evaluate (mutually exclusive with `--file`, `--url`, and piped stdin)",
+          "env": "LOOKUP_TEXT",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "file",
+          "long": "file",
+          "value_names": [
+            "FILE"
+          ],
+          "help": "Local UTF-8 file whose contents become the evaluated state",
+          "env": "LOOKUP_FILE",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "url",
+          "long": "url",
+          "value_names": [
+            "URL"
+          ],
+          "help": "URL to fetch first through the free-first pipeline before evaluating against its full extracted body",
+          "env": "LOOKUP_URL",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "questions",
+          "long": "question",
+          "value_names": [
+            "QUESTIONS"
+          ],
+          "help": "Decision question spec (`[NAME=]QUESTION`, `[NAME=]noul:PROMPT`, `[NAME=]choice:a,b|PROMPT`, `[NAME=]score:low,high|PROMPT`, or JSON; repeatable)",
+          "env": "LOOKUP_QUESTION",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "questions_file",
+          "long": "questions-file",
+          "value_names": [
+            "QUESTIONS_FILE"
+          ],
+          "help": "Path to a JSON file containing a `{ \"name\": { \"type\": ... } }` question map",
+          "env": "LOOKUP_QUESTIONS_FILE",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "provider",
+          "long": "provider",
+          "value_names": [
+            "PROVIDER"
+          ],
+          "help": "Run one explicit decider provider (`typesafe`, `perplexity`) with no fallback",
+          "env": "LOOKUP_PROVIDER",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "model",
+          "long": "model",
+          "value_names": [
+            "MODEL"
+          ],
+          "help": "Override the decider model name (defaults to `[decide]` settings)",
+          "env": "LOOKUP_MODEL",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "timeout",
+          "long": "timeout",
+          "value_names": [
+            "TIMEOUT"
+          ],
+          "help": "Request timeout in seconds (1 to 60; defaults to 30 s)",
+          "env": "LOOKUP_TIMEOUT",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_paid",
+          "long": "no-paid",
+          "value_names": [
+            "NO_PAID"
+          ],
+          "help": "Disable paid provider steps",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "no_cache",
+          "long": "no-cache",
+          "value_names": [
+            "NO_CACHE"
+          ],
+          "help": "Skip reading and writing the local cache",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "refresh",
+          "long": "refresh",
+          "value_names": [
+            "REFRESH"
+          ],
+          "help": "Bypass fresh cached entries and write the refreshed result",
+          "env": "LOOKUP_REFRESH",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        }
+      ],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "file": {
+            "description": "Local UTF-8 file whose contents become the evaluated state",
+            "type": "string",
+            "x-ctl-flag": "--file"
+          },
+          "model": {
+            "description": "Override the decider model name (defaults to `[decide]` settings)",
+            "type": "string",
+            "x-ctl-flag": "--model"
+          },
+          "no-cache": {
+            "default": false,
+            "description": "Skip reading and writing the local cache",
+            "type": "boolean",
+            "x-ctl-flag": "--no-cache"
+          },
+          "no-paid": {
+            "default": false,
+            "description": "Disable paid provider steps",
+            "type": "boolean",
+            "x-ctl-flag": "--no-paid"
+          },
+          "provider": {
+            "description": "Run one explicit decider provider (`typesafe`, `perplexity`) with no fallback",
+            "type": "string",
+            "x-ctl-flag": "--provider"
+          },
+          "question": {
+            "description": "Decision question spec (`[NAME=]QUESTION`, `[NAME=]noul:PROMPT`, `[NAME=]choice:a,b|PROMPT`, `[NAME=]score:low,high|PROMPT`, or JSON; repeatable)",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-flag": "--question"
+          },
+          "questions-file": {
+            "description": "Path to a JSON file containing a `{ \"name\": { \"type\": ... } }` question map",
+            "type": "string",
+            "x-ctl-flag": "--questions-file"
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          },
+          "refresh": {
+            "default": false,
+            "description": "Bypass fresh cached entries and write the refreshed result",
+            "type": "boolean",
+            "x-ctl-flag": "--refresh"
+          },
+          "text": {
+            "description": "Inline text state to evaluate (mutually exclusive with `--file`, `--url`, and piped stdin)",
+            "type": "string",
+            "x-ctl-flag": "--text"
+          },
+          "timeout": {
+            "description": "Request timeout in seconds (1 to 60; defaults to 30 s)",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--timeout"
+          },
+          "url": {
+            "description": "URL to fetch first through the free-first pipeline before evaluating against its full extracted body",
+            "type": "string",
+            "x-ctl-flag": "--url"
+          }
+        },
+        "required": [],
+        "type": "object",
+        "x-ctl-conflicts": [
+          [
+            "file",
+            "text"
+          ],
+          [
+            "file",
+            "url"
+          ],
+          [
+            "text",
+            "url"
+          ]
+        ]
+      },
+      "hints": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": true
+      },
+      "errors": [
+        {
+          "kind": "invalid_config",
+          "exit_code": 1,
+          "description": "TOML config failed to load or validate"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "decide",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "mcp"
+      ],
+      "about": "Serve the Model Context Protocol (MCP) server over stdin/stdout",
+      "hidden": false,
+      "aliases": [],
+      "arguments": [
+        {
+          "id": "default_read_chars",
+          "long": "default-read-chars",
+          "value_names": [
+            "DEFAULT_READ_CHARS"
+          ],
+          "help": "Default character window returned per MCP `fetch` call",
+          "env": "LOOKUP_DEFAULT_READ_CHARS",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "max_read_chars",
+          "long": "max-read-chars",
+          "value_names": [
+            "MAX_READ_CHARS"
+          ],
+          "help": "Hard maximum character window accepted per MCP `fetch` call",
+          "env": "LOOKUP_MAX_READ_CHARS",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_artifacts",
+          "long": "no-artifacts",
+          "value_names": [
+            "NO_ARTIFACTS"
+          ],
+          "help": "Disable bounded session `lookup://artifacts/{id}` JSON snapshots",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        }
+      ],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "default-read-chars": {
+            "description": "Default character window returned per MCP `fetch` call",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--default-read-chars"
+          },
+          "max-read-chars": {
+            "description": "Hard maximum character window accepted per MCP `fetch` call",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--max-read-chars"
+          },
+          "no-artifacts": {
+            "default": false,
+            "description": "Disable bounded session `lookup://artifacts/{id}` JSON snapshots",
+            "type": "boolean",
+            "x-ctl-flag": "--no-artifacts"
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": false,
+        "destructive": false,
+        "idempotent": false,
+        "open_world": false
+      },
+      "errors": [
+        {
+          "kind": "invalid_config",
+          "exit_code": 1,
+          "description": "TOML config failed to load or validate"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": false
+      },
+      "mcp_name": "mcp",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "auth",
+        "set"
+      ],
+      "about": "Store a provider API key in the native OS keystore (reads the key from stdin so secrets never appear on the command line)",
+      "hidden": false,
+      "aliases": [],
+      "arguments": [
+        {
+          "id": "provider",
+          "index": 1,
+          "value_names": [
+            "PROVIDER"
+          ],
+          "help": "Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, or `typesafe`)",
+          "requirement": "required",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "provider": {
+            "description": "Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, or `typesafe`)",
+            "type": "string",
+            "x-ctl-positional": 0
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": false,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": false
+      },
+      "errors": [
+        {
+          "kind": "auth_error",
+          "exit_code": 1,
+          "description": "OS keystore operation failed"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "auth_set",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "auth",
+        "status"
+      ],
+      "about": "Show configured status and credential source for every paid provider without revealing any secret values",
+      "hidden": false,
+      "aliases": [],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": false
+      },
+      "errors": [
+        {
+          "kind": "invalid_config",
+          "exit_code": 1,
+          "description": "TOML config failed to load or validate"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "auth_status",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "auth",
+        "delete"
+      ],
+      "about": "Remove a stored provider API key from the native OS keystore",
+      "hidden": false,
+      "aliases": [],
+      "arguments": [
+        {
+          "id": "provider",
+          "index": 1,
+          "value_names": [
+            "PROVIDER"
+          ],
+          "help": "Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, or `typesafe`)",
+          "requirement": "required",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "provider": {
+            "description": "Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, or `typesafe`)",
+            "type": "string",
+            "x-ctl-positional": 0
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": false,
+        "destructive": true,
+        "idempotent": true,
+        "open_world": false
+      },
+      "errors": [
+        {
+          "kind": "auth_error",
+          "exit_code": 1,
+          "description": "OS keystore operation failed"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "auth_delete",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "cache",
+        "path"
+      ],
+      "about": "Print the cache root path and current entry count and size",
+      "hidden": false,
+      "aliases": [],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": false
+      },
+      "errors": [
+        {
+          "kind": "cache_error",
+          "exit_code": 1,
+          "description": "Local cache operation failed"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "cache_path",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "cache",
+        "prune"
+      ],
+      "about": "Remove expired, unused, and over-cap cache entries",
+      "hidden": false,
+      "aliases": [],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": false,
+        "destructive": true,
+        "idempotent": true,
+        "open_world": false
+      },
+      "errors": [
+        {
+          "kind": "cache_error",
+          "exit_code": 1,
+          "description": "Local cache operation failed"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "cache_prune",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "cache",
+        "clear"
+      ],
+      "about": "Remove every entry from the local cache",
+      "hidden": false,
+      "aliases": [],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": false,
+        "destructive": true,
+        "idempotent": true,
+        "open_world": false
+      },
+      "errors": [
+        {
+          "kind": "cache_error",
+          "exit_code": 1,
+          "description": "Local cache operation failed"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "cache_clear",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "daemon",
+        "serve"
+      ],
+      "about": "Serve `lookup` RPC requests over a per-user Unix socket",
+      "hidden": false,
+      "aliases": [],
+      "arguments": [
+        {
+          "id": "activated",
+          "long": "activated",
+          "value_names": [
+            "ACTIVATED"
+          ],
+          "help": "Adopt a socket-activated listener from `launchd` or `systemd --user`",
+          "env": "LOOKUP_ACTIVATED",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "socket",
+          "long": "socket",
+          "value_names": [
+            "SOCKET"
+          ],
+          "help": "Explicit Unix socket path when running in managed mode",
+          "env": "LOOKUP_SOCKET",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "activated": {
+            "default": false,
+            "description": "Adopt a socket-activated listener from `launchd` or `systemd --user`",
+            "type": "boolean",
+            "x-ctl-flag": "--activated"
+          },
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          },
+          "socket": {
+            "description": "Explicit Unix socket path when running in managed mode",
+            "type": "string",
+            "x-ctl-flag": "--socket"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": false,
+        "destructive": false,
+        "idempotent": false,
+        "open_world": false
+      },
+      "errors": [],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "daemon_serve",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "daemon",
+        "install"
+      ],
+      "about": "Install the user service unit (`launchd` or `systemd --user`)",
+      "hidden": false,
+      "aliases": [],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": false,
+        "destructive": false,
+        "idempotent": false,
+        "open_world": false
+      },
+      "errors": [],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "daemon_install",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "daemon",
+        "uninstall"
+      ],
+      "about": "Remove the user service unit",
+      "hidden": false,
+      "aliases": [],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": false,
+        "destructive": false,
+        "idempotent": false,
+        "open_world": false
+      },
+      "errors": [],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "daemon_uninstall",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "completion"
+      ],
+      "about": "Print the script that loads shell completion for this command",
+      "hidden": false,
+      "aliases": [],
+      "arguments": [
+        {
+          "id": "shell",
+          "index": 1,
+          "value_names": [
+            "SHELL"
+          ],
+          "help": "Shell to load completion into: bash, zsh, fish, powershell, or elvish",
+          "possible_values": [
+            "bash",
+            "zsh",
+            "fish",
+            "powershell",
+            "elvish"
+          ],
+          "requirement": "required",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          },
+          "shell": {
+            "description": "Shell to load completion into: bash, zsh, fish, powershell, or elvish",
+            "enum": [
+              "bash",
+              "zsh",
+              "fish",
+              "powershell",
+              "elvish"
+            ],
+            "type": "string",
+            "x-ctl-positional": 0
+          }
+        },
+        "required": [
+          "shell"
+        ],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": false,
+        "destructive": false,
+        "idempotent": false,
+        "open_world": false
+      },
+      "errors": [],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": false
+      },
+      "mcp_name": "completion",
+      "as_resource": false
+    }
+  ]
+}

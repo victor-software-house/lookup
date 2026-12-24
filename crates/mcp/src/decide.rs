@@ -87,8 +87,8 @@ pub(crate) async fn run_decide_tool(
         ),
         None => None,
     };
-    let questions = decode_questions_value(&params.questions)
-        .map_err(|msg| McpError::invalid_params(msg, None))?;
+    let questions =
+        decode_questions(&params.questions).map_err(|msg| McpError::invalid_params(msg, None))?;
 
     let state = match source {
         StateSource::Inline(text) => text,
@@ -137,7 +137,7 @@ pub(crate) async fn run_decide_tool(
     }
 }
 
-fn decode_questions_value(value: &Value) -> Result<BTreeMap<String, DecisionQuestion>, String> {
+fn decode_questions(value: &Value) -> Result<BTreeMap<String, DecisionQuestion>, String> {
     match value {
         Value::Object(_) => {
             let raw = serde_json::to_string(value).map_err(|err| err.to_string())?;

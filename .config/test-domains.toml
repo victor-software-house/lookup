@@ -56,3 +56,13 @@ paths = [
 ]
 hosts = ["169.254.169.254"]
 reason = "Fetch and crawl SSRF tests verify link-local cloud metadata targets are blocked."
+
+[[allow]]
+paths = [
+  "crates/lookup/tests/it/snapshots/surface/help_root_long.snap",
+  "crates/lookup/tests/it/snapshots/surface/skill_frontmatter.snap",
+  "crates/lookup/tests/it/snapshots/surface/skill_full.snap",
+  "crates/lookup/tests/it/snapshots/surface/skill_guide.snap",
+]
+hosts = ["docs.rs"]
+reason = "CLI surface snapshots capture lookup's built-in skill and root help example URLs."

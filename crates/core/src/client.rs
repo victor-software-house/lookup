@@ -212,7 +212,7 @@ impl LookupClient {
                 &paid_opts,
             )
             .await
-            .map(|outcome| outcome.value);
+            .map(|outcome| outcome.payload);
         }
 
         match fetch_with_paid_lazy(
@@ -255,10 +255,10 @@ impl LookupClient {
             include_domains: options.include_domains,
             exclude_domains: options.exclude_domains,
             since: options.since,
-            exa_mode: options.search_type.unwrap_or(self.inner.config.exa.search),
-            explicit_exa_type: options.search_type,
+            exa_mode: options.search_mode.unwrap_or(self.inner.config.exa.search),
+            explicit_exa_mode: options.search_mode,
             additional_queries: options.additional_queries,
-            perplexity_type: self.inner.config.perplexity.search,
+            perplexity_mode: self.inner.config.perplexity.search,
             parallel_mode: self.inner.config.parallel.search,
             parallel_max_age_seconds: self.inner.config.parallel.max_age_seconds,
             decisions: options.decisions,
@@ -363,7 +363,7 @@ impl LookupClient {
             include_domains: options.include_domains,
             exclude_domains: options.exclude_domains,
             since: options.since,
-            search_type: Some(options.search_type),
+            search_mode: Some(options.search_mode),
             additional_queries: options.additional_queries,
             decisions: options.decisions,
             decide: Vec::new(),

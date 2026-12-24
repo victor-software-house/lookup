@@ -1,0 +1,20 @@
+---
+source: crates/lookup/tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+# lookup skill: config
+
+TOML configuration, disk cache, and background daemon
+
+## Configuration file
+
+`lookup` reads TOML from `$XDG_CONFIG_HOME/lookup/config.toml` (or `~/.config/lookup/config.toml`). Override the path with `--config <PATH>` or `LOOKUP_CONFIG`. Unknown keys fail fast at load time.
+
+## Cache and daemon
+
+- Inspect or clean the on-disk `unixd-cache` store with `lookup cache path`, `lookup cache prune`, and `lookup cache clear`.
+- Bypass the cache for one run with `--no-cache`, or force re-fetch and update with `--refresh`.
+- Manage the optional socket-activated background daemon with `lookup daemon status|run|install|uninstall`.
+
+[lookup:skill:config] end of topic v<VERSION>

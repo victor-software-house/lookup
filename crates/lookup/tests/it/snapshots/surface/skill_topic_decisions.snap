@@ -1,0 +1,24 @@
+---
+source: crates/lookup/tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+# lookup skill: decisions
+
+Typed System-1 decisions (noul, choice, score) and short/long routes
+
+## Typed decision questions
+
+`lookup decide` evaluates System-1 questions over inline text, a file, stdin, or a fetched URL.
+
+- `noul:QUESTION` — calibrated yes/no probability; treat an `unsettled` verdict as inconclusive rather than forcing yes or no, and widen context or re-fetch before concluding.
+- `choice:A|B|C:QUESTION` — selects one discrete choice.
+- `score:QUESTION` — numeric score on a calibrated scale.
+
+## Routing and inline usage
+
+- Short context (`<= 96 KiB`) routes to `typesafe` (`jev-latest`), then `perplexity` (`pplx-decider-flash-latest`).
+- Long context (`> 96 KiB`) routes to `perplexity` (`pplx-decider-latest`), then optional `typesafe`.
+- Attach decisions directly to `lookup fetch` or `lookup search` via repeatable `--decide <spec>` (standalone decider) or `--decision <spec>` (Exa inline; keep `--limit <= 5` to avoid context dilution across too many results, or run standalone `lookup decide` instead).
+
+[lookup:skill:decisions] end of topic v<VERSION>

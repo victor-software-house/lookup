@@ -126,7 +126,7 @@ pub(super) async fn fetch_docs_rs(ctx: &SiteContext<'_>, crate_name: &str) -> Op
     push_paragraph(&mut out, &markdown);
     Some(ctx.build_result(SiteOutput {
         final_url: payload.final_url,
-        content_type: "text/markdown",
+        mime: "text/markdown",
         method: "site:docs-rs",
         body: out,
         truncated: payload.truncated,
@@ -240,7 +240,7 @@ pub(super) async fn fetch_crates_io(
     push_paragraph(&mut out, &meta.join("\n"));
     Some(ctx.build_result(SiteOutput {
         final_url: api_url,
-        content_type: "text/markdown",
+        mime: "text/markdown",
         method: "site:crates-io",
         body: out,
         truncated: payload.truncated,
@@ -299,7 +299,7 @@ pub(super) async fn fetch_npm(
     }
     Some(ctx.build_result(SiteOutput {
         final_url: api_url,
-        content_type: "text/markdown",
+        mime: "text/markdown",
         method: "site:npm",
         body: out,
         truncated: payload.truncated,
@@ -325,11 +325,12 @@ fn extract_npm_repo(value: Option<&Value>) -> Option<String> {
 
 #[derive(Deserialize)]
 struct PyPiEnvelope {
-    info: PyPiInfo,
+    #[serde(rename = "info")]
+    metadata: PyPiMetadata,
 }
 
 #[derive(Deserialize)]
-struct PyPiInfo {
+struct PyPiMetadata {
     name: String,
     version: String,
     summary: Option<String>,
@@ -354,7 +355,7 @@ pub(super) async fn fetch_pypi(
     let api_url = join_base(&ctx.endpoints.pypi, &suffix)?;
     let payload = ctx.fetch_text(&api_url, "application/json").await?;
     let env: PyPiEnvelope = serde_json::from_str(&payload.body).ok()?;
-    let info = env.info;
+    let info = env.metadata;
 
     let mut out = format!("# {} {} (PyPI)", info.name, info.version);
     if let Some(summary) = info.summary.as_deref() {
@@ -390,7 +391,7 @@ pub(super) async fn fetch_pypi(
     }
     Some(ctx.build_result(SiteOutput {
         final_url: api_url,
-        content_type: "text/markdown",
+        mime: "text/markdown",
         method: "site:pypi",
         body: out,
         truncated: payload.truncated,

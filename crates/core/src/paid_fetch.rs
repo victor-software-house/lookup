@@ -13,15 +13,18 @@ use std::fmt;
 use std::num::NonZeroU64;
 use std::time::Duration;
 
-use lookup_exa_api::{ApiKey as ExaKey, Client as ExaClient, types as exa_types};
-use lookup_firecrawl_api::{ApiKey as FirecrawlKey, Client as FirecrawlClient, types as fc_types};
+use lookup_exa_api::types::{ContentsRequestText, ContentsRequestUrlsItem};
+use lookup_exa_api::{ApiKey as ExaKey, Client as ExaClient};
+use lookup_firecrawl_api::types::ScrapeAndExtractFromUrlResponse;
+use lookup_firecrawl_api::{ApiKey as FirecrawlKey, Client as FirecrawlClient};
 use lookup_parallel_api::types::error::ConversionError as ParallelConversionError;
-use lookup_parallel_api::{
-    ApiKey as ParallelKey, Client as ParallelClient, types as parallel_types,
+use lookup_parallel_api::types::{AdvancedExtractSettings, FetchPolicy, FullContent};
+use lookup_parallel_api::{ApiKey as ParallelKey, Client as ParallelClient};
+use lookup_perplexity_api::types::error::ConversionError as PerplexityConversionError;
+use lookup_perplexity_api::types::{
+    ContextHighlights, ContextHighlightsQuery, ContextRequestFormatsItem, ContextStatusType,
 };
-use lookup_perplexity_api::{
-    ApiKey as PerplexityKey, Client as PerplexityClient, types as pplx_types,
-};
+use lookup_perplexity_api::{ApiKey as PerplexityKey, Client as PerplexityClient};
 use reqwest::redirect::Policy as RedirectPolicy;
 use reqwest::{Client, StatusCode};
 use url::Url;
@@ -415,8 +418,8 @@ async fn run_paid_walk(
 
     match walk {
         Ok(mut success) => {
-            success.value.notes.splice(0..0, success.notes);
-            Ok(success.value)
+            success.output.notes.splice(0..0, success.notes);
+            Ok(success.output)
         }
         Err(walk_err) => {
             if let Some(mut fallback) = free_fallback {
@@ -482,16 +485,15 @@ async fn fetch_via_exa(
 ) -> Result<FetchResult, String> {
     let api_key = ExaKey::new(key).map_err(|err| err.to_string())?;
     let client = ExaClient::new_with_client(base_url, http.clone(), api_key);
-    let url_item: exa_types::ContentsRequestUrlsItem = url
+    let url_item: ContentsRequestUrlsItem = url
         .as_str()
         .parse()
         .map_err(|err| format!("URL rejected by Exa contents schema: {err}"))?;
     let response = client
         .get_contents()
         .body_map(|body| {
-            body.urls(vec![url_item]).text(Some(
-                exa_types::ContentsRequestText::SimpleTextRetrieval(true),
-            ))
+            body.urls(vec![url_item])
+                .text(Some(ContentsRequestText::SimpleTextRetrieval(true)))
         })
         .send()
         .await
@@ -513,7 +515,7 @@ async fn fetch_via_exa(
     Ok(FetchResult {
         url: url.to_string(),
         final_url: first.url,
-        content_type: "text/markdown".to_owned(),
+        mime: "text/markdown".to_owned(),
         method: "exa-contents".to_owned(),
         truncated: false,
         notes: Vec::new(),
@@ -538,18 +540,18 @@ async fn fetch_via_perplexity(
     let client = PerplexityClient::new_with_client(base_url, http.clone(), api_key);
     let highlights_cfg = match highlights_query.map(str::trim).filter(|q| !q.is_empty()) {
         Some(raw_query) => {
-            let query: pplx_types::ContextHighlightsQuery = raw_query
+            let query: ContextHighlightsQuery = raw_query
                 .parse()
                 .map_err(|err| format!("invalid highlights query: {err}"))?;
-            let mut builder = pplx_types::ContextHighlights::builder().query(query);
+            let mut builder = ContextHighlights::builder().query(query);
             if let Some(raw_tokens) = highlights_max_tokens {
                 let tokens = NonZeroU64::new(raw_tokens)
                     .ok_or_else(|| "highlights_max_tokens must be at least 1".to_owned())?;
                 builder = builder.max_tokens_per_url(tokens);
             }
-            let cfg: pplx_types::ContextHighlights = builder
+            let cfg: ContextHighlights = builder
                 .try_into()
-                .map_err(|err: pplx_types::error::ConversionError| err.to_string())?;
+                .map_err(|err: PerplexityConversionError| err.to_string())?;
             Some(cfg)
         }
         None => None,
@@ -561,8 +563,8 @@ async fn fetch_via_perplexity(
             if let Some(cfg) = highlights_cfg {
                 body = body
                     .formats(Some(vec![
-                        pplx_types::ContextRequestFormatsItem::Markdown,
-                        pplx_types::ContextRequestFormatsItem::Highlights,
+                        ContextRequestFormatsItem::Markdown,
+                        ContextRequestFormatsItem::Highlights,
                     ]))
                     .highlights(Some(cfg));
             }
@@ -578,7 +580,7 @@ async fn fetch_via_perplexity(
         .into_iter()
         .next()
         .ok_or_else(|| "Perplexity Context returned no results".to_owned())?;
-    if first.status.type_ != pplx_types::ContextStatusType::Ok {
+    if first.status.type_ != ContextStatusType::Ok {
         let msg = first
             .status
             .message
@@ -593,7 +595,7 @@ async fn fetch_via_perplexity(
     Ok(FetchResult {
         url: url.to_string(),
         final_url: first.url,
-        content_type: "text/markdown".to_owned(),
+        mime: "text/markdown".to_owned(),
         method: "perplexity-context".to_owned(),
         truncated: false,
         notes: Vec::new(),
@@ -621,7 +623,7 @@ async fn fetch_via_firecrawl(
         .await
         .map_err(|err| sanitize_error(&err.to_string(), key))?
         .into_inner();
-    let fc_types::ScrapeAndExtractFromUrlResponse::ScrapeResponse(scrape) = response else {
+    let ScrapeAndExtractFromUrlResponse::ScrapeResponse(scrape) = response else {
         return Err("Firecrawl returned a non-scrape response".to_owned());
     };
     let body = scrape
@@ -632,7 +634,7 @@ async fn fetch_via_firecrawl(
     Ok(FetchResult {
         url: url.to_string(),
         final_url: url.to_string(),
-        content_type: "text/markdown".to_owned(),
+        mime: "text/markdown".to_owned(),
         method: "firecrawl-scrape".to_owned(),
         truncated: false,
         notes: Vec::new(),
@@ -663,7 +665,7 @@ async fn fetch_via_parallel(
         Some(seconds) => {
             let max_age = i64::try_from(seconds)
                 .map_err(|err| format!("invalid parallel.max_age_seconds: {err}"))?;
-            let built: parallel_types::FetchPolicy = parallel_types::FetchPolicy::builder()
+            let built: FetchPolicy = FetchPolicy::builder()
                 .max_age_seconds(Some(max_age))
                 .try_into()
                 .map_err(|err: ParallelConversionError| err.to_string())?;
@@ -671,12 +673,11 @@ async fn fetch_via_parallel(
         }
         None => None,
     };
-    let advanced: parallel_types::AdvancedExtractSettings =
-        parallel_types::AdvancedExtractSettings::builder()
-            .full_content(Some(parallel_types::FullContent::Boolean(true)))
-            .fetch_policy(fetch_policy)
-            .try_into()
-            .map_err(|err: ParallelConversionError| err.to_string())?;
+    let advanced: AdvancedExtractSettings = AdvancedExtractSettings::builder()
+        .full_content(Some(FullContent::Boolean(true)))
+        .fetch_policy(fetch_policy)
+        .try_into()
+        .map_err(|err: ParallelConversionError| err.to_string())?;
     let want_highlights = objective.is_some();
     let response = client
         .extract()
@@ -726,7 +727,7 @@ async fn fetch_via_parallel(
     Ok(FetchResult {
         url: url.to_string(),
         final_url: first.url,
-        content_type: "text/markdown".to_owned(),
+        mime: "text/markdown".to_owned(),
         method: "parallel-extract".to_owned(),
         truncated: false,
         notes,

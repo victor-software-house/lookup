@@ -8,9 +8,10 @@ use indoc::indoc;
 use lookup::cache::{PaidMode, open_cache_with_limits};
 use lookup::config::{
     AnswerProvider, Config, ConfigError, ExaSearchMode, PaidFetchProvider, ParallelSearchMode,
-    PerplexityEffort, PerplexitySearchType, PerplexityTarget, SearchProvider, load_config,
+    PerplexityEffort, PerplexitySearchMode, PerplexityTarget, SearchProvider, load_config,
     parse_config, walk_providers,
 };
+use rstest::rstest;
 
 use super::common;
 
@@ -46,7 +47,7 @@ fn missing_default_file_and_empty_toml_yield_compiled_defaults() {
         defaults.perplexity.target,
         PerplexityTarget::Effort(PerplexityEffort::Fast)
     );
-    assert_eq!(defaults.perplexity.search, PerplexitySearchType::Fast);
+    assert_eq!(defaults.perplexity.search, PerplexitySearchMode::Fast);
     assert_eq!(defaults.http.connect_timeout, Duration::from_secs(3));
     assert_eq!(defaults.http.ttfb_timeout, Duration::from_secs(5));
     assert_eq!(defaults.http.probe_timeout, Duration::from_millis(1_500));
@@ -82,7 +83,7 @@ fn custom_toml_overrides_providers_caches_http_crawl_daemon_secrets_and_mcp() {
         config.perplexity.target,
         PerplexityTarget::Effort(PerplexityEffort::Low)
     );
-    assert_eq!(config.perplexity.search, PerplexitySearchType::Web);
+    assert_eq!(config.perplexity.search, PerplexitySearchMode::Web);
 
     assert_eq!(config.http.connect_timeout, Duration::from_secs(2));
     assert_eq!(config.http.ttfb_timeout, Duration::from_secs(4));
@@ -145,89 +146,109 @@ fn custom_toml_overrides_providers_caches_http_crawl_daemon_secrets_and_mcp() {
     );
 }
 
-#[test]
-fn unknown_keys_bad_durations_wrong_providers_and_conflicts_fail_at_load() {
-    let cases = [
-        ("unknown_key", "mystery = 1\n"),
-        (
-            "bad_duration",
-            indoc! {r#"
-                [http]
-                timeout = "soon"
-            "#},
-        ),
-        (
-            "bad_disk_key",
-            indoc! {"
-                [cache.disk]
-                no_such_limit = 5
-            "},
-        ),
-        (
-            "wrong_answer_provider",
-            indoc! {r#"
-                [answer]
-                order = ["duckduckgo"]
-            "#},
-        ),
-        (
-            "duplicate_paid_fetch",
-            indoc! {r#"
-                [fetch]
-                paid = ["exa", "exa"]
-            "#},
-        ),
-        (
-            "perplexity_conflict",
-            indoc! {r#"
-                [perplexity]
-                effort = "fast"
-                profile = "p1"
-            "#},
-        ),
-        (
-            "bad_mcp_tool",
-            indoc! {r#"
-                [mcp]
-                tools = ["shell"]
-            "#},
-        ),
-        (
-            "zero_timeout",
-            indoc! {r#"
-                [http]
-                timeout = "0s"
-            "#},
-        ),
-        (
-            "empty_search_order",
-            indoc! {"
-                [search]
-                order = []
-            "},
-        ),
-        (
-            "zero_max_concurrent_rpc",
-            indoc! {"
-                [daemon]
-                max_concurrent_rpc = 0
-            "},
-        ),
-        (
-            "zero_mcp_pages",
-            indoc! {"
-                [mcp]
-                max_session_pages = 0
-            "},
-        ),
-    ];
-    let errors: Vec<(&str, String)> = cases
-        .into_iter()
-        .map(|(label, toml)| (label, parse_config(toml).unwrap_err().to_string()))
-        .collect();
-    insta::assert_json_snapshot!("config_validation_errors", errors);
+#[rstest]
+#[case::unknown_key(
+    "mystery = 1\n",
+    indoc! {"
+        invalid config: TOML parse error at line 1, column 1
+          |
+        1 | mystery = 1
+          | ^^^^^^^
+        unknown field `mystery`, expected one of `fetch`, `search`, `answer`, `decide`, `exa`, `parallel`, `perplexity`, `http`, `cache`, `crawl`, `daemon`, `secrets`, `mcp`
+    "},
+)]
+#[case::bad_duration(
+    indoc! {r#"
+        [http]
+        timeout = "soon"
+    "#},
+    indoc! {r#"
+        invalid config: TOML parse error at line 2, column 11
+          |
+        2 | timeout = "soon"
+          |           ^^^^^^
+        expected a non-negative integer in duration
+    "#},
+)]
+#[case::bad_disk_key(
+    indoc! {"
+        [cache.disk]
+        no_such_limit = 5
+    "},
+    indoc! {"
+        invalid config: TOML parse error at line 2, column 1
+          |
+        2 | no_such_limit = 5
+          | ^^^^^^^^^^^^^
+        unknown field `no_such_limit`, expected one of `max_entry_bytes`, `hard_entries`, `hard_bytes`, `target_entries`, `target_bytes`, `unused_after`, `sweep_every`, `touch_after`
+    "},
+)]
+#[case::wrong_answer_provider(
+    indoc! {r#"
+        [answer]
+        order = ["duckduckgo"]
+    "#},
+    "invalid config key `answer.order`: unknown answer provider `duckduckgo` (expected one of: perplexity, exa)",
+)]
+#[case::duplicate_paid_fetch(
+    indoc! {r#"
+        [fetch]
+        paid = ["exa", "exa"]
+    "#},
+    "invalid config key `fetch.paid`: duplicate provider `exa`",
+)]
+#[case::perplexity_conflict(
+    indoc! {r#"
+        [perplexity]
+        effort = "fast"
+        profile = "p1"
+    "#},
+    "invalid config key `perplexity.profile`: cannot set both `perplexity.profile` and `perplexity.effort`/`perplexity.preset`",
+)]
+#[case::bad_mcp_tool(
+    indoc! {r#"
+        [mcp]
+        tools = ["shell"]
+    "#},
+    "invalid config key `mcp.tools`: unknown MCP tool `shell`; expected fetch, search, synthesize, answer, decide, map, or crawl",
+)]
+#[case::zero_timeout(
+    indoc! {r#"
+        [http]
+        timeout = "0s"
+    "#},
+    "invalid config key `http.timeout`: timeout must be greater than zero",
+)]
+#[case::empty_search_order(
+    indoc! {"
+        [search]
+        order = []
+    "},
+    "invalid config key `search.order`: provider list must not be empty",
+)]
+#[case::zero_max_concurrent_rpc(
+    indoc! {"
+        [daemon]
+        max_concurrent_rpc = 0
+    "},
+    "invalid config key `daemon`: `daemon.max_concurrent_rpc` and `daemon.max_frame_bytes` must be at least 1",
+)]
+#[case::zero_mcp_pages(
+    indoc! {"
+        [mcp]
+        max_session_pages = 0
+    "},
+    "invalid config key `mcp`: `mcp.max_session_pages` and `mcp.max_session_bytes` must be at least 1",
+)]
+fn unknown_keys_bad_durations_wrong_providers_and_conflicts_fail_at_load(
+    #[case] toml: &str,
+    #[case] expected: &str,
+) {
+    assert_eq!(parse_config(toml).unwrap_err().to_string(), expected);
+}
 
-    // Empty `fetch.paid = []` is valid (disables paid fetch fallback).
+#[test]
+fn empty_fetch_paid_disables_paid_fallback() {
     let no_paid_cfg = parse_config(indoc! {"
         [fetch]
         paid = []
@@ -260,7 +281,7 @@ async fn walk_skips_missing_keys_and_failures_and_honors_provider_and_no_paid() 
     .await
     .unwrap();
     assert_eq!(ok.provider, SearchProvider::DuckDuckGo);
-    assert_eq!(ok.value, "ddg-results");
+    assert_eq!(ok.output, "ddg-results");
     insta::assert_json_snapshot!("config_walk_notes", ok.notes);
 
     let err = walk_providers(

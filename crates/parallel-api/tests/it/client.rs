@@ -5,7 +5,11 @@
 use std::fmt::{Debug, Display};
 
 use jiff::civil::Date;
-use lookup_parallel_api::{ApiKey, Client, Error, InvalidApiKey, types};
+use lookup_parallel_api::types::{
+    AdvancedExtractSettings, AdvancedSearchSettings, FetchPolicy, FullContent, Mode, SourcePolicy,
+};
+use lookup_parallel_api::{ApiKey, Client, Error, InvalidApiKey};
+use reqwest::Client as HttpClient;
 use rstest::rstest;
 use serde_json::json;
 use wiremock::matchers::{body_json, header, method, path};
@@ -36,7 +40,7 @@ impl RedactSurface {
 fn client(server: &MockServer) -> Result<Client, InvalidApiKey> {
     Ok(Client::new_with_client(
         &server.uri(),
-        reqwest::Client::new(),
+        HttpClient::new(),
         ApiKey::new(KEY)?,
     ))
 }
@@ -70,17 +74,17 @@ async fn search_sends_minimal_body_with_x_api_key_and_decodes_results_and_warnin
         .mount(&server)
         .await;
 
-    let source_policy: types::SourcePolicy = types::SourcePolicy::builder()
+    let source_policy: SourcePolicy = SourcePolicy::builder()
         .include_domains(vec!["acme.test".to_owned()])
         .exclude_domains(vec!["spam.example".to_owned()])
         .after_date(Some("2026-11-01".parse::<Date>().unwrap()))
         .try_into()
         .unwrap();
-    let fetch_policy: types::FetchPolicy = types::FetchPolicy::builder()
+    let fetch_policy: FetchPolicy = FetchPolicy::builder()
         .max_age_seconds(Some(600))
         .try_into()
         .unwrap();
-    let advanced: types::AdvancedSearchSettings = types::AdvancedSearchSettings::builder()
+    let advanced: AdvancedSearchSettings = AdvancedSearchSettings::builder()
         .max_results(Some(5))
         .source_policy(Some(source_policy))
         .fetch_policy(Some(fetch_policy))
@@ -93,7 +97,7 @@ async fn search_sends_minimal_body_with_x_api_key_and_decodes_results_and_warnin
         .body_map(|body| {
             body.objective(Some("Acme 2.4 release notes".to_owned()))
                 .search_queries(vec!["Acme 2.4 release notes".to_owned()])
-                .mode(Some(types::Mode::Fast))
+                .mode(Some(Mode::Fast))
                 .advanced_settings(Some(advanced))
         })
         .send()
@@ -136,8 +140,8 @@ async fn extract_requests_full_content_and_decodes_markdown_and_excerpts() {
         .mount(&server)
         .await;
 
-    let advanced: types::AdvancedExtractSettings = types::AdvancedExtractSettings::builder()
-        .full_content(Some(types::FullContent::Boolean(true)))
+    let advanced: AdvancedExtractSettings = AdvancedExtractSettings::builder()
+        .full_content(Some(FullContent::Boolean(true)))
         .try_into()
         .unwrap();
     let response = client(&server)
@@ -207,7 +211,7 @@ async fn validation_error_422_exposes_typed_body_and_redacts_key(
 }
 
 #[tokio::test]
-async fn extract_partial_error_decodes_results_and_error_items() {
+async fn extract_partial_error_decodes_results_and_errors() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/v1/extract"))

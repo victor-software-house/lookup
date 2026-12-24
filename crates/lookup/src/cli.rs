@@ -251,8 +251,8 @@ pub struct SearchArgs {
     #[arg(long)]
     pub since: Option<String>,
     /// Exa search type (`lite`, `auto`, `deep`), overriding `[exa].search`.
-    #[arg(long = "type")]
-    pub search_type: Option<ExaSearchMode>,
+    #[arg(id = "search_type", long = "type")]
+    pub search_mode: Option<ExaSearchMode>,
     /// Extra Exa query variants (`additionalQueries`, up to 10; repeatable;
     /// Exa `deep` only — auto-routes to `deep` when `--type` is omitted).
     #[arg(long = "additional-query")]
@@ -299,8 +299,8 @@ pub struct SynthesizeArgs {
     #[arg(long)]
     pub since: Option<String>,
     /// Exa search type (`deep` default, or `auto`; `lite` is rejected).
-    #[arg(long = "type", default_value = "deep")]
-    pub search_type: ExaSearchMode,
+    #[arg(id = "search_type", long = "type", default_value = "deep")]
+    pub search_mode: ExaSearchMode,
     /// Extra Exa query variants (`additionalQueries`, up to 10; repeatable;
     /// `deep` only).
     #[arg(long = "additional-query")]
@@ -400,10 +400,11 @@ where
 }
 
 fn build_app() -> App<Cli> {
-    let app = App::<Cli>::new("lookup")
+    App::<Cli>::new("lookup")
         .mounted_as("lookup")
         .completion()
         .formats(formats())
+        .command_metas(skill::command_meta())
         .skill(skill::doc())
         .view(|cli| {
             if matches!(cli.command, Command::Completion(_)) {
@@ -411,8 +412,7 @@ fn build_app() -> App<Cli> {
             } else {
                 cli.output.view()
             }
-        });
-    skill::configure_meta(app)
+        })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -585,7 +585,7 @@ fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
         include_domains: args.include_domains.clone(),
         exclude_domains: args.exclude_domains.clone(),
         since: args.since.clone(),
-        search_type: args.search_type,
+        search_mode: args.search_mode,
         additional_queries: args.additional_queries.clone(),
         decisions: args.decisions.clone(),
         decide: args.decide.clone(),
@@ -613,7 +613,7 @@ fn run_synthesize_cmd(args: &SynthesizeArgs, config: &Config) -> Result<SearchOu
         include_domains: args.include_domains.clone(),
         exclude_domains: args.exclude_domains.clone(),
         since: args.since.clone(),
-        search_type: args.search_type,
+        search_mode: args.search_mode,
         additional_queries: args.additional_queries.clone(),
         decisions: args.decisions.clone(),
         timeout: args.timeout.map(Duration::from_secs),

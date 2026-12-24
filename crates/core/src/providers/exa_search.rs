@@ -7,6 +7,14 @@ use std::num::NonZeroU64;
 use jiff::Timestamp;
 use jiff::civil::Date as CivilDate;
 use lookup_exa_api::types::error::ConversionError as ExaConversionError;
+use lookup_exa_api::types::{
+    ContentsOptions, ContentsOptionsHighlights, DecisionAnswerOutput, DecisionChoiceQuestion,
+    DecisionChoiceQuestionType, DecisionNoulQuestion, DecisionNoulQuestionCriteria,
+    DecisionNoulQuestionType, DecisionQuestion as ExaDecisionQuestion, DecisionScoreQuestion,
+    DecisionScoreQuestionType, DecisionsInput, OutputSchemaText, OutputSchemaTextType,
+    SearchRequestOutputSchema, SearchRequestType, SearchResponse,
+    SearchSynthesisOutputOutputContent,
+};
 use lookup_exa_api::{ApiKey as ExaKey, Client as ExaClient, types as exa_types};
 use reqwest::Client;
 use serde_json::Value;
@@ -33,9 +41,9 @@ pub(crate) async fn search_exa(
     let client = ExaClient::new_with_client(base_url, http.clone(), api_key);
     let (effective_mode, routing_note) = resolved_exa_search_mode(request);
     let mode = match effective_mode {
-        ExaSearchMode::Lite => exa_types::SearchRequestType::Lite,
-        ExaSearchMode::Auto => exa_types::SearchRequestType::Auto,
-        ExaSearchMode::Deep => exa_types::SearchRequestType::Deep,
+        ExaSearchMode::Lite => SearchRequestType::Lite,
+        ExaSearchMode::Auto => SearchRequestType::Auto,
+        ExaSearchMode::Deep => SearchRequestType::Deep,
     };
     let extra_queries =
         validate_additional_queries(&request.additional_queries).map_err(|err| err.to_string())?;
@@ -48,19 +56,19 @@ pub(crate) async fn search_exa(
         ),
         None => None,
     };
-    let contents = exa_types::ContentsOptions::builder()
-        .highlights(Some(
-            exa_types::ContentsOptionsHighlights::SimpleHighlightsRetrieval(true),
-        ))
+    let contents = ContentsOptions::builder()
+        .highlights(Some(ContentsOptionsHighlights::SimpleHighlightsRetrieval(
+            true,
+        )))
         .try_into()
         .map_err(|err: ExaConversionError| err.to_string())?;
     let decisions_input = build_exa_decisions(&request.decisions)?;
     let output_schema = if request.synthesize {
-        let text_schema: exa_types::OutputSchemaText = exa_types::OutputSchemaText::builder()
-            .type_(exa_types::OutputSchemaTextType::Text)
+        let text_schema: OutputSchemaText = OutputSchemaText::builder()
+            .type_(OutputSchemaTextType::Text)
             .try_into()
             .map_err(|err: ExaConversionError| err.to_string())?;
-        Some(exa_types::SearchRequestOutputSchema::Text(text_schema))
+        Some(SearchRequestOutputSchema::Text(text_schema))
     } else {
         None
     };
@@ -105,11 +113,11 @@ fn decode_exa_search_response(
     request: &SearchQuery,
     effective_mode: ExaSearchMode,
     routing_note: Option<String>,
-    response: exa_types::SearchResponse,
+    response: SearchResponse,
 ) -> Result<SearchResult, String> {
     let (raw_results, raw_decisions, raw_warnings, raw_notices, raw_cost, synthesis) =
         match response {
-            exa_types::SearchResponse::ResultsResponse(res) => (
+            SearchResponse::ResultsResponse(res) => (
                 res.results,
                 res.decisions,
                 res.warnings,
@@ -117,7 +125,7 @@ fn decode_exa_search_response(
                 res.cost_dollars,
                 None,
             ),
-            exa_types::SearchResponse::SynthesisResponse(res) => (
+            SearchResponse::SynthesisResponse(res) => (
                 res.results,
                 res.decisions,
                 res.warnings,
@@ -201,8 +209,8 @@ fn decode_exa_search_response(
 
 fn decode_exa_synthesis(output: exa_types::SearchSynthesisOutputOutput) -> SearchSynthesis {
     let content = match output.content {
-        exa_types::SearchSynthesisOutputOutputContent::String(text) => text,
-        exa_types::SearchSynthesisOutputOutputContent::Object(map) => {
+        SearchSynthesisOutputOutputContent::String(text) => text,
+        SearchSynthesisOutputOutputContent::Object(map) => {
             let ordered: BTreeMap<String, Value> = map.into_iter().collect();
             serde_json::to_string_pretty(&ordered).unwrap_or_default()
         }
@@ -230,7 +238,7 @@ pub(crate) fn validate_decisions(raw: &[String]) -> Result<(), String> {
     build_exa_decisions(raw).map(|_| ())
 }
 
-fn build_exa_decisions(raw: &[String]) -> Result<Option<exa_types::DecisionsInput>, String> {
+fn build_exa_decisions(raw: &[String]) -> Result<Option<DecisionsInput>, String> {
     if raw.is_empty() {
         return Ok(None);
     }
@@ -240,7 +248,7 @@ fn build_exa_decisions(raw: &[String]) -> Result<Option<exa_types::DecisionsInpu
         let exa_question = to_exa_decision_question(&name, question)?;
         questions.insert(name, exa_question);
     }
-    let input: exa_types::DecisionsInput = exa_types::DecisionsInput::builder()
+    let input: DecisionsInput = DecisionsInput::builder()
         .questions(questions)
         .try_into()
         .map_err(|err: ExaConversionError| err.to_string())?;
@@ -250,7 +258,7 @@ fn build_exa_decisions(raw: &[String]) -> Result<Option<exa_types::DecisionsInpu
 fn to_exa_decision_question(
     name: &str,
     question: DecisionQuestion,
-) -> Result<exa_types::DecisionQuestion, String> {
+) -> Result<ExaDecisionQuestion, String> {
     match question {
         DecisionQuestion::Noul {
             instructions,
@@ -271,7 +279,7 @@ fn to_exa_noul_question(
     name: &str,
     instructions: Option<String>,
     criteria: Option<NoulCriteria>,
-) -> Result<exa_types::DecisionQuestion, String> {
+) -> Result<ExaDecisionQuestion, String> {
     let prompt = instructions.ok_or_else(|| {
         format!("Exa noul `--decision` `{name}` requires non-empty `instructions`")
     })?;
@@ -286,42 +294,37 @@ fn to_exa_noul_question(
             let false_str = crit.false_criteria.ok_or_else(|| {
                 format!("Exa noul `--decision` `{name}` criteria requires both `true` and `false`")
             })?;
-            let built: exa_types::DecisionNoulQuestionCriteria =
-                exa_types::DecisionNoulQuestionCriteria::builder()
-                    .true_(
-                        true_str
-                            .parse::<exa_types::DecisionNoulQuestionCriteriaTrue>()
-                            .map_err(|err| {
-                                format!("invalid `true` criteria for `{name}`: {err}")
-                            })?,
-                    )
-                    .false_(
-                        false_str
-                            .parse::<exa_types::DecisionNoulQuestionCriteriaFalse>()
-                            .map_err(|err| {
-                                format!("invalid `false` criteria for `{name}`: {err}")
-                            })?,
-                    )
-                    .try_into()
-                    .map_err(|err: ExaConversionError| err.to_string())?;
+            let built: DecisionNoulQuestionCriteria = DecisionNoulQuestionCriteria::builder()
+                .true_(
+                    true_str
+                        .parse::<exa_types::DecisionNoulQuestionCriteriaTrue>()
+                        .map_err(|err| format!("invalid `true` criteria for `{name}`: {err}"))?,
+                )
+                .false_(
+                    false_str
+                        .parse::<exa_types::DecisionNoulQuestionCriteriaFalse>()
+                        .map_err(|err| format!("invalid `false` criteria for `{name}`: {err}"))?,
+                )
+                .try_into()
+                .map_err(|err: ExaConversionError| err.to_string())?;
             Some(built)
         }
         None => None,
     };
-    let built: exa_types::DecisionNoulQuestion = exa_types::DecisionNoulQuestion::builder()
-        .type_(exa_types::DecisionNoulQuestionType::Noul)
+    let built: DecisionNoulQuestion = DecisionNoulQuestion::builder()
+        .type_(DecisionNoulQuestionType::Noul)
         .instructions(parsed_instr)
         .criteria(exa_criteria)
         .try_into()
         .map_err(|err: ExaConversionError| err.to_string())?;
-    Ok(exa_types::DecisionQuestion::NoulQuestion(built))
+    Ok(ExaDecisionQuestion::NoulQuestion(built))
 }
 
 fn to_exa_choice_question(
     name: &str,
     instructions: Option<String>,
     criteria: BTreeMap<String, Option<String>>,
-) -> Result<exa_types::DecisionQuestion, String> {
+) -> Result<ExaDecisionQuestion, String> {
     if criteria.len() < 2 {
         return Err(format!(
             "Exa choice `--decision` `{name}` requires at least 2 choices"
@@ -339,20 +342,20 @@ fn to_exa_choice_question(
             .map_err(|err| format!("invalid choice `{choice_label}` for `{name}`: {err}"))?;
         exa_criteria.insert(choice_label, val);
     }
-    let built: exa_types::DecisionChoiceQuestion = exa_types::DecisionChoiceQuestion::builder()
-        .type_(exa_types::DecisionChoiceQuestionType::Choice)
+    let built: DecisionChoiceQuestion = DecisionChoiceQuestion::builder()
+        .type_(DecisionChoiceQuestionType::Choice)
         .instructions(parsed_instr)
         .criteria(exa_criteria)
         .try_into()
         .map_err(|err: ExaConversionError| err.to_string())?;
-    Ok(exa_types::DecisionQuestion::ChoiceQuestion(built))
+    Ok(ExaDecisionQuestion::ChoiceQuestion(built))
 }
 
 fn to_exa_score_question(
     name: &str,
     instructions: Option<String>,
     criteria: Vec<String>,
-) -> Result<exa_types::DecisionQuestion, String> {
+) -> Result<ExaDecisionQuestion, String> {
     if criteria.len() < 2 {
         return Err(format!(
             "Exa score `--decision` `{name}` requires at least 2 rubric levels"
@@ -369,44 +372,46 @@ fn to_exa_score_question(
             .map_err(|err| format!("invalid rubric level for `{name}`: {err}"))?;
         exa_criteria.push(item);
     }
-    let built: exa_types::DecisionScoreQuestion = exa_types::DecisionScoreQuestion::builder()
-        .type_(exa_types::DecisionScoreQuestionType::Score)
+    let built: DecisionScoreQuestion = DecisionScoreQuestion::builder()
+        .type_(DecisionScoreQuestionType::Score)
         .instructions(parsed_instr)
         .criteria(exa_criteria)
         .try_into()
         .map_err(|err: ExaConversionError| err.to_string())?;
-    Ok(exa_types::DecisionQuestion::ScoreQuestion(built))
+    Ok(ExaDecisionQuestion::ScoreQuestion(built))
 }
 
 fn decode_exa_decisions(
     output: Option<exa_types::SearchDecisionsOutput>,
     calibration: DecisionCalibration,
 ) -> BTreeMap<String, DecisionAnswer> {
-    let mut out = BTreeMap::new();
     let Some(decisions) = output else {
-        return out;
+        return BTreeMap::new();
     };
-    for (name, answer) in decisions.answers {
-        let decoded = match answer {
-            exa_types::DecisionAnswerOutput::NoulAnswerOutput(v) => {
-                DecisionAnswer::noul(v.noul, calibration)
-            }
-            exa_types::DecisionAnswerOutput::ChoiceAnswerOutput(v) => DecisionAnswer::choice(
-                v.choice,
-                v.confidence,
-                v.probabilities.into_iter().collect(),
-                calibration,
-            ),
-            exa_types::DecisionAnswerOutput::ScoreAnswerOutput(v) => DecisionAnswer::score(
-                v.score,
-                v.confidence,
-                v.legend.into_iter().collect(),
-                v.probabilities.into_iter().collect(),
-                calibration,
-            ),
-            exa_types::DecisionAnswerOutput::RefusalOutput(_) => DecisionAnswer::refusal(None),
-        };
-        out.insert(name, decoded);
-    }
-    out
+    decisions
+        .answers
+        .into_iter()
+        .map(|(name, answer)| {
+            let decoded = match answer {
+                DecisionAnswerOutput::NoulAnswerOutput(v) => {
+                    DecisionAnswer::noul(v.noul, calibration)
+                }
+                DecisionAnswerOutput::ChoiceAnswerOutput(v) => DecisionAnswer::choice(
+                    v.choice,
+                    v.confidence,
+                    v.probabilities.into_iter().collect(),
+                    calibration,
+                ),
+                DecisionAnswerOutput::ScoreAnswerOutput(v) => DecisionAnswer::score(
+                    v.score,
+                    v.confidence,
+                    v.legend.into_iter().collect(),
+                    v.probabilities.into_iter().collect(),
+                    calibration,
+                ),
+                DecisionAnswerOutput::RefusalOutput(_) => DecisionAnswer::refusal(None),
+            };
+            (name, decoded)
+        })
+        .collect()
 }

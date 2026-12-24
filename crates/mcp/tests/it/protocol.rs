@@ -356,7 +356,7 @@ fn exa_search_params(query: &str) -> SearchToolParams {
         include_domains: Vec::new(),
         exclude_domains: Vec::new(),
         since: None,
-        search_type: Some("auto".to_owned()),
+        search_mode: Some("auto".to_owned()),
         additional_queries: Vec::new(),
         decisions: Vec::new(),
         decide: Vec::new(),
@@ -374,7 +374,7 @@ fn free_search_params(query: &str) -> SearchToolParams {
         include_domains: Vec::new(),
         exclude_domains: Vec::new(),
         since: None,
-        search_type: None,
+        search_mode: None,
         additional_queries: Vec::new(),
         decisions: Vec::new(),
         decide: Vec::new(),
@@ -709,7 +709,7 @@ async fn mcp_search_forwards_additional_queries_to_exa_deep() {
         .unwrap();
     let mcp = LookupMcpServer::new(client);
     let mut params = exa_search_params("rust runtime survey");
-    params.search_type = None;
+    params.search_mode = None;
     params.additional_queries = vec!["tokio vs smol".to_owned(), "compio io_uring".to_owned()];
 
     let res = mcp.execute_search(params).await.unwrap();

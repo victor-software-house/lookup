@@ -4,7 +4,12 @@
 use std::collections::HashMap;
 use std::fmt::{Debug, Display};
 
-use lookup_perplexity_api::{ApiKey, Client, Error, InvalidApiKey, types};
+use lookup_perplexity_api::types::{
+    Answer, ApiSearchRequestSearchType, ContextStatusType, Input, NoulQuestion,
+    NoulQuestionInstructions, NoulQuestionType, Query, QueryString, Question, State, Status,
+};
+use lookup_perplexity_api::{ApiKey, Client, Error, InvalidApiKey};
+use reqwest::Client as HttpClient;
 use rstest::rstest;
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -45,7 +50,7 @@ async fn replaying(route: &str, status: u16, body: &str) -> MockServer {
 fn client(server: &MockServer) -> Result<Client, InvalidApiKey> {
     Ok(Client::new_with_client(
         &server.uri(),
-        reqwest::Client::new(),
+        HttpClient::new(),
         ApiKey::new(KEY)?,
     ))
 }
@@ -53,13 +58,13 @@ fn client(server: &MockServer) -> Result<Client, InvalidApiKey> {
 #[tokio::test]
 async fn search_deserializes_recorded_response_and_sends_bearer_header() {
     let server = replaying("/search", 200, include_str!("fixtures/search.json")).await;
-    let query: types::QueryString = "widget crate".parse().unwrap();
+    let query: QueryString = "widget crate".parse().unwrap();
     let response = client(&server)
         .unwrap()
         .search_search_post()
         .body_map(|body| {
-            body.query(types::Query::String(query))
-                .search_type(types::ApiSearchRequestSearchType::Fast)
+            body.query(Query::String(query))
+                .search_type(ApiSearchRequestSearchType::Fast)
         })
         .send()
         .await
@@ -90,10 +95,7 @@ async fn context_deserializes_recorded_markdown_response() {
         .unwrap()
         .into_inner();
     assert_eq!(response.results.len(), 1);
-    assert_eq!(
-        response.results[0].status.type_,
-        types::ContextStatusType::Ok
-    );
+    assert_eq!(response.results[0].status.type_, ContextStatusType::Ok);
     assert!(
         response.results[0]
             .markdown
@@ -164,10 +166,10 @@ async fn context_highlights_and_mixed_status_deserialize_real_envelopes() {
         .unwrap()
         .into_inner();
     assert_eq!(mixed.results.len(), 2);
-    assert_eq!(mixed.results[0].status.type_, types::ContextStatusType::Ok);
+    assert_eq!(mixed.results[0].status.type_, ContextStatusType::Ok);
     assert_eq!(
         mixed.results[1].status.type_,
-        types::ContextStatusType::CrawlFailed
+        ContextStatusType::CrawlFailed
     );
     assert_eq!(
         mixed.results[1].status.message.as_deref(),
@@ -183,7 +185,7 @@ async fn create_agent_deserializes_recorded_response() {
         .create_agent()
         .body_map(|body| {
             body.effort(Some("fast".to_owned()))
-                .input(types::Input::StringInput(
+                .input(Input::StringInput(
                     "When was Spec 4201 published?".to_owned(),
                 ))
         })
@@ -191,7 +193,7 @@ async fn create_agent_deserializes_recorded_response() {
         .await
         .unwrap()
         .into_inner();
-    assert_eq!(response.status, types::Status::Completed);
+    assert_eq!(response.status, Status::Completed);
     assert_eq!(response.effort.as_deref(), Some("fast@2026-11-11.0"));
     assert_eq!(response.output.len(), 2);
 }
@@ -207,12 +209,12 @@ async fn decisions_deserializes_mixed_noul_choice_and_score_answers() {
     let mut questions = HashMap::new();
     questions.insert(
         "defect".to_owned(),
-        types::Question::NoulQuestion(types::NoulQuestion {
+        Question::NoulQuestion(NoulQuestion {
             criteria: None,
-            instructions: Some(types::NoulQuestionInstructions::String(
+            instructions: Some(NoulQuestionInstructions::String(
                 "Does the review report a product defect?".to_owned(),
             )),
-            type_: types::NoulQuestionType::Noul,
+            type_: NoulQuestionType::Noul,
         }),
     );
     let response = client(&server)
@@ -220,9 +222,7 @@ async fn decisions_deserializes_mixed_noul_choice_and_score_answers() {
         .decisions_v1_decisions_post()
         .body_map(|body| {
             body.model("pplx-decider-latest")
-                .state(types::State::String(
-                    "Battery died after two weeks.".to_owned(),
-                ))
+                .state(State::String("Battery died after two weeks.".to_owned()))
                 .questions(questions)
         })
         .send()
@@ -234,15 +234,15 @@ async fn decisions_deserializes_mixed_noul_choice_and_score_answers() {
     assert_eq!(response.answers.len(), 3);
     assert!(matches!(
         response.answers.get("defect"),
-        Some(types::Answer::NoulAnswer(n)) if (n.noul - 0.942_452_288_934_701_5).abs() < 1e-6
+        Some(Answer::NoulAnswer(n)) if (n.noul - 0.942_452_288_934_701_5).abs() < 1e-6
     ));
     assert!(matches!(
         response.answers.get("sentiment"),
-        Some(types::Answer::ChoiceAnswer(c)) if c.choice == "mixed"
+        Some(Answer::ChoiceAnswer(c)) if c.choice == "mixed"
     ));
     assert!(matches!(
         response.answers.get("severity"),
-        Some(types::Answer::ScoreAnswer(s)) if (s.score - 1.783_868_631_978_425_2).abs() < 1e-6
+        Some(Answer::ScoreAnswer(s)) if (s.score - 1.783_868_631_978_425_2).abs() < 1e-6
     ));
 }
 
@@ -258,10 +258,10 @@ async fn an_unauthorized_error_leaves_the_key_out(
 ) {
     let server = replaying("/search", 401, include_str!("fixtures/error-401.json")).await;
     let client = client(&server).unwrap();
-    let query: types::QueryString = "rust".parse().unwrap();
+    let query: QueryString = "rust".parse().unwrap();
     let error = client
         .search_search_post()
-        .body_map(|body| body.query(types::Query::String(query)))
+        .body_map(|body| body.query(Query::String(query)))
         .send()
         .await
         .unwrap_err();

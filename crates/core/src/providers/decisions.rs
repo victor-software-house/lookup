@@ -8,8 +8,9 @@ mod providers;
 mod serde_impl;
 
 use std::collections::BTreeMap;
+use std::error::Error;
+use std::fmt;
 use std::time::Duration;
-use std::{error, fmt};
 
 use serde::{Deserialize, Serialize};
 use unixd::cache::{Cache, Error as CacheError, Key, Policy};
@@ -472,7 +473,7 @@ impl fmt::Display for DecideError {
     }
 }
 
-impl error::Error for DecideError {}
+impl Error for DecideError {}
 
 /// Builds the deterministic, secret-free `unixd-cache` key for a `decide`
 /// request.

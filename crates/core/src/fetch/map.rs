@@ -13,8 +13,9 @@
 //! SSRF [`HostPolicy`] before inclusion.
 
 use std::collections::HashSet;
+use std::error::Error;
+use std::fmt;
 use std::time::{Duration, Instant};
-use std::{error, fmt};
 
 use lookup_firecrawl_api::{ApiKey as FirecrawlKey, Client as FirecrawlClient};
 use reqwest::Client;
@@ -27,7 +28,7 @@ use crate::credentials::ProviderKey;
 use crate::fetch::normalize_url;
 use crate::http::{
     DEFAULT_TIMEOUT, DEFAULT_TTFB_TIMEOUT, HttpOutcome, HttpRequestOptions, MAX_BODY_BYTES,
-    MediaKind, get_text_with,
+    MediaClass, get_text_with,
 };
 use crate::paid_fetch::{LazyPaidKeys, PaidEndpoints, PaidKeys, build_paid_client, redact_secret};
 use crate::ssrf::{HostPolicy, check_public_url, check_url_syntax};
@@ -137,8 +138,8 @@ impl fmt::Display for MapError {
     }
 }
 
-impl error::Error for MapError {
-    fn source(&self) -> Option<&(dyn error::Error + 'static)> {
+impl Error for MapError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::ClientInit(err) => Some(err),
             Self::InvalidUrl(_) | Self::Failed(_) => None,
@@ -260,7 +261,7 @@ struct MapContext<'a> {
 }
 
 impl MapContext<'_> {
-    async fn fetch_optional(&self, url: &Url, accept: &str) -> Option<(Url, MediaKind, String)> {
+    async fn fetch_optional(&self, url: &Url, accept: &str) -> Option<(Url, MediaClass, String)> {
         check_url_syntax(url, self.options.host_policy).ok()?;
         let req_opts = HttpRequestOptions {
             accept,
@@ -272,7 +273,7 @@ impl MapContext<'_> {
         };
         match get_text_with(self.client, url, &req_opts).await.ok()? {
             HttpOutcome::Payload(payload) => {
-                Some((payload.final_url, payload.media_kind, payload.body))
+                Some((payload.final_url, payload.media_class, payload.body))
             }
             HttpOutcome::NotModified {
                 final_url: _,
@@ -425,7 +426,7 @@ async fn collect_llms_links(ctx: &MapContext<'_>, collector: &mut LinkCollector)
         if let Some((base_url, kind, body)) = ctx
             .fetch_optional(&target, "text/markdown, text/plain;q=0.9")
             .await
-            && matches!(kind, MediaKind::Markdown | MediaKind::PlainText)
+            && matches!(kind, MediaClass::Markdown | MediaClass::PlainText)
         {
             for (href, title) in extract_markdown_links(&body, &base_url) {
                 collector.push_raw(&href, title, "llms-txt");
@@ -488,7 +489,7 @@ async fn collect_seed_html_links(ctx: &MapContext<'_>, collector: &mut LinkColle
     else {
         return;
     };
-    if kind != MediaKind::Html {
+    if kind != MediaClass::Html {
         return;
     }
     let doc = yolo_process(
@@ -548,17 +549,15 @@ async fn map_via_firecrawl(
 pub(crate) fn extract_markdown_links(body: &str, base_url: &Url) -> Vec<(String, Option<String>)> {
     let mut out = Vec::new();
     let mut cursor = body;
-    while let Some(open_bracket) = cursor.find('[') {
-        let after_open = &cursor[open_bracket + 1..];
-        let Some(close_bracket) = after_open.find("](") else {
+    while let Some((_before, after_open)) = cursor.split_once('[') {
+        let Some((raw_label, after_paren)) = after_open.split_once("](") else {
             break;
         };
-        let label = after_open[..close_bracket].trim();
-        let after_paren = &after_open[close_bracket + 2..];
-        let Some(close_paren) = after_paren.find(')') else {
+        let label = raw_label.trim();
+        let Some((raw_url_part, rest)) = after_paren.split_once(')') else {
             break;
         };
-        let raw_href = after_paren[..close_paren]
+        let raw_href = raw_url_part
             .split_whitespace()
             .next()
             .unwrap_or("")
@@ -569,7 +568,7 @@ pub(crate) fn extract_markdown_links(body: &str, base_url: &Url) -> Vec<(String,
             let title = (!label.is_empty()).then(|| label.to_owned());
             out.push((resolved.to_string(), title));
         }
-        cursor = &after_paren[close_paren + 1..];
+        cursor = rest;
     }
 
     for token in body.split_whitespace() {
@@ -591,8 +590,7 @@ pub(crate) fn extract_markdown_links(body: &str, base_url: &Url) -> Vec<(String,
 fn extract_xml_locs(xml: &str) -> Vec<String> {
     let mut locs = Vec::new();
     let mut cursor = xml;
-    while let Some(pos) = cursor.find("<loc") {
-        let after_name = &cursor[pos + 4..];
+    while let Some((_before, after_name)) = cursor.split_once("<loc") {
         let Some(next) = after_name.as_bytes().first().copied() else {
             break;
         };
@@ -600,14 +598,13 @@ fn extract_xml_locs(xml: &str) -> Vec<String> {
             cursor = after_name;
             continue;
         }
-        let Some(gt) = after_name.find('>') else {
+        let Some((_attrs, body)) = after_name.split_once('>') else {
             break;
         };
-        let body = &after_name[gt + 1..];
-        let Some(end) = body.find("</loc>") else {
+        let Some((inner, rest)) = body.split_once("</loc>") else {
             break;
         };
-        let raw = body[..end]
+        let raw = inner
             .trim()
             .replace("&amp;", "&")
             .replace("&lt;", "<")
@@ -615,7 +612,7 @@ fn extract_xml_locs(xml: &str) -> Vec<String> {
         if !raw.is_empty() {
             locs.push(raw);
         }
-        cursor = &body[end + 6..];
+        cursor = rest;
     }
     locs
 }

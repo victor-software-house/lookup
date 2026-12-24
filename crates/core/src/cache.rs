@@ -279,7 +279,7 @@ pub fn classify_failure(error: &FetchError) -> Option<CacheFailure> {
         }
         FetchError::InvalidUrl(_)
         | FetchError::ClientInit(_)
-        | FetchError::Http(HttpError::UnsupportedContentType { content_type: _ })
+        | FetchError::Http(HttpError::UnsupportedMedia { mime: _ })
         | FetchError::Barrier(_)
         | FetchError::NoUsableContent
         | FetchError::PaidFailed(_)
@@ -353,7 +353,7 @@ pub(crate) struct CacheSpec<'a> {
 /// Value returned by the cache layer together with its remaining freshness
 /// window (`None` when served from a stale fallback or bypassed cache).
 pub(crate) struct CachedOutcome<T> {
-    pub value: T,
+    pub payload: T,
     pub remaining_fresh: Option<Duration>,
 }
 
@@ -372,26 +372,26 @@ where
 {
     cached_request_with_candidate(spec, key, serves_stale, |_candidate| produce())
         .await
-        .map(|outcome| outcome.value)
+        .map(|outcome| outcome.payload)
 }
 
-fn uncached_outcome<T: CacheableResult>(mut value: T, status: CacheStatus) -> CachedOutcome<T> {
-    value.apply_cache_outcome(status);
+fn uncached_outcome<T: CacheableResult>(mut payload: T, status: CacheStatus) -> CachedOutcome<T> {
+    payload.apply_cache_outcome(status);
     CachedOutcome {
-        value,
+        payload,
         remaining_fresh: None,
     }
 }
 
 fn fresh_hit_outcome<T: CacheableResult>(
-    mut value: T,
+    mut payload: T,
     age_ms: u64,
     fresh_ttl: Duration,
 ) -> CachedOutcome<T> {
     let remaining_fresh = fresh_ttl.saturating_sub(Duration::from_millis(age_ms));
-    value.apply_cache_outcome(CacheStatus::Hit);
+    payload.apply_cache_outcome(CacheStatus::Hit);
     CachedOutcome {
-        value,
+        payload,
         remaining_fresh: (!remaining_fresh.is_zero()).then_some(remaining_fresh),
     }
 }
@@ -476,7 +476,7 @@ where
             .await;
             result.apply_cache_outcome(CacheStatus::Miss);
             Ok(CachedOutcome {
-                value: result,
+                payload: result,
                 remaining_fresh: (!spec.ttl.fresh.is_zero()).then_some(spec.ttl.fresh),
             })
         }
@@ -487,7 +487,7 @@ where
                 stale.push_note(spec.stale_note.to_owned());
                 stale.apply_cache_outcome(CacheStatus::Stale);
                 return Ok(CachedOutcome {
-                    value: stale,
+                    payload: stale,
                     remaining_fresh: None,
                 });
             }
@@ -532,7 +532,7 @@ pub async fn fetch_cached_with_client(
         },
     )
     .await
-    .map(|outcome| outcome.value)
+    .map(|outcome| outcome.payload)
 }
 
 /// Fetches `raw_url` through `cache` with paid fallback support (`LKP-004`).
@@ -579,7 +579,7 @@ pub async fn fetch_cached_with_ttl(
 ) -> Result<FetchResult, FetchError> {
     fetch_cached_with_ttl_meta(client, cache, raw_url, options, policy, ttl, paid_opts)
         .await
-        .map(|outcome| outcome.value)
+        .map(|outcome| outcome.payload)
 }
 
 pub(crate) async fn fetch_cached_with_ttl_meta(

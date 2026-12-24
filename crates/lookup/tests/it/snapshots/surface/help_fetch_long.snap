@@ -1,0 +1,97 @@
+---
+source: crates/lookup/tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+Usage: lookup fetch [OPTIONS] <URL>
+
+Fetch a URL through the free source order, then optional paid fallbacks
+
+Arguments
+┌──┬─────┬──┬─────────────────────────────────────────────┐
+│  ┆ URL ┆  ┆ URL to fetch (adds `https://` when omitted) │
+└──┴─────┴──┴─────────────────────────────────────────────┘
+
+Options
+┌──┬─────────────────────────┬───────────────────────┬─────────────────────────┐
+│  ┆ --timeout               ┆ TIMEOUT               ┆ Request timeout in      │
+│  ┆                         ┆                       ┆ seconds (1 to 45;       │
+│  ┆                         ┆                       ┆ defaults to             │
+│  ┆                         ┆                       ┆ `[http].timeout`) [env: │
+│  ┆                         ┆                       ┆ LOOKUP_TIMEOUT]         │
+│  ┆ --provider              ┆ PROVIDER              ┆ Run one explicit paid   │
+│  ┆                         ┆                       ┆ fetch provider (`exa`,  │
+│  ┆                         ┆                       ┆ `perplexity`,           │
+│  ┆                         ┆                       ┆ `firecrawl`,            │
+│  ┆                         ┆                       ┆ `parallel`) with no     │
+│  ┆                         ┆                       ┆ fallback [env:          │
+│  ┆                         ┆                       ┆ LOOKUP_PROVIDER]        │
+│  ┆ --subpages              ┆ SUBPAGES              ┆ Also fetch up to N      │
+│  ┆                         ┆                       ┆ bounded child subpages  │
+│  ┆                         ┆                       ┆ under the seed URL's    │
+│  ┆                         ┆                       ┆ path prefix (depth 1)   │
+│  ┆                         ┆                       ┆ [env: LOOKUP_SUBPAGES]  │
+│  ┆ --highlights-query      ┆ HIGHLIGHTS_QUERY      ┆ Optional query-focused  │
+│  ┆                         ┆                       ┆ highlight prompt        │
+│  ┆                         ┆                       ┆ forwarded to providers  │
+│  ┆                         ┆                       ┆ that extract passages   │
+│  ┆                         ┆                       ┆ alongside full Markdown │
+│  ┆                         ┆                       ┆ (such as Perplexity     │
+│  ┆                         ┆                       ┆ Context) [env:          │
+│  ┆                         ┆                       ┆ LOOKUP_HIGHLIGHTS_QUERY │
+│  ┆                         ┆                       ┆ ]                       │
+│  ┆ --highlights-max-tokens ┆ HIGHLIGHTS_MAX_TOKENS ┆ Optional per-URL token  │
+│  ┆                         ┆                       ┆ budget for highlight    │
+│  ┆                         ┆                       ┆ extraction (1 to        │
+│  ┆                         ┆                       ┆ 16,384) [env:           │
+│  ┆                         ┆                       ┆ LOOKUP_HIGHLIGHTS_MAX_T │
+│  ┆                         ┆                       ┆ OKENS]                  │
+│  ┆ --decide                ┆ DECIDE                ┆ Evaluate one or more    │
+│  ┆                         ┆                       ┆ typed decision specs    │
+│  ┆                         ┆                       ┆ (`noul`, `choice`,      │
+│  ┆                         ┆                       ┆ `score`, or JSON)       │
+│  ┆                         ┆                       ┆ against the full        │
+│  ┆                         ┆                       ┆ fetched page body in    │
+│  ┆                         ┆                       ┆ one batched call [env:  │
+│  ┆                         ┆                       ┆ LOOKUP_DECIDE]          │
+│  ┆ --decide-provider       ┆ DECIDE_PROVIDER       ┆ Explicit decider        │
+│  ┆                         ┆                       ┆ provider (`typesafe`,   │
+│  ┆                         ┆                       ┆ `perplexity`) used with │
+│  ┆                         ┆                       ┆ `--decide` [env:        │
+│  ┆                         ┆                       ┆ LOOKUP_DECIDE_PROVIDER] │
+│  ┆ --no-paid               ┆                       ┆ Disable paid provider   │
+│  ┆                         ┆                       ┆ steps                   │
+│  ┆ --no-cache              ┆                       ┆ Skip reading and        │
+│  ┆                         ┆                       ┆ writing the local cache │
+│  ┆ --refresh               ┆                       ┆ Bypass fresh cached     │
+│  ┆                         ┆                       ┆ entries and write the   │
+│  ┆                         ┆                       ┆ refreshed result [env:  │
+│  ┆                         ┆                       ┆ LOOKUP_REFRESH]         │
+│  ┆ --config                ┆ CONFIG                ┆ Optional TOML           │
+│  ┆                         ┆                       ┆ configuration file path │
+│  ┆                         ┆                       ┆ (overrides              │
+│  ┆                         ┆                       ┆ `LOOKUP_CONFIG`) [env:  │
+│  ┆                         ┆                       ┆ LOOKUP_CONFIG]          │
+└──┴─────────────────────────┴───────────────────────┴─────────────────────────┘
+
+Output
+┌────┬────────────┬──────────────────────┬─────────────────────────────────────┐
+│ -f ┆ --format   ┆ [json|markdown|text] ┆ Output representation [env:         │
+│    ┆            ┆                      ┆ LOOKUP_FORMAT]                      │
+│ -c ┆ --color    ┆ [auto|always|never]  ┆ Pretty-output colour policy. JSON   │
+│    ┆            ┆                      ┆ never contains ANSI [default: auto] │
+│    ┆            ┆                      ┆ [env: LOOKUP_COLOR]                 │
+│    ┆ --no-color ┆                      ┆ Force colourless pretty output.     │
+│    ┆            ┆                      ┆ Wins over `--color`                 │
+│ -q ┆ --quiet    ┆                      ┆ Suppress successful pretty output   │
+│    ┆            ┆                      ┆ [env: LOOKUP_QUIET]                 │
+│    ┆ --stream   ┆                      ┆ Write each record when the command  │
+│    ┆            ┆                      ┆ produces it [env: LOOKUP_STREAM]    │
+│    ┆ --json     ┆                      ┆ Shorthand for `--format json` [env: │
+│    ┆            ┆                      ┆ LOOKUP_JSON]                        │
+└────┴────────────┴──────────────────────┴─────────────────────────────────────┘
+
+Help
+┌────┬────────┬──┬──────────────────────────────────────┐
+│ -h ┆ --help ┆  ┆ Print help (see a summary with '-h') │
+└────┴────────┴──┴──────────────────────────────────────┘
