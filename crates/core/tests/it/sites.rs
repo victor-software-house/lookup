@@ -3,7 +3,7 @@
 //! `stackoverflow`, `wikipedia`, `arxiv`, and `rfc`.
 
 use indoc::indoc;
-use lookup_core::config::Config;
+use lookup_core::config::HttpConfig;
 use lookup_core::fetch::FetchOptions;
 use lookup_core::http::build_fetch_client_with;
 use lookup_core::sites::{GitHubTarget, SiteEndpoints, SiteMatch, fetch_site, match_site};
@@ -22,9 +22,7 @@ fn local_options() -> FetchOptions {
 }
 
 fn local_client() -> Result<reqwest::Client, reqwest::Error> {
-    let mut http = Config::default().http;
-    http.allow_private_hosts = true;
-    build_fetch_client_with(&http)
+    build_fetch_client_with(&HttpConfig::default().with_allow_private_hosts())
 }
 
 #[rstest]

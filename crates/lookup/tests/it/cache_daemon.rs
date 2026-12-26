@@ -111,13 +111,8 @@ fn local_fetch_options() -> FetchOptions {
 }
 
 fn local_daemon_handler(cache: Cache) -> LookupRpcHandler {
-    let mut config = Config::default();
-    config.http.allow_private_hosts = true;
-    let client = build_fetch_client_with(&HttpConfig {
-        allow_private_hosts: true,
-        ..HttpConfig::default()
-    })
-    .unwrap();
+    let config = Config::default().with_http(HttpConfig::with_allow_private_hosts);
+    let client = build_fetch_client_with(&config.http).unwrap();
     LookupRpcHandler::with_config(cache, client, &config)
 }
 

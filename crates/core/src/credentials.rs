@@ -28,6 +28,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use std::{env, fmt, fs, io};
 
+use bok::EnumStr;
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncReadExt as _;
 use tokio::process::Command;
@@ -54,7 +55,8 @@ const DEFAULT_NEGATIVE_TTL: Duration = Duration::from_mins(1);
 
 /// Paid provider whose API key is managed by `lookup auth` and resolved by
 /// [`SecretBroker`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
+#[bok(rename_all = "lowercase", copy, no_from_str)]
 #[serde(rename_all = "lowercase")]
 pub enum ProviderKey {
     /// Exa (`EXA_API_KEY`).
@@ -79,18 +81,6 @@ impl ProviderKey {
         Self::Parallel,
     ];
 
-    /// Lowercase CLI name for this provider.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Exa => "exa",
-            Self::Perplexity => "perplexity",
-            Self::Firecrawl => "firecrawl",
-            Self::Typesafe => "typesafe",
-            Self::Parallel => "parallel",
-        }
-    }
-
     /// Environment variable and keystore account name for this provider.
     #[must_use]
     pub const fn env_var(self) -> &'static str {
@@ -101,12 +91,6 @@ impl ProviderKey {
             Self::Typesafe => "TYPESAFE_API_KEY",
             Self::Parallel => "PARALLEL_API_KEY",
         }
-    }
-}
-
-impl fmt::Display for ProviderKey {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
     }
 }
 

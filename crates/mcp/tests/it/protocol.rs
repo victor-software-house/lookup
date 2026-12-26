@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use indoc::indoc;
 use lookup_core::client::LookupClient;
-use lookup_core::config::Config;
+use lookup_core::config::{Config, HttpConfig, McpConfig};
 use lookup_core::paid_fetch::{PaidEndpoints, PaidKeys};
 use lookup_core::search::SearchEndpoints;
 use lookup_mcp::{
@@ -234,10 +234,8 @@ async fn mcp_metadata_annotations_output_schemas_and_templates() {
     rpc.close().await;
 
     // With retain_artifacts = false, only the page template is advertised.
-    let mut no_art_cfg = Config::default();
-    no_art_cfg.mcp.retain_artifacts = false;
     let no_art_client = LookupClient::builder()
-        .config(no_art_cfg)
+        .config(Config::default().with_mcp(McpConfig::without_retain_artifacts))
         .without_cache()
         .build()
         .unwrap();
@@ -273,10 +271,8 @@ async fn mcp_resources_accept_canonical_and_legacy_uris_with_annotations() {
         .mount(&server)
         .await;
 
-    let mut cfg = Config::default();
-    cfg.http.allow_private_hosts = true;
     let client = LookupClient::builder()
-        .config(cfg)
+        .config(Config::default().with_http(HttpConfig::with_allow_private_hosts))
         .keys(PaidKeys::default())
         .without_cache()
         .build()
@@ -419,10 +415,8 @@ async fn mcp_telemetry_bubbles_real_upstream_cost_and_avoided_cost_on_cache_hit(
         .prefix("lkp-tel-")
         .tempdir_in("/tmp")
         .unwrap();
-    let mut cfg = Config::default();
-    cfg.http.allow_private_hosts = true;
     let client = LookupClient::builder()
-        .config(cfg)
+        .config(Config::default().with_http(HttpConfig::with_allow_private_hosts))
         .cache_root(tmp.path().join("cache"))
         .keys(PaidKeys {
             exa: Some("mcp-telemetry-key".to_owned()),
@@ -489,10 +483,8 @@ async fn mcp_page_id_continuation_does_not_double_count_paid_cost() {
         .mount(&server)
         .await;
 
-    let mut cfg = Config::default();
-    cfg.http.allow_private_hosts = true;
     let client = LookupClient::builder()
-        .config(cfg)
+        .config(Config::default().with_http(HttpConfig::with_allow_private_hosts))
         .without_cache()
         .keys(PaidKeys {
             exa: Some("mcp-page-key".to_owned()),
@@ -578,10 +570,8 @@ async fn mount_progress_fixture_server() -> MockServer {
 #[tokio::test]
 async fn mcp_progress_notifications_fire_on_batch_fetch() {
     let server = mount_progress_fixture_server().await;
-    let mut cfg = Config::default();
-    cfg.http.allow_private_hosts = true;
     let client = LookupClient::builder()
-        .config(cfg)
+        .config(Config::default().with_http(HttpConfig::with_allow_private_hosts))
         .keys(PaidKeys::default())
         .without_cache()
         .build()
@@ -623,10 +613,8 @@ async fn mcp_progress_notifications_fire_on_batch_fetch() {
 #[tokio::test]
 async fn mcp_progress_notifications_fire_on_crawl() {
     let server = mount_progress_fixture_server().await;
-    let mut cfg = Config::default();
-    cfg.http.allow_private_hosts = true;
     let client = LookupClient::builder()
-        .config(cfg)
+        .config(Config::default().with_http(HttpConfig::with_allow_private_hosts))
         .keys(PaidKeys::default())
         .without_cache()
         .build()

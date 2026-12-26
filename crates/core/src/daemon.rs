@@ -222,8 +222,7 @@ impl LookupRpcHandler {
         client: Client,
         default_paid_order: Vec<PaidFetchProvider>,
     ) -> Self {
-        let mut config = Config::default();
-        config.fetch.paid = default_paid_order;
+        let config = Config::default().with_fetch(|f| f.with_paid(default_paid_order));
         Self::with_config(cache, client, &config)
     }
 

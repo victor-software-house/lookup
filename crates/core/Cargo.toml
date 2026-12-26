@@ -22,6 +22,7 @@ path = "tests/it/main.rs"
 workspace = true
 
 [dependencies]
+bok.workspace = true
 jiff.workspace = true
 lookup-exa-api.workspace = true
 lookup-firecrawl-api.workspace = true

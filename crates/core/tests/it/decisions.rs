@@ -11,7 +11,7 @@ use std::time::Duration;
 use indoc::indoc;
 use lookup_core::cache::{CachePolicy, CacheStatus, PaidMode, open_cache};
 use lookup_core::client::{ClientBuildError, FetchCallOptions, LookupClient, SearchCallOptions};
-use lookup_core::config::{Config, DecideConfig, DecideProvider, parse_config};
+use lookup_core::config::{Config, DecideConfig, DecideProvider, HttpConfig, parse_config};
 use lookup_core::credentials::ProviderKey;
 use lookup_core::decisions::{
     DecideEndpoints, DecideError, DecideQuery, DecideRoute, DecisionAnswer, DecisionCalibration,
@@ -512,10 +512,8 @@ async fn client_fetch_composes_decide_over_full_page_body() {
         .mount(&ts_server)
         .await;
 
-    let mut cfg = Config::default();
-    cfg.http.allow_private_hosts = true;
     let client = LookupClient::builder()
-        .config(cfg)
+        .config(Config::default().with_http(HttpConfig::with_allow_private_hosts))
         .keys(PaidKeys {
             typesafe: Some(TS_SECRET.to_owned()),
             ..PaidKeys::default()

@@ -7,7 +7,7 @@
 use indoc::{formatdoc, indoc};
 use lookup_core::cache::{CachePolicy, PaidMode};
 use lookup_core::client::{CrawlCallOptions, LookupClient, MapCallOptions};
-use lookup_core::config::Config;
+use lookup_core::config::{Config, HttpConfig};
 use lookup_core::crawl::CrawlError;
 use lookup_core::map::MapError;
 use lookup_core::paid_fetch::{PaidEndpoints, PaidKeys};
@@ -69,10 +69,8 @@ async fn map_discovers_and_filters_from_llms_txt_nested_sitemap_and_html_links()
         .mount(&origin)
         .await;
 
-    let mut cfg = Config::default();
-    cfg.http.allow_private_hosts = true;
     let client = LookupClient::builder()
-        .config(cfg)
+        .config(Config::default().with_http(HttpConfig::with_allow_private_hosts))
         .keys(PaidKeys::default())
         .without_cache()
         .build()
@@ -137,10 +135,8 @@ async fn map_falls_back_to_firecrawl_when_free_sources_are_empty() {
         .mount(&firecrawl)
         .await;
 
-    let mut cfg = Config::default();
-    cfg.http.allow_private_hosts = true;
     let client = LookupClient::builder()
-        .config(cfg)
+        .config(Config::default().with_http(HttpConfig::with_allow_private_hosts))
         .keys(PaidKeys {
             firecrawl: Some("fc-map-key".to_owned()),
             ..PaidKeys::default()
@@ -218,10 +214,8 @@ async fn crawl_enforces_depth_max_pages_child_prefix_and_query_dedup() {
             .await;
     }
 
-    let mut cfg = Config::default();
-    cfg.http.allow_private_hosts = true;
     let client = LookupClient::builder()
-        .config(cfg)
+        .config(Config::default().with_http(HttpConfig::with_allow_private_hosts))
         .keys(PaidKeys::default())
         .without_cache()
         .build()

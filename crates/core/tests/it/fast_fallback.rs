@@ -12,7 +12,7 @@ use indoc::indoc;
 use lookup_core::cache::{
     CachePolicy, MemoryHotCache, PaidMode, fetch_cached_with_client, open_cache,
 };
-use lookup_core::config::{Config, MemoryCacheConfig, PaidFetchProvider};
+use lookup_core::config::{Config, HttpConfig, MemoryCacheConfig, PaidFetchProvider};
 use lookup_core::daemon::{DaemonRequest, LookupRpcHandler};
 use lookup_core::fetch::{
     FetchError, FetchOptions, FetchResult, HostCapabilityCache, fetch_free, fetch_free_with_client,
@@ -87,8 +87,7 @@ async fn barrier_detection_skips_probes_and_fails_over_to_paid() {
         .mount(&exa)
         .await;
 
-    let mut http = Config::default().http;
-    http.allow_private_hosts = true;
+    let http = HttpConfig::default().with_allow_private_hosts();
     let client = build_fetch_client_with(&http).unwrap();
     let keys = PaidKeys {
         exa: Some("test-exa-key".to_owned()),
@@ -152,8 +151,7 @@ async fn tarpit_ttfb_timeout_and_fast_429_fail_over_without_stalling() {
         .mount(&exa)
         .await;
 
-    let mut http = Config::default().http;
-    http.allow_private_hosts = true;
+    let http = HttpConfig::default().with_allow_private_hosts();
     let client = build_fetch_client_with(&http).unwrap();
     let opts = FetchOptions {
         timeout: Duration::from_secs(20),
@@ -341,8 +339,7 @@ async fn conditional_304_revalidation_extends_cache_without_redownloading() {
 
     let dir = common::temp_dir();
     let cache = open_cache(dir.path()).unwrap();
-    let mut http = Config::default().http;
-    http.allow_private_hosts = true;
+    let http = HttpConfig::default().with_allow_private_hosts();
     let client = build_fetch_client_with(&http).unwrap();
     let url = format!("{}/etag-doc", origin.uri());
 
@@ -404,8 +401,7 @@ async fn host_capability_cache_and_daemon_memory_hot_tier_skip_repeat_work() {
         .mount(&origin)
         .await;
 
-    let mut http = Config::default().http;
-    http.allow_private_hosts = true;
+    let http = HttpConfig::default().with_allow_private_hosts();
     let client = build_fetch_client_with(&http).unwrap();
     let host_cache = Arc::new(HostCapabilityCache::new(Duration::from_mins(5)));
     let opts = FetchOptions {
@@ -463,8 +459,7 @@ async fn host_capability_cache_and_daemon_memory_hot_tier_skip_repeat_work() {
     // cleared.
     let dir = common::temp_dir();
     let cache = open_cache(dir.path()).unwrap();
-    let mut cfg = Config::default();
-    cfg.http.allow_private_hosts = true;
+    let cfg = Config::default().with_http(HttpConfig::with_allow_private_hosts);
     let handler = LookupRpcHandler::with_config(cache.clone(), client, &cfg);
     let req = DaemonRequest {
         url: format!("{}/a", origin.uri()),
