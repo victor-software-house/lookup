@@ -9,8 +9,8 @@ members = [
   "crates/firecrawl-api",
   "crates/parallel-api",
   "crates/typesafe-api",
-  "crates/codegen",
 ]
+exclude = ["codegen"]
 default-members = ["crates/lookup"]
 resolver = "3"
 
@@ -38,14 +38,13 @@ lookup-mcp = { path = "crates/mcp", version = "=0.0.1-rc.12" }
 lookup-parallel-api = { path = "crates/parallel-api", version = "=0.0.1-rc.12" }
 lookup-perplexity-api = { path = "crates/perplexity-api", version = "=0.0.1-rc.12" }
 lookup-typesafe-api = { path = "crates/typesafe-api", version = "=0.0.1-rc.12" }
-progenitor-client = "0.17.0"
-regress = "0.12.0"
 reqwest = { version = "0.13.5", default-features = false }
 rmcp = { version = "3.12.1", default-features = false }
 rstest = { version = "0.29.1", default-features = false }
 serde = { version = "1.0.229", default-features = false, features = ["std"] }
 serde_json = { version = "1.0.157", default-features = false, features = ["std"] }
 tempfile = "3.27.0"
+thiserror = { version = "2.0.21", default-features = false }
 tokio = { version = "1.54.1", default-features = false }
 unixd = { version = "0.1.0-rc.2", default-features = false }
 url = "2.5.9"

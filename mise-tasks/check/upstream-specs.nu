@@ -19,19 +19,12 @@ def assert-eq [actual: any, expected: any, label: string]: nothing -> nothing {
 def verify-vendored-specs [cfg: record]: nothing -> nothing {
     for provider in $cfg.providers {
         assert-true ($provider.spec_path | path exists) $"missing spec: ($provider.spec_path)"
-        assert-true ($provider.converted_path | path exists) $"missing converted spec: ($provider.converted_path)"
         assert-true ($provider.generated_path | path exists) $"missing generated client: ($provider.generated_path)"
-        assert-true ($provider.jq_path | path exists) $"missing jq filter: ($provider.jq_path)"
 
         let decoded = (openapi decode-spec-text (open --raw $provider.spec_path) $provider.format)
         assert-true $decoded.ok $"failed to parse vendored ($provider.name): ($decoded | get --optional error | default '')"
         let issues = (openapi validate-openapi-document $decoded.doc $provider.required_paths)
         assert-true ($issues | is-empty) $"vendored ($provider.name) failed validation: ($issues | str join '; ')"
-
-        let converted = (openapi run-jq-conversion $decoded.doc $provider.jq_path)
-        assert-true $converted.ok $"jq conversion failed for ($provider.name): ($converted | get --optional error | default '')"
-        let post_issues = (openapi validate-openapi-document $converted.doc $provider.required_paths)
-        assert-true ($post_issues | is-empty) $"post-conversion ($provider.name) failed validation: ($post_issues | str join '; ')"
     }
 }
 
@@ -132,12 +125,10 @@ def test-checker-scenarios [cfg: record]: nothing -> nothing {
     try {
         let spec_file = ($tmp_dir | path join "mock.json")
         let yaml_file = ($tmp_dir | path join "mock.yaml")
-        let jq_file = ($tmp_dir | path join "to-3.0.jq")
         let state_file = ($tmp_dir | path join "attempts.txt")
 
         (($base_doc | to json --indent 2) + "\n") | save --force $spec_file
         ("# Upstream: https://api.example.test/old.yaml\n# Retrieved: 2026-01-01\n" + ($base_doc | to yaml)) | save --force $yaml_file
-        ".\n" | save --force $jq_file
         "0" | save --force $state_file
 
         let mock_provider = {
@@ -145,10 +136,8 @@ def test-checker-scenarios [cfg: record]: nothing -> nothing {
             url: "https://api.example.test/openapi.json"
             format: "json"
             spec_path: $spec_file
-            converted_path: ($tmp_dir | path join "mock-3.0.json")
             generated_path: ($tmp_dir | path join "generated.rs")
-            jq_path: $jq_file
-            rustdoc_allows: []
+            auth_method: "with_api_key"
             required_paths: [ "/search" ]
         }
         let no_sleep = {|_delay| }

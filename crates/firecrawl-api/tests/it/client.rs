@@ -3,8 +3,11 @@
 
 use std::fmt::{Debug, Display};
 
-use lookup_firecrawl_api::types::ScrapeAndExtractFromUrlResponse;
-use lookup_firecrawl_api::{ApiKey, Client, Error, InvalidApiKey, types};
+use lookup_firecrawl_api::client::{ScrapeAndExtractFromUrlError, ScrapeAndExtractFromUrlParams};
+use lookup_firecrawl_api::types::{
+    ScrapeAndExtractFromUrlBody, ScrapeAndExtractFromUrlResponse400, ScrapeResponse,
+};
+use lookup_firecrawl_api::{ApiKey, Client, Error, InvalidApiKey};
 use reqwest::Client as HttpClient;
 use rstest::rstest;
 use wiremock::matchers::{header, method, path};
@@ -45,26 +48,32 @@ async fn replaying(route: &str, status: u16, body: &str) -> MockServer {
 
 fn client(server: &MockServer) -> Result<Client, InvalidApiKey> {
     Ok(Client::new_with_client(
-        &server.uri(),
+        server.uri(),
         HttpClient::new(),
         ApiKey::new(KEY)?,
     ))
 }
 
+fn scrape_params(url: &str) -> ScrapeAndExtractFromUrlParams {
+    ScrapeAndExtractFromUrlParams {
+        body: ScrapeAndExtractFromUrlBody {
+            url: url.to_owned(),
+            ..ScrapeAndExtractFromUrlBody::default()
+        },
+    }
+}
+
 #[tokio::test]
 async fn scrape_deserializes_recorded_markdown_response() {
     let server = replaying("/scrape", 200, include_str!("fixtures/scrape.json")).await;
-    let response = client(&server)
+    let raw = client(&server)
         .unwrap()
-        .scrape_and_extract_from_url()
-        .body_map(|body| body.url("https://example.com/page"))
+        .scrape_and_extract_from_url(scrape_params("https://example.com/page"))
         .send()
         .await
         .unwrap()
-        .into_inner();
-    let ScrapeAndExtractFromUrlResponse::ScrapeResponse(scrape) = response else {
-        panic!("expected ScrapeResponse, got {response:?}");
-    };
+        .into_value();
+    let scrape: ScrapeResponse = serde_json::from_value(raw).unwrap();
     assert_eq!(scrape.success, Some(true));
     assert!(
         scrape
@@ -95,17 +104,19 @@ async fn a_payment_error_leaves_the_key_out(
     let server = replaying("/scrape", 402, body).await;
     let client = client(&server).unwrap();
     let error = client
-        .scrape_and_extract_from_url()
-        .body_map(|body| body.url("https://example.com/page"))
+        .scrape_and_extract_from_url(scrape_params("https://example.com/page"))
         .send()
         .await
         .unwrap_err();
 
-    let Error::ErrorResponse(response) = &error else {
+    let Error::Declared(response) = &error else {
         panic!("expected Firecrawl error envelope, got {error:?}");
     };
     assert_eq!(response.status(), 402);
-    assert_eq!(response.code.as_deref(), Some("insufficient_credits"));
+    let ScrapeAndExtractFromUrlError::Status402(payload) = response.value() else {
+        panic!("expected Status402 variant, got {:?}", response.value());
+    };
+    assert_eq!(payload.code.as_deref(), Some("insufficient_credits"));
     let text = surface.render(&error, &client);
     assert!(!text.contains(KEY), "the key leaked into {text}");
 }
@@ -123,16 +134,21 @@ async fn bad_request_400_decodes_and_redacts_key(
     let server = replaying("/scrape", 400, include_str!("fixtures/error-400.json")).await;
     let client_400 = client(&server).unwrap();
     let error_400 = client_400
-        .scrape_and_extract_from_url()
-        .body_map(|body| body.url("https://example.com/page"))
+        .scrape_and_extract_from_url(scrape_params("https://example.com/page"))
         .send()
         .await
         .unwrap_err();
-    let Error::ErrorResponse(response_400) = &error_400 else {
+    let Error::Declared(response_400) = &error_400 else {
         panic!("expected Firecrawl error envelope, got {error_400:?}");
     };
     assert_eq!(response_400.status(), 400);
-    assert_eq!(response_400.code.as_deref(), Some("BAD_REQUEST"));
+    let ScrapeAndExtractFromUrlError::BadRequest(payload) = response_400.value() else {
+        panic!(
+            "expected BadRequest variant, got {:?}",
+            response_400.value()
+        );
+    };
+    assert_eq!(payload.code.as_deref(), Some("BAD_REQUEST"));
     let text = surface.render(&error_400, &client_400);
     assert!(!text.contains(KEY), "the key leaked into {text}");
 }
@@ -150,18 +166,17 @@ async fn unauthorized_401_decodes_and_redacts_key(
     let server_401 = replaying("/scrape", 401, include_str!("fixtures/error-401.json")).await;
     let client_401 = client(&server_401).unwrap();
     let error_401 = client_401
-        .scrape_and_extract_from_url()
-        .body_map(|body| body.url("https://example.com/page"))
+        .scrape_and_extract_from_url(scrape_params("https://example.com/page"))
         .send()
         .await
         .unwrap_err();
     let text = surface.render(&error_401, &client_401);
     assert!(!text.contains(KEY), "the key leaked into {text}");
-    let Error::UnexpectedResponse(response_401) = error_401 else {
-        panic!("expected UnexpectedResponse for undocumented 401, got {error_401:?}");
+    let Error::UnexpectedStatus(response_401) = error_401 else {
+        panic!("expected UnexpectedStatus for undocumented 401, got {error_401:?}");
     };
     assert_eq!(response_401.status(), 401);
-    let body_401: types::ScrapeErrorResponse = response_401.json().await.unwrap();
+    let body_401: ScrapeAndExtractFromUrlResponse400 = response_401.json().await.unwrap();
     assert_eq!(body_401.success, Some(false));
     assert_eq!(body_401.code, None);
     assert_eq!(

@@ -1,6 +1,6 @@
 # Declarative OpenAPI provider specifications and upstream freshness settings.
-# Consumed by mise-tasks/generate/{_default,check,check-upstream}.nu and
-# mise-tasks/check/upstream-specs.nu.
+# Consumed by codegen/, mise-tasks/generate/{_default,check,check-upstream}.nu,
+# and mise-tasks/check/upstream-specs.nu.
 
 [settings]
 user_agent = "lookup-openapi-freshness/1 (+https://github.com/victor-software-house/lookup)"
@@ -15,10 +15,8 @@ name = "exa"
 url = "https://exa.ai/docs/exa-spec.yaml"
 format = "yaml"
 spec_path = "crates/exa-api/openapi/exa.yaml"
-converted_path = "crates/exa-api/openapi/exa-3.0.json"
 generated_path = "crates/exa-api/src/generated.rs"
-jq_path = "crates/exa-api/openapi/to-3.0.jq"
-rustdoc_allows = ["bare_urls", "broken_intra_doc_links"]
+auth_method = "with_api_key"
 required_paths = ["/search", "/contents", "/answer"]
 
 [[providers]]
@@ -26,10 +24,8 @@ name = "perplexity"
 url = "https://docs.perplexity.ai/openapi.json"
 format = "json"
 spec_path = "crates/perplexity-api/openapi/perplexity.json"
-converted_path = "crates/perplexity-api/openapi/perplexity-3.0.json"
 generated_path = "crates/perplexity-api/src/generated.rs"
-jq_path = "crates/perplexity-api/openapi/to-3.0.jq"
-rustdoc_allows = ["invalid_html_tags"]
+auth_method = "with_http_bearer"
 required_paths = ["/search", "/v1/context", "/v1/agent", "/v1/decisions"]
 
 [[providers]]
@@ -37,10 +33,8 @@ name = "firecrawl"
 url = "https://docs.firecrawl.dev/api-reference/v2-openapi.json"
 format = "json"
 spec_path = "crates/firecrawl-api/openapi/firecrawl.json"
-converted_path = "crates/firecrawl-api/openapi/firecrawl-3.0.json"
 generated_path = "crates/firecrawl-api/src/generated.rs"
-jq_path = "crates/firecrawl-api/openapi/to-3.0.jq"
-rustdoc_allows = ["bare_urls", "invalid_html_tags"]
+auth_method = "with_bearer_auth"
 required_paths = ["/scrape", "/map"]
 
 [[providers]]
@@ -48,10 +42,8 @@ name = "typesafe"
 url = "https://api.typesafe.ai/openapi.json"
 format = "json"
 spec_path = "crates/typesafe-api/openapi/typesafe.json"
-converted_path = "crates/typesafe-api/openapi/typesafe-3.0.json"
 generated_path = "crates/typesafe-api/src/generated.rs"
-jq_path = "crates/typesafe-api/openapi/to-3.0.jq"
-rustdoc_allows = []
+auth_method = "with_http_bearer"
 required_paths = ["/v1/models", "/v1/systemone"]
 
 [[providers]]
@@ -59,8 +51,6 @@ name = "parallel"
 url = "https://docs.parallel.ai/public-openapi.json"
 format = "json"
 spec_path = "crates/parallel-api/openapi/parallel.json"
-converted_path = "crates/parallel-api/openapi/parallel-3.0.json"
 generated_path = "crates/parallel-api/src/generated.rs"
-jq_path = "crates/parallel-api/openapi/to-3.0.jq"
-rustdoc_allows = ["bare_urls"]
+auth_method = "with_api_key_auth"
 required_paths = ["/v1/search", "/v1/extract"]

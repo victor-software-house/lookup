@@ -25,9 +25,7 @@ workspace = true
 [dependencies]
 jiff = { workspace = true, features = ["serde"] }
 lookup-api-auth.workspace = true
-progenitor-client.workspace = true
-regress.workspace = true
-reqwest = { workspace = true, features = ["json", "query", "stream"] }
+reqwest = { workspace = true, features = ["json", "query"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 

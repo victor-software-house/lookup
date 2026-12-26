@@ -5,8 +5,12 @@
 use std::fmt::{Debug, Display};
 
 use jiff::civil::Date;
+use lookup_parallel_api::client::{
+    ExtractV1ExtractPostParams, V1SearchV1SearchPostError, V1SearchV1SearchPostParams,
+};
 use lookup_parallel_api::types::{
-    AdvancedExtractSettings, AdvancedSearchSettings, FetchPolicy, FullContent, Mode, SourcePolicy,
+    AdvancedExtractSettings, AdvancedExtractSettingsFullContent, AdvancedSearchSettings,
+    FetchPolicy, SourcePolicy, V1ExtractRequest, V1SearchRequest, V1SearchRequestMode0,
 };
 use lookup_parallel_api::{ApiKey, Client, Error, InvalidApiKey};
 use reqwest::Client as HttpClient;
@@ -39,7 +43,7 @@ impl RedactSurface {
 
 fn client(server: &MockServer) -> Result<Client, InvalidApiKey> {
     Ok(Client::new_with_client(
-        &server.uri(),
+        server.uri(),
         HttpClient::new(),
         ApiKey::new(KEY)?,
     ))
@@ -74,36 +78,33 @@ async fn search_sends_minimal_body_with_x_api_key_and_decodes_results_and_warnin
         .mount(&server)
         .await;
 
-    let source_policy: SourcePolicy = SourcePolicy::builder()
-        .include_domains(vec!["acme.test".to_owned()])
-        .exclude_domains(vec!["spam.example".to_owned()])
-        .after_date(Some("2026-11-01".parse::<Date>().unwrap()))
-        .try_into()
-        .unwrap();
-    let fetch_policy: FetchPolicy = FetchPolicy::builder()
-        .max_age_seconds(Some(600))
-        .try_into()
-        .unwrap();
-    let advanced: AdvancedSearchSettings = AdvancedSearchSettings::builder()
-        .max_results(Some(5))
-        .source_policy(Some(source_policy))
-        .fetch_policy(Some(fetch_policy))
-        .try_into()
-        .unwrap();
-
     let response = client(&server)
         .unwrap()
-        .search()
-        .body_map(|body| {
-            body.objective(Some("Acme 2.4 release notes".to_owned()))
-                .search_queries(vec!["Acme 2.4 release notes".to_owned()])
-                .mode(Some(Mode::Fast))
-                .advanced_settings(Some(advanced))
+        .v1_search_v1_search_post(V1SearchV1SearchPostParams {
+            body: V1SearchRequest {
+                objective: Some("Acme 2.4 release notes".to_owned()),
+                search_queries: vec!["Acme 2.4 release notes".to_owned()],
+                mode: Some(V1SearchRequestMode0::Fast),
+                advanced_settings: Some(AdvancedSearchSettings {
+                    max_results: Some(5),
+                    source_policy: Some(SourcePolicy {
+                        include_domains: Some(vec!["acme.test".to_owned()]),
+                        exclude_domains: Some(vec!["spam.example".to_owned()]),
+                        after_date: Some("2026-11-01".parse::<Date>().unwrap()),
+                    }),
+                    fetch_policy: Some(FetchPolicy {
+                        max_age_seconds: Some(600),
+                        ..FetchPolicy::default()
+                    }),
+                    ..AdvancedSearchSettings::default()
+                }),
+                ..V1SearchRequest::default()
+            },
         })
         .send()
         .await
         .unwrap()
-        .into_inner();
+        .into_value();
 
     assert_eq!(response.results.len(), 2);
     assert_eq!(
@@ -117,7 +118,7 @@ async fn search_sends_minimal_body_with_x_api_key_and_decodes_results_and_warnin
     assert_eq!(response.results[1].publish_date, None);
     let warnings = response.warnings.unwrap();
     assert_eq!(warnings.len(), 1);
-    assert_eq!(warnings[0].type_, "future_warning_kind");
+    assert_eq!(warnings[0].type_.as_str(), "future_warning_kind");
 }
 
 #[tokio::test]
@@ -140,22 +141,23 @@ async fn extract_requests_full_content_and_decodes_markdown_and_excerpts() {
         .mount(&server)
         .await;
 
-    let advanced: AdvancedExtractSettings = AdvancedExtractSettings::builder()
-        .full_content(Some(FullContent::Boolean(true)))
-        .try_into()
-        .unwrap();
     let response = client(&server)
         .unwrap()
-        .extract()
-        .body_map(|body| {
-            body.urls(vec!["https://forum.acme.test/item?id=42000001".to_owned()])
-                .objective(Some("Summarize workspace lint feedback".to_owned()))
-                .advanced_settings(Some(advanced))
+        .extract_v1_extract_post(ExtractV1ExtractPostParams {
+            body: V1ExtractRequest {
+                urls: vec!["https://forum.acme.test/item?id=42000001".to_owned()],
+                objective: Some("Summarize workspace lint feedback".to_owned()),
+                advanced_settings: Some(AdvancedExtractSettings {
+                    full_content: Some(AdvancedExtractSettingsFullContent::Boolean(Box::new(true))),
+                    ..AdvancedExtractSettings::default()
+                }),
+                ..V1ExtractRequest::default()
+            },
         })
         .send()
         .await
         .unwrap()
-        .into_inner();
+        .into_value();
 
     assert!(response.errors.is_empty());
     assert_eq!(response.results.len(), 1);
@@ -192,20 +194,24 @@ async fn validation_error_422_exposes_typed_body_and_redacts_key(
 
     let client = client(&server).unwrap();
     let error = client
-        .search()
-        .body_map(|body| body.search_queries(vec!["rust".to_owned()]))
+        .v1_search_v1_search_post(V1SearchV1SearchPostParams {
+            body: V1SearchRequest {
+                search_queries: vec!["rust".to_owned()],
+                ..V1SearchRequest::default()
+            },
+        })
         .send()
         .await
         .unwrap_err();
 
-    let Error::ErrorResponse(response) = &error else {
-        panic!("expected ParallelErrorResponse, got {error:?}");
+    let Error::Declared(response) = &error else {
+        panic!("expected Parallel declared error, got {error:?}");
     };
     assert_eq!(response.status(), 422);
-    assert_eq!(
-        response.error.as_ref().map(|e| e.ref_id.as_str()),
-        Some("err_0123456789abcdef")
-    );
+    let V1SearchV1SearchPostError::UnprocessableEntity(payload) = response.value() else {
+        panic!("expected UnprocessableEntity, got {:?}", response.value());
+    };
+    assert_eq!(payload.error.ref_id.as_str(), "err_0123456789abcdef");
     let text = surface.render(&error, &client);
     assert!(!text.contains(KEY), "the key leaked into {text}");
 }
@@ -225,17 +231,19 @@ async fn extract_partial_error_decodes_results_and_errors() {
 
     let response = client(&server)
         .unwrap()
-        .extract()
-        .body_map(|body| {
-            body.urls(vec![
-                "https://forum.acme.test/item?id=42000001".to_owned(),
-                "https://nonexistent.invalid/missing-page".to_owned(),
-            ])
+        .extract_v1_extract_post(ExtractV1ExtractPostParams {
+            body: V1ExtractRequest {
+                urls: vec![
+                    "https://forum.acme.test/item?id=42000001".to_owned(),
+                    "https://nonexistent.invalid/missing-page".to_owned(),
+                ],
+                ..V1ExtractRequest::default()
+            },
         })
         .send()
         .await
         .unwrap()
-        .into_inner();
+        .into_value();
 
     assert_eq!(response.results.len(), 1);
     assert_eq!(response.errors.len(), 1);
@@ -267,18 +275,25 @@ async fn auth_error_401_decodes_code_and_message_and_redacts_key(
 
     let client = client(&server).unwrap();
     let error = client
-        .search()
-        .body_map(|body| body.search_queries(vec!["rust".to_owned()]))
+        .v1_search_v1_search_post(V1SearchV1SearchPostParams {
+            body: V1SearchRequest {
+                search_queries: vec!["rust".to_owned()],
+                ..V1SearchRequest::default()
+            },
+        })
         .send()
         .await
         .unwrap_err();
 
-    let Error::ErrorResponse(response) = &error else {
-        panic!("expected ParallelErrorResponse, got {error:?}");
+    let Error::Declared(response) = &error else {
+        panic!("expected Parallel declared error, got {error:?}");
     };
     assert_eq!(response.status(), 401);
-    assert_eq!(response.code, Some(16));
-    assert_eq!(response.message.as_deref(), Some("Invalid API key (C.1)"));
+    let V1SearchV1SearchPostError::Unauthorized(payload) = response.value() else {
+        panic!("expected Unauthorized, got {:?}", response.value());
+    };
+    assert_eq!(payload.code, 16);
+    assert_eq!(payload.message.as_str(), "Invalid API key (C.1)");
     let text = surface.render(&error, &client);
     assert!(!text.contains(KEY), "the key leaked into {text}");
 }

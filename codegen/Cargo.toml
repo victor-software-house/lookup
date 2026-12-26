@@ -1,0 +1,48 @@
+[package]
+name = "lookup-codegen"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.101.0"
+description = "Generates lookup provider REST API bindings from vendored OpenAPI specs"
+license = "MIT"
+repository = "https://github.com/victor-software-house/lookup"
+publish = false
+
+# Standalone workspace outside the root workspace so generator dependencies
+# never unify into root builds, Cargo.lock, or cargo-deny.
+[workspace]
+
+[dependencies]
+askama = { version = "0.16.1", default-features = false, features = [
+  "alloc",
+  "config",
+  "derive",
+] }
+camino = { version = "1.2.6", default-features = false }
+prettyplease = { version = "0.3.0", default-features = false }
+progeny = { version = "0.3.0", default-features = false }
+quote = { version = "1.0.47", default-features = false }
+serde = { version = "1.0.230", default-features = false, features = [
+  "std",
+  "derive",
+] }
+serde-saphyr = { package = "vsh-serde-saphyr", version = "=0.0.7", default-features = false, features = [
+  "deserialize",
+] }
+serde_json = { version = "1.0.157", default-features = false, features = [
+  "std",
+] }
+syn = { version = "3.0.10", default-features = false, features = [
+  "full",
+  "parsing",
+  "visit-mut",
+] }
+thiserror = { version = "2.0.21", default-features = false }
+toml = { version = "1.1.8", default-features = false, features = [
+  "std",
+  "parse",
+  "serde",
+] }
+
+[dev-dependencies]
+indoc = "2.0.8"

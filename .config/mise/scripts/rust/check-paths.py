@@ -10,7 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-GENERATED_EXCLUDES = ["crates/exa-api/src/generated.rs", "crates/perplexity-api/src/generated.rs", "crates/firecrawl-api/src/generated.rs", "crates/typesafe-api/src/generated.rs", "crates/parallel-api/src/generated.rs", "tests/fixtures/**", "crates/*/tests/fixtures/**", "crates/*/tests/it/fixtures/**"]
+GENERATED_EXCLUDES = ["crates/api-auth/src/support.rs", "crates/exa-api/src/generated.rs", "crates/exa-api/src/generated/**", "crates/perplexity-api/src/generated.rs", "crates/perplexity-api/src/generated/**", "crates/firecrawl-api/src/generated.rs", "crates/firecrawl-api/src/generated/**", "crates/typesafe-api/src/generated.rs", "crates/typesafe-api/src/generated/**", "crates/parallel-api/src/generated.rs", "crates/parallel-api/src/generated/**", "tests/fixtures/**", "crates/*/tests/fixtures/**", "crates/*/tests/it/fixtures/**"]
 PATH_KEYWORDS = frozenset({"crate", "super", "self"})
 MOD_IDENT_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 ALLOW_MARKER = "allow-path-prefix-repetition"

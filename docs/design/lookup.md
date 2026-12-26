@@ -297,13 +297,14 @@ It shares `lookup-core`, `config.toml`, the daemon/cache tiers, and `unixd-secre
 
 ## Generated API clients
 
-- `lookup-api-auth` provides the shared `SensitiveHeader` and `define_api_auth!` helper for all API crates.
+- `lookup-api-auth` provides the shared `SensitiveHeader`, `define_api_auth!`, and `progeny` runtime support for all API crates.
 - `lookup-exa-api` covers `/search`, `/contents`, and `/answer`.
 - `lookup-perplexity-api` covers `/search`, `/v1/context`, `/v1/agent`, and `/v1/decisions`.
 - `lookup-firecrawl-api` covers `/scrape` and `/map`.
 - `lookup-typesafe-api` covers `/v1/models` and `/v1/systemone`.
-- Each client is generated with [`progenitor`](https://github.com/oxidecomputer/progenitor) `0.17.0` over `reqwest 0.13` with `jiff` timestamps/dates and `redirect::Policy::none()`, verified by `mise run generate:check` on every PR.
-- Each generated client adds only its own key in a pre-request hook.
+- `lookup-parallel-api` covers `/v1/search` and `/v1/extract`.
+- Each client is generated directly from its vendored OpenAPI 3.0/3.1 JSON or YAML spec by the excluded `codegen/` workspace using [`progeny`](https://crates.io/crates/progeny) `0.3.0` and `askama` `.rs.j2` templates over `reqwest 0.13` with `jiff` timestamps/dates and `redirect::Policy::none()`, verified by `mise run generate:check` on every PR.
+- Each generated client attaches its own sensitive credential header through `progeny`'s credential store and removes `Client::new` / `Default` so callers must pass a redirect-free `reqwest::Client`.
   `reqwest` preserves custom headers such as Exa's `x-api-key` on cross-origin redirects, so authenticated clients never follow redirects; free fetch, probe, and crawl steps use a separate redirect-following client carrying zero credentials.
 
 ## Output
@@ -318,7 +319,7 @@ It shares `lookup-core`, `config.toml`, the daemon/cache tiers, and `unixd-secre
 
 CI runs on GitHub-hosted runners (`verify / Verify`, `template / Template`, `secrets`).
 A weekly scheduled workflow (`.github/workflows/openapi-freshness.yml`) runs `mise run generate:check-upstream` against all five pinned provider OpenAPI descriptions with exponential backoff on transient HTTP `408`/`429`/`5xx` outages.
-Breaking upstream removals, unresolved `$ref` targets, or failed `to-3.0.jq` conversions open or update a single GitHub issue and fail the workflow without modifying `main`, while validated additive updates regenerate clients, verify `mise run generate:check`, and open or update an automated pull request.
+Breaking upstream removals or unresolved `$ref` targets open or update a single GitHub issue and fail the workflow without modifying `main`, while validated additive updates regenerate clients, verify `mise run generate:check`, and open or update an automated pull request.
 Releases use `verctl` declarative macOS signing and packaging in two tiers:
 
 - Tier 1: Developer ID signed, notarized macOS Apple Silicon `.tar.gz` (`macos_signing: app` with embedded `Info.plist`) plus signed `packslip` manifest;

@@ -14,3 +14,5 @@ format_macro_matchers = true
 single_line_if_else_max_width = 80
 imports_granularity = "Module"
 group_imports = "StdExternalCrate"
+# `mise run generate:check` owns the bytes of each @generated file.
+format_generated_files = false

@@ -16,6 +16,17 @@ shebang="^#!${ws}*(/usr/bin/env${ws}+(-S${ws}+)?|/(usr/)?(local/)?bin/)(ba)?sh($
 generated_globs=(
   'target/*'
   'CHANGELOG.md'
+  'crates/api-auth/src/support.rs'
+  'crates/exa-api/src/generated.rs'
+  'crates/exa-api/src/generated/*'
+  'crates/perplexity-api/src/generated.rs'
+  'crates/perplexity-api/src/generated/*'
+  'crates/firecrawl-api/src/generated.rs'
+  'crates/firecrawl-api/src/generated/*'
+  'crates/typesafe-api/src/generated.rs'
+  'crates/typesafe-api/src/generated/*'
+  'crates/parallel-api/src/generated.rs'
+  'crates/parallel-api/src/generated/*'
   'tests/fixtures/*'
   'crates/*/tests/fixtures/*'
 )
@@ -62,6 +73,17 @@ else
   git ls-files -z -- \
     ':(exclude,glob)target/**' \
     ':(exclude,glob)CHANGELOG.md' \
+    ':(exclude,glob)crates/api-auth/src/support.rs' \
+    ':(exclude,glob)crates/exa-api/src/generated.rs' \
+    ':(exclude,glob)crates/exa-api/src/generated/**' \
+    ':(exclude,glob)crates/perplexity-api/src/generated.rs' \
+    ':(exclude,glob)crates/perplexity-api/src/generated/**' \
+    ':(exclude,glob)crates/firecrawl-api/src/generated.rs' \
+    ':(exclude,glob)crates/firecrawl-api/src/generated/**' \
+    ':(exclude,glob)crates/typesafe-api/src/generated.rs' \
+    ':(exclude,glob)crates/typesafe-api/src/generated/**' \
+    ':(exclude,glob)crates/parallel-api/src/generated.rs' \
+    ':(exclude,glob)crates/parallel-api/src/generated/**' \
     ':(exclude,glob)tests/fixtures/**' \
     ':(exclude,glob)crates/*/tests/fixtures/**' >"$list"
   while IFS= read -r -d '' file; do

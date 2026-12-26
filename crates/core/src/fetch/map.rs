@@ -17,6 +17,8 @@ use std::error::Error;
 use std::fmt;
 use std::time::{Duration, Instant};
 
+use lookup_firecrawl_api::client::MapUrlsParams;
+use lookup_firecrawl_api::types::MapUrlsBody;
 use lookup_firecrawl_api::{ApiKey as FirecrawlKey, Client as FirecrawlClient};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
@@ -521,24 +523,23 @@ async fn map_via_firecrawl(
     let client = FirecrawlClient::new_with_client(base_url, http, key);
     let limit = i64::try_from(options.limit.clamp(1, 5_000)).unwrap_or(100);
     let response = client
-        .map_urls()
-        .body_map(|mut body| {
-            body = body
-                .url(seed.as_str())
-                .include_subdomains(options.include_subdomains)
-                .ignore_query_parameters(options.ignore_query_params)
-                .limit(limit);
-            if let Some(search) = options.search.as_deref() {
-                body = body.search(Some(search.to_owned()));
-            }
-            body
+        .map_urls(MapUrlsParams {
+            body: MapUrlsBody {
+                url: seed.as_str().to_owned(),
+                include_subdomains: Some(options.include_subdomains),
+                ignore_query_parameters: Some(options.ignore_query_params),
+                limit: Some(limit),
+                search: options.search.clone(),
+                ..MapUrlsBody::default()
+            },
         })
         .send()
         .await
         .map_err(|err| redact_secret(&err.to_string(), api_key))?
-        .into_inner();
+        .into_value();
     Ok(response
         .links
+        .unwrap_or_default()
         .into_iter()
         .map(|item| (item.url, item.title))
         .collect())
