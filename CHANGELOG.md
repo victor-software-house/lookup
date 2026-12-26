@@ -1,5 +1,9 @@
 # Changelog
 
+## lookup [0.0.1-rc.12](https://github.com/victor-software-house/lookup/compare/v0.0.1-rc.11...v0.0.1-rc.12) - 2026-12-26
+
+- Adopt `bok` `0.0.1` across `lookup-core` for `With` config updates, `EnumStr` provider and mode enums, and compile-time TOML `Defaults` loaded from `crates/core/src/assets/defaults.toml` ([`f7d24d8`](https://github.com/victor-software-house/lookup/commit/f7d24d872f70da2e05fe4b0531d410321c8a7fd4)).
+
 ## lookup [0.0.1-rc.11](https://github.com/victor-software-house/lookup/compare/v0.0.1-rc.10...v0.0.1-rc.11) - 2026-12-24
 
 ### Breaking
