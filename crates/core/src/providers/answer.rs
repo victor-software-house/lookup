@@ -533,8 +533,7 @@ async fn answer_exa(
         .send()
         .await
         .map_err(|err| redact_secret(&err.to_string(), key))?
-        .into_value()
-        .body;
+        .into_value();
     let cost_usd = response.cost_dollars.and_then(|cost| cost.total);
     let answer = match response.answer {
         AnswerResponseAnswer::Text(text) => *text,
@@ -562,3 +561,6 @@ async fn answer_exa(
         telemetry: CallTelemetry::from_upstream_cost(cost_usd),
     })
 }
+
+#[cfg(test)]
+mod tests;

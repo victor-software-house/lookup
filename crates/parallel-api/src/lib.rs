@@ -45,4 +45,4 @@ pub use generated::{client, operations, types};
 /// Parallel's production base URL.
 pub const BASE_URL: &str = "https://api.parallel.ai";
 
-lookup_api_auth::define_api_auth!(header = "x-api-key", provider = "Parallel");
+lookup_api_auth::define_api_auth!(raw, provider = "Parallel");

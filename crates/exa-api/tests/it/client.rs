@@ -6,6 +6,7 @@
 
 use std::fmt::{Debug, Display};
 
+use insta::assert_snapshot;
 use lookup_exa_api::client::{AnswerParams, GetContentsParams, SearchError, SearchParams};
 use lookup_exa_api::types::{AnswerRequest, ContentsRequest, SearchRequest, SearchResponse};
 use lookup_exa_api::{ApiKey, Client, Error, InvalidApiKey};
@@ -69,8 +70,7 @@ async fn search_returns_the_recorded_results() {
         .send()
         .await
         .unwrap()
-        .into_value()
-        .body;
+        .into_value();
     let SearchResponse::SearchResultsResponse(response) = response else {
         panic!("a search without outputSchema returns results, got {response:?}");
     };
@@ -96,8 +96,7 @@ async fn get_contents_returns_the_recorded_page() {
         .send()
         .await
         .unwrap()
-        .into_value()
-        .body;
+        .into_value();
     assert_eq!(response.results.unwrap().len(), 1);
     let statuses = response.statuses.unwrap();
     assert_eq!(statuses.len(), 2);
@@ -126,8 +125,7 @@ async fn search_synthesis_deserializes_deep_output_and_grounding() {
         .send()
         .await
         .unwrap()
-        .into_value()
-        .body;
+        .into_value();
     let SearchResponse::SearchSynthesisResponse(response) = response else {
         panic!("expected SearchSynthesisResponse, got {response:?}");
     };
@@ -155,8 +153,7 @@ async fn search_decisions_deserializes_mixed_answers_warnings_and_notices() {
         .send()
         .await
         .unwrap()
-        .into_value()
-        .body;
+        .into_value();
     let SearchResponse::SearchResultsResponse(response) = response else {
         panic!("expected SearchResultsResponse, got {response:?}");
     };
@@ -180,8 +177,37 @@ async fn answer_returns_the_recorded_citations() {
         .send()
         .await
         .unwrap()
-        .into_value()
-        .body;
+        .into_value();
+    assert_eq!(response.citations.unwrap_or_default().len(), 3);
+}
+
+#[tokio::test]
+async fn answer_ignores_malformed_or_duplicate_informational_headers() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/answer"))
+        .and(header("x-api-key", KEY))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .append_header("x-exa-queue-ms", "not-a-number")
+                .append_header("x-request-id", "req-1")
+                .append_header("x-request-id", "req-2")
+                .set_body_raw(include_str!("fixtures/answer.json"), "application/json"),
+        )
+        .mount(&server)
+        .await;
+    let response = client(&server)
+        .unwrap()
+        .answer(AnswerParams {
+            body: AnswerRequest {
+                query: "In which year was Spec 4201 published?".to_owned(),
+                ..AnswerRequest::default()
+            },
+        })
+        .send()
+        .await
+        .unwrap()
+        .into_value();
     assert_eq!(response.citations.unwrap_or_default().len(), 3);
 }
 
@@ -215,7 +241,18 @@ async fn an_unauthorized_error_leaves_the_key_out(
     let SearchError::Unauthorized(unauth) = response.value() else {
         panic!("expected Unauthorized variant, got {:?}", response.value());
     };
-    assert_eq!(unauth.body.tag, "INVALID_API_KEY");
+    assert_eq!(unauth.tag, "INVALID_API_KEY");
     let text = surface.render(&error, &client);
     assert!(!text.contains(KEY), "the key leaked into {text}");
+}
+
+#[test]
+fn api_key_debug_redacts_and_invalid_key_display_is_stable() {
+    let key = ApiKey::new(KEY).unwrap();
+    assert_snapshot!(format!("{key:?}"), @"ApiKey(..)");
+    let err = ApiKey::new(&format!("bad{}key", '\n')).unwrap_err();
+    assert_snapshot!(
+        err.to_string(),
+        @"the Exa API key holds a character an HTTP header cannot carry"
+    );
 }

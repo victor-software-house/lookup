@@ -4,8 +4,6 @@
 //!
 //! A response body is read strictly: once it has arrived whole, it matches the
 //! description or the response fails with [`Error::Decode`].
-//! A header a response declares matches its declaration in the same way, or the
-//! response fails with [`Error::HeaderDecode`].
 use super::operations;
 use super::support;
 #[doc(inline)]
@@ -163,400 +161,16 @@ pub fn http_method(method: operations::Method) -> ::reqwest::Method {
         operations::Method::Trace => ::reqwest::Method::TRACE,
     }
 }
-/// The headers `answer` declares for its `200` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct AnswerOkHeaders {
-    /// The `x-exa-queue-ms` header.
-    ///
-    /// Generated from `/paths/~1answer/post/responses/200/headers/x-exa-queue-ms`.
-    pub x_exa_queue_ms: ::std::option::Option<String>,
-    /// The `x-exa-queued` header.
-    ///
-    /// Generated from `/paths/~1answer/post/responses/200/headers/x-exa-queued`.
-    pub x_exa_queued: ::std::option::Option<super::types::XExaQueued>,
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1answer/post/responses/200/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl AnswerOkHeaders {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_exa_queue_ms: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-exa-queue-ms",
-                    origin: "/paths/~1answer/post/responses/200/headers/x-exa-queue-ms",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-            x_exa_queued: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-exa-queued",
-                    origin: "/paths/~1answer/post/responses/200/headers/x-exa-queued",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1answer/post/responses/200/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `200` response of [`Client::answer`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct AnswerOk {
-    /// The body.
-    pub body: super::types::AnswerResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: AnswerOkHeaders,
-}
-/// The headers `answer` declares for its `400` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct AnswerBadRequestHeaders {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1answer/post/responses/400/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl AnswerBadRequestHeaders {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1answer/post/responses/400/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `400` response of [`Client::answer`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct AnswerBadRequest {
-    /// The body.
-    pub body: super::types::ErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: AnswerBadRequestHeaders,
-}
-/// The headers `answer` declares for its `401` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct AnswerUnauthorizedHeaders {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1answer/post/responses/401/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl AnswerUnauthorizedHeaders {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1answer/post/responses/401/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `401` response of [`Client::answer`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct AnswerUnauthorized {
-    /// The body.
-    pub body: super::types::ErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: AnswerUnauthorizedHeaders,
-}
-/// The headers `answer` declares for its `402` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct AnswerStatus402Headers {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1answer/post/responses/402/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl AnswerStatus402Headers {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1answer/post/responses/402/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `402` response of [`Client::answer`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct AnswerStatus402 {
-    /// The body.
-    pub body: super::types::ErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: AnswerStatus402Headers,
-}
-/// The headers `answer` declares for its `403` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct AnswerForbiddenHeaders {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1answer/post/responses/403/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl AnswerForbiddenHeaders {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1answer/post/responses/403/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `403` response of [`Client::answer`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct AnswerForbidden {
-    /// The body.
-    pub body: super::types::ErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: AnswerForbiddenHeaders,
-}
-/// The headers `answer` declares for its `429` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct AnswerTooManyRequestsHeaders {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1answer/post/responses/429/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl AnswerTooManyRequestsHeaders {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1answer/post/responses/429/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `429` response of [`Client::answer`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct AnswerTooManyRequests {
-    /// The body.
-    pub body: super::types::ErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: AnswerTooManyRequestsHeaders,
-}
-/// The headers `answer` declares for its `500` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct AnswerInternalServerErrorHeaders {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1answer/post/responses/500/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl AnswerInternalServerErrorHeaders {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1answer/post/responses/500/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `500` response of [`Client::answer`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct AnswerInternalServerError {
-    /// The body.
-    pub body: super::types::ErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: AnswerInternalServerErrorHeaders,
-}
-/// The headers `answer` declares for its `503` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct AnswerStatus503Headers {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1answer/post/responses/503/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl AnswerStatus503Headers {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1answer/post/responses/503/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `503` response of [`Client::answer`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct AnswerStatus503 {
-    /// The body.
-    pub body: super::types::ErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: AnswerStatus503Headers,
-}
 /// The failures [`Client::answer`] declares.
 #[derive(Debug, Clone)]
 pub enum AnswerError {
-    BadRequest(Box<AnswerBadRequest>),
-    Unauthorized(Box<AnswerUnauthorized>),
-    Status402(Box<AnswerStatus402>),
-    Forbidden(Box<AnswerForbidden>),
-    TooManyRequests(Box<AnswerTooManyRequests>),
-    InternalServerError(Box<AnswerInternalServerError>),
-    Status503(Box<AnswerStatus503>),
+    BadRequest(Box<super::types::ErrorResponse>),
+    Unauthorized(Box<super::types::ErrorResponse>),
+    Status402(Box<super::types::ErrorResponse>),
+    Forbidden(Box<super::types::ErrorResponse>),
+    TooManyRequests(Box<super::types::ErrorResponse>),
+    InternalServerError(Box<super::types::ErrorResponse>),
+    Status503(Box<super::types::ErrorResponse>),
 }
 ///
 /// The parameters of [`Client::answer`]: `POST /answer`.
@@ -621,11 +235,12 @@ impl<'a> AnswerRequest<'a> {
     /// Returns [`Error`] when the request fails, when the server answers with a status the
     /// description declares as an error, when it answers with one the description does not
     /// declare at all, or when a body does not match the shape the description states.
-    /// A header a response declares that does not match its declaration is
-    /// [`Error::HeaderDecode`].
     pub async fn send(
         self,
-    ) -> ::std::result::Result<ResponseValue<AnswerOk>, Error<AnswerError>> {
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::AnswerResponse>,
+        Error<AnswerError>,
+    > {
         let url = {
             let mut url = ::std::string::String::from(self.client.base_url());
             url.push('/');
@@ -649,28 +264,14 @@ impl<'a> AnswerRequest<'a> {
         let status = response.status().as_u16();
         match status {
             200u16 => {
-                ::std::result::Result::Ok({
-                    let decoded = support::decode_json(response, reading).await?;
-                    let headers = AnswerOkHeaders::read(
-                        decoded.status(),
-                        decoded.headers(),
-                    )?;
-                    decoded.map(|body| AnswerOk { body, headers })
-                })
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
             }
             400u16 => {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = AnswerBadRequestHeaders::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded.map(|body| AnswerBadRequest { body, headers })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(AnswerError::BadRequest),
                         ),
@@ -681,19 +282,8 @@ impl<'a> AnswerRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = AnswerUnauthorizedHeaders::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded
-                                    .map(|body| AnswerUnauthorized {
-                                        body,
-                                        headers,
-                                    })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(AnswerError::Unauthorized),
                         ),
@@ -704,15 +294,8 @@ impl<'a> AnswerRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = AnswerStatus402Headers::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded.map(|body| AnswerStatus402 { body, headers })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(AnswerError::Status402),
                         ),
@@ -723,15 +306,8 @@ impl<'a> AnswerRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = AnswerForbiddenHeaders::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded.map(|body| AnswerForbidden { body, headers })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(AnswerError::Forbidden),
                         ),
@@ -742,19 +318,8 @@ impl<'a> AnswerRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = AnswerTooManyRequestsHeaders::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded
-                                    .map(|body| AnswerTooManyRequests {
-                                        body,
-                                        headers,
-                                    })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(AnswerError::TooManyRequests),
                         ),
@@ -765,19 +330,8 @@ impl<'a> AnswerRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = AnswerInternalServerErrorHeaders::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded
-                                    .map(|body| AnswerInternalServerError {
-                                        body,
-                                        headers,
-                                    })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(AnswerError::InternalServerError),
                         ),
@@ -788,15 +342,8 @@ impl<'a> AnswerRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = AnswerStatus503Headers::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded.map(|body| AnswerStatus503 { body, headers })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(AnswerError::Status503),
                         ),
@@ -811,400 +358,16 @@ impl<'a> AnswerRequest<'a> {
         }
     }
 }
-/// The headers `get_contents` declares for its `200` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct GetContentsOkHeaders {
-    /// The `x-exa-queue-ms` header.
-    ///
-    /// Generated from `/paths/~1contents/post/responses/200/headers/x-exa-queue-ms`.
-    pub x_exa_queue_ms: ::std::option::Option<String>,
-    /// The `x-exa-queued` header.
-    ///
-    /// Generated from `/paths/~1contents/post/responses/200/headers/x-exa-queued`.
-    pub x_exa_queued: ::std::option::Option<super::types::XExaQueued>,
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1contents/post/responses/200/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl GetContentsOkHeaders {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_exa_queue_ms: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-exa-queue-ms",
-                    origin: "/paths/~1contents/post/responses/200/headers/x-exa-queue-ms",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-            x_exa_queued: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-exa-queued",
-                    origin: "/paths/~1contents/post/responses/200/headers/x-exa-queued",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1contents/post/responses/200/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `200` response of [`Client::get_contents`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct GetContentsOk {
-    /// The body.
-    pub body: super::types::ContentsResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: GetContentsOkHeaders,
-}
-/// The headers `get_contents` declares for its `400` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct GetContentsBadRequestHeaders {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1contents/post/responses/400/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl GetContentsBadRequestHeaders {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1contents/post/responses/400/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `400` response of [`Client::get_contents`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct GetContentsBadRequest {
-    /// The body.
-    pub body: super::types::ErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: GetContentsBadRequestHeaders,
-}
-/// The headers `get_contents` declares for its `401` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct GetContentsUnauthorizedHeaders {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1contents/post/responses/401/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl GetContentsUnauthorizedHeaders {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1contents/post/responses/401/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `401` response of [`Client::get_contents`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct GetContentsUnauthorized {
-    /// The body.
-    pub body: super::types::ErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: GetContentsUnauthorizedHeaders,
-}
-/// The headers `get_contents` declares for its `402` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct GetContentsStatus402Headers {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1contents/post/responses/402/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl GetContentsStatus402Headers {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1contents/post/responses/402/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `402` response of [`Client::get_contents`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct GetContentsStatus402 {
-    /// The body.
-    pub body: serde_json::Value,
-    /// The headers the response declares, each in its typed field.
-    pub headers: GetContentsStatus402Headers,
-}
-/// The headers `get_contents` declares for its `403` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct GetContentsForbiddenHeaders {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1contents/post/responses/403/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl GetContentsForbiddenHeaders {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1contents/post/responses/403/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `403` response of [`Client::get_contents`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct GetContentsForbidden {
-    /// The body.
-    pub body: super::types::ErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: GetContentsForbiddenHeaders,
-}
-/// The headers `get_contents` declares for its `429` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct GetContentsTooManyRequestsHeaders {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1contents/post/responses/429/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl GetContentsTooManyRequestsHeaders {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1contents/post/responses/429/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `429` response of [`Client::get_contents`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct GetContentsTooManyRequests {
-    /// The body.
-    pub body: super::types::ErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: GetContentsTooManyRequestsHeaders,
-}
-/// The headers `get_contents` declares for its `500` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct GetContentsInternalServerErrorHeaders {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1contents/post/responses/500/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl GetContentsInternalServerErrorHeaders {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1contents/post/responses/500/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `500` response of [`Client::get_contents`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct GetContentsInternalServerError {
-    /// The body.
-    pub body: super::types::ErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: GetContentsInternalServerErrorHeaders,
-}
-/// The headers `get_contents` declares for its `503` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct GetContentsStatus503Headers {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1contents/post/responses/503/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl GetContentsStatus503Headers {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1contents/post/responses/503/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `503` response of [`Client::get_contents`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct GetContentsStatus503 {
-    /// The body.
-    pub body: super::types::ErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: GetContentsStatus503Headers,
-}
 /// The failures [`Client::get_contents`] declares.
 #[derive(Debug, Clone)]
 pub enum GetContentsError {
-    BadRequest(Box<GetContentsBadRequest>),
-    Unauthorized(Box<GetContentsUnauthorized>),
-    Status402(Box<GetContentsStatus402>),
-    Forbidden(Box<GetContentsForbidden>),
-    TooManyRequests(Box<GetContentsTooManyRequests>),
-    InternalServerError(Box<GetContentsInternalServerError>),
-    Status503(Box<GetContentsStatus503>),
+    BadRequest(Box<super::types::ErrorResponse>),
+    Unauthorized(Box<super::types::ErrorResponse>),
+    Status402(Box<serde_json::Value>),
+    Forbidden(Box<super::types::ErrorResponse>),
+    TooManyRequests(Box<super::types::ErrorResponse>),
+    InternalServerError(Box<super::types::ErrorResponse>),
+    Status503(Box<super::types::ErrorResponse>),
 }
 ///
 /// The parameters of [`Client::get_contents`]: `POST /contents`.
@@ -1269,11 +432,12 @@ impl<'a> GetContentsRequest<'a> {
     /// Returns [`Error`] when the request fails, when the server answers with a status the
     /// description declares as an error, when it answers with one the description does not
     /// declare at all, or when a body does not match the shape the description states.
-    /// A header a response declares that does not match its declaration is
-    /// [`Error::HeaderDecode`].
     pub async fn send(
         self,
-    ) -> ::std::result::Result<ResponseValue<GetContentsOk>, Error<GetContentsError>> {
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::ContentsResponse>,
+        Error<GetContentsError>,
+    > {
         let url = {
             let mut url = ::std::string::String::from(self.client.base_url());
             url.push('/');
@@ -1297,32 +461,14 @@ impl<'a> GetContentsRequest<'a> {
         let status = response.status().as_u16();
         match status {
             200u16 => {
-                ::std::result::Result::Ok({
-                    let decoded = support::decode_json(response, reading).await?;
-                    let headers = GetContentsOkHeaders::read(
-                        decoded.status(),
-                        decoded.headers(),
-                    )?;
-                    decoded.map(|body| GetContentsOk { body, headers })
-                })
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
             }
             400u16 => {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = GetContentsBadRequestHeaders::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded
-                                    .map(|body| GetContentsBadRequest {
-                                        body,
-                                        headers,
-                                    })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(GetContentsError::BadRequest),
                         ),
@@ -1333,19 +479,8 @@ impl<'a> GetContentsRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = GetContentsUnauthorizedHeaders::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded
-                                    .map(|body| GetContentsUnauthorized {
-                                        body,
-                                        headers,
-                                    })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(GetContentsError::Unauthorized),
                         ),
@@ -1356,19 +491,8 @@ impl<'a> GetContentsRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = GetContentsStatus402Headers::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded
-                                    .map(|body| GetContentsStatus402 {
-                                        body,
-                                        headers,
-                                    })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(GetContentsError::Status402),
                         ),
@@ -1379,19 +503,8 @@ impl<'a> GetContentsRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = GetContentsForbiddenHeaders::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded
-                                    .map(|body| GetContentsForbidden {
-                                        body,
-                                        headers,
-                                    })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(GetContentsError::Forbidden),
                         ),
@@ -1402,19 +515,8 @@ impl<'a> GetContentsRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = GetContentsTooManyRequestsHeaders::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded
-                                    .map(|body| GetContentsTooManyRequests {
-                                        body,
-                                        headers,
-                                    })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(GetContentsError::TooManyRequests),
                         ),
@@ -1425,19 +527,8 @@ impl<'a> GetContentsRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = GetContentsInternalServerErrorHeaders::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded
-                                    .map(|body| GetContentsInternalServerError {
-                                        body,
-                                        headers,
-                                    })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(GetContentsError::InternalServerError),
                         ),
@@ -1448,19 +539,8 @@ impl<'a> GetContentsRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = GetContentsStatus503Headers::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded
-                                    .map(|body| GetContentsStatus503 {
-                                        body,
-                                        headers,
-                                    })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(GetContentsError::Status503),
                         ),
@@ -1475,400 +555,16 @@ impl<'a> GetContentsRequest<'a> {
         }
     }
 }
-/// The headers `search` declares for its `200` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct SearchOkHeaders {
-    /// The `x-exa-queue-ms` header.
-    ///
-    /// Generated from `/paths/~1search/post/responses/200/headers/x-exa-queue-ms`.
-    pub x_exa_queue_ms: ::std::option::Option<String>,
-    /// The `x-exa-queued` header.
-    ///
-    /// Generated from `/paths/~1search/post/responses/200/headers/x-exa-queued`.
-    pub x_exa_queued: ::std::option::Option<super::types::XExaQueued>,
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1search/post/responses/200/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl SearchOkHeaders {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_exa_queue_ms: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-exa-queue-ms",
-                    origin: "/paths/~1search/post/responses/200/headers/x-exa-queue-ms",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-            x_exa_queued: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-exa-queued",
-                    origin: "/paths/~1search/post/responses/200/headers/x-exa-queued",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1search/post/responses/200/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `200` response of [`Client::search`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct SearchOk {
-    /// The body.
-    pub body: super::types::SearchResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: SearchOkHeaders,
-}
-/// The headers `search` declares for its `400` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct SearchBadRequestHeaders {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1search/post/responses/400/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl SearchBadRequestHeaders {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1search/post/responses/400/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `400` response of [`Client::search`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct SearchBadRequest {
-    /// The body.
-    pub body: super::types::ErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: SearchBadRequestHeaders,
-}
-/// The headers `search` declares for its `401` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct SearchUnauthorizedHeaders {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1search/post/responses/401/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl SearchUnauthorizedHeaders {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1search/post/responses/401/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `401` response of [`Client::search`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct SearchUnauthorized {
-    /// The body.
-    pub body: super::types::ErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: SearchUnauthorizedHeaders,
-}
-/// The headers `search` declares for its `402` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct SearchStatus402Headers {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1search/post/responses/402/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl SearchStatus402Headers {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1search/post/responses/402/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `402` response of [`Client::search`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct SearchStatus402 {
-    /// The body.
-    pub body: serde_json::Value,
-    /// The headers the response declares, each in its typed field.
-    pub headers: SearchStatus402Headers,
-}
-/// The headers `search` declares for its `403` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct SearchForbiddenHeaders {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1search/post/responses/403/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl SearchForbiddenHeaders {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1search/post/responses/403/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `403` response of [`Client::search`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct SearchForbidden {
-    /// The body.
-    pub body: super::types::ErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: SearchForbiddenHeaders,
-}
-/// The headers `search` declares for its `429` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct SearchTooManyRequestsHeaders {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1search/post/responses/429/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl SearchTooManyRequestsHeaders {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1search/post/responses/429/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `429` response of [`Client::search`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct SearchTooManyRequests {
-    /// The body.
-    pub body: super::types::ErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: SearchTooManyRequestsHeaders,
-}
-/// The headers `search` declares for its `500` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct SearchInternalServerErrorHeaders {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1search/post/responses/500/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl SearchInternalServerErrorHeaders {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1search/post/responses/500/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `500` response of [`Client::search`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct SearchInternalServerError {
-    /// The body.
-    pub body: super::types::ErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: SearchInternalServerErrorHeaders,
-}
-/// The headers `search` declares for its `503` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct SearchStatus503Headers {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1search/post/responses/503/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl SearchStatus503Headers {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1search/post/responses/503/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `503` response of [`Client::search`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct SearchStatus503 {
-    /// The body.
-    pub body: super::types::ErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: SearchStatus503Headers,
-}
 /// The failures [`Client::search`] declares.
 #[derive(Debug, Clone)]
 pub enum SearchError {
-    BadRequest(Box<SearchBadRequest>),
-    Unauthorized(Box<SearchUnauthorized>),
-    Status402(Box<SearchStatus402>),
-    Forbidden(Box<SearchForbidden>),
-    TooManyRequests(Box<SearchTooManyRequests>),
-    InternalServerError(Box<SearchInternalServerError>),
-    Status503(Box<SearchStatus503>),
+    BadRequest(Box<super::types::ErrorResponse>),
+    Unauthorized(Box<super::types::ErrorResponse>),
+    Status402(Box<serde_json::Value>),
+    Forbidden(Box<super::types::ErrorResponse>),
+    TooManyRequests(Box<super::types::ErrorResponse>),
+    InternalServerError(Box<super::types::ErrorResponse>),
+    Status503(Box<super::types::ErrorResponse>),
 }
 ///
 /// The parameters of [`Client::search`]: `POST /search`.
@@ -1933,11 +629,12 @@ impl<'a> SearchRequest<'a> {
     /// Returns [`Error`] when the request fails, when the server answers with a status the
     /// description declares as an error, when it answers with one the description does not
     /// declare at all, or when a body does not match the shape the description states.
-    /// A header a response declares that does not match its declaration is
-    /// [`Error::HeaderDecode`].
     pub async fn send(
         self,
-    ) -> ::std::result::Result<ResponseValue<SearchOk>, Error<SearchError>> {
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::SearchResponse>,
+        Error<SearchError>,
+    > {
         let url = {
             let mut url = ::std::string::String::from(self.client.base_url());
             url.push('/');
@@ -1961,28 +658,14 @@ impl<'a> SearchRequest<'a> {
         let status = response.status().as_u16();
         match status {
             200u16 => {
-                ::std::result::Result::Ok({
-                    let decoded = support::decode_json(response, reading).await?;
-                    let headers = SearchOkHeaders::read(
-                        decoded.status(),
-                        decoded.headers(),
-                    )?;
-                    decoded.map(|body| SearchOk { body, headers })
-                })
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
             }
             400u16 => {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = SearchBadRequestHeaders::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded.map(|body| SearchBadRequest { body, headers })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(SearchError::BadRequest),
                         ),
@@ -1993,19 +676,8 @@ impl<'a> SearchRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = SearchUnauthorizedHeaders::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded
-                                    .map(|body| SearchUnauthorized {
-                                        body,
-                                        headers,
-                                    })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(SearchError::Unauthorized),
                         ),
@@ -2016,15 +688,8 @@ impl<'a> SearchRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = SearchStatus402Headers::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded.map(|body| SearchStatus402 { body, headers })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(SearchError::Status402),
                         ),
@@ -2035,15 +700,8 @@ impl<'a> SearchRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = SearchForbiddenHeaders::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded.map(|body| SearchForbidden { body, headers })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(SearchError::Forbidden),
                         ),
@@ -2054,19 +712,8 @@ impl<'a> SearchRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = SearchTooManyRequestsHeaders::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded
-                                    .map(|body| SearchTooManyRequests {
-                                        body,
-                                        headers,
-                                    })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(SearchError::TooManyRequests),
                         ),
@@ -2077,19 +724,8 @@ impl<'a> SearchRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = SearchInternalServerErrorHeaders::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded
-                                    .map(|body| SearchInternalServerError {
-                                        body,
-                                        headers,
-                                    })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(SearchError::InternalServerError),
                         ),
@@ -2100,15 +736,8 @@ impl<'a> SearchRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = SearchStatus503Headers::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded.map(|body| SearchStatus503 { body, headers })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(SearchError::Status503),
                         ),

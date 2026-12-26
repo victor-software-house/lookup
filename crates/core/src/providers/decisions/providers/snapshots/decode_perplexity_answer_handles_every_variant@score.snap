@@ -1,0 +1,20 @@
+---
+source: crates/core/src/providers/decisions/providers/tests.rs
+expression: decoded
+---
+{
+  "type": "score",
+  "score": 1.0,
+  "confidence": 0.75,
+  "unsettled": false,
+  "legend": {
+    "0": "Minor",
+    "1": "{\"k\":\"v\"}",
+    "2": "[\"x\"]",
+    "3": "9"
+  },
+  "probabilities": {
+    "0": 0.25,
+    "1": 0.75
+  }
+}

@@ -1,0 +1,9 @@
+---
+source: crates/core/src/providers/decisions/providers/tests.rs
+expression: decoded
+---
+{
+  "type": "refusal",
+  "reason": "unsupported Perplexity answer type",
+  "unsettled": true
+}

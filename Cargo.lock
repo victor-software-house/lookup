@@ -1357,7 +1357,9 @@ name = "lookup-api-auth"
 version = "0.0.1-rc.12"
 dependencies = [
  "indoc",
+ "insta",
  "reqwest",
+ "rstest",
  "serde",
  "serde_json",
  "thiserror",
@@ -1398,6 +1400,7 @@ dependencies = [
 name = "lookup-exa-api"
 version = "0.0.1-rc.12"
 dependencies = [
+ "insta",
  "jiff",
  "lookup-api-auth",
  "reqwest",
@@ -1457,6 +1460,7 @@ dependencies = [
 name = "lookup-perplexity-api"
 version = "0.0.1-rc.12"
 dependencies = [
+ "insta",
  "jiff",
  "lookup-api-auth",
  "reqwest",

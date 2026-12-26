@@ -1,0 +1,14 @@
+---
+source: crates/core/src/providers/decisions/providers/tests.rs
+expression: decoded
+---
+{
+  "type": "choice",
+  "choice": "pos",
+  "confidence": 0.8,
+  "unsettled": false,
+  "probabilities": {
+    "neg": 0.2,
+    "pos": 0.8
+  }
+}

@@ -61,7 +61,7 @@ macro_rules! define_api_auth {
             build = $crate::SensitiveHeader::from_bearer
         );
     };
-    (header = $header:literal, provider = $provider:literal) => {
+    (raw, provider = $provider:literal) => {
         $crate::define_api_auth!(@impl
             provider = $provider,
             build = $crate::SensitiveHeader::from_raw
@@ -115,23 +115,4 @@ macro_rules! define_api_auth {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::SensitiveHeader;
-
-    #[test]
-    fn sensitive_header_redacts_debug_and_rejects_control_chars() {
-        let token = "example-token-value";
-        let bearer = SensitiveHeader::from_bearer(token).unwrap();
-        assert_eq!(format!("{bearer:?}"), "SensitiveHeader(..)");
-        assert!(!format!("{bearer:?}").contains(token));
-        assert!(bearer.into_header().is_sensitive());
-
-        let bad = format!("bad{}key", '\n');
-        assert!(SensitiveHeader::from_bearer(&bad).is_none());
-        assert!(SensitiveHeader::from_raw(&bad).is_none());
-
-        let raw = SensitiveHeader::from_raw(token).unwrap();
-        assert_eq!(format!("{raw:?}"), "SensitiveHeader(..)");
-        assert!(raw.into_header().is_sensitive());
-    }
-}
+mod tests;

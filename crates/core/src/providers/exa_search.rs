@@ -83,8 +83,7 @@ pub(crate) async fn search_exa(
         .send()
         .await
         .map_err(|err| redact_secret(&err.to_string(), key))?
-        .into_value()
-        .body;
+        .into_value();
 
     decode_exa_search_response(request, effective_mode, routing_note, response)
 }

@@ -499,8 +499,7 @@ async fn fetch_via_exa(
         .send()
         .await
         .map_err(|err| sanitize_error(&err.to_string(), key))?
-        .into_value()
-        .body;
+        .into_value();
     let cost_usd = response.cost_dollars.and_then(|cost| cost.total);
     let first = response
         .results

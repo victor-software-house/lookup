@@ -1,0 +1,9 @@
+---
+source: crates/core/src/providers/decisions/providers/tests.rs
+expression: decoded
+---
+{
+  "type": "refusal",
+  "reason": "unsupported TypeSafe answer type",
+  "unsettled": true
+}

@@ -522,8 +522,7 @@ async fn call_perplexity(
         .send()
         .await
         .map_err(|err| redact_secret(&err.to_string(), key))?
-        .into_value()
-        .body;
+        .into_value();
 
     let answers: BTreeMap<String, DecisionAnswer> = response
         .answers
@@ -642,3 +641,6 @@ fn decode_perplexity_answer(
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::fmt::{Debug, Display};
 
+use insta::assert_snapshot;
 use lookup_perplexity_api::client::{
     ContextParams, CreateAgentParams, DecisionsV1DecisionsPostParams, SearchSearchPostParams,
 };
@@ -285,8 +286,7 @@ async fn decisions_deserializes_mixed_noul_choice_and_score_answers() {
         .send()
         .await
         .unwrap()
-        .into_value()
-        .body;
+        .into_value();
     assert_eq!(response.model, "pplx-decider-v1.3");
     assert_eq!(response.usage.input_tokens, 367);
     assert_eq!(response.answers.len(), 3);
@@ -375,4 +375,76 @@ async fn rate_limit_429_exposes_error_envelope_and_redacts_key(
     assert_eq!(response.status(), 429);
     let text = surface.render(&error, &client);
     assert!(!text.contains(KEY), "the key leaked into {text}");
+}
+
+#[tokio::test]
+async fn decisions_tolerates_non_integer_ratelimit_header_and_html_502_body() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/decisions"))
+        .and(header("authorization", format!("Bearer {KEY}")))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("x-ratelimit-limit", "1.5")
+                .insert_header("x-ratelimit-remaining", "")
+                .set_body_raw(include_str!("fixtures/decisions.json"), "application/json"),
+        )
+        .mount(&server)
+        .await;
+    let response = client(&server)
+        .unwrap()
+        .decisions_v1_decisions_post(DecisionsV1DecisionsPostParams {
+            body: DecisionsRequest {
+                model: "pplx-decider-latest".to_owned(),
+                state: ScoreAnswerLegendValue::Text(Box::new("test".to_owned())),
+                questions: BTreeMap::new(),
+                max_staleness: None,
+                mode: None,
+            },
+        })
+        .send()
+        .await
+        .unwrap()
+        .into_value();
+    assert_eq!(response.model, "pplx-decider-v1.3");
+
+    let gateway = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/decisions"))
+        .and(header("authorization", format!("Bearer {KEY}")))
+        .respond_with(
+            ResponseTemplate::new(502)
+                .set_body_raw("<html><body>502 Bad Gateway</body></html>", "text/html"),
+        )
+        .mount(&gateway)
+        .await;
+    let error = client(&gateway)
+        .unwrap()
+        .decisions_v1_decisions_post(DecisionsV1DecisionsPostParams {
+            body: DecisionsRequest {
+                model: "pplx-decider-latest".to_owned(),
+                state: ScoreAnswerLegendValue::Text(Box::new("test".to_owned())),
+                questions: BTreeMap::new(),
+                max_staleness: None,
+                mode: None,
+            },
+        })
+        .send()
+        .await
+        .unwrap_err();
+    let Error::Declared(declared) = &error else {
+        panic!("expected declared 502 error, got {error:?}");
+    };
+    assert_eq!(declared.status(), 502);
+}
+
+#[test]
+fn api_key_debug_redacts_and_invalid_key_display_is_stable() {
+    let key = ApiKey::new(KEY).unwrap();
+    assert_snapshot!(format!("{key:?}"), @"ApiKey(..)");
+    let err = ApiKey::new(&format!("bad{}key", '\n')).unwrap_err();
+    assert_snapshot!(
+        err.to_string(),
+        @"the Perplexity API key holds a character an HTTP header cannot carry"
+    );
 }

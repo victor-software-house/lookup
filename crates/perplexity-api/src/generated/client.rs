@@ -4,8 +4,6 @@
 //!
 //! A response body is read strictly: once it has arrived whole, it matches the
 //! description or the response fails with [`Error::Decode`].
-//! A header a response declares matches its declaration in the same way, or the
-//! response fails with [`Error::HeaderDecode`].
 use super::operations;
 use super::support;
 #[doc(inline)]
@@ -461,50 +459,6 @@ impl<'a> CreateAgentRequest<'a> {
         }
     }
 }
-/// The headers `context` declares for its `429` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct ContextTooManyRequestsHeaders {
-    /// The `Retry-After` header.
-    ///
-    /// Generated from `/paths/~1v1~1context/post/responses/429/headers/Retry-After`.
-    pub retry_after: ::std::option::Option<i64>,
-}
-impl ContextTooManyRequestsHeaders {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            retry_after: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "Retry-After",
-                    origin: "/paths/~1v1~1context/post/responses/429/headers/Retry-After",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: true,
-                },
-            )?,
-        })
-    }
-}
-/// The `429` response of [`Client::context`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct ContextTooManyRequests {
-    /// The body.
-    pub body: super::types::ContextErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: ContextTooManyRequestsHeaders,
-}
 /// The failures [`Client::context`] declares.
 #[derive(Debug, Clone)]
 pub enum ContextError {
@@ -512,7 +466,7 @@ pub enum ContextError {
     Unauthorized(Box<super::types::ContextErrorResponse>),
     Forbidden(Box<super::types::ContextErrorResponse>),
     Status405(Box<super::types::ContextErrorResponse>),
-    TooManyRequests(Box<ContextTooManyRequests>),
+    TooManyRequests(Box<super::types::ContextErrorResponse>),
     InternalServerError(Box<super::types::ContextErrorResponse>),
     Status502(Box<super::types::ContextErrorResponse>),
     Status503(Box<super::types::ContextErrorResponse>),
@@ -581,8 +535,6 @@ impl<'a> ContextRequest<'a> {
     /// Returns [`Error`] when the request fails, when the server answers with a status the
     /// description declares as an error, when it answers with one the description does not
     /// declare at all, or when a body does not match the shape the description states.
-    /// A header a response declares that does not match its declaration is
-    /// [`Error::HeaderDecode`].
     pub async fn send(
         self,
     ) -> ::std::result::Result<
@@ -664,19 +616,8 @@ impl<'a> ContextRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = ContextTooManyRequestsHeaders::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded
-                                    .map(|body| ContextTooManyRequests {
-                                        body,
-                                        headers,
-                                    })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(ContextError::TooManyRequests),
                         ),
@@ -739,333 +680,19 @@ impl<'a> ContextRequest<'a> {
         }
     }
 }
-/// The headers `decisions_v1_decisions_post` declares for its `200` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct DecisionsV1DecisionsPostOkHeaders {
-    /// The `x-ratelimit-limit` header.
-    ///
-    /// Generated from `/paths/~1v1~1decisions/post/responses/200/headers/x-ratelimit-limit`.
-    pub x_ratelimit_limit: ::std::option::Option<i64>,
-    /// The `x-ratelimit-remaining` header.
-    ///
-    /// Generated from `/paths/~1v1~1decisions/post/responses/200/headers/x-ratelimit-remaining`.
-    pub x_ratelimit_remaining: ::std::option::Option<i64>,
-    /// The `x-ratelimit-reset` header.
-    ///
-    /// Generated from `/paths/~1v1~1decisions/post/responses/200/headers/x-ratelimit-reset`.
-    pub x_ratelimit_reset: ::std::option::Option<i64>,
-    /// The `x-ratelimit-used` header.
-    ///
-    /// Generated from `/paths/~1v1~1decisions/post/responses/200/headers/x-ratelimit-used`.
-    pub x_ratelimit_used: ::std::option::Option<i64>,
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1v1~1decisions/post/responses/200/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl DecisionsV1DecisionsPostOkHeaders {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_ratelimit_limit: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-ratelimit-limit",
-                    origin: "/paths/~1v1~1decisions/post/responses/200/headers/x-ratelimit-limit",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: true,
-                },
-            )?,
-            x_ratelimit_remaining: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-ratelimit-remaining",
-                    origin: "/paths/~1v1~1decisions/post/responses/200/headers/x-ratelimit-remaining",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: true,
-                },
-            )?,
-            x_ratelimit_reset: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-ratelimit-reset",
-                    origin: "/paths/~1v1~1decisions/post/responses/200/headers/x-ratelimit-reset",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: true,
-                },
-            )?,
-            x_ratelimit_used: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-ratelimit-used",
-                    origin: "/paths/~1v1~1decisions/post/responses/200/headers/x-ratelimit-used",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: true,
-                },
-            )?,
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1v1~1decisions/post/responses/200/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `200` response of [`Client::decisions_v1_decisions_post`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct DecisionsV1DecisionsPostOk {
-    /// The body.
-    pub body: super::types::DecisionsResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: DecisionsV1DecisionsPostOkHeaders,
-}
-/// The headers `decisions_v1_decisions_post` declares for its `400` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct DecisionsV1DecisionsPostBadRequestHeaders {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1v1~1decisions/post/responses/400/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl DecisionsV1DecisionsPostBadRequestHeaders {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1v1~1decisions/post/responses/400/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `400` response of [`Client::decisions_v1_decisions_post`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct DecisionsV1DecisionsPostBadRequest {
-    /// The body.
-    pub body: super::types::ErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: DecisionsV1DecisionsPostBadRequestHeaders,
-}
-/// The headers `decisions_v1_decisions_post` declares for its `405` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct DecisionsV1DecisionsPostStatus405Headers {
-    /// The `Allow` header.
-    ///
-    /// Generated from `/paths/~1v1~1decisions/post/responses/405/headers/Allow`.
-    pub allow: ::std::option::Option<String>,
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1v1~1decisions/post/responses/405/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl DecisionsV1DecisionsPostStatus405Headers {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            allow: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "Allow",
-                    origin: "/paths/~1v1~1decisions/post/responses/405/headers/Allow",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1v1~1decisions/post/responses/405/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `405` response of [`Client::decisions_v1_decisions_post`]: its typed headers, and no body.
-#[derive(Debug, Clone)]
-pub struct DecisionsV1DecisionsPostStatus405 {
-    /// The headers the response declares, each in its typed field.
-    pub headers: DecisionsV1DecisionsPostStatus405Headers,
-}
-/// The headers `decisions_v1_decisions_post` declares for its `413` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct DecisionsV1DecisionsPostStatus413Headers {
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1v1~1decisions/post/responses/413/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl DecisionsV1DecisionsPostStatus413Headers {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1v1~1decisions/post/responses/413/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `413` response of [`Client::decisions_v1_decisions_post`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct DecisionsV1DecisionsPostStatus413 {
-    /// The body.
-    pub body: super::types::ErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: DecisionsV1DecisionsPostStatus413Headers,
-}
-/// The headers `decisions_v1_decisions_post` declares for its `429` response, typed.
-///
-/// A header the description requires is a plain field and any other an `Option`:
-/// a required header that is absent, or a header whose value does not read as its
-/// type, fails the response with [`Error::HeaderDecode`].
-/// Every header the response carries, these included, is also on
-/// [`ResponseValue::headers`], as it arrived.
-#[derive(Debug, Clone)]
-pub struct DecisionsV1DecisionsPostTooManyRequestsHeaders {
-    /// The `Retry-After` header.
-    ///
-    /// Generated from `/paths/~1v1~1decisions/post/responses/429/headers/Retry-After`.
-    pub retry_after: ::std::option::Option<i64>,
-    /// The `x-request-id` header.
-    ///
-    /// Generated from `/paths/~1v1~1decisions/post/responses/429/headers/x-request-id`.
-    pub x_request_id: ::std::option::Option<String>,
-}
-impl DecisionsV1DecisionsPostTooManyRequestsHeaders {
-    /// Every typed header, or why the response fails.
-    fn read(
-        status: ::reqwest::StatusCode,
-        headers: &::reqwest::header::HeaderMap,
-    ) -> ::std::result::Result<Self, ::std::boxed::Box<HeaderDecodeError>> {
-        ::std::result::Result::Ok(Self {
-            retry_after: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "Retry-After",
-                    origin: "/paths/~1v1~1decisions/post/responses/429/headers/Retry-After",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: true,
-                },
-            )?,
-            x_request_id: support::strict_header(
-                status,
-                headers,
-                &support::HeaderRow {
-                    name: "x-request-id",
-                    origin: "/paths/~1v1~1decisions/post/responses/429/headers/x-request-id",
-                    required: false,
-                    json: false,
-                    list: false,
-                    spelled: false,
-                },
-            )?,
-        })
-    }
-}
-/// The `429` response of [`Client::decisions_v1_decisions_post`]: its body and its typed headers.
-#[derive(Debug, Clone)]
-pub struct DecisionsV1DecisionsPostTooManyRequests {
-    /// The body.
-    pub body: super::types::ErrorResponse,
-    /// The headers the response declares, each in its typed field.
-    pub headers: DecisionsV1DecisionsPostTooManyRequestsHeaders,
-}
 /// The failures [`Client::decisions_v1_decisions_post`] declares.
 #[derive(Debug, Clone)]
 pub enum DecisionsV1DecisionsPostError {
-    BadRequest(Box<DecisionsV1DecisionsPostBadRequest>),
+    BadRequest(Box<super::types::ErrorResponse>),
     Unauthorized(Box<super::types::ErrorResponse>),
-    NotFound(()),
-    Status405(Box<DecisionsV1DecisionsPostStatus405>),
-    Status413(Box<DecisionsV1DecisionsPostStatus413>),
-    TooManyRequests(Box<DecisionsV1DecisionsPostTooManyRequests>),
-    InternalServerError(()),
-    Status502(()),
-    Status503(()),
-    Status504(()),
+    NotFound(Box<::std::vec::Vec<u8>>),
+    Status405(Box<::std::vec::Vec<u8>>),
+    Status413(Box<super::types::ErrorResponse>),
+    TooManyRequests(Box<super::types::ErrorResponse>),
+    InternalServerError(Box<::std::vec::Vec<u8>>),
+    Status502(Box<::std::vec::Vec<u8>>),
+    Status503(Box<::std::vec::Vec<u8>>),
+    Status504(Box<::std::vec::Vec<u8>>),
 }
 ///
 /// The parameters of [`Client::decisions_v1_decisions_post`]: `POST /v1/decisions`.
@@ -1130,12 +757,10 @@ impl<'a> DecisionsV1DecisionsPostRequest<'a> {
     /// Returns [`Error`] when the request fails, when the server answers with a status the
     /// description declares as an error, when it answers with one the description does not
     /// declare at all, or when a body does not match the shape the description states.
-    /// A header a response declares that does not match its declaration is
-    /// [`Error::HeaderDecode`].
     pub async fn send(
         self,
     ) -> ::std::result::Result<
-        ResponseValue<DecisionsV1DecisionsPostOk>,
+        ResponseValue<super::types::DecisionsResponse>,
         Error<DecisionsV1DecisionsPostError>,
     > {
         let url = {
@@ -1159,36 +784,14 @@ impl<'a> DecisionsV1DecisionsPostRequest<'a> {
         let status = response.status().as_u16();
         match status {
             200u16 => {
-                ::std::result::Result::Ok({
-                    let decoded = support::decode_json(response, reading).await?;
-                    let headers = DecisionsV1DecisionsPostOkHeaders::read(
-                        decoded.status(),
-                        decoded.headers(),
-                    )?;
-                    decoded
-                        .map(|body| DecisionsV1DecisionsPostOk {
-                            body,
-                            headers,
-                        })
-                })
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
             }
             400u16 => {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = DecisionsV1DecisionsPostBadRequestHeaders::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded
-                                    .map(|body| DecisionsV1DecisionsPostBadRequest {
-                                        body,
-                                        headers,
-                                    })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(DecisionsV1DecisionsPostError::BadRequest),
                         ),
@@ -1211,8 +814,9 @@ impl<'a> DecisionsV1DecisionsPostRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            support::decode_json(response, reading)
+                            support::decode_bytes(response, reading)
                                 .await?
+                                .map(::std::boxed::Box::new)
                                 .map(DecisionsV1DecisionsPostError::NotFound),
                         ),
                     ),
@@ -1222,18 +826,8 @@ impl<'a> DecisionsV1DecisionsPostRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = DecisionsV1DecisionsPostStatus405Headers::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded
-                                    .map(|()| DecisionsV1DecisionsPostStatus405 {
-                                        headers,
-                                    })
-                            }
+                            support::decode_bytes(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(DecisionsV1DecisionsPostError::Status405),
                         ),
@@ -1244,19 +838,8 @@ impl<'a> DecisionsV1DecisionsPostRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = DecisionsV1DecisionsPostStatus413Headers::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded
-                                    .map(|body| DecisionsV1DecisionsPostStatus413 {
-                                        body,
-                                        headers,
-                                    })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(DecisionsV1DecisionsPostError::Status413),
                         ),
@@ -1267,19 +850,8 @@ impl<'a> DecisionsV1DecisionsPostRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            {
-                                let decoded = support::decode_json(response, reading)
-                                    .await?;
-                                let headers = DecisionsV1DecisionsPostTooManyRequestsHeaders::read(
-                                    decoded.status(),
-                                    decoded.headers(),
-                                )?;
-                                decoded
-                                    .map(|body| DecisionsV1DecisionsPostTooManyRequests {
-                                        body,
-                                        headers,
-                                    })
-                            }
+                            support::decode_json(response, reading)
+                                .await?
                                 .map(::std::boxed::Box::new)
                                 .map(DecisionsV1DecisionsPostError::TooManyRequests),
                         ),
@@ -1290,8 +862,9 @@ impl<'a> DecisionsV1DecisionsPostRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            support::decode_json(response, reading)
+                            support::decode_bytes(response, reading)
                                 .await?
+                                .map(::std::boxed::Box::new)
                                 .map(DecisionsV1DecisionsPostError::InternalServerError),
                         ),
                     ),
@@ -1301,8 +874,9 @@ impl<'a> DecisionsV1DecisionsPostRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            support::decode_json(response, reading)
+                            support::decode_bytes(response, reading)
                                 .await?
+                                .map(::std::boxed::Box::new)
                                 .map(DecisionsV1DecisionsPostError::Status502),
                         ),
                     ),
@@ -1312,8 +886,9 @@ impl<'a> DecisionsV1DecisionsPostRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            support::decode_json(response, reading)
+                            support::decode_bytes(response, reading)
                                 .await?
+                                .map(::std::boxed::Box::new)
                                 .map(DecisionsV1DecisionsPostError::Status503),
                         ),
                     ),
@@ -1323,8 +898,9 @@ impl<'a> DecisionsV1DecisionsPostRequest<'a> {
                 ::std::result::Result::Err(
                     Error::Declared(
                         ::std::boxed::Box::new(
-                            support::decode_json(response, reading)
+                            support::decode_bytes(response, reading)
                                 .await?
+                                .map(::std::boxed::Box::new)
                                 .map(DecisionsV1DecisionsPostError::Status504),
                         ),
                     ),

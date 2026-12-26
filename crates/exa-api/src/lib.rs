@@ -59,4 +59,4 @@ pub use generated::{client, operations, types};
 /// Exa's production base URL.
 pub const BASE_URL: &str = "https://api.exa.ai";
 
-lookup_api_auth::define_api_auth!(header = "x-api-key", provider = "Exa");
+lookup_api_auth::define_api_auth!(raw, provider = "Exa");

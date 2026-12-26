@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeSet, VecDeque};
 
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::CodegenError;
 
@@ -28,11 +28,64 @@ pub(crate) fn slice_openapi(
     let kept_paths = filter_paths(root, required_paths, provider_name)?;
     root.insert("paths".to_owned(), Value::Object(kept_paths));
 
+    normalize_responses(&mut doc);
     let reachable = collect_reachable_refs(&doc);
     prune_components(&mut doc, &reachable);
     relax_additional_properties(&mut doc);
 
     Ok(doc)
+}
+
+fn normalize_responses(doc: &mut Value) {
+    if let Some(paths) = doc.get_mut("paths").and_then(Value::as_object_mut) {
+        paths
+            .values_mut()
+            .filter_map(Value::as_object_mut)
+            .for_each(normalize_path_item_responses);
+    }
+    if let Some(responses) = doc
+        .get_mut("components")
+        .and_then(|c| c.get_mut("responses"))
+        .and_then(Value::as_object_mut)
+    {
+        responses.values_mut().for_each(normalize_response_object);
+    }
+}
+
+fn normalize_path_item_responses(path_obj: &mut Map<String, Value>) {
+    for method in PATH_METHODS {
+        let Some(responses) = path_obj
+            .get_mut(method)
+            .and_then(|op| op.get_mut("responses"))
+            .and_then(Value::as_object_mut)
+        else {
+            continue;
+        };
+        responses.values_mut().for_each(normalize_response_object);
+    }
+}
+
+fn normalize_response_object(response: &mut Value) {
+    let Some(obj) = response.as_object_mut() else {
+        return;
+    };
+    if obj.contains_key("$ref") {
+        return;
+    }
+    obj.remove("headers");
+    if !obj.contains_key("content") {
+        obj.insert(
+            "content".to_owned(),
+            json!({
+                "application/octet-stream": {
+                    "schema": {
+                        "type": "string",
+                        "format": "binary"
+                    }
+                }
+            }),
+        );
+    }
 }
 
 fn filter_paths(

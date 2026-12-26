@@ -17,11 +17,15 @@ fn slice_prunes_unreachable_components_and_unused_media_types() {
                     },
                     "responses": {
                         "200": {
+                            "headers": {
+                                "x-request-id": { "$ref": "#/components/headers/ReqId" }
+                            },
                             "content": {
                                 "application/json": { "schema": { "$ref": "#/components/schemas/Used" } },
                                 "text/event-stream": { "schema": { "type": "string" } }
                             }
-                        }
+                        },
+                        "502": { "$ref": "#/components/responses/BadGateway" }
                     }
                 }
             },
@@ -39,6 +43,12 @@ fn slice_prunes_unreachable_components_and_unused_media_types() {
         },
         "components": {
             "securitySchemes": { "apiKey": { "type": "apiKey", "in": "header", "name": "x-api-key" } },
+            "headers": {
+                "ReqId": { "schema": { "type": "string" } }
+            },
+            "responses": {
+                "BadGateway": { "description": "Empty 502" }
+            },
             "schemas": {
                 "Used": { "type": "object", "additionalProperties": false },
                 "Unused": { "type": "object" }
@@ -55,9 +65,20 @@ fn slice_prunes_unreachable_components_and_unused_media_types() {
             .is_none()
     );
     assert!(
+        sliced["paths"]["/keep"]["post"]["responses"]["200"]
+            .get("headers")
+            .is_none()
+    );
+    assert!(
         sliced["paths"]["/keep"]["post"]["responses"]["200"]["content"]
             .get("text/event-stream")
             .is_none()
+    );
+    assert!(sliced["components"]["headers"].get("ReqId").is_none());
+    assert!(
+        sliced["components"]["responses"]["BadGateway"]["content"]
+            .get("application/octet-stream")
+            .is_some()
     );
     assert!(sliced["components"]["schemas"].get("Used").is_some());
     assert!(sliced["components"]["schemas"].get("Unused").is_none());
@@ -77,5 +98,8 @@ fn slice_prunes_unreachable_components_and_unused_media_types() {
 fn slice_fails_when_required_path_is_missing() {
     let raw = json!({ "openapi": "3.1.0", "paths": {} });
     let err = slice_openapi(&raw, &["/missing".to_owned()], "demo").unwrap_err();
-    assert!(err.to_string().contains("/missing"));
+    assert_eq!(
+        err.to_string(),
+        "invalid OpenAPI structure: demo: required path `/missing` missing from spec"
+    );
 }
