@@ -3,7 +3,7 @@
 
 [tools]
 rust = [
-  { version = "1.100.1", profile = "minimal", components = "clippy,llvm-tools", mr_boxington = true },
+  { version = "1.101.0", profile = "minimal", components = "clippy,llvm-tools", mr_boxington = true },
 ]
 "github:taiki-e/cargo-llvm-cov" = "0.9.4"
 nushell = "0.118.0"

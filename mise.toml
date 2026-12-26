@@ -1,12 +1,11 @@
 # The latest stable mise is the floor; CI pins the same version.
-min_version = "2026.12.15"
+min_version = "2026.12.18"
 
 [settings]
 # Every tool comes from the locks, whether a config file, a task or the command
 # line needs it. A tool with no entry fails instead of being looked up.
 locked = true
-# mise loads monorepo task discovery, git:: task includes, and [deps] providers
-# only in experimental mode.
+# mise loads git:: task includes and [deps] providers only in experimental mode.
 experimental = true
 lockfile = true
 # The platforms CI and contributors use, from the platforms answer. Without
@@ -27,6 +26,11 @@ disable_spec_from_run_scripts = true
 [tool_config]
 locked = true
 
+# Give tasks only the tools that project config and the task declare, catching
+# undeclared global tool leaks locally before CI fails.
+[task_config]
+project_tools_only = true
+
 # mise's mr_boxington option wraps cargo with the tool named mr-boxington.
 # The alias points that name at the downstream mbx release.
 # Only that release reads the compressed objects in the shared R2 cache.
@@ -38,9 +42,9 @@ mr-boxington = "packslip:victor-software-house/mr-boxington"
 [tools]
 rust = [
   # Pinned stable: build, lint, test.
-  { version = "1.100.1", profile = "minimal", components = "clippy", mr_boxington = true },
+  { version = "1.101.0", profile = "minimal", components = "clippy", mr_boxington = true },
   # rustfmt's unstable options, and rustdoc as docs.rs builds it.
-  { version = "nightly-2026-11-18", profile = "minimal", components = "rustfmt" },
+  { version = "nightly-2026-12-25", profile = "minimal", components = "rustfmt" },
 ]
 mr-boxington = "2.2.1-vsh.1"
 "github:victor-software-house/qctl" = "0.7.0"
@@ -54,9 +58,9 @@ python = "3.15.2"
 # from the root, as in `use mise-tasks/lib/openapi.nu`.
 NU_LIB_DIRS = "{{ config_root }}"
 # format runs rustfmt on the nightly, for its unstable options.
-RUSTFMT_TOOLCHAIN = "+nightly-2026-11-18"
+RUSTFMT_TOOLCHAIN = "+nightly-2026-12-25"
 # doc builds on the nightly, as docs.rs does.
-RUST_NIGHTLY = "nightly-2026-11-18"
+RUST_NIGHTLY = "nightly-2026-12-25"
 # cargo skips a crates.io release younger than this, unless Cargo.lock contains it.
 CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE = "3 days"
 # The crates.io logins whose crates `mise run update:own` takes past the cooldown.

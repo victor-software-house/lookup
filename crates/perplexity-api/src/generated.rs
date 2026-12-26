@@ -1050,11 +1050,7 @@ pub mod types {
             value.parse()
         }
     }
-    ///The cost of the request at list price: the per-URL rate for each billed
-    /// URL, plus the Decisions API input token price of criteria.input_tokens
-    /// when the request has criteria. It does not reflect account-specific
-    /// discounts, credits, or adjustments. See [Context API
-    /// pricing](/docs/getting-started/pricing#context-api-pricing).
+    ///The cost of the request at list price: the per-URL rate for each billed URL, plus the Decisions API input token price of criteria.input_tokens when the request has criteria. It does not reflect account-specific discounts, credits, or adjustments. See [Context API pricing](/docs/getting-started/pricing#context-api-pricing).
     #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
     pub struct ContextCost {
         pub currency: ContextCurrency,
@@ -2443,17 +2439,7 @@ pub mod types {
         /// so existing requests that send it keep working.
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub max_staleness: ::std::option::Option<i64>,
-        ///Set to `web_grounding` to search the web before the model answers.
-        /// For a URL-only state, the API first fetches the page and replaces
-        /// the URL with its text. It then runs one Fast Search per question, up
-        /// to 100 questions, and adds the top results to `state`. The response
-        /// lists search evidence in `search_results` and fetched page text in
-        /// `fetched_results`. If no search returns a result, the model answers
-        /// from `state`, including any fetched text. Each search costs $0.001
-        /// and each successful URL fetch costs $0.0005; fetched text and search
-        /// evidence count as input tokens. Any other mode value, including an
-        /// empty string or `null`, returns `400`. See [Web
-        /// grounding](/docs/decisions/decisions#web-grounding).
+        ///Set to `web_grounding` to search the web before the model answers. For a URL-only state, the API first fetches the page and replaces the URL with its text. It then runs one Fast Search per question, up to 100 questions, and adds the top results to `state`. The response lists search evidence in `search_results` and fetched page text in `fetched_results`. If no search returns a result, the model answers from `state`, including any fetched text. Each search costs $0.001 and each successful URL fetch costs $0.0005; fetched text and search evidence count as input tokens. Any other mode value, including an empty string or `null`, returns `400`. See [Web grounding](/docs/decisions/decisions#web-grounding).
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub mode: ::std::option::Option<Mode>,
         ///The decision model: `pplx-decider-v1.3` (27B, $0.02 per million
@@ -5195,17 +5181,7 @@ pub mod types {
             value.parse()
         }
     }
-    ///Set to `web_grounding` to search the web before the model answers. For a
-    /// URL-only state, the API first fetches the page and replaces the URL with
-    /// its text. It then runs one Fast Search per question, up to 100
-    /// questions, and adds the top results to `state`. The response lists
-    /// search evidence in `search_results` and fetched page text in
-    /// `fetched_results`. If no search returns a result, the model answers from
-    /// `state`, including any fetched text. Each search costs $0.001 and each
-    /// successful URL fetch costs $0.0005; fetched text and search evidence
-    /// count as input tokens. Any other mode value, including an empty string
-    /// or `null`, returns `400`. See [Web
-    /// grounding](/docs/decisions/decisions#web-grounding).
+    ///Set to `web_grounding` to search the web before the model answers. For a URL-only state, the API first fetches the page and replaces the URL with its text. It then runs one Fast Search per question, up to 100 questions, and adds the top results to `state`. The response lists search evidence in `search_results` and fetched page text in `fetched_results`. If no search returns a result, the model answers from `state`, including any fetched text. Each search costs $0.001 and each successful URL fetch costs $0.0005; fetched text and search evidence count as input tokens. Any other mode value, including an empty string or `null`, returns `400`. See [Web grounding](/docs/decisions/decisions#web-grounding).
     #[derive(
         :: serde :: Deserialize,
         :: serde :: Serialize,
@@ -6343,11 +6319,7 @@ pub mod types {
             value.parse()
         }
     }
-    ///Prompt cache options. `implicit` (default) keeps the default cache
-    /// breakpoints and provider automatic caching. `explicit` turns both off,
-    /// so only `input_text` parts marked with `prompt_cache_breakpoint` are
-    /// cached; with no marks, the request makes no cache writes. See [Prompt
-    /// Caching](/docs/agent-api/prompt-caching).
+    ///Prompt cache options. `implicit` (default) keeps the default cache breakpoints and provider automatic caching. `explicit` turns both off, so only `input_text` parts marked with `prompt_cache_breakpoint` are cached; with no marks, the request makes no cache writes. See [Prompt Caching](/docs/agent-api/prompt-caching).
     #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, Default)]
     pub struct PromptCacheOptions {
         ///Prompt cache mode. Defaults to `implicit`.
@@ -6865,11 +6837,7 @@ pub mod types {
         /// when the request is admitted. Cannot be combined with effort.
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub profile: ::std::option::Option<ProfileReference>,
-        ///Stable key for prompt cache affinity. Send the same key on requests
-        /// that share a prompt prefix, including retries and multi-turn
-        /// conversations, so later requests can read the cached prefix. The key
-        /// is scoped to your account and does not affect model routing. See
-        /// [Prompt Caching](/docs/agent-api/prompt-caching).
+        ///Stable key for prompt cache affinity. Send the same key on requests that share a prompt prefix, including retries and multi-turn conversations, so later requests can read the cached prefix. The key is scoped to your account and does not affect model routing. See [Prompt Caching](/docs/agent-api/prompt-caching).
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub prompt_cache_key: ::std::option::Option<::std::string::String>,
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
@@ -19383,13 +19351,7 @@ impl Client {
     }
     ///Fetch URL context
     ///
-    ///Fetch Markdown, HTML, links, highlights, and page metadata for 1 to 50
-    /// URLs, and optionally score each page with criteria. The response has one
-    /// result per input URL, in input order. Check each result's status.type
-    /// for per-URL failures. See the [Context API
-    /// quickstart](/docs/context/quickstart), [Formats &
-    /// Freshness](/docs/context/formats-and-freshness), and [Score Pages with
-    /// Criteria](/docs/context/criteria).
+    ///Fetch Markdown, HTML, links, highlights, and page metadata for 1 to 50 URLs, and optionally score each page with criteria. The response has one result per input URL, in input order. Check each result's status.type for per-URL failures. See the [Context API quickstart](/docs/context/quickstart), [Formats & Freshness](/docs/context/formats-and-freshness), and [Score Pages with Criteria](/docs/context/criteria).
     ///
     ///Sends a `POST` request to `/v1/context`
     ///
