@@ -40,9 +40,9 @@ jobs:
       contents: read
       id-token: write
       pull-requests: read
-    uses: victor-software-house/actions/.github/workflows/rust-ci.yml@668cd9c5d6a7425cac25fee5a694111516bea07b # main, 2026-12-23
+    uses: victor-software-house/actions/.github/workflows/rust-ci.yml@dbc39e68f816870345dc407de5a2cb2d45722cc6 # main, 2026-12-26
     with:
-      mise-version: 2026.12.15
+      mise-version: 2026.12.18
       advisories: true
       semver: true
       coverage: true

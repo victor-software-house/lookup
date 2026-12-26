@@ -3999,11 +3999,7 @@ pub mod types {
         /// when the mode is set to 'git-diff'.
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub diff: ::std::option::Option<::std::string::String>,
-        ///JSON comparison results when using 'json' mode. Only present when
-        /// the mode is set to 'json'. This will emit a list of all the keys and
-        /// their values from the `previous` and `current` scrapes based on the
-        /// type defined in the `schema`. Example
-        /// [here](/features/change-tracking)
+        ///JSON comparison results when using 'json' mode. Only present when the mode is set to 'json'. This will emit a list of all the keys and their values from the `previous` and `current` scrapes based on the type defined in the `schema`. Example [here](/features/change-tracking)
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub json:
             ::std::option::Option<::serde_json::Map<::std::string::String, ::serde_json::Value>>,

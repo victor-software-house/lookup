@@ -1,5 +1,5 @@
 # Changes here will be overwritten by Copier; edit with `copier update --data`.
-_commit: v0.0.252
+_commit: v0.0.254
 _src_path: https://github.com/victor-software-house/templates.git
 build_os: linux
 cargo_min_publish_age: 3 days
@@ -37,6 +37,7 @@ max_width: 100
 merge_queue: true
 merge_queue_cancel_lower: true
 mise_experimental: true
+mise_project_tools_only: true
 nightly_fmt: true
 pieces:
 - hooks
@@ -91,7 +92,7 @@ rust_fixture_support_globs:
 rust_inline_snapshot_max_lines: 10
 rust_inline_test_max_lines: 40
 rust_insta: true
-rust_nightly: nightly-2026-11-18
+rust_nightly: nightly-2026-12-25
 rust_no_escaped_quote: true
 rust_perf: false
 rust_placeholder_name_allow: []
@@ -103,7 +104,7 @@ rust_structure_test_max_lines: 800
 rust_structure_test_warn_lines: 500
 rust_structure_warn_dir_files: 8
 rust_structure_warn_lines: 500
-rust_version: 1.100.1
+rust_version: 1.101.0
 test_profiles: []
 tokio: true
 verify_tasks:

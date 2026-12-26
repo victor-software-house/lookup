@@ -2,17 +2,16 @@
 # installs the hooks through its postinstall hook. CI never loads that file,
 # so no runner has them and no hook needs a CI skip.
 #
-# Every command runs with MISE_ENV=dev,checks,hooks, from the hookenv anchor on the
-# first command, except lockfile below. MISE_ENV replaces the .miserc.toml
-# default. The value therefore lists dev again.
-# A mise.hooks.toml, where a repository has one, disables auto deps
-# providers inside hooks.
+# Every command runs with MISE_ENV=dev,checks and MISE_DEPS_AUTO=0,
+# from the hookenv anchor on the first command, except lockfile below. MISE_ENV
+# replaces the .miserc.toml default, so the value lists dev again, and
+# MISE_DEPS_AUTO=0 disables auto [deps.*] providers inside hooks.
 pre-commit:
   commands:
     format:
       # *.rs matches every depth; **/*.rs misses files at the root.
       glob: "*.rs"
-      env: &hookenv { MISE_ENV: "dev,checks,hooks" }
+      env: &hookenv { MISE_ENV: "dev,checks", MISE_DEPS_AUTO: "0" }
       run: mise run format
     staged-secrets:
       env: *hookenv
@@ -110,5 +109,5 @@ pre-push:
   scripts:
     refs.sh:
       runner: sh
-      env: { MISE_ENV: "dev,checks,hooks", LOCK_MISE_ENV: "dev,checks,semver" }
+      env: { MISE_ENV: "dev,checks", MISE_DEPS_AUTO: "0", LOCK_MISE_ENV: "dev,checks,semver" }
       use_stdin: true
