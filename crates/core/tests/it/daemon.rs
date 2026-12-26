@@ -270,8 +270,7 @@ async fn rpc_handler_serves_hot_memory_hits_and_maps_timeout_and_upstream_404() 
         CacheLimits::default(),
     )
     .unwrap();
-    let mut cfg = Config::default();
-    cfg.http.allow_private_hosts = true;
+    let cfg = Config::default().with_http(HttpConfig::with_allow_private_hosts);
     let local_client = build_fetch_client_with(&cfg.http).unwrap();
     let handler = LookupRpcHandler::with_config(cache, local_client, &cfg);
 
@@ -374,10 +373,12 @@ async fn managed_daemon_blocks_duplicates_propagates_rpc_errors_and_cleans_stale
     let cache_dir = tmp.path().join("cache");
     let run_dir = tmp.path().join("run");
     let sock_path = run_dir.join("lookup.sock");
-    let mut cfg = Config::default();
-    cfg.http.allow_private_hosts = true;
-    cfg.daemon.idle_timeout = Duration::ZERO;
-    cfg.daemon.drain_timeout = Duration::from_secs(2);
+    let cfg = Config::default()
+        .with_http(HttpConfig::with_allow_private_hosts)
+        .with_daemon(|d| {
+            d.with_idle_timeout(Duration::ZERO)
+                .with_drain_timeout(Duration::from_secs(2))
+        });
 
     let live_shutdown = Shutdown::new();
     let server_shutdown = live_shutdown.clone();

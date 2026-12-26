@@ -1,0 +1,33 @@
+# Default runtime bounds for `lookup-core` (`LKP-010`).
+
+[http]
+connect_timeout = "3s"
+ttfb_timeout = "5s"
+probe_timeout = "1500ms"
+timeout = "20s"
+max_body_bytes = 52_428_800
+max_redirects = 10
+retry_429_max_wait = "2s"
+host_cache_ttl = "15m"
+allow_private_hosts = false
+
+[cache.memory]
+max_bytes = 67_108_864
+max_entries = 1_000
+
+[crawl]
+max_pages = 10
+max_depth = 2
+concurrency = 8
+child_prefix_only = true
+ignore_query_params = true
+
+[mcp]
+tools = ["fetch", "search", "synthesize", "answer", "decide", "map", "crawl"]
+default_read_chars = 20_000
+max_read_chars = 40_000
+max_session_pages = 64
+max_session_bytes = 33_554_432
+retain_artifacts = true
+max_session_artifacts = 64
+max_session_artifact_bytes = 16_777_216

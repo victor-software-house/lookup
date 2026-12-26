@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use indoc::{formatdoc, indoc};
 use lookup_core::cache::open_cache;
-use lookup_core::config::{Config, PaidFetchProvider, SecretsConfig};
+use lookup_core::config::{Config, HttpConfig, PaidFetchProvider, SecretsConfig};
 use lookup_core::credentials::{
     CredentialError, KeystoreBackend, KeystoreRead, ProviderKey, SecretBroker, read_secret_line,
 };
@@ -291,10 +291,10 @@ async fn daemon_handler_resolves_paid_key_from_broker_without_process_env() {
         .await;
 
     let keystore: Arc<dyn KeystoreBackend> = Arc::new(MemoryKeystore::default());
-    let mut cfg = Config::default();
-    cfg.http.allow_private_hosts = true;
-    cfg.fetch.paid = vec![PaidFetchProvider::Exa];
-    cfg.secrets.sweep_every = Duration::ZERO;
+    let cfg = Config::default()
+        .with_http(HttpConfig::with_allow_private_hosts)
+        .with_fetch(|f| f.with_paid([PaidFetchProvider::Exa]))
+        .with_secrets(|s| s.with_sweep_every(Duration::ZERO));
 
     let broker = Arc::new(SecretBroker::with_backend(&cfg.secrets, keystore).without_process_env());
     broker

@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use indoc::{formatdoc, indoc};
 use lookup_core::client::LookupClient;
-use lookup_core::config::Config;
+use lookup_core::config::{Config, HttpConfig};
 use lookup_core::fetch::FetchResult;
 use lookup_core::paid_fetch::PaidKeys;
 use lookup_core::search::SearchEndpoints;
@@ -70,10 +70,8 @@ fn session_page_store_enforces_lru_page_and_byte_caps_and_utf8_pagination() {
 #[tokio::test]
 async fn mcp_server_filters_tools_and_enforces_default_deny_ssrf() {
     let server = MockServer::start().await;
-    let mut cfg = Config::default();
-    cfg.mcp.tools = vec!["fetch".to_owned()];
     let client = LookupClient::builder()
-        .config(cfg)
+        .config(Config::default().with_mcp(|m| m.with_tools(["fetch"])))
         .without_cache()
         .build()
         .unwrap();
@@ -125,12 +123,12 @@ async fn mcp_server_paginates_fetch_and_runs_search_with_structured_content() {
         .mount(&server)
         .await;
 
-    let mut cfg = Config::default();
-    cfg.http.allow_private_hosts = true;
-    cfg.mcp.default_read_chars = 60;
-    cfg.mcp.max_read_chars = 200;
     let client = LookupClient::builder()
-        .config(cfg)
+        .config(
+            Config::default()
+                .with_http(HttpConfig::with_allow_private_hosts)
+                .with_mcp(|m| m.with_default_read_chars(60).with_max_read_chars(200)),
+        )
         .keys(PaidKeys::default())
         .without_cache()
         .search_endpoints(SearchEndpoints {
@@ -210,10 +208,8 @@ async fn mcp_map_and_crawl_tools_advertise_and_execute() {
         .mount(&server)
         .await;
 
-    let mut cfg = Config::default();
-    cfg.http.allow_private_hosts = true;
     let client = LookupClient::builder()
-        .config(cfg)
+        .config(Config::default().with_http(HttpConfig::with_allow_private_hosts))
         .keys(PaidKeys::default())
         .without_cache()
         .build()
@@ -291,10 +287,8 @@ async fn mcp_fetch_supports_until_pagination_and_resource_links() {
         .mount(&server)
         .await;
 
-    let mut cfg = Config::default();
-    cfg.http.allow_private_hosts = true;
     let client = LookupClient::builder()
-        .config(cfg)
+        .config(Config::default().with_http(HttpConfig::with_allow_private_hosts))
         .keys(PaidKeys::default())
         .without_cache()
         .build()
@@ -383,10 +377,8 @@ async fn mcp_fetch_supports_batch_urls_preserving_order() {
             .await;
     }
 
-    let mut cfg = Config::default();
-    cfg.http.allow_private_hosts = true;
     let client = LookupClient::builder()
-        .config(cfg)
+        .config(Config::default().with_http(HttpConfig::with_allow_private_hosts))
         .keys(PaidKeys::default())
         .without_cache()
         .build()
@@ -490,10 +482,8 @@ async fn mcp_synthesize_renders_grounding_markdown_and_rejects_lite() {
         .mount(&exa)
         .await;
 
-    let mut cfg = Config::default();
-    cfg.http.allow_private_hosts = true;
     let client = LookupClient::builder()
-        .config(cfg)
+        .config(Config::default().with_http(HttpConfig::with_allow_private_hosts))
         .keys(PaidKeys {
             exa: Some("mcp-synth-key".to_owned()),
             ..PaidKeys::default()

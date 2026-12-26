@@ -360,8 +360,7 @@ async fn auto_routed_deep_search_raises_default_timeout_and_honors_explicit_time
         .mount(&slow_ok)
         .await;
 
-    let mut cfg = Config::default();
-    cfg.http.timeout = Duration::from_millis(100);
+    let cfg = Config::default().with_http(|h| h.with_timeout(Duration::from_millis(100)));
 
     let ok_client = LookupClient::builder()
         .config(cfg.clone())

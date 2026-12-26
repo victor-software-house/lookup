@@ -33,6 +33,7 @@ use std::str::FromStr;
 use std::time::Duration;
 use std::{env, fmt, fs, io};
 
+use bok::{EnumStr, With};
 use serde::Deserialize;
 use unixd::os::duration::deserialize as deserialize_duration;
 
@@ -48,7 +49,8 @@ pub use crate::providers::{
 };
 
 /// Exa `/search` mode.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, EnumStr)]
+#[bok(rename_all = "lowercase", copy, no_from_str)]
 #[serde(rename_all = "lowercase")]
 pub enum ExaSearchMode {
     /// Low-cost, low-latency cached search (`$4 / 1k`).
@@ -58,24 +60,6 @@ pub enum ExaSearchMode {
     Auto,
     /// Deep iterative search (`$12 / 1k`).
     Deep,
-}
-
-impl ExaSearchMode {
-    /// Wire value sent to Exa `/search`.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Lite => "lite",
-            Self::Auto => "auto",
-            Self::Deep => "deep",
-        }
-    }
-}
-
-impl fmt::Display for ExaSearchMode {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
-    }
 }
 
 impl FromStr for ExaSearchMode {
@@ -96,7 +80,8 @@ impl FromStr for ExaSearchMode {
 }
 
 /// Perplexity Search API `search_type`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, EnumStr)]
+#[bok(rename_all = "lowercase", copy, no_from_str)]
 #[serde(rename_all = "lowercase")]
 pub enum PerplexitySearchMode {
     /// Low-latency, low-cost search (`$1 / 1k`).
@@ -106,25 +91,9 @@ pub enum PerplexitySearchMode {
     Web,
 }
 
-impl PerplexitySearchMode {
-    /// Wire value sent to Perplexity `/search`.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Fast => "fast",
-            Self::Web => "web",
-        }
-    }
-}
-
-impl fmt::Display for PerplexitySearchMode {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-
 /// Perplexity Agent API effort level (also accepted under the `preset` alias).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, EnumStr)]
+#[bok(rename_all = "lowercase", copy, no_from_str)]
 #[serde(rename_all = "lowercase")]
 pub enum PerplexityEffort {
     /// Lowest latency and cost.
@@ -136,25 +105,6 @@ pub enum PerplexityEffort {
     Medium,
     /// Deep synthesis.
     High,
-}
-
-impl PerplexityEffort {
-    /// Wire value sent to Perplexity `POST /v1/agent`.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Fast => "fast",
-            Self::Low => "low",
-            Self::Medium => "medium",
-            Self::High => "high",
-        }
-    }
-}
-
-impl fmt::Display for PerplexityEffort {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
-    }
 }
 
 /// Mutually exclusive Perplexity Agent configuration: either an effort level
@@ -196,9 +146,10 @@ pub fn default_answer_order() -> Vec<AnswerProvider> {
 }
 
 /// Paid fetch provider configuration (`[fetch]`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, With)]
 pub struct FetchConfig {
     /// Ordered list of paid fetch providers tried after free steps.
+    #[bok(iter)]
     pub paid: Vec<PaidFetchProvider>,
 }
 
@@ -211,9 +162,10 @@ impl Default for FetchConfig {
 }
 
 /// Search provider configuration (`[search]`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, With)]
 pub struct SearchConfig {
     /// Ordered list of search providers.
+    #[bok(iter)]
     pub order: Vec<SearchProvider>,
 }
 
@@ -233,9 +185,10 @@ pub const DEFAULT_ANSWER_RETRY_429_MAX_RETRIES: usize = 2;
 pub const DEFAULT_ANSWER_RETRY_429_MAX_WAIT: Duration = Duration::from_secs(5);
 
 /// Answer provider configuration (`[answer]`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, With)]
 pub struct AnswerConfig {
     /// Ordered list of answer providers.
+    #[bok(iter)]
     pub order: Vec<AnswerProvider>,
     /// Maximum HTTP 429 retries before failing over to the next provider
     /// (default `2`; `0` disables retries).
@@ -256,7 +209,7 @@ impl Default for AnswerConfig {
 }
 
 /// Exa-specific configuration (`[exa]`).
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, With)]
 #[serde(default, deny_unknown_fields)]
 pub struct ExaConfig {
     /// Default Exa `/search` mode (`lite`, `auto`, or `deep`).
@@ -264,7 +217,8 @@ pub struct ExaConfig {
 }
 
 /// Parallel `/v1/search` mode (`turbo`, `fast`, `basic`, or `advanced`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, EnumStr)]
+#[bok(rename_all = "lowercase", copy, no_from_str)]
 #[serde(rename_all = "lowercase")]
 pub enum ParallelSearchMode {
     /// Fastest response tier.
@@ -276,25 +230,6 @@ pub enum ParallelSearchMode {
     Basic,
     /// Highest quality retrieval and compression.
     Advanced,
-}
-
-impl ParallelSearchMode {
-    /// Wire value sent to Parallel `/v1/search`.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Turbo => "turbo",
-            Self::Fast => "fast",
-            Self::Basic => "basic",
-            Self::Advanced => "advanced",
-        }
-    }
-}
-
-impl fmt::Display for ParallelSearchMode {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
-    }
 }
 
 impl FromStr for ParallelSearchMode {
@@ -316,7 +251,7 @@ impl FromStr for ParallelSearchMode {
 }
 
 /// Parallel-specific configuration (`[parallel]`).
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, With)]
 #[serde(default, deny_unknown_fields)]
 pub struct ParallelConfig {
     /// Default Parallel `/v1/search` mode (`turbo`, `fast`, `basic`, or
@@ -328,7 +263,7 @@ pub struct ParallelConfig {
 }
 
 /// Perplexity-specific configuration (`[perplexity]`).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, With)]
 pub struct PerplexityConfig {
     /// Agent API effort level or saved profile ID.
     pub target: PerplexityTarget,
@@ -337,33 +272,46 @@ pub struct PerplexityConfig {
 }
 
 /// Validated `lookup` configuration.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, With)]
 pub struct Config {
     /// Fetch command settings.
+    #[bok(nested)]
     pub fetch: FetchConfig,
     /// Search command settings.
+    #[bok(nested)]
     pub search: SearchConfig,
     /// Answer command settings.
+    #[bok(nested)]
     pub answer: AnswerConfig,
     /// Decisions routing, model, and calibration settings.
+    #[bok(nested)]
     pub decide: DecideConfig,
     /// Exa provider settings.
+    #[bok(nested)]
     pub exa: ExaConfig,
     /// Parallel provider settings.
+    #[bok(nested)]
     pub parallel: ParallelConfig,
     /// Perplexity provider settings.
+    #[bok(nested)]
     pub perplexity: PerplexityConfig,
     /// HTTP transport and fallback timing limits.
+    #[bok(nested)]
     pub http: HttpConfig,
     /// Disk, memory, and TTL cache settings.
+    #[bok(nested)]
     pub cache: CacheConfig,
     /// Bounded crawl defaults.
+    #[bok(nested)]
     pub crawl: CrawlConfig,
     /// Background daemon lifecycle and framing limits.
+    #[bok(nested)]
     pub daemon: DaemonConfig,
     /// Secret broker and `unixd-secrets` lifetime limits.
+    #[bok(nested)]
     pub secrets: SecretsConfig,
     /// Embedded MCP server settings.
+    #[bok(nested)]
     pub mcp: McpConfig,
 }
 

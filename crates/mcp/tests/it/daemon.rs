@@ -7,7 +7,7 @@ use std::time::Duration;
 use indoc::indoc;
 use lookup_core::cache::CACHE_SCHEMA_VERSION;
 use lookup_core::client::LookupClient;
-use lookup_core::config::Config;
+use lookup_core::config::{Config, HttpConfig};
 use lookup_core::daemon::{DaemonBind, LookupRpcHandler, serve_with_handler};
 use lookup_core::http::build_fetch_client_with;
 use lookup_core::paid_fetch::{PaidEndpoints, PaidKeys};
@@ -143,8 +143,7 @@ async fn mcp_fetch_routes_through_daemon_and_falls_back_when_unavailable() {
         .prefix("lkp-mcp-")
         .tempdir_in("/tmp")
         .unwrap();
-    let mut cfg = Config::default();
-    cfg.http.allow_private_hosts = true;
+    let cfg = Config::default().with_http(HttpConfig::with_allow_private_hosts);
     let daemon = TestDaemon::spawn(tmp.path(), &cfg).await.unwrap();
     let socket_path = daemon.socket_path();
 
@@ -241,8 +240,7 @@ async fn mcp_fetch_daemon_bypasses_without_cache_explicit_keys_and_custom_endpoi
         .prefix("lkp-byp-")
         .tempdir_in("/tmp")
         .unwrap();
-    let mut cfg = Config::default();
-    cfg.http.allow_private_hosts = true;
+    let cfg = Config::default().with_http(HttpConfig::with_allow_private_hosts);
     let daemon = TestDaemon::spawn(tmp.path(), &cfg).await.unwrap();
     let socket_path = daemon.socket_path();
     let url = format!("{}/bypass-doc", server.uri());

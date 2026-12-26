@@ -13,12 +13,14 @@ use std::error::Error;
 use std::str::FromStr;
 use std::{env, fmt};
 
+use bok::EnumStr;
 use serde::{Deserialize, Serialize};
 
 use crate::cache::PaidMode;
 
 /// Paid providers supported by `lookup fetch` after free steps 0 to 7.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
+#[bok(rename_all = "lowercase", copy, no_from_str)]
 #[serde(rename_all = "lowercase")]
 pub enum PaidFetchProvider {
     /// Exa `/contents`.
@@ -32,17 +34,6 @@ pub enum PaidFetchProvider {
 }
 
 impl PaidFetchProvider {
-    /// Canonical lowercase name used in config, `--provider`, and `method`.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Exa => "exa",
-            Self::Perplexity => "perplexity",
-            Self::Firecrawl => "firecrawl",
-            Self::Parallel => "parallel",
-        }
-    }
-
     /// Environment variable carrying this provider's API key.
     #[must_use]
     pub const fn env_var(self) -> &'static str {
@@ -52,12 +43,6 @@ impl PaidFetchProvider {
             Self::Firecrawl => "FIRECRAWL_API_KEY",
             Self::Parallel => "PARALLEL_API_KEY",
         }
-    }
-}
-
-impl fmt::Display for PaidFetchProvider {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
     }
 }
 
@@ -80,7 +65,8 @@ impl FromStr for PaidFetchProvider {
 }
 
 /// Providers supported by `lookup search`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
+#[bok(rename_all = "lowercase", copy, no_from_str)]
 #[serde(rename_all = "lowercase")]
 pub enum SearchProvider {
     /// Exa `/search`.
@@ -94,17 +80,6 @@ pub enum SearchProvider {
 }
 
 impl SearchProvider {
-    /// Canonical lowercase name used in config, `--provider`, and `method`.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Exa => "exa",
-            Self::Perplexity => "perplexity",
-            Self::Parallel => "parallel",
-            Self::DuckDuckGo => "duckduckgo",
-        }
-    }
-
     /// Environment variable carrying this provider's API key, or `None` for
     /// keyless providers.
     #[must_use]
@@ -115,12 +90,6 @@ impl SearchProvider {
             Self::Parallel => Some("PARALLEL_API_KEY"),
             Self::DuckDuckGo => None,
         }
-    }
-}
-
-impl fmt::Display for SearchProvider {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
     }
 }
 
@@ -143,7 +112,8 @@ impl FromStr for SearchProvider {
 }
 
 /// Providers supported by `lookup answer`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
+#[bok(rename_all = "lowercase", copy, no_from_str)]
 #[serde(rename_all = "lowercase")]
 pub enum AnswerProvider {
     /// Perplexity Agent API (`POST /v1/agent`).
@@ -153,15 +123,6 @@ pub enum AnswerProvider {
 }
 
 impl AnswerProvider {
-    /// Canonical lowercase name used in config, `--provider`, and `method`.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Perplexity => "perplexity",
-            Self::Exa => "exa",
-        }
-    }
-
     /// Environment variable carrying this provider's API key.
     #[must_use]
     pub const fn env_var(self) -> &'static str {
@@ -169,12 +130,6 @@ impl AnswerProvider {
             Self::Perplexity => "PERPLEXITY_API_KEY",
             Self::Exa => "EXA_API_KEY",
         }
-    }
-}
-
-impl fmt::Display for AnswerProvider {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
     }
 }
 
@@ -195,7 +150,8 @@ impl FromStr for AnswerProvider {
 }
 
 /// Providers supported by `lookup decide`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
+#[bok(rename_all = "lowercase", copy, no_from_str)]
 #[serde(rename_all = "lowercase")]
 pub enum DecideProvider {
     /// `TypeSafe` System One (`POST /v1/systemone`).
@@ -205,15 +161,6 @@ pub enum DecideProvider {
 }
 
 impl DecideProvider {
-    /// Canonical lowercase name used in config, `--provider`, and `method`.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Typesafe => "typesafe",
-            Self::Perplexity => "perplexity",
-        }
-    }
-
     /// Environment variable carrying this provider's API key.
     #[must_use]
     pub const fn env_var(self) -> &'static str {
@@ -221,12 +168,6 @@ impl DecideProvider {
             Self::Typesafe => "TYPESAFE_API_KEY",
             Self::Perplexity => "PERPLEXITY_API_KEY",
         }
-    }
-}
-
-impl fmt::Display for DecideProvider {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
     }
 }
 

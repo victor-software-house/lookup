@@ -209,10 +209,8 @@ async fn lookup_client_rejects_private_hosts_by_default_and_allows_opt_in() {
 
     // Opt-in `http.allow_private_hosts = true` permits the local test server.
     let dir = common::temp_dir();
-    let mut cfg = Config::default();
-    cfg.http.allow_private_hosts = true;
     let local_client = LookupClient::builder()
-        .config(cfg)
+        .config(Config::default().with_http(HttpConfig::with_allow_private_hosts))
         .cache_root(dir.path().to_path_buf())
         .build()
         .unwrap();
@@ -224,11 +222,7 @@ async fn lookup_client_rejects_private_hosts_by_default_and_allows_opt_in() {
     assert_eq!(hit.body, body);
 
     let uncached_client = LookupClient::builder()
-        .config({
-            let mut uncached = Config::default();
-            uncached.http.allow_private_hosts = true;
-            uncached
-        })
+        .config(Config::default().with_http(HttpConfig::with_allow_private_hosts))
         .without_cache()
         .build()
         .unwrap();

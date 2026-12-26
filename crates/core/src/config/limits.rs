@@ -3,6 +3,7 @@
 
 use std::time::Duration;
 
+use bok::{Defaults, With};
 use serde::Deserialize;
 use unixd::cache::Limits as DiskCacheLimits;
 use unixd::os::duration::deserialize as deserialize_duration;
@@ -27,7 +28,7 @@ pub fn default_decide_long_order() -> Vec<DecideProvider> {
 }
 
 /// Decision routing, model, and calibration settings (`[decide]`).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, With)]
 pub struct DecideConfig {
     /// Ordered providers tried for states `<= long_context_bytes`.
     pub short_order: Vec<DecideProvider>,
@@ -209,7 +210,8 @@ fn non_empty_model(
 }
 
 /// HTTP transport, fast-fallback timeout, and host-cache bounds (`[http]`).
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Defaults, With)]
+#[bok(file = "src/assets/defaults.toml", section = "http")]
 #[serde(default, deny_unknown_fields)]
 pub struct HttpConfig {
     /// TCP/TLS connect timeout (default `3s`).
@@ -243,25 +245,8 @@ pub struct HttpConfig {
     pub user_agent: Option<String>,
 }
 
-impl Default for HttpConfig {
-    fn default() -> Self {
-        Self {
-            connect_timeout: Duration::from_secs(3),
-            ttfb_timeout: Duration::from_secs(5),
-            probe_timeout: Duration::from_millis(1_500),
-            timeout: Duration::from_secs(20),
-            max_body_bytes: 50 * 1024 * 1024,
-            max_redirects: 10,
-            retry_429_max_wait: Duration::from_secs(2),
-            host_cache_ttl: Duration::from_mins(15),
-            allow_private_hosts: false,
-            user_agent: None,
-        }
-    }
-}
-
 /// Freshness and stale-if-error window for one command (`[cache.ttl.*]`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, With)]
 #[serde(deny_unknown_fields)]
 pub struct TtlWindow {
     /// Fresh horizon served without contacting upstream.
@@ -273,7 +258,7 @@ pub struct TtlWindow {
 }
 
 /// Per-command cache TTL windows (`[cache.ttl]`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, With)]
 #[serde(default, deny_unknown_fields)]
 pub struct CacheTtls {
     /// `lookup fetch` TTL (default `24h` fresh, `168h` stale).
@@ -310,7 +295,8 @@ impl Default for CacheTtls {
 }
 
 /// Bounded in-memory hot cache inside `lookup daemon` (`[cache.memory]`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Defaults, With)]
+#[bok(file = "src/assets/defaults.toml", section = "cache.memory")]
 #[serde(default, deny_unknown_fields)]
 pub struct MemoryCacheConfig {
     /// Maximum cached bytes in RAM (`0` disables; default 64 MiB).
@@ -319,29 +305,23 @@ pub struct MemoryCacheConfig {
     pub max_entries: u64,
 }
 
-impl Default for MemoryCacheConfig {
-    fn default() -> Self {
-        Self {
-            max_bytes: 64 * 1024 * 1024,
-            max_entries: 1_000,
-        }
-    }
-}
-
 /// Disk, in-memory, and TTL cache settings (`[cache]`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, With)]
 #[serde(default, deny_unknown_fields)]
 pub struct CacheConfig {
     /// Bounded on-disk `unixd-cache` limits (`[cache.disk]`).
     pub disk: DiskCacheLimits,
     /// Bounded in-memory daemon hot-tier limits (`[cache.memory]`).
+    #[bok(nested)]
     pub memory: MemoryCacheConfig,
     /// Per-command freshness and stale horizons (`[cache.ttl]`).
+    #[bok(nested)]
     pub ttl: CacheTtls,
 }
 
 /// Safety bounds for `lookup crawl` and `lookup fetch --subpages` (`[crawl]`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Defaults, With)]
+#[bok(file = "src/assets/defaults.toml", section = "crawl")]
 #[serde(default, deny_unknown_fields)]
 pub struct CrawlConfig {
     /// Maximum pages fetched per crawl (default 10).
@@ -357,20 +337,8 @@ pub struct CrawlConfig {
     pub ignore_query_params: bool,
 }
 
-impl Default for CrawlConfig {
-    fn default() -> Self {
-        Self {
-            max_pages: 10,
-            max_depth: 2,
-            concurrency: 8,
-            child_prefix_only: true,
-            ignore_query_params: true,
-        }
-    }
-}
-
 /// Daemon lifecycle and RPC resource limits (`[daemon]`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, With)]
 #[serde(default, deny_unknown_fields)]
 pub struct DaemonConfig {
     /// Idle exit timeout (`0s` disables; default `10m`).
@@ -441,7 +409,7 @@ impl DaemonConfig {
 
 /// Secret broker and in-memory `unixd-secrets` lifetime configuration
 /// (`[secrets]`).
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, With)]
 #[serde(default, deny_unknown_fields)]
 pub struct SecretsConfig {
     /// Drop an unread in-memory secret after this idle duration (default
@@ -488,11 +456,13 @@ impl SecretsConfig {
 }
 
 /// Embedded `lookup mcp` server configuration (`[mcp]`).
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Defaults, With)]
+#[bok(file = "src/assets/defaults.toml", section = "mcp")]
 #[serde(default, deny_unknown_fields)]
 pub struct McpConfig {
     /// Enabled MCP tools (`fetch`, `search`, `synthesize`, `answer`, `decide`,
     /// `map`, `crawl`).
+    #[bok(iter_into)]
     pub tools: Vec<String>,
     /// Default character budget returned by one MCP `fetch` call (default
     /// 20,000).
@@ -514,27 +484,4 @@ pub struct McpConfig {
     /// Maximum total bytes retained in one MCP session artifact store (default
     /// 16 MiB).
     pub max_session_artifact_bytes: usize,
-}
-
-impl Default for McpConfig {
-    fn default() -> Self {
-        Self {
-            tools: vec![
-                "fetch".to_owned(),
-                "search".to_owned(),
-                "synthesize".to_owned(),
-                "answer".to_owned(),
-                "decide".to_owned(),
-                "map".to_owned(),
-                "crawl".to_owned(),
-            ],
-            default_read_chars: 20_000,
-            max_read_chars: 40_000,
-            max_session_pages: 64,
-            max_session_bytes: 32 * 1024 * 1024,
-            retain_artifacts: true,
-            max_session_artifacts: 64,
-            max_session_artifact_bytes: 16 * 1024 * 1024,
-        }
-    }
 }

@@ -4,7 +4,7 @@
 
 use indoc::indoc;
 use lookup_core::client::{ClientBuildError, LookupClient};
-use lookup_core::config::Config;
+use lookup_core::config::{Config, HttpConfig};
 use lookup_core::decisions::DecideEndpoints;
 use lookup_core::paid_fetch::PaidKeys;
 use lookup_core::search::SearchEndpoints;
@@ -40,10 +40,8 @@ async fn mount_typesafe_mock(expected_calls: u64) -> MockServer {
 }
 
 fn build_mcp_server(ts_uri: &str) -> Result<LookupMcpServer, ClientBuildError> {
-    let mut cfg = Config::default();
-    cfg.http.allow_private_hosts = true;
     let client = LookupClient::builder()
-        .config(cfg)
+        .config(Config::default().with_http(HttpConfig::with_allow_private_hosts))
         .keys(PaidKeys {
             typesafe: Some(TS_KEY.to_owned()),
             ..PaidKeys::default()
