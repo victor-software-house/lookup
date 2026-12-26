@@ -7,11 +7,17 @@ note: >-
   Remove the @ argument and accept a file snapshot under snapshots/ with
   INSTA_UPDATE=always so the expected output is reviewed as its own file.
 ignores:
+  - "crates/api-auth/src/support.rs"
   - "crates/exa-api/src/generated.rs"
+  - "crates/exa-api/src/generated/**"
   - "crates/perplexity-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated/**"
   - "crates/firecrawl-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated/**"
   - "crates/typesafe-api/src/generated.rs"
+  - "crates/typesafe-api/src/generated/**"
   - "crates/parallel-api/src/generated.rs"
+  - "crates/parallel-api/src/generated/**"
   - "tests/fixtures/**"
   - "crates/*/tests/fixtures/**"
   - "crates/*/tests/it/fixtures/**"

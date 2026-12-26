@@ -10,19 +10,22 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::num::NonZeroU64;
 use std::time::Duration;
 
-use lookup_exa_api::types::{ContentsRequestText, ContentsRequestUrlsItem};
+use lookup_exa_api::client::GetContentsParams;
+use lookup_exa_api::types::{ContentsRequest, ContentsRequestText0};
 use lookup_exa_api::{ApiKey as ExaKey, Client as ExaClient};
-use lookup_firecrawl_api::types::ScrapeAndExtractFromUrlResponse;
+use lookup_firecrawl_api::client::ScrapeAndExtractFromUrlParams;
+use lookup_firecrawl_api::types::{ScrapeAndExtractFromUrlBody, ScrapeResponse};
 use lookup_firecrawl_api::{ApiKey as FirecrawlKey, Client as FirecrawlClient};
-use lookup_parallel_api::types::error::ConversionError as ParallelConversionError;
-use lookup_parallel_api::types::{AdvancedExtractSettings, FetchPolicy, FullContent};
+use lookup_parallel_api::client::ExtractV1ExtractPostParams;
+use lookup_parallel_api::types::{
+    AdvancedExtractSettings, AdvancedExtractSettingsFullContent, FetchPolicy, V1ExtractRequest,
+};
 use lookup_parallel_api::{ApiKey as ParallelKey, Client as ParallelClient};
-use lookup_perplexity_api::types::error::ConversionError as PerplexityConversionError;
+use lookup_perplexity_api::client::ContextParams;
 use lookup_perplexity_api::types::{
-    ContextHighlights, ContextHighlightsQuery, ContextRequestFormatsItem, ContextStatusType,
+    ContextHighlights, ContextRequest, ContextRequestFormatsItem, ContextStatusType,
 };
 use lookup_perplexity_api::{ApiKey as PerplexityKey, Client as PerplexityClient};
 use reqwest::redirect::Policy as RedirectPolicy;
@@ -485,26 +488,22 @@ async fn fetch_via_exa(
 ) -> Result<FetchResult, String> {
     let api_key = ExaKey::new(key).map_err(|err| err.to_string())?;
     let client = ExaClient::new_with_client(base_url, http.clone(), api_key);
-    let url_item: ContentsRequestUrlsItem = url
-        .as_str()
-        .parse()
-        .map_err(|err| format!("URL rejected by Exa contents schema: {err}"))?;
     let response = client
-        .get_contents()
-        .body_map(|body| {
-            body.urls(vec![url_item])
-                .text(Some(ContentsRequestText::SimpleTextRetrieval(true)))
+        .get_contents(GetContentsParams {
+            body: ContentsRequest {
+                urls: Some(vec![url.as_str().to_owned()]),
+                text: Some(ContentsRequestText0::Boolean(Box::new(true))),
+                ..ContentsRequest::default()
+            },
         })
         .send()
         .await
         .map_err(|err| sanitize_error(&err.to_string(), key))?
-        .into_inner();
-    let cost_usd = response
-        .cost_dollars
-        .and_then(|cost| cost.total)
-        .map(f64::from);
+        .into_value();
+    let cost_usd = response.cost_dollars.and_then(|cost| cost.total);
     let first = response
         .results
+        .unwrap_or_default()
         .into_iter()
         .next()
         .ok_or_else(|| "Exa returned no content results".to_owned())?;
@@ -540,51 +539,46 @@ async fn fetch_via_perplexity(
     let client = PerplexityClient::new_with_client(base_url, http.clone(), api_key);
     let highlights_cfg = match highlights_query.map(str::trim).filter(|q| !q.is_empty()) {
         Some(raw_query) => {
-            let query: ContextHighlightsQuery = raw_query
-                .parse()
-                .map_err(|err| format!("invalid highlights query: {err}"))?;
-            let mut builder = ContextHighlights::builder().query(query);
-            if let Some(raw_tokens) = highlights_max_tokens {
-                let tokens = NonZeroU64::new(raw_tokens)
-                    .ok_or_else(|| "highlights_max_tokens must be at least 1".to_owned())?;
-                builder = builder.max_tokens_per_url(tokens);
+            if highlights_max_tokens == Some(0) {
+                return Err("highlights_max_tokens must be at least 1".to_owned());
             }
-            let cfg: ContextHighlights = builder
-                .try_into()
-                .map_err(|err: PerplexityConversionError| err.to_string())?;
-            Some(cfg)
+            Some(ContextHighlights {
+                query: raw_query.to_owned(),
+                max_tokens_per_url: highlights_max_tokens,
+            })
         }
         None => None,
     };
+    let formats = highlights_cfg.as_ref().map(|_| {
+        vec![
+            ContextRequestFormatsItem::Markdown,
+            ContextRequestFormatsItem::Highlights,
+        ]
+    });
     let response = client
-        .context()
-        .body_map(|mut body| {
-            body = body.urls(vec![url.to_string()]);
-            if let Some(cfg) = highlights_cfg {
-                body = body
-                    .formats(Some(vec![
-                        ContextRequestFormatsItem::Markdown,
-                        ContextRequestFormatsItem::Highlights,
-                    ]))
-                    .highlights(Some(cfg));
-            }
-            body
+        .context(ContextParams {
+            body: ContextRequest {
+                urls: vec![url.to_string()],
+                formats,
+                highlights: highlights_cfg,
+                ..ContextRequest::default()
+            },
         })
         .send()
         .await
         .map_err(|err| sanitize_error(&err.to_string(), key))?
-        .into_inner();
+        .into_value();
     let cost_usd = Some(response.usage.cost.total_cost);
     let first = response
         .results
         .into_iter()
         .next()
         .ok_or_else(|| "Perplexity Context returned no results".to_owned())?;
-    if first.status.type_ != ContextStatusType::Ok {
+    if !matches!(first.status.type_, ContextStatusType::Ok) {
         let msg = first
             .status
             .message
-            .unwrap_or_else(|| format!("{:?}", first.status.type_));
+            .unwrap_or_else(|| first.status.type_.as_str().to_owned());
         return Err(format!("Perplexity Context status: {msg}"));
     }
     let body = first
@@ -616,16 +610,19 @@ async fn fetch_via_firecrawl(
 ) -> Result<FetchResult, String> {
     let api_key = FirecrawlKey::new(key).map_err(|err| err.to_string())?;
     let client = FirecrawlClient::new_with_client(base_url, http.clone(), api_key);
-    let response = client
-        .scrape_and_extract_from_url()
-        .body_map(|body| body.url(url.as_str()))
+    let raw = client
+        .scrape_and_extract_from_url(ScrapeAndExtractFromUrlParams {
+            body: ScrapeAndExtractFromUrlBody {
+                url: url.as_str().to_owned(),
+                ..ScrapeAndExtractFromUrlBody::default()
+            },
+        })
         .send()
         .await
         .map_err(|err| sanitize_error(&err.to_string(), key))?
-        .into_inner();
-    let ScrapeAndExtractFromUrlResponse::ScrapeResponse(scrape) = response else {
-        return Err("Firecrawl returned a non-scrape response".to_owned());
-    };
+        .into_value();
+    let scrape: ScrapeResponse = serde_json::from_value(raw)
+        .map_err(|err| format!("Firecrawl returned a non-scrape response: {err}"))?;
     let body = scrape
         .data
         .and_then(|data| data.markdown)
@@ -665,40 +662,38 @@ async fn fetch_via_parallel(
         Some(seconds) => {
             let max_age = i64::try_from(seconds)
                 .map_err(|err| format!("invalid parallel.max_age_seconds: {err}"))?;
-            let built: FetchPolicy = FetchPolicy::builder()
-                .max_age_seconds(Some(max_age))
-                .try_into()
-                .map_err(|err: ParallelConversionError| err.to_string())?;
-            Some(built)
+            Some(FetchPolicy {
+                max_age_seconds: Some(max_age),
+                ..FetchPolicy::default()
+            })
         }
         None => None,
     };
-    let advanced: AdvancedExtractSettings = AdvancedExtractSettings::builder()
-        .full_content(Some(FullContent::Boolean(true)))
-        .fetch_policy(fetch_policy)
-        .try_into()
-        .map_err(|err: ParallelConversionError| err.to_string())?;
+    let advanced = AdvancedExtractSettings {
+        full_content: Some(AdvancedExtractSettingsFullContent::Boolean(Box::new(true))),
+        fetch_policy,
+        ..AdvancedExtractSettings::default()
+    };
     let want_highlights = objective.is_some();
     let response = client
-        .extract()
-        .body_map(|mut body| {
-            body = body
-                .urls(vec![url.to_string()])
-                .advanced_settings(Some(advanced));
-            if let Some(obj) = objective {
-                body = body.objective(Some(obj));
-            }
-            body
+        .extract_v1_extract_post(ExtractV1ExtractPostParams {
+            body: V1ExtractRequest {
+                urls: vec![url.to_string()],
+                objective,
+                advanced_settings: Some(advanced),
+                ..V1ExtractRequest::default()
+            },
         })
         .send()
         .await
         .map_err(|err| sanitize_error(&err.to_string(), key))?
-        .into_inner();
+        .into_value();
     let mut notes = Vec::new();
     for warning in response.warnings.unwrap_or_default() {
         notes.push(format!(
             "parallel warning ({}): {}",
-            warning.type_, warning.message
+            warning.type_.as_str(),
+            warning.message
         ));
     }
     let Some(first) = response.results.into_iter().next() else {

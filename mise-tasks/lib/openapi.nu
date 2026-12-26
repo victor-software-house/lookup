@@ -40,7 +40,7 @@ export def load-config [path: string = $DEFAULT_CONFIG_PATH]: nothing -> record 
 
     mut seen_names = []
     for p in $providers {
-        for key in ["name", "url", "format", "spec_path", "converted_path", "generated_path", "jq_path", "rustdoc_allows", "required_paths"] {
+        for key in ["name", "url", "format", "spec_path", "generated_path", "auth_method", "required_paths"] {
             if $key not-in ($p | columns) {
                 error make { msg: $"($path): provider entry missing required key ($key)" }
             }
@@ -426,43 +426,6 @@ export def validate-openapi-document [
     $issues
 }
 
-# Run a provider's `to-3.0.jq` conversion against a parsed document record.
-export def run-jq-conversion [doc: record, jq_path: string]: nothing -> record {
-    let payload = ($doc | to json --raw)
-    let res = ($payload | ^jq -f $jq_path | complete)
-    if $res.exit_code != 0 {
-        let detail = ($res.stderr | str trim)
-        return { ok: false, error: $"($jq_path) failed: ($detail)" }
-    }
-    let converted = try {
-        $res.stdout | from json
-    } catch {|err|
-        return { ok: false, error: $"($jq_path) emitted invalid JSON: ($err.msg)" }
-    }
-    if ($converted | describe --detailed | get type) != "record" {
-        return { ok: false, error: $"($jq_path) did not emit a JSON object" }
-    }
-    { ok: true, doc: $converted }
-}
-
-# Convert one provider's vendored OpenAPI spec on disk to OpenAPI 3.0 JSON at `out_path`.
-export def convert-spec-file [provider: record, out_path: string]: nothing -> nothing {
-    let raw_json = if $provider.format == "yaml" {
-        open --raw $provider.spec_path | from yaml | to json --raw
-    } else {
-        open --raw $provider.spec_path
-    }
-    let res = ($raw_json | ^jq --indent 2 -f $provider.jq_path | complete)
-    if $res.exit_code != 0 {
-        error make { msg: $"($provider.jq_path) failed on ($provider.spec_path): ($res.stderr | str trim)" }
-    }
-    let parent = ($out_path | path dirname)
-    if not ($parent | is-empty) {
-        mkdir $parent
-    }
-    $res.stdout | save --force $out_path
-}
-
 # Format fetched upstream bytes for committing to `provider.spec_path`.
 export def format-spec-for-write [raw: string, provider: record, today: string]: nothing -> string {
     if $provider.format == "yaml" {
@@ -541,30 +504,6 @@ export def check-provider [
             status: "breaking"
             attempts: $fetch.attempts
             details: $issues
-        }
-    }
-
-    let converted = (run-jq-conversion $upstream_doc $provider.jq_path)
-    if not $converted.ok {
-        return {
-            provider: $provider.name
-            url: $provider.url
-            spec_path: $provider.spec_path
-            status: "breaking"
-            attempts: $fetch.attempts
-            details: [ $converted.error ]
-        }
-    }
-
-    let converted_issues = (validate-openapi-document $converted.doc $provider.required_paths)
-    if not ($converted_issues | is-empty) {
-        return {
-            provider: $provider.name
-            url: $provider.url
-            spec_path: $provider.spec_path
-            status: "breaking"
-            attempts: $fetch.attempts
-            details: ($converted_issues | each {|item| $"post-conversion: ($item)" })
         }
     }
 

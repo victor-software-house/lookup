@@ -1,0 +1,9 @@
+---
+source: crates/core/src/providers/decisions/providers/tests.rs
+expression: decoded
+---
+{
+  "type": "refusal",
+  "reason": "locate answers are not supported in text mode",
+  "unsettled": true
+}

@@ -5,8 +5,10 @@
 use std::collections::BTreeMap;
 
 use jiff::civil::Date as CivilDate;
-use lookup_parallel_api::types::error::ConversionError as ParallelConversionError;
-use lookup_parallel_api::types::{AdvancedSearchSettings, FetchPolicy, Mode, SourcePolicy};
+use lookup_parallel_api::client::V1SearchV1SearchPostParams;
+use lookup_parallel_api::types::{
+    AdvancedSearchSettings, FetchPolicy, SourcePolicy, V1SearchRequest, V1SearchRequestMode0,
+};
 use lookup_parallel_api::{ApiKey as ParallelKey, Client as ParallelClient};
 use reqwest::Client;
 
@@ -24,10 +26,10 @@ pub(crate) async fn search_parallel(
     let api_key = ParallelKey::new(key).map_err(|err| err.to_string())?;
     let client = ParallelClient::new_with_client(base_url, http.clone(), api_key);
     let mode = match request.parallel_mode {
-        ParallelSearchMode::Turbo => Mode::Turbo,
-        ParallelSearchMode::Fast => Mode::Fast,
-        ParallelSearchMode::Basic => Mode::Basic,
-        ParallelSearchMode::Advanced => Mode::Advanced,
+        ParallelSearchMode::Turbo => V1SearchRequestMode0::Turbo,
+        ParallelSearchMode::Fast => V1SearchRequestMode0::Fast,
+        ParallelSearchMode::Basic => V1SearchRequestMode0::Basic,
+        ParallelSearchMode::Advanced => V1SearchRequestMode0::Advanced,
     };
     let max_results = i64::try_from(request.limit.clamp(1, 20)).unwrap_or(20);
     let source_policy = if request.include_domains.is_empty()
@@ -36,58 +38,53 @@ pub(crate) async fn search_parallel(
     {
         None
     } else {
-        let mut policy = SourcePolicy::builder();
-        if !request.include_domains.is_empty() {
-            policy = policy.include_domains(request.include_domains.clone());
-        }
-        if !request.exclude_domains.is_empty() {
-            policy = policy.exclude_domains(request.exclude_domains.clone());
-        }
-        if let Some(date) = since_date {
-            policy = policy.after_date(Some(date));
-        }
-        let built: SourcePolicy = policy
-            .try_into()
-            .map_err(|err: ParallelConversionError| err.to_string())?;
-        Some(built)
+        Some(SourcePolicy {
+            include_domains: (!request.include_domains.is_empty())
+                .then(|| request.include_domains.clone()),
+            exclude_domains: (!request.exclude_domains.is_empty())
+                .then(|| request.exclude_domains.clone()),
+            after_date: since_date,
+        })
     };
     let fetch_policy = match request.parallel_max_age_seconds {
         Some(seconds) => {
             let max_age = i64::try_from(seconds)
                 .map_err(|err| format!("invalid parallel.max_age_seconds: {err}"))?;
-            let built: FetchPolicy = FetchPolicy::builder()
-                .max_age_seconds(Some(max_age))
-                .try_into()
-                .map_err(|err: ParallelConversionError| err.to_string())?;
-            Some(built)
+            Some(FetchPolicy {
+                max_age_seconds: Some(max_age),
+                ..FetchPolicy::default()
+            })
         }
         None => None,
     };
-    let advanced: AdvancedSearchSettings = AdvancedSearchSettings::builder()
-        .max_results(Some(max_results))
-        .source_policy(source_policy)
-        .fetch_policy(fetch_policy)
-        .try_into()
-        .map_err(|err: ParallelConversionError| err.to_string())?;
+    let advanced = AdvancedSearchSettings {
+        max_results: Some(max_results),
+        source_policy,
+        fetch_policy,
+        ..AdvancedSearchSettings::default()
+    };
 
     let response = client
-        .search()
-        .body_map(|body| {
-            body.objective(Some(request.query.clone()))
-                .search_queries(vec![request.query.clone()])
-                .mode(Some(mode))
-                .advanced_settings(Some(advanced))
+        .v1_search_v1_search_post(V1SearchV1SearchPostParams {
+            body: V1SearchRequest {
+                objective: Some(request.query.clone()),
+                search_queries: vec![request.query.clone()],
+                mode: Some(mode),
+                advanced_settings: Some(advanced),
+                ..V1SearchRequest::default()
+            },
         })
         .send()
         .await
         .map_err(|err| redact_secret(&err.to_string(), key))?
-        .into_inner();
+        .into_value();
 
     let mut notes = Vec::new();
     for warning in response.warnings.unwrap_or_default() {
         notes.push(format!(
             "parallel warning ({}): {}",
-            warning.type_, warning.message
+            warning.type_.as_str(),
+            warning.message
         ));
     }
     if response.results.is_empty() {

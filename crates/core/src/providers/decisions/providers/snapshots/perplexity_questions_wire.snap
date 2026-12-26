@@ -1,0 +1,30 @@
+---
+source: crates/core/src/providers/decisions/providers/tests.rs
+expression: pplx_wire
+---
+{
+  "defect": {
+    "type": "noul",
+    "criteria": {
+      "false": "Working as intended",
+      "true": "Confirmed fault"
+    },
+    "instructions": "Is there a defect?"
+  },
+  "sentiment": {
+    "type": "choice",
+    "criteria": {
+      "neg": null,
+      "pos": "Positive"
+    },
+    "instructions": "Pick tone"
+  },
+  "severity": {
+    "type": "score",
+    "criteria": [
+      "Minor",
+      "Severe"
+    ],
+    "instructions": "Rate severity"
+  }
+}

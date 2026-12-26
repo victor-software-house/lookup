@@ -1,12 +1,12 @@
 [package]
 name = "lookup-api-auth"
 version.workspace = true
-description = "Shared sensitive API-key header and progenitor ClientHooks helpers for lookup API crates"
+description = "Shared sensitive API-key headers and OpenAPI runtime support for lookup API crates"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-keywords = ["http", "auth", "openapi", "progenitor", "api-client"]
+keywords = ["http", "auth", "openapi", "api-client"]
 categories = ["api-bindings", "web-programming::http-client"]
 
 [package.metadata.docs.rs]
@@ -17,5 +17,12 @@ rustdoc-args = ["--cfg", "docsrs", "--cap-lints", "warn"]
 workspace = true
 
 [dependencies]
-progenitor-client.workspace = true
-reqwest.workspace = true
+indoc.workspace = true
+reqwest = { workspace = true, features = ["json", "query"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+insta.workspace = true
+rstest.workspace = true

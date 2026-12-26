@@ -1,0 +1,10 @@
+---
+source: crates/core/src/providers/decisions/providers/tests.rs
+expression: decoded
+---
+{
+  "type": "noul",
+  "probability": 0.9,
+  "verdict": "yes",
+  "unsettled": false
+}

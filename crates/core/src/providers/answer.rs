@@ -8,12 +8,12 @@ use std::error::Error;
 use std::fmt;
 use std::time::{Duration, Instant};
 
-use lookup_exa_api::types::AnswerResponseAnswer;
+use lookup_exa_api::client::AnswerParams;
+use lookup_exa_api::types::{AnswerRequest, AnswerResponseAnswer};
 use lookup_exa_api::{ApiKey as ExaKey, Client as ExaClient};
-use lookup_perplexity_api::types::error::ConversionError as PerplexityConversionError;
+use lookup_perplexity_api::client::CreateAgentParams;
 use lookup_perplexity_api::types::{
-    Input, OutputItem, ProfileReference, ProfileReferenceId, ProfileReferenceType,
-    ResponsesResponse,
+    Input, OutputItem, ProfileReference, ProfileReferenceType, ResponsesRequest, ResponsesResponse,
 };
 use lookup_perplexity_api::{
     ApiKey as PerplexityKey, Client as PerplexityClient, Error as PerplexityError,
@@ -316,15 +316,14 @@ async fn answer_perplexity(
     let profile_ref = match &request.perplexity_target {
         PerplexityTarget::Effort(_) => None,
         PerplexityTarget::Profile(id) => {
-            let parsed_id: ProfileReferenceId = id
-                .parse()
-                .map_err(|err| format!("invalid Perplexity profile ID `{id}`: {err}"))?;
-            let built: ProfileReference = ProfileReference::builder()
-                .id(parsed_id)
-                .type_(ProfileReferenceType::Custom)
-                .try_into()
-                .map_err(|err: PerplexityConversionError| err.to_string())?;
-            Some(built)
+            if id.trim().is_empty() {
+                return Err(format!("invalid Perplexity profile ID `{id}`"));
+            }
+            Some(ProfileReference {
+                id: id.clone(),
+                type_: ProfileReferenceType::Custom,
+                version: None,
+            })
         }
     };
 
@@ -340,14 +339,14 @@ async fn answer_perplexity(
     let mut sources = Vec::new();
     for item in response.output {
         match item {
-            OutputItem::MessageOutputItem(msg) => {
+            OutputItem::Message(msg) => {
                 for part in msg.content {
                     if !part.text.trim().is_empty() {
                         text_parts.push(part.text);
                     }
                 }
             }
-            OutputItem::SearchResultsOutputItem(search_item) => {
+            OutputItem::SearchResults(search_item) => {
                 for result in search_item.results {
                     sources.push(AnswerSource {
                         title: result.title,
@@ -355,22 +354,23 @@ async fn answer_perplexity(
                     });
                 }
             }
-            OutputItem::ImageSearchResultsOutputItem(_)
-            | OutputItem::FetchUrlResultsOutputItem(_)
-            | OutputItem::FinanceResultsOutputItem(_)
-            | OutputItem::PeopleSearchResultsOutputItem(_)
-            | OutputItem::FunctionCallOutputItem(_)
-            | OutputItem::SandboxResultsOutputItem(_)
-            | OutputItem::SandboxWriteFileOutputItem(_)
-            | OutputItem::SandboxReadFileOutputItem(_)
-            | OutputItem::ShareFileOutputItem(_)
-            | OutputItem::SkillLoadedOutputItem(_)
-            | OutputItem::McpListToolsOutputItem(_)
-            | OutputItem::McpCallOutputItem(_)
-            | OutputItem::McpApprovalRequestOutputItem(_)
-            | OutputItem::ToolSearchOutputItem(_)
-            | OutputItem::ProgramOutputItem(_)
-            | OutputItem::ProgramResultOutputItem(_) => {}
+            OutputItem::ImageSearchResults(_)
+            | OutputItem::FetchUrlResults(_)
+            | OutputItem::FinanceResults(_)
+            | OutputItem::PeopleSearchResults(_)
+            | OutputItem::FunctionCall(_)
+            | OutputItem::SandboxResults(_)
+            | OutputItem::SandboxWriteFile(_)
+            | OutputItem::SandboxReadFile(_)
+            | OutputItem::ShareFile(_)
+            | OutputItem::SkillLoaded(_)
+            | OutputItem::McpListTools(_)
+            | OutputItem::McpCall(_)
+            | OutputItem::McpApprovalRequest(_)
+            | OutputItem::ToolSearchOutput(_)
+            | OutputItem::Program(_)
+            | OutputItem::ProgramOutput(_)
+            | OutputItem::Unknown(_) => {}
         }
     }
     let answer = join_paragraphs(&text_parts);
@@ -415,25 +415,42 @@ async fn send_perplexity_agent_attempts(
     let mut waited = Duration::ZERO;
     let mut attempt = 0_usize;
     loop {
+        let (effort, profile) = match (&request.perplexity_target, profile_ref) {
+            (PerplexityTarget::Effort(level), _) => (Some(level.as_str().to_owned()), None),
+            (PerplexityTarget::Profile(_), Some(prof)) => (None, Some(prof.clone())),
+            (PerplexityTarget::Profile(_), None) => (None, None),
+        };
         let send_result = client
-            .create_agent()
-            .body_map(|mut body| {
-                body = body.input(Input::StringInput(request.question.clone()));
-                match (&request.perplexity_target, profile_ref) {
-                    (PerplexityTarget::Effort(level), _) => {
-                        body = body.effort(Some(level.as_str().to_owned()));
-                    }
-                    (PerplexityTarget::Profile(_), Some(profile)) => {
-                        body = body.profile(Some(profile.clone()));
-                    }
-                    (PerplexityTarget::Profile(_), None) => {}
-                }
-                body
+            .create_agent(CreateAgentParams {
+                body: ResponsesRequest {
+                    input: Input::Text(Box::new(request.question.clone())),
+                    effort,
+                    profile,
+                    background: None,
+                    instructions: None,
+                    language_preference: None,
+                    max_output_tokens: None,
+                    max_steps: None,
+                    model: None,
+                    models: None,
+                    previous_response_id: None,
+                    prompt_cache_key: None,
+                    prompt_cache_options: None,
+                    reasoning: None,
+                    response_format: None,
+                    skills: None,
+                    store: None,
+                    stream: None,
+                    temperature: None,
+                    tool_choice: None,
+                    tools: None,
+                    top_p: None,
+                },
             })
             .send()
             .await;
         match send_result {
-            Ok(resp) => return Ok(resp.into_inner()),
+            Ok(resp) => return Ok(resp.into_value()),
             Err(err) => {
                 let remaining = request.timeout.saturating_sub(started.elapsed());
                 if let Some(delay) =
@@ -470,13 +487,11 @@ fn next_429_delay<E>(
 
 fn perplexity_429_delay<E>(err: &PerplexityError<E>) -> Option<Duration> {
     match err {
-        PerplexityError::ErrorResponse(resp) if resp.status() == StatusCode::TOO_MANY_REQUESTS => {
-            Some(
-                parse_retry_after_raw(resp.headers().get(RETRY_AFTER))
-                    .unwrap_or(Duration::from_secs(1)),
-            )
-        }
-        PerplexityError::UnexpectedResponse(resp)
+        PerplexityError::Declared(resp) if resp.status() == StatusCode::TOO_MANY_REQUESTS => Some(
+            parse_retry_after_raw(resp.headers().get(RETRY_AFTER))
+                .unwrap_or(Duration::from_secs(1)),
+        ),
+        PerplexityError::UnexpectedStatus(resp)
             if resp.status() == StatusCode::TOO_MANY_REQUESTS =>
         {
             Some(
@@ -484,14 +499,18 @@ fn perplexity_429_delay<E>(err: &PerplexityError<E>) -> Option<Duration> {
                     .unwrap_or(Duration::from_secs(1)),
             )
         }
-        PerplexityError::InvalidRequest(_)
-        | PerplexityError::CommunicationError(_)
-        | PerplexityError::InvalidUpgrade(_)
-        | PerplexityError::ErrorResponse(_)
-        | PerplexityError::ResponseBodyError(_)
-        | PerplexityError::InvalidResponsePayload(..)
-        | PerplexityError::UnexpectedResponse(_)
-        | PerplexityError::Custom(_) => None,
+        PerplexityError::Request(_)
+        | PerplexityError::Declared(_)
+        | PerplexityError::UnexpectedStatus(_)
+        | PerplexityError::BodyRead(_)
+        | PerplexityError::Decode(_)
+        | PerplexityError::HeaderDecode(_)
+        | PerplexityError::BodyTooLarge(_)
+        | PerplexityError::DegradedPage(_)
+        | PerplexityError::UnsendablePath {
+            parameter: _,
+            rendered: _,
+        } => None,
     }
 }
 
@@ -504,25 +523,29 @@ async fn answer_exa(
     let api_key = ExaKey::new(key).map_err(|err| err.to_string())?;
     let client = ExaClient::new_with_client(base_url, http.clone(), api_key);
     let response = client
-        .answer()
-        .body_map(|body| body.query(request.question.clone()).text(false))
+        .answer(AnswerParams {
+            body: AnswerRequest {
+                query: request.question.clone(),
+                text: Some(false),
+                ..AnswerRequest::default()
+            },
+        })
         .send()
         .await
         .map_err(|err| redact_secret(&err.to_string(), key))?
-        .into_inner();
-    let cost_usd = response
-        .cost_dollars
-        .and_then(|cost| cost.total)
-        .map(f64::from);
+        .into_value();
+    let cost_usd = response.cost_dollars.and_then(|cost| cost.total);
     let answer = match response.answer {
-        AnswerResponseAnswer::String(text) => text,
-        AnswerResponseAnswer::Object(map) => serde_json::to_string(&map).unwrap_or_default(),
+        AnswerResponseAnswer::Text(text) => *text,
+        AnswerResponseAnswer::JsonValueMap(map) => serde_json::to_string(&map).unwrap_or_default(),
+        AnswerResponseAnswer::Unknown(raw) => serde_json::to_string(&raw).unwrap_or_default(),
     };
     if answer.trim().is_empty() {
         return Err("Exa answer returned an empty response".to_owned());
     }
     let sources = response
         .citations
+        .unwrap_or_default()
         .into_iter()
         .map(|item| AnswerSource {
             title: item.title,
@@ -538,3 +561,6 @@ async fn answer_exa(
         telemetry: CallTelemetry::from_upstream_cost(cost_usd),
     })
 }
+
+#[cfg(test)]
+mod tests;

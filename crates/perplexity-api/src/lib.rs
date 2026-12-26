@@ -1,5 +1,5 @@
 //! Typed client for the [Perplexity API](https://docs.perplexity.ai),
-//! generated from Perplexity's `OpenAPI` description by `progenitor` for
+//! generated from Perplexity's `OpenAPI` description by `progeny` for
 //! `/search`, `/v1/context`, `/v1/agent`, and `/v1/decisions`.
 //!
 //! The caller supplies the `reqwest::Client`, so timeouts and TLS stay with
@@ -32,21 +32,17 @@
 //! - [`ApiKey`]: sensitive wrapper for the `Authorization: Bearer` header that
 //!   omits the key from `Debug` and error output.
 //! - [`BASE_URL`]: Perplexity's production endpoint (`https://api.perplexity.ai`).
-//! - [`types`] and [`builder`]: generated request/response models and fluent
-//!   request builders using `jiff` date/timestamp types.
+//! - [`types`], [`client`], and [`operations`]: generated request/response
+//!   models and typed operation parameters using `jiff` date/timestamp types.
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
 mod generated;
 
-pub use generated::{Client, Error, ResponseValue, builder, prelude, types};
+pub use generated::client::{Client, Error, ResponseValue};
+pub use generated::{client, operations, types};
 
 /// Perplexity's production base URL.
 pub const BASE_URL: &str = "https://api.perplexity.ai";
 
-lookup_api_auth::define_api_auth!(
-    bearer,
-    provider = "Perplexity",
-    client = Client,
-    error = Error
-);
+lookup_api_auth::define_api_auth!(bearer, provider = "Perplexity");

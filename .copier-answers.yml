@@ -12,23 +12,27 @@ default_branch: main
 deny_bans: []
 deny_ignore: []
 deny_licenses:
--   license: MIT-0
-    reason: borrow-or-share via fluent-uri and jsonschema (progenitor-impl)
 -   license: Zlib
-    reason: foldhash via hashbrown (reqwest, indexmap, and progenitor-impl)
+    reason: foldhash via hashbrown (reqwest and indexmap)
 -   license: ISC
-    reason: rustls-webpki, aws-lc-rs, untrusted (reqwest rustls), and ego-tree (htmd)
+    reason: rustls-webpki, aws-lc-rs, and untrusted (reqwest rustls)
 -   license: BSD-3-Clause
     reason: encoding_rs, subtle, and aws-lc-sys (reqwest rustls)
 -   license: CDLA-Permissive-2.0
     reason: webpki-root-certs (reqwest rustls Mozilla root bundle)
 feature_sets: []
 generated_paths:
+- crates/api-auth/src/support.rs
 - crates/exa-api/src/generated.rs
+- crates/exa-api/src/generated/**
 - crates/perplexity-api/src/generated.rs
+- crates/perplexity-api/src/generated/**
 - crates/firecrawl-api/src/generated.rs
+- crates/firecrawl-api/src/generated/**
 - crates/typesafe-api/src/generated.rs
+- crates/typesafe-api/src/generated/**
 - crates/parallel-api/src/generated.rs
+- crates/parallel-api/src/generated/**
 github_owner: victor-software-house
 layer: whole
 layout: workspace

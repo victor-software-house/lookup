@@ -1,5 +1,5 @@
 //! Typed client for the [Exa API](https://exa.ai/docs), generated from Exa's
-//! `OpenAPI` description by `progenitor`.
+//! `OpenAPI` description by `progeny`.
 //!
 //! The caller supplies the `reqwest::Client`, so timeouts and TLS stay with
 //! the caller, and the key, which the client sends only in the `x-api-key`
@@ -15,6 +15,8 @@
 //! ## Quick start
 //!
 //! ```no_run
+//! use lookup_exa_api::client::SearchParams;
+//! use lookup_exa_api::types::SearchRequest;
 //! use lookup_exa_api::{ApiKey, BASE_URL, Client};
 //!
 //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -23,11 +25,15 @@
 //!     .build()?;
 //! let client = Client::new_with_client(BASE_URL, http, ApiKey::new("exa-key")?);
 //! let response = client
-//!     .search()
-//!     .body_map(|body| body.query("rust async runtime"))
+//!     .search(SearchParams {
+//!         body: SearchRequest {
+//!             query: "rust async runtime".to_owned(),
+//!             ..SearchRequest::default()
+//!         },
+//!     })
 //!     .send()
 //!     .await?
-//!     .into_inner();
+//!     .into_value();
 //! drop(response);
 //! # Ok(())
 //! # }
@@ -40,21 +46,17 @@
 //! - [`ApiKey`]: sensitive wrapper for the `x-api-key` header that omits the
 //!   key from `Debug` and error output.
 //! - [`BASE_URL`]: Exa's production endpoint (`https://api.exa.ai`).
-//! - [`types`] and [`builder`]: generated request/response models and fluent
-//!   request builders using `jiff` date/timestamp types.
+//! - [`types`], [`client`], and [`operations`]: generated request/response
+//!   models and typed operation parameters using `jiff` date/timestamp types.
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
 mod generated;
 
-pub use generated::{Client, Error, ResponseValue, builder, prelude, types};
+pub use generated::client::{Client, Error, ResponseValue};
+pub use generated::{client, operations, types};
 
 /// Exa's production base URL.
 pub const BASE_URL: &str = "https://api.exa.ai";
 
-lookup_api_auth::define_api_auth!(
-    header = "x-api-key",
-    provider = "Exa",
-    client = Client,
-    error = Error
-);
+lookup_api_auth::define_api_auth!(raw, provider = "Exa");

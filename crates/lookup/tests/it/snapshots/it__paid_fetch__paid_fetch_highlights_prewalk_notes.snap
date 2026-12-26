@@ -4,6 +4,6 @@ expression: prewalk_notes
 ---
 [
   "free fetch failed: HTTP 500 Internal Server Error from http://origin.test/down",
-  "perplexity highlights failed: perplexity: Invalid Response Payload (b\"\"): EOF while parsing a value at line 1 column 0",
+  "perplexity highlights failed: perplexity: the 502 Bad Gateway response did not match the shape the description declares: invalid type: null, expected struct ContextErrorResponse at line 1 column 4",
   "highlights unavailable: served by firecrawl-scrape"
 ]

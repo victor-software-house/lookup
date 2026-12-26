@@ -1,26 +1,24 @@
 //! Decider provider adapters (`TypeSafe` System One and Perplexity Decisions)
 //! and empirically calibrated short-vs-long context routing.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
+use lookup_perplexity_api::client::DecisionsV1DecisionsPostParams;
 use lookup_perplexity_api::types::{
-    Answer as PplxAnswer, ChoiceQuestionCriteriaValue, ChoiceQuestionInstructions,
-    ChoiceQuestionType as PplxChoiceQuestionType, CriteriaItem, NoulCriteriaFalse,
-    NoulCriteriaTrue, NoulQuestionInstructions, NoulQuestionType as PplxNoulQuestionType,
-    Question as PplxQuestion, ScoreAnswerLegendValue, ScoreQuestionInstructions,
-    ScoreQuestionType as PplxScoreQuestionType, State as PplxState,
+    Answer as PplxAnswer, ChoiceQuestion as PplxChoiceQuestion, DecisionsRequest,
+    NoulCriteria as PplxNoulCriteria, NoulQuestion as PplxNoulQuestion, Question as PplxQuestion,
+    ScoreAnswerLegendValue as PplxLegendValue, ScoreQuestion as PplxScoreQuestion,
 };
-use lookup_perplexity_api::{
-    ApiKey as PerplexityKey, Client as PerplexityClient, types as pplx_types,
-};
+use lookup_perplexity_api::{ApiKey as PerplexityKey, Client as PerplexityClient};
+use lookup_typesafe_api::client::{SystemoneV1SystemonePostError, SystemoneV1SystemonePostParams};
 use lookup_typesafe_api::types::{
-    Answer as TsAnswer, ChoiceQuestionType as TsChoiceQuestionType,
-    NoulQuestionType as TsNoulQuestionType, Question as TsQuestion,
-    ScoreQuestionType as TsScoreQuestionType,
-    SystemoneV1SystemonePostTypeSafeDangerZoneLongContext,
+    Answer as TsAnswer, ChoiceQuestion as TsChoiceQuestion, HttpBadRequestErrorDetail,
+    NoulCriteria as TsNoulCriteria, NoulQuestion as TsNoulQuestion, Question as TsQuestion,
+    ScoreAnswerLegendValue as TsLegendValue, ScoreQuestion as TsScoreQuestion, SystemOneRequest,
+    SystemoneV1SystemonePostTypeSafeDangerZoneImages,
 };
 use lookup_typesafe_api::{
-    ApiKey as TypesafeKey, Client as TypesafeClient, Error as TypesafeError, types as ts_types,
+    ApiKey as TypesafeKey, Client as TypesafeClient, Error as TypesafeError,
 };
 use reqwest::Client;
 use serde_json::Value;
@@ -329,22 +327,23 @@ async fn call_typesafe(
         .unwrap_or_else(|| ctx.config.typesafe_model.clone());
     let questions = build_typesafe_questions(&ctx.query.questions);
 
-    let mut req = client.systemone_v1_systemone_post();
-    if long_context == LongContextHeader::DangerZone {
-        req = req.type_safe_danger_zone_long_context(
-            SystemoneV1SystemonePostTypeSafeDangerZoneLongContext::True,
-        );
-    }
-    let response = req
-        .body_map(|body| {
-            body.model(model)
-                .state(Value::String(ctx.query.state.clone()))
-                .questions(questions)
+    let long_context_header = (long_context == LongContextHeader::DangerZone)
+        .then_some(SystemoneV1SystemonePostTypeSafeDangerZoneImages::True);
+    let response = client
+        .systemone_v1_systemone_post(SystemoneV1SystemonePostParams {
+            type_safe_danger_zone_images: None,
+            type_safe_danger_zone_long_context: long_context_header,
+            body: SystemOneRequest {
+                assets: None,
+                model,
+                state: TsLegendValue::Text(Box::new(ctx.query.state.clone())),
+                questions,
+            },
         })
         .send()
         .await
         .map_err(|err| classify_typesafe_error(&err, key))?
-        .into_inner();
+        .into_value();
 
     let answers: BTreeMap<String, DecisionAnswer> = response
         .answers
@@ -376,19 +375,19 @@ async fn call_typesafe(
 }
 
 fn classify_typesafe_error(
-    err: &TypesafeError<ts_types::TypeSafeErrorResponse>,
+    err: &TypesafeError<SystemoneV1SystemonePostError>,
     key: &str,
 ) -> TypesafeFailure {
-    if let TypesafeError::ErrorResponse(resp) = err
+    if let TypesafeError::Declared(resp) = err
         && resp.status().as_u16() == 400
-        && resp
-            .detail
+        && let SystemoneV1SystemonePostError::BadRequest(bad) = resp.value()
+        && let HttpBadRequestErrorDetail::AnyMap(map) = &bad.detail
+        && map
             .get("error_type")
             .and_then(Value::as_str)
             .is_some_and(|kind| kind == "max_tokens_exceeded")
     {
-        let message = resp
-            .detail
+        let message = map
             .get("message")
             .and_then(Value::as_str)
             .unwrap_or("max_tokens_exceeded");
@@ -405,7 +404,7 @@ fn typesafe_err_msg(failure: TypesafeFailure) -> String {
 
 fn build_typesafe_questions(
     questions: &BTreeMap<String, DecisionQuestion>,
-) -> HashMap<String, TsQuestion> {
+) -> BTreeMap<String, TsQuestion> {
     questions
         .iter()
         .map(|(name, question)| {
@@ -413,69 +412,84 @@ fn build_typesafe_questions(
                 DecisionQuestion::Noul {
                     instructions,
                     criteria,
-                } => TsQuestion::NoulQuestion(ts_types::NoulQuestion {
-                    type_: TsNoulQuestionType::Noul,
-                    instructions: instructions.clone().map(Value::String),
-                    criteria: criteria.as_ref().map(|c| ts_types::NoulCriteria {
-                        true_: c.true_criteria.clone().map(Value::String),
-                        false_: c.false_criteria.clone().map(Value::String),
+                } => TsQuestion::Noul(Box::new(TsNoulQuestion {
+                    instructions: instructions
+                        .clone()
+                        .map(|text| TsLegendValue::Text(Box::new(text))),
+                    criteria: criteria.as_ref().map(|c| TsNoulCriteria {
+                        true_: c
+                            .true_criteria
+                            .clone()
+                            .map(|text| TsLegendValue::Text(Box::new(text))),
+                        false_: c
+                            .false_criteria
+                            .clone()
+                            .map(|text| TsLegendValue::Text(Box::new(text))),
                     }),
-                }),
+                })),
                 DecisionQuestion::Choice {
                     instructions,
                     criteria,
-                } => TsQuestion::ChoiceQuestion(ts_types::ChoiceQuestion {
-                    type_: TsChoiceQuestionType::Choice,
-                    instructions: instructions.clone().map(Value::String),
+                } => TsQuestion::Choice(Box::new(TsChoiceQuestion {
+                    instructions: instructions
+                        .clone()
+                        .map(|text| TsLegendValue::Text(Box::new(text))),
                     criteria: criteria
                         .iter()
-                        .map(|(k, v)| (k.clone(), v.clone().map(Value::String)))
+                        .map(|(k, v)| {
+                            (
+                                k.clone(),
+                                v.clone().map(|text| TsLegendValue::Text(Box::new(text))),
+                            )
+                        })
                         .collect(),
-                }),
+                })),
                 DecisionQuestion::Score {
                     instructions,
                     criteria,
-                } => TsQuestion::ScoreQuestion(ts_types::ScoreQuestion {
-                    type_: TsScoreQuestionType::Score,
-                    instructions: instructions.clone().map(Value::String),
-                    criteria: criteria.iter().cloned().map(Value::String).collect(),
-                }),
+                } => TsQuestion::Score(Box::new(TsScoreQuestion {
+                    instructions: instructions
+                        .clone()
+                        .map(|text| TsLegendValue::Text(Box::new(text))),
+                    criteria: criteria
+                        .iter()
+                        .cloned()
+                        .map(|text| TsLegendValue::Text(Box::new(text)))
+                        .collect(),
+                })),
             };
             (name.clone(), wire)
         })
         .collect()
 }
 
+fn render_ts_legend(val: TsLegendValue) -> String {
+    match val {
+        TsLegendValue::Text(text) => *text,
+        TsLegendValue::AnyMap(map) => Value::Object(map.into_iter().collect()).to_string(),
+        TsLegendValue::AnyList(arr) => Value::Array(*arr).to_string(),
+        TsLegendValue::Unknown(raw) => raw.to_string(),
+    }
+}
+
 fn decode_typesafe_answer(answer: TsAnswer, calibration: DecisionCalibration) -> DecisionAnswer {
     match answer {
-        TsAnswer::NoulAnswer(v) => DecisionAnswer::noul(v.noul, calibration),
-        TsAnswer::ChoiceAnswer(v) => DecisionAnswer::choice(
-            v.choice,
-            v.confidence,
-            v.probabilities.into_iter().collect(),
-            calibration,
-        ),
-        TsAnswer::ScoreAnswer(v) => {
+        TsAnswer::Noul(v) => DecisionAnswer::noul(v.noul, calibration),
+        TsAnswer::Choice(v) => {
+            DecisionAnswer::choice(v.choice, v.confidence, v.probabilities, calibration)
+        }
+        TsAnswer::Score(v) => {
             let legend = v
                 .legend
                 .into_iter()
-                .map(|(k, val)| {
-                    let rendered = val.as_str().map_or_else(|| val.to_string(), str::to_owned);
-                    (k, rendered)
-                })
+                .map(|(k, val)| (k, render_ts_legend(val)))
                 .collect();
-            DecisionAnswer::score(
-                v.score,
-                v.confidence,
-                legend,
-                v.probabilities.into_iter().collect(),
-                calibration,
-            )
+            DecisionAnswer::score(v.score, v.confidence, legend, v.probabilities, calibration)
         }
-        TsAnswer::BoxAnswer(_) => DecisionAnswer::refusal(Some(
+        TsAnswer::Box_(_) => DecisionAnswer::refusal(Some(
             "box answers are not supported in text mode".to_owned(),
         )),
-        TsAnswer::JsonValue(_) => {
+        TsAnswer::Unknown(_) => {
             DecisionAnswer::refusal(Some("unsupported TypeSafe answer type".to_owned()))
         }
     }
@@ -496,16 +510,19 @@ async fn call_perplexity(
     let questions = build_perplexity_questions(&ctx.query.questions);
 
     let response = client
-        .decisions_v1_decisions_post()
-        .body_map(|body| {
-            body.model(model)
-                .state(PplxState::String(ctx.query.state.clone()))
-                .questions(questions)
+        .decisions_v1_decisions_post(DecisionsV1DecisionsPostParams {
+            body: DecisionsRequest {
+                model,
+                state: PplxLegendValue::Text(Box::new(ctx.query.state.clone())),
+                questions,
+                max_staleness: None,
+                mode: None,
+            },
         })
         .send()
         .await
         .map_err(|err| redact_secret(&err.to_string(), key))?
-        .into_inner();
+        .into_value();
 
     let answers: BTreeMap<String, DecisionAnswer> = response
         .answers
@@ -530,7 +547,7 @@ async fn call_perplexity(
 
 fn build_perplexity_questions(
     questions: &BTreeMap<String, DecisionQuestion>,
-) -> HashMap<String, PplxQuestion> {
+) -> BTreeMap<String, PplxQuestion> {
     questions
         .iter()
         .map(|(name, question)| {
@@ -538,38 +555,51 @@ fn build_perplexity_questions(
                 DecisionQuestion::Noul {
                     instructions,
                     criteria,
-                } => PplxQuestion::NoulQuestion(pplx_types::NoulQuestion {
-                    type_: PplxNoulQuestionType::Noul,
-                    instructions: instructions.clone().map(NoulQuestionInstructions::String),
-                    criteria: criteria.as_ref().map(|c| pplx_types::NoulCriteria {
-                        true_: c.true_criteria.clone().map(NoulCriteriaTrue::String),
-                        false_: c.false_criteria.clone().map(NoulCriteriaFalse::String),
+                } => PplxQuestion::Noul(Box::new(PplxNoulQuestion {
+                    instructions: instructions
+                        .clone()
+                        .map(|text| PplxLegendValue::Text(Box::new(text))),
+                    criteria: criteria.as_ref().map(|c| PplxNoulCriteria {
+                        true_: c
+                            .true_criteria
+                            .clone()
+                            .map(|text| PplxLegendValue::Text(Box::new(text))),
+                        false_: c
+                            .false_criteria
+                            .clone()
+                            .map(|text| PplxLegendValue::Text(Box::new(text))),
                     }),
-                }),
+                })),
                 DecisionQuestion::Choice {
                     instructions,
                     criteria,
-                } => PplxQuestion::ChoiceQuestion(pplx_types::ChoiceQuestion {
-                    type_: PplxChoiceQuestionType::Choice,
-                    instructions: instructions.clone().map(ChoiceQuestionInstructions::String),
+                } => PplxQuestion::Choice(Box::new(PplxChoiceQuestion {
+                    instructions: instructions
+                        .clone()
+                        .map(|text| PplxLegendValue::Text(Box::new(text))),
                     criteria: criteria
                         .iter()
                         .map(|(k, v)| {
                             (
                                 k.clone(),
-                                v.clone().map(ChoiceQuestionCriteriaValue::String),
+                                v.clone().map(|text| PplxLegendValue::Text(Box::new(text))),
                             )
                         })
                         .collect(),
-                }),
+                })),
                 DecisionQuestion::Score {
                     instructions,
                     criteria,
-                } => PplxQuestion::ScoreQuestion(pplx_types::ScoreQuestion {
-                    type_: PplxScoreQuestionType::Score,
-                    instructions: instructions.clone().map(ScoreQuestionInstructions::String),
-                    criteria: criteria.iter().cloned().map(CriteriaItem::String).collect(),
-                }),
+                } => PplxQuestion::Score(Box::new(PplxScoreQuestion {
+                    instructions: instructions
+                        .clone()
+                        .map(|text| PplxLegendValue::Text(Box::new(text))),
+                    criteria: criteria
+                        .iter()
+                        .cloned()
+                        .map(|text| PplxLegendValue::Text(Box::new(text)))
+                        .collect(),
+                })),
             };
             (name.clone(), wire)
         })
@@ -581,36 +611,36 @@ fn decode_perplexity_answer(
     calibration: DecisionCalibration,
 ) -> DecisionAnswer {
     match answer {
-        PplxAnswer::NoulAnswer(v) => DecisionAnswer::noul(v.noul, calibration),
-        PplxAnswer::ChoiceAnswer(v) => DecisionAnswer::choice(
-            v.choice,
-            v.confidence,
-            v.probabilities.into_iter().collect(),
-            calibration,
-        ),
-        PplxAnswer::ScoreAnswer(v) => {
+        PplxAnswer::Noul(v) => DecisionAnswer::noul(v.noul, calibration),
+        PplxAnswer::Choice(v) => {
+            DecisionAnswer::choice(v.choice, v.confidence, v.probabilities, calibration)
+        }
+        PplxAnswer::Score(v) => {
             let legend = v
                 .legend
                 .into_iter()
                 .map(|(k, val)| {
                     let rendered = match val {
-                        ScoreAnswerLegendValue::String(s) => s,
-                        ScoreAnswerLegendValue::Object(map) => Value::Object(map).to_string(),
-                        ScoreAnswerLegendValue::Array(arr) => Value::Array(arr).to_string(),
+                        PplxLegendValue::Text(s) => *s,
+                        PplxLegendValue::AnyMap(map) => {
+                            Value::Object(map.into_iter().collect()).to_string()
+                        }
+                        PplxLegendValue::AnyList(arr) => Value::Array(*arr).to_string(),
+                        PplxLegendValue::Unknown(raw) => raw.to_string(),
                     };
                     (k, rendered)
                 })
                 .collect();
-            DecisionAnswer::score(
-                v.score,
-                v.confidence,
-                legend,
-                v.probabilities.into_iter().collect(),
-                calibration,
-            )
+            DecisionAnswer::score(v.score, v.confidence, legend, v.probabilities, calibration)
         }
-        PplxAnswer::LocateAnswer(_) => DecisionAnswer::refusal(Some(
+        PplxAnswer::Locate(_) => DecisionAnswer::refusal(Some(
             "locate answers are not supported in text mode".to_owned(),
         )),
+        PplxAnswer::Unknown(_) => {
+            DecisionAnswer::refusal(Some("unsupported Perplexity answer type".to_owned()))
+        }
     }
 }
+
+#[cfg(test)]
+mod tests;

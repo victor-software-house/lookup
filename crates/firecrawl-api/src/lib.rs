@@ -1,5 +1,5 @@
 //! Typed client for the [Firecrawl v2 Scrape API](https://docs.firecrawl.dev/features/scrape),
-//! generated from Firecrawl's v2 `OpenAPI` description by `progenitor`.
+//! generated from Firecrawl's v2 `OpenAPI` description by `progeny`.
 //!
 //! The caller supplies the `reqwest::Client`, so timeouts and TLS stay with
 //! the caller, and the key, which the client sends only in the
@@ -26,25 +26,21 @@
 //!
 //! ## Key types
 //!
-//! - [`Client`]: generated async client for `POST /scrape`.
+//! - [`Client`]: generated async client for `POST /scrape` and `POST /map`.
 //! - [`ApiKey`]: sensitive wrapper for the `Authorization: Bearer` header that
 //!   omits the key from `Debug` and error output.
 //! - [`BASE_URL`]: Firecrawl's v2 production endpoint (`https://api.firecrawl.dev/v2`).
-//! - [`types`] and [`builder`]: generated request/response models and fluent
-//!   request builders using `jiff` date/timestamp types.
+//! - [`types`], [`client`], and [`operations`]: generated request/response
+//!   models and typed operation parameters using `jiff` date/timestamp types.
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
 mod generated;
 
-pub use generated::{Client, Error, ResponseValue, builder, prelude, types};
+pub use generated::client::{Client, Error, ResponseValue};
+pub use generated::{client, operations, types};
 
 /// Firecrawl's v2 production base URL.
 pub const BASE_URL: &str = "https://api.firecrawl.dev/v2";
 
-lookup_api_auth::define_api_auth!(
-    bearer,
-    provider = "Firecrawl",
-    client = Client,
-    error = Error
-);
+lookup_api_auth::define_api_auth!(bearer, provider = "Firecrawl");

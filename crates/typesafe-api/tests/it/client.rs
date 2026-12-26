@@ -1,12 +1,13 @@
 //! Replay tests for `TypeSafe` `/v1/models`, `/v1/systemone`, long-context
 //! opt-in header, `400 max_tokens_exceeded` error decoding, and key redaction.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::fmt::{Debug, Display};
 
+use lookup_typesafe_api::client::{SystemoneV1SystemonePostError, SystemoneV1SystemonePostParams};
 use lookup_typesafe_api::types::{
-    Answer, NoulQuestion, NoulQuestionType, Question,
-    SystemoneV1SystemonePostTypeSafeDangerZoneLongContext, TypeSafeErrorResponse,
+    Answer, HttpBadRequestError, HttpBadRequestErrorDetail, NoulQuestion, Question,
+    ScoreAnswerLegendValue, SystemOneRequest, SystemoneV1SystemonePostTypeSafeDangerZoneImages,
 };
 use lookup_typesafe_api::{ApiKey, Client, Error, InvalidApiKey};
 use reqwest::Client as HttpClient;
@@ -39,7 +40,7 @@ impl RedactSurface {
 
 fn client(server: &MockServer) -> Result<Client, InvalidApiKey> {
     Ok(Client::new_with_client(
-        &server.uri(),
+        server.uri(),
         HttpClient::new(),
         ApiKey::new(KEY)?,
     ))
@@ -64,7 +65,7 @@ async fn models_lists_available_models_with_bearer_auth() {
         .send()
         .await
         .unwrap()
-        .into_inner();
+        .into_value();
     assert_eq!(response.models.len(), 2);
     assert_eq!(response.models[0].name, "jev-latest");
 }
@@ -83,45 +84,51 @@ async fn systemone_deserializes_mixed_answers_and_sends_long_context_header() {
         .mount(&server)
         .await;
 
-    let mut questions = HashMap::new();
+    let mut questions = BTreeMap::new();
     questions.insert(
         "billing".to_owned(),
-        Question::NoulQuestion(NoulQuestion {
+        Question::Noul(Box::new(NoulQuestion {
             criteria: None,
-            instructions: Some(json!("Is this message about billing?")),
-            type_: NoulQuestionType::Noul,
-        }),
+            instructions: Some(ScoreAnswerLegendValue::Text(Box::new(
+                "Is this message about billing?".to_owned(),
+            ))),
+        })),
     );
 
     let response = client(&server)
         .unwrap()
-        .systemone_v1_systemone_post()
-        .type_safe_danger_zone_long_context(
-            SystemoneV1SystemonePostTypeSafeDangerZoneLongContext::True,
-        )
-        .body_map(|body| {
-            body.model("jev-latest")
-                .state(json!("I was charged twice for my subscription."))
-                .questions(questions)
+        .systemone_v1_systemone_post(SystemoneV1SystemonePostParams {
+            type_safe_danger_zone_images: None,
+            type_safe_danger_zone_long_context: Some(
+                SystemoneV1SystemonePostTypeSafeDangerZoneImages::True,
+            ),
+            body: SystemOneRequest {
+                assets: None,
+                model: "jev-latest".to_owned(),
+                state: ScoreAnswerLegendValue::Text(Box::new(
+                    "I was charged twice for my subscription.".to_owned(),
+                )),
+                questions,
+            },
         })
         .send()
         .await
         .unwrap()
-        .into_inner();
+        .into_value();
 
     assert_eq!(response.model, "jev-1.14.0");
     assert_eq!(response.usage.input_tokens, 120);
     assert!(matches!(
         response.answers.get("billing"),
-        Some(Answer::NoulAnswer(n)) if (n.noul - 0.98).abs() < 1e-6
+        Some(Answer::Noul(n)) if (n.noul - 0.98).abs() < 1e-6
     ));
     assert!(matches!(
         response.answers.get("tone"),
-        Some(Answer::ChoiceAnswer(c)) if c.choice == "calm"
+        Some(Answer::Choice(c)) if c.choice == "calm"
     ));
     assert!(matches!(
         response.answers.get("urgency"),
-        Some(Answer::ScoreAnswer(s)) if (s.score - 1.72).abs() < 1e-6
+        Some(Answer::Score(s)) if (s.score - 1.72).abs() < 1e-6
     ));
 }
 
@@ -146,33 +153,44 @@ async fn max_tokens_exceeded_400_exposes_typed_detail_and_redacts_key(
         .mount(&server)
         .await;
 
-    let mut questions = HashMap::new();
+    let mut questions = BTreeMap::new();
     questions.insert(
         "q".to_owned(),
-        Question::NoulQuestion(NoulQuestion {
+        Question::Noul(Box::new(NoulQuestion {
             criteria: None,
-            instructions: Some(json!("Question?")),
-            type_: NoulQuestionType::Noul,
-        }),
+            instructions: Some(ScoreAnswerLegendValue::Text(Box::new(
+                "Question?".to_owned(),
+            ))),
+        })),
     );
     let client = client(&server).unwrap();
     let error = client
-        .systemone_v1_systemone_post()
-        .body_map(|body| {
-            body.model("jev-latest")
-                .state(json!("long"))
-                .questions(questions)
+        .systemone_v1_systemone_post(SystemoneV1SystemonePostParams {
+            type_safe_danger_zone_images: None,
+            type_safe_danger_zone_long_context: None,
+            body: SystemOneRequest {
+                assets: None,
+                model: "jev-latest".to_owned(),
+                state: ScoreAnswerLegendValue::Text(Box::new("long".to_owned())),
+                questions,
+            },
         })
         .send()
         .await
         .unwrap_err();
 
-    let Error::ErrorResponse(response) = &error else {
-        panic!("expected TypeSafeErrorResponse, got {error:?}");
+    let Error::Declared(response) = &error else {
+        panic!("expected TypeSafe declared error, got {error:?}");
     };
     assert_eq!(response.status(), 400);
+    let SystemoneV1SystemonePostError::BadRequest(bad) = response.value() else {
+        panic!("expected BadRequest, got {:?}", response.value());
+    };
+    let HttpBadRequestErrorDetail::AnyMap(map) = &bad.detail else {
+        panic!("expected object detail, got {:?}", bad.detail);
+    };
     assert_eq!(
-        response.detail.get("error_type").and_then(|v| v.as_str()),
+        map.get("error_type").and_then(|v| v.as_str()),
         Some("max_tokens_exceeded")
     );
     let text = surface.render(&error, &client);
@@ -205,13 +223,16 @@ async fn unauthorized_401_exposes_typed_detail_and_redacts_key(
     let text = surface.render(&error, &client);
     assert!(!text.contains(KEY), "the key leaked into {text}");
 
-    let Error::UnexpectedResponse(response) = error else {
-        panic!("expected UnexpectedResponse for undocumented 401, got {error:?}");
+    let Error::UnexpectedStatus(response) = error else {
+        panic!("expected UnexpectedStatus for undocumented 401, got {error:?}");
     };
     assert_eq!(response.status(), 401);
-    let body: TypeSafeErrorResponse = response.json().await.unwrap();
+    let body: HttpBadRequestError = response.json().await.unwrap();
+    let HttpBadRequestErrorDetail::AnyMap(map) = body.detail else {
+        panic!("expected object detail, got {:?}", body.detail);
+    };
     assert_eq!(
-        body.detail.get("error_type").and_then(|v| v.as_str()),
+        map.get("error_type").and_then(|v| v.as_str()),
         Some("authentication_error")
     );
 }
@@ -233,35 +254,40 @@ async fn systemone_preserves_batch_when_unknown_answer_variant_appears() {
         .mount(&server)
         .await;
 
-    let mut questions = HashMap::new();
+    let mut questions = BTreeMap::new();
     questions.insert(
         "billing".to_owned(),
-        Question::NoulQuestion(NoulQuestion {
+        Question::Noul(Box::new(NoulQuestion {
             criteria: None,
-            instructions: Some(json!("Billing?")),
-            type_: NoulQuestionType::Noul,
-        }),
+            instructions: Some(ScoreAnswerLegendValue::Text(Box::new(
+                "Billing?".to_owned(),
+            ))),
+        })),
     );
 
     let response = client(&server)
         .unwrap()
-        .systemone_v1_systemone_post()
-        .body_map(|body| {
-            body.model("jev-latest")
-                .state(json!("Charged twice."))
-                .questions(questions)
+        .systemone_v1_systemone_post(SystemoneV1SystemonePostParams {
+            type_safe_danger_zone_images: None,
+            type_safe_danger_zone_long_context: None,
+            body: SystemOneRequest {
+                assets: None,
+                model: "jev-latest".to_owned(),
+                state: ScoreAnswerLegendValue::Text(Box::new("Charged twice.".to_owned())),
+                questions,
+            },
         })
         .send()
         .await
         .unwrap()
-        .into_inner();
+        .into_value();
 
     assert!(matches!(
         response.answers.get("billing"),
-        Some(Answer::NoulAnswer(n)) if (n.noul - 0.97).abs() < 1e-6
+        Some(Answer::Noul(n)) if (n.noul - 0.97).abs() < 1e-6
     ));
     assert!(matches!(
         response.answers.get("future"),
-        Some(Answer::JsonValue(raw)) if raw["type"] == "future_widget"
+        Some(Answer::Unknown(raw)) if raw["type"] == "future_widget"
     ));
 }
