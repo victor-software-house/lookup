@@ -174,18 +174,18 @@ dependencies = [
 
 [[package]]
 name = "bok"
-version = "0.0.3"
+version = "0.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a3a410cfa76305a91427ab16a2e39cf3c33bcca1a0d9773ce95a84bd54cb4da3"
+checksum = "6dc29593e8acfe4a888344cc4942595810bc2c1ddbfea8716ac9aeb45e73ed6c"
 dependencies = [
  "bok-macros",
 ]
 
 [[package]]
 name = "bok-macros"
-version = "0.0.3"
+version = "0.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "790f886003cb8d6e776f305800da7855c8264faeaf2ad98600776f285f5055ff"
+checksum = "586060b52505d65b8944c844f29d35851db38a8d7414ad01e9d8b5109832da99"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -411,15 +411,15 @@ dependencies = [
 
 [[package]]
 name = "ctl-agents"
-version = "0.9.0-rc.18"
+version = "0.9.0-rc.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b53d0877ec6c0567e9a488835d46355c5cfebe3ba7ed2f69346de28cfae9989b"
+checksum = "24114ad17096a697450b816356bf1c632714a6da56a46ebf9b70c68822f240f3"
 
 [[package]]
 name = "ctl-core"
-version = "0.9.0-rc.18"
+version = "0.9.0-rc.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3d420e408bc91c3f0a322c03619515bd3c620efbf991cdd97ba3d1623be7f74d"
+checksum = "db7b2357fff07f824699e942abb6da1437cff0119b2e5115d0981bcb4f0fd98e"
 dependencies = [
  "anyhow",
  "bok",
@@ -440,9 +440,9 @@ dependencies = [
 
 [[package]]
 name = "ctl-fixture"
-version = "0.9.0-rc.18"
+version = "0.9.0-rc.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bf943cebe33e7054ddbebf231cd7171d3a837f94bec19f2ee53cd9c81ec06a7a"
+checksum = "2fca6baff4f361287545a821e5461a8230847b75bbc43525067d85037e0488d2"
 dependencies = [
  "bok",
  "ctl-agents",
@@ -451,9 +451,9 @@ dependencies = [
 
 [[package]]
 name = "ctl-layout"
-version = "0.9.0-rc.18"
+version = "0.9.0-rc.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "78b89ed37eaaca8530416910e5a16121939740da7e228f884084a8e8b196b4ed"
+checksum = "55f1d036e0138e6344513ee60d0996722ed18f8162cb227901f9d2792045b005"
 dependencies = [
  "bok",
  "ctl-text",
@@ -461,9 +461,9 @@ dependencies = [
 
 [[package]]
 name = "ctl-macros"
-version = "0.9.0-rc.18"
+version = "0.9.0-rc.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d7ed966d82ecbae02b028dcf31cdf14c870cd4ed7685667631b14cfb4ae3655d"
+checksum = "7c5f427a7df41c15fdc2cb58841e9d51bc4765f4d75282054d9419fcc82946b0"
 dependencies = [
  "litrs",
  "proc-macro2",
@@ -473,9 +473,9 @@ dependencies = [
 
 [[package]]
 name = "ctl-term"
-version = "0.9.0-rc.18"
+version = "0.9.0-rc.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "25a985d67e6eb8eb357a1475ecdfa91cb6d8a58fbeef79aa031fc2ab0ca5d30a"
+checksum = "ae409bc48e8659c2762089e9ae377e04196ca54dc5e1da7226bb1eccb0972add"
 dependencies = [
  "anstyle",
  "ctl-text",
@@ -484,9 +484,9 @@ dependencies = [
 
 [[package]]
 name = "ctl-text"
-version = "0.9.0-rc.18"
+version = "0.9.0-rc.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ccfd8e6e652d49bca6bae7d98818b070aa996e67dee8bc8ec35f8a6733f5fca4"
+checksum = "4d18e11eb23437958d9d66c4a52fbf0f355ef1b38f9f85770a36554fb58edc87"
 dependencies = [
  "anstyle",
  "unicode-bidi",
@@ -1191,7 +1191,7 @@ dependencies = [
  "simd_cesu8",
  "thiserror",
  "walkdir",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -1715,7 +1715,7 @@ dependencies = [
  "libc",
  "redox_syscall",
  "smallvec",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -3195,6 +3195,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
 
 [[package]]
+name = "windows-link"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4"
+
+[[package]]
 name = "windows-sys"
 version = "0.52.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3209,7 +3215,16 @@ version = "0.61.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
 dependencies = [
- "windows-link",
+ "windows-link 0.2.1",
+]
+
+[[package]]
+name = "windows-sys"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eed2df9f5f458664c87437f6758f0d93085b06433bf66b2b84c23c19f3d2012c"
+dependencies = [
+ "windows-link 0.101.0",
 ]
 
 [[package]]
@@ -3370,9 +3385,9 @@ dependencies = [
 
 [[package]]
 name = "zbus"
-version = "6.6.0"
+version = "6.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1e0ea2f1a9da0558d47969ca08a4bb5397aa0a2d1e700e599c72f2064b2c0abe"
+checksum = "e4adc72f1c326825fe21d3f56b348c70f0c300910f33154204b9b661f0803142"
 dependencies = [
  "async-trait",
  "bitflags",
@@ -3381,27 +3396,27 @@ dependencies = [
  "hex",
  "libc",
  "ordered-stream",
- "rustix",
  "serde",
  "serde_repr",
- "socket2",
  "tokio",
  "tracing",
  "uds_windows",
  "uuid",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "winnow",
  "zbus_macros",
  "zbus_utils",
  "zcheapstr",
+ "zocket",
+ "zoter",
  "zruntime",
 ]
 
 [[package]]
 name = "zbus_macros"
-version = "6.6.0"
+version = "6.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f6101224e3a5ff01f23f19510837e30aae926060869781b79f7b230203420c26"
+checksum = "20a1d9475002d1c9c4384c132dc115c530a26780472885d271202e1c7366e375"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3559,10 +3574,31 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[package]]
-name = "zruntime"
-version = "0.2.4"
+name = "zocket"
+version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ac67096b97c00742108c4674db6bb6178adb78c4b66a506b0e4a7a9593aa5d9e"
+checksum = "17f93525a9098423fbb5e6106aec63a65c00ef72ead7e25b8c494b68ba6ce66c"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "zoter"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f443372a23cd604c033c0ada0ac496fab76f72d77bc994ab6a25b71a293bb71b"
+dependencies = [
+ "libc",
+ "tracing",
+ "zocket",
+]
+
+[[package]]
+name = "zruntime"
+version = "0.2.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "48c0667dd8e1db295f4b839a567215743351653ab1668026f47bf8ebc848eb23"
 dependencies = [
  "futures-core",
  "futures-io",

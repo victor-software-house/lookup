@@ -41,6 +41,8 @@ deny = [
 ]
 skip = [
     { crate = "syn@2", reason = "reqwest 0.13.5 reaches syn 2 through tracing-attributes 0.1.31 and jni-macros 0.22.4 while serde_derive 1.0.230 and thiserror-impl 2.0.21 require syn 3" },
+    { crate = "windows-sys@0.61", reason = "zbus 6.9.0 (RUSTSEC-2026-0724 fix) requires windows-sys 0.101 while zocket 0.2.2 and tokio 1.54 still require windows-sys 0.61; remove once zocket and tokio upgrade" },
+    { crate = "windows-link@0.2", reason = "zbus 6.9.0 pulls windows-link 0.101 through windows-sys 0.101 while windows-sys 0.61 still requires windows-link 0.2; remove once windows-sys 0.61 leaves the graph" },
 ]
 
 # Declarations repeated outside [workspace.dependencies], and unused entries.
