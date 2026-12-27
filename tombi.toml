@@ -40,6 +40,24 @@ toml-version = "v1.0.0"
 path = "tombi://www.schemastore.org/cargo.json"
 include = ["Cargo.toml", "**/Cargo.toml"]
 
+# Check Cargo lint tables with a local schema so offline runs stay clean.
+[[schemas]]
+root = "workspace.lints"
+path = ".config/tombi/cargo-lints.schema.json"
+include = ["Cargo.toml", "**/Cargo.toml"]
+
+[[schemas]]
+root = "lints"
+path = ".config/tombi/cargo-lints.schema.json"
+include = ["Cargo.toml", "**/Cargo.toml"]
+
+# Allow new release profile keys like `trim-paths`, while keeping strict checks elsewhere.
+[[schemas]]
+root = "profile.release"
+path = "tombi://www.schemastore.org/cargo.json#/definitions/Profile"
+include = ["Cargo.toml", "**/Cargo.toml"]
+strict = false
+
 # The Copier template owns the formatting layout of the files it renders,
 # while `mise run lint:toml` still checks them.
 [[overrides]]

@@ -1,0 +1,60 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Cargo lints table",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "workspace": {
+      "type": "boolean"
+    },
+    "rust": {
+      "$ref": "#/definitions/lint_table"
+    },
+    "rustdoc": {
+      "$ref": "#/definitions/lint_table"
+    },
+    "cargo": {
+      "$ref": "#/definitions/lint_table"
+    },
+    "clippy": {
+      "$ref": "#/definitions/lint_table"
+    }
+  },
+  "definitions": {
+    "level": {
+      "type": "string",
+      "enum": ["allow", "warn", "deny", "forbid"]
+    },
+    "lint_table": {
+      "type": "object",
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/level"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["level"],
+            "properties": {
+              "level": {
+                "$ref": "#/definitions/level"
+              },
+              "priority": {
+                "type": "integer",
+                "minimum": -128,
+                "maximum": 127
+              },
+              "check-cfg": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

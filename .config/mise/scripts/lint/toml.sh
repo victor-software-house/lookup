@@ -22,5 +22,5 @@ while IFS= read -r -d '' file; do
   files+=("$literal")
 done <"$tracked"
 if [ "${#files[@]}" -gt 0 ]; then
-  tombi lint --offline "${files[@]}"
+  tombi lint --offline --error-on-warnings "${files[@]}"
 fi

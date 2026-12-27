@@ -19,8 +19,13 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::Arc;
 
 use indoc::indoc;
+use insta::assert_snapshot;
 use lookup_core::client::{FetchCallOptions, LookupClient};
-use lookup_core::config::{Config, ConfigError, HttpConfig, parse_config};
+use lookup_core::config::{
+    AnswerProvider, Config, ConfigError, DecideProvider, ExaSearchMode, HttpConfig,
+    PaidFetchProvider, ParallelSearchMode, SearchProvider, parse_config,
+};
+use lookup_core::credentials::ProviderKey;
 use lookup_core::ssrf::{
     HostPolicy, PublicOnlyDnsResolver, SsrfError, check_public_url, check_url_syntax,
     is_non_public_ip,
@@ -250,4 +255,71 @@ fn parse_config_rejects_invalid_decide_limits(#[case] toml_text: &str, #[case] e
         ConfigError::Io { path: _, source: _ } | ConfigError::Parse(_) => None,
     };
     assert_eq!(key, Some(expected_key), "unexpected error: {err:?}");
+}
+
+#[test]
+fn enum_from_str_trims_case_insensitively_and_formats_errors() {
+    assert_eq!(
+        "  ExA ".parse::<PaidFetchProvider>().unwrap(),
+        PaidFetchProvider::Exa
+    );
+    assert_eq!(
+        " DuckDuckGo ".parse::<SearchProvider>().unwrap(),
+        SearchProvider::DuckDuckGo
+    );
+    assert_eq!(
+        " Perplexity ".parse::<AnswerProvider>().unwrap(),
+        AnswerProvider::Perplexity
+    );
+    assert_eq!(
+        " TYPESAFE ".parse::<DecideProvider>().unwrap(),
+        DecideProvider::Typesafe
+    );
+    assert_eq!(
+        " Deep ".parse::<ExaSearchMode>().unwrap(),
+        ExaSearchMode::Deep
+    );
+    assert_eq!(
+        " Advanced ".parse::<ParallelSearchMode>().unwrap(),
+        ParallelSearchMode::Advanced
+    );
+    assert_eq!(
+        " Parallel ".parse::<ProviderKey>().unwrap(),
+        ProviderKey::Parallel
+    );
+
+    let errors = [
+        "  Bogus "
+            .parse::<PaidFetchProvider>()
+            .unwrap_err()
+            .to_string(),
+        "  Bogus "
+            .parse::<SearchProvider>()
+            .unwrap_err()
+            .to_string(),
+        "  Bogus "
+            .parse::<AnswerProvider>()
+            .unwrap_err()
+            .to_string(),
+        "  Bogus "
+            .parse::<DecideProvider>()
+            .unwrap_err()
+            .to_string(),
+        "  Bogus ".parse::<ExaSearchMode>().unwrap_err().to_string(),
+        "  Bogus "
+            .parse::<ParallelSearchMode>()
+            .unwrap_err()
+            .to_string(),
+        "  Bogus ".parse::<ProviderKey>().unwrap_err(),
+    ]
+    .join("\n");
+    assert_snapshot!(errors, @"
+    unknown fetch provider `bogus` (expected one of: exa, perplexity, firecrawl, parallel)
+    unknown search provider `bogus` (expected one of: exa, perplexity, parallel, duckduckgo)
+    unknown answer provider `bogus` (expected one of: perplexity, exa)
+    unknown decide provider `bogus` (expected one of: typesafe, perplexity)
+    unknown exa.search provider `bogus` (expected one of: lite, auto, deep)
+    unknown parallel.search provider `bogus` (expected one of: turbo, fast, basic, advanced)
+    unknown provider `bogus` (expected one of: exa, perplexity, firecrawl, typesafe, parallel)
+    ");
 }

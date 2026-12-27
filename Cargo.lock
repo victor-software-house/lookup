@@ -174,22 +174,23 @@ dependencies = [
 
 [[package]]
 name = "bok"
-version = "0.0.1"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "16fc0c7518b01a19b2fb91fc92e803cf6eafd52abc4f785b12540f9bbf3c8abf"
+checksum = "a3a410cfa76305a91427ab16a2e39cf3c33bcca1a0d9773ce95a84bd54cb4da3"
 dependencies = [
  "bok-macros",
 ]
 
 [[package]]
 name = "bok-macros"
-version = "0.0.1"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5946753344418b59805b9feb349fb488268ef98e3bae223fce038dae475ac4c2"
+checksum = "790f886003cb8d6e776f305800da7855c8264faeaf2ad98600776f285f5055ff"
 dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+ "thiserror",
  "toml_edit",
 ]
 
@@ -410,15 +411,15 @@ dependencies = [
 
 [[package]]
 name = "ctl-agents"
-version = "0.9.0-rc.16"
+version = "0.9.0-rc.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "07dd52e41bce59099eaf97a10b0568ae0df12f8bd89d4a9f30480451c02a6d18"
+checksum = "b53d0877ec6c0567e9a488835d46355c5cfebe3ba7ed2f69346de28cfae9989b"
 
 [[package]]
 name = "ctl-core"
-version = "0.9.0-rc.16"
+version = "0.9.0-rc.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "973274df9741fdb719483944129ba3b5cd6defe1a48ba11c950472b784c7e3ad"
+checksum = "3d420e408bc91c3f0a322c03619515bd3c620efbf991cdd97ba3d1623be7f74d"
 dependencies = [
  "anyhow",
  "bok",
@@ -439,9 +440,9 @@ dependencies = [
 
 [[package]]
 name = "ctl-fixture"
-version = "0.9.0-rc.16"
+version = "0.9.0-rc.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2c84c17f79c96e84c8bda9938741a6f10948b0461750fd4bdbafbeadf43d4f1a"
+checksum = "bf943cebe33e7054ddbebf231cd7171d3a837f94bec19f2ee53cd9c81ec06a7a"
 dependencies = [
  "bok",
  "ctl-agents",
@@ -450,18 +451,19 @@ dependencies = [
 
 [[package]]
 name = "ctl-layout"
-version = "0.9.0-rc.16"
+version = "0.9.0-rc.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3b46f9074c9a306cc8039d88571278b8c12d60fc22a2eca37f1dc22f21abb6bf"
+checksum = "78b89ed37eaaca8530416910e5a16121939740da7e228f884084a8e8b196b4ed"
 dependencies = [
+ "bok",
  "ctl-text",
 ]
 
 [[package]]
 name = "ctl-macros"
-version = "0.9.0-rc.16"
+version = "0.9.0-rc.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "df9b324bdb2aaa573418152ab28e60c75b82f84328313b69ea7956ba388abe3b"
+checksum = "d7ed966d82ecbae02b028dcf31cdf14c870cd4ed7685667631b14cfb4ae3655d"
 dependencies = [
  "litrs",
  "proc-macro2",
@@ -471,9 +473,9 @@ dependencies = [
 
 [[package]]
 name = "ctl-term"
-version = "0.9.0-rc.16"
+version = "0.9.0-rc.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0b981e6902a6735f944434299002392f4fd9f51b58ece4fb5326c67d5ee76c8f"
+checksum = "25a985d67e6eb8eb357a1475ecdfa91cb6d8a58fbeef79aa031fc2ab0ca5d30a"
 dependencies = [
  "anstyle",
  "ctl-text",
@@ -482,9 +484,9 @@ dependencies = [
 
 [[package]]
 name = "ctl-text"
-version = "0.9.0-rc.16"
+version = "0.9.0-rc.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bf9ddf6a93ce0873855aec5c07194c5f72a7c0a426f9cc678168b9a032cb35e1"
+checksum = "ccfd8e6e652d49bca6bae7d98818b070aa996e67dee8bc8ec35f8a6733f5fca4"
 dependencies = [
  "anstyle",
  "unicode-bidi",
