@@ -20,7 +20,7 @@ use crate::cache::PaidMode;
 
 /// Paid providers supported by `lookup fetch` after free steps 0 to 7.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
-#[bok(rename_all = "lowercase", copy, no_from_str)]
+#[bok(rename_all = "lowercase", copy, trim, case_insensitive, no_from_str)]
 #[serde(rename_all = "lowercase")]
 pub enum PaidFetchProvider {
     /// Exa `/contents`.
@@ -50,23 +50,17 @@ impl FromStr for PaidFetchProvider {
     type Err = ParseProviderError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "exa" => Ok(Self::Exa),
-            "perplexity" => Ok(Self::Perplexity),
-            "firecrawl" => Ok(Self::Firecrawl),
-            "parallel" => Ok(Self::Parallel),
-            other => Err(ParseProviderError {
-                command: "fetch",
-                rejected: other.to_owned(),
-                allowed: "exa, perplexity, firecrawl, parallel",
-            }),
-        }
+        Self::parse_str(s).ok_or_else(|| ParseProviderError {
+            command: "fetch",
+            rejected: s.trim().to_ascii_lowercase(),
+            allowed: "exa, perplexity, firecrawl, parallel",
+        })
     }
 }
 
 /// Providers supported by `lookup search`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
-#[bok(rename_all = "lowercase", copy, no_from_str)]
+#[bok(rename_all = "lowercase", copy, trim, case_insensitive, no_from_str)]
 #[serde(rename_all = "lowercase")]
 pub enum SearchProvider {
     /// Exa `/search`.
@@ -97,23 +91,17 @@ impl FromStr for SearchProvider {
     type Err = ParseProviderError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "exa" => Ok(Self::Exa),
-            "perplexity" => Ok(Self::Perplexity),
-            "parallel" => Ok(Self::Parallel),
-            "duckduckgo" => Ok(Self::DuckDuckGo),
-            other => Err(ParseProviderError {
-                command: "search",
-                rejected: other.to_owned(),
-                allowed: "exa, perplexity, parallel, duckduckgo",
-            }),
-        }
+        Self::parse_str(s).ok_or_else(|| ParseProviderError {
+            command: "search",
+            rejected: s.trim().to_ascii_lowercase(),
+            allowed: "exa, perplexity, parallel, duckduckgo",
+        })
     }
 }
 
 /// Providers supported by `lookup answer`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
-#[bok(rename_all = "lowercase", copy, no_from_str)]
+#[bok(rename_all = "lowercase", copy, trim, case_insensitive, no_from_str)]
 #[serde(rename_all = "lowercase")]
 pub enum AnswerProvider {
     /// Perplexity Agent API (`POST /v1/agent`).
@@ -137,21 +125,17 @@ impl FromStr for AnswerProvider {
     type Err = ParseProviderError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "perplexity" => Ok(Self::Perplexity),
-            "exa" => Ok(Self::Exa),
-            other => Err(ParseProviderError {
-                command: "answer",
-                rejected: other.to_owned(),
-                allowed: "perplexity, exa",
-            }),
-        }
+        Self::parse_str(s).ok_or_else(|| ParseProviderError {
+            command: "answer",
+            rejected: s.trim().to_ascii_lowercase(),
+            allowed: "perplexity, exa",
+        })
     }
 }
 
 /// Providers supported by `lookup decide`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
-#[bok(rename_all = "lowercase", copy, no_from_str)]
+#[bok(rename_all = "lowercase", copy, trim, case_insensitive, no_from_str)]
 #[serde(rename_all = "lowercase")]
 pub enum DecideProvider {
     /// `TypeSafe` System One (`POST /v1/systemone`).
@@ -175,15 +159,11 @@ impl FromStr for DecideProvider {
     type Err = ParseProviderError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "typesafe" => Ok(Self::Typesafe),
-            "perplexity" => Ok(Self::Perplexity),
-            other => Err(ParseProviderError {
-                command: "decide",
-                rejected: other.to_owned(),
-                allowed: "typesafe, perplexity",
-            }),
-        }
+        Self::parse_str(s).ok_or_else(|| ParseProviderError {
+            command: "decide",
+            rejected: s.trim().to_ascii_lowercase(),
+            allowed: "typesafe, perplexity",
+        })
     }
 }
 

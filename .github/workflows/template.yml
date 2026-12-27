@@ -59,6 +59,7 @@ jobs:
         .copier-answers.yml
         .changeset/config.json
         .config/insta.yaml
+        .config/tombi/**
         .config/mise/**
         .editorconfig
         .github/arbitre.yaml

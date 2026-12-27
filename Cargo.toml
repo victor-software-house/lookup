@@ -22,7 +22,8 @@ license = "MIT"
 repository = "https://github.com/victor-software-house/lookup"
 
 [workspace.dependencies]
-bok = { version = "0.0.1", default-features = false, features = [
+bok = { version = "0.0.3", default-features = false, features = [
+  "alloc",
   "with",
   "enum-str",
   "defaults-toml"

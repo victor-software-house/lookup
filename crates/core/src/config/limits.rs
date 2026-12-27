@@ -462,7 +462,7 @@ impl SecretsConfig {
 pub struct McpConfig {
     /// Enabled MCP tools (`fetch`, `search`, `synthesize`, `answer`, `decide`,
     /// `map`, `crawl`).
-    #[bok(iter_into)]
+    #[bok(iter)]
     pub tools: Vec<String>,
     /// Default character budget returned by one MCP `fetch` call (default
     /// 20,000).

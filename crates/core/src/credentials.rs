@@ -56,7 +56,7 @@ const DEFAULT_NEGATIVE_TTL: Duration = Duration::from_mins(1);
 /// Paid provider whose API key is managed by `lookup auth` and resolved by
 /// [`SecretBroker`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
-#[bok(rename_all = "lowercase", copy, no_from_str)]
+#[bok(rename_all = "lowercase", copy, trim, case_insensitive, no_from_str)]
 #[serde(rename_all = "lowercase")]
 pub enum ProviderKey {
     /// Exa (`EXA_API_KEY`).
@@ -98,16 +98,12 @@ impl FromStr for ProviderKey {
     type Err = String;
 
     fn from_str(raw: &str) -> Result<Self, Self::Err> {
-        match raw.trim().to_ascii_lowercase().as_str() {
-            "exa" => Ok(Self::Exa),
-            "perplexity" => Ok(Self::Perplexity),
-            "firecrawl" => Ok(Self::Firecrawl),
-            "typesafe" => Ok(Self::Typesafe),
-            "parallel" => Ok(Self::Parallel),
-            other => Err(format!(
+        Self::parse_str(raw).ok_or_else(|| {
+            let other = raw.trim().to_ascii_lowercase();
+            format!(
                 "unknown provider `{other}` (expected one of: exa, perplexity, firecrawl, typesafe, parallel)"
-            )),
-        }
+            )
+        })
     }
 }
 

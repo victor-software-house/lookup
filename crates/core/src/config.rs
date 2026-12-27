@@ -50,7 +50,7 @@ pub use crate::providers::{
 
 /// Exa `/search` mode.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, EnumStr)]
-#[bok(rename_all = "lowercase", copy, no_from_str)]
+#[bok(rename_all = "lowercase", copy, trim, case_insensitive, no_from_str)]
 #[serde(rename_all = "lowercase")]
 pub enum ExaSearchMode {
     /// Low-cost, low-latency cached search (`$4 / 1k`).
@@ -66,16 +66,11 @@ impl FromStr for ExaSearchMode {
     type Err = ParseProviderError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "lite" => Ok(Self::Lite),
-            "auto" => Ok(Self::Auto),
-            "deep" => Ok(Self::Deep),
-            other => Err(ParseProviderError {
-                command: "exa.search",
-                rejected: other.to_owned(),
-                allowed: "lite, auto, deep",
-            }),
-        }
+        Self::parse_str(s).ok_or_else(|| ParseProviderError {
+            command: "exa.search",
+            rejected: s.trim().to_ascii_lowercase(),
+            allowed: "lite, auto, deep",
+        })
     }
 }
 
@@ -218,7 +213,7 @@ pub struct ExaConfig {
 
 /// Parallel `/v1/search` mode (`turbo`, `fast`, `basic`, or `advanced`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, EnumStr)]
-#[bok(rename_all = "lowercase", copy, no_from_str)]
+#[bok(rename_all = "lowercase", copy, trim, case_insensitive, no_from_str)]
 #[serde(rename_all = "lowercase")]
 pub enum ParallelSearchMode {
     /// Fastest response tier.
@@ -236,17 +231,11 @@ impl FromStr for ParallelSearchMode {
     type Err = ParseProviderError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "turbo" => Ok(Self::Turbo),
-            "fast" => Ok(Self::Fast),
-            "basic" => Ok(Self::Basic),
-            "advanced" => Ok(Self::Advanced),
-            other => Err(ParseProviderError {
-                command: "parallel.search",
-                rejected: other.to_owned(),
-                allowed: "turbo, fast, basic, advanced",
-            }),
-        }
+        Self::parse_str(s).ok_or_else(|| ParseProviderError {
+            command: "parallel.search",
+            rejected: s.trim().to_ascii_lowercase(),
+            allowed: "turbo, fast, basic, advanced",
+        })
     }
 }
 
@@ -273,45 +262,33 @@ pub struct PerplexityConfig {
 
 /// Validated `lookup` configuration.
 #[derive(Clone, Debug, Default, PartialEq, With)]
+#[bok(nested)]
 pub struct Config {
     /// Fetch command settings.
-    #[bok(nested)]
     pub fetch: FetchConfig,
     /// Search command settings.
-    #[bok(nested)]
     pub search: SearchConfig,
     /// Answer command settings.
-    #[bok(nested)]
     pub answer: AnswerConfig,
     /// Decisions routing, model, and calibration settings.
-    #[bok(nested)]
     pub decide: DecideConfig,
     /// Exa provider settings.
-    #[bok(nested)]
     pub exa: ExaConfig,
     /// Parallel provider settings.
-    #[bok(nested)]
     pub parallel: ParallelConfig,
     /// Perplexity provider settings.
-    #[bok(nested)]
     pub perplexity: PerplexityConfig,
     /// HTTP transport and fallback timing limits.
-    #[bok(nested)]
     pub http: HttpConfig,
     /// Disk, memory, and TTL cache settings.
-    #[bok(nested)]
     pub cache: CacheConfig,
     /// Bounded crawl defaults.
-    #[bok(nested)]
     pub crawl: CrawlConfig,
     /// Background daemon lifecycle and framing limits.
-    #[bok(nested)]
     pub daemon: DaemonConfig,
     /// Secret broker and `unixd-secrets` lifetime limits.
-    #[bok(nested)]
     pub secrets: SecretsConfig,
     /// Embedded MCP server settings.
-    #[bok(nested)]
     pub mcp: McpConfig,
 }
 
