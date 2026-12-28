@@ -3093,6 +3093,693 @@ expression: __ctl_rendered
     },
     {
       "path": [
+        "pkg"
+      ],
+      "about": "Search free developer package registries (`crates.io`, `npm`, `pkg.go.dev`, `deps.dev`) and `OSV.dev` security advisories",
+      "hidden": false,
+      "aliases": [],
+      "arguments": [
+        {
+          "id": "query",
+          "index": 1,
+          "value_names": [
+            "QUERY"
+          ],
+          "help": "Package name or registry search query",
+          "requirement": "required",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "ecosystem",
+          "long": "ecosystem",
+          "value_names": [
+            "ECOSYSTEM"
+          ],
+          "help": "Target ecosystem (`cargo`, `npm`, `pypi`, `go`, `maven`, `nuget`)",
+          "env": "LOOKUP_ECOSYSTEM",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "version",
+          "long": "version",
+          "value_names": [
+            "VERSION"
+          ],
+          "help": "Optional pinned package version (used by `deps-dev` and `osv`)",
+          "env": "LOOKUP_VERSION",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "advisories",
+          "long": "advisories",
+          "value_names": [
+            "ADVISORIES"
+          ],
+          "help": "Prioritize security advisory lookup (`osv`, `deps-dev`)",
+          "env": "LOOKUP_ADVISORIES",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "limit",
+          "long": "limit",
+          "value_names": [
+            "LIMIT"
+          ],
+          "help": "Maximum hits to return (1 to 30; defaults to `[pkg].default_limit`)",
+          "env": "LOOKUP_LIMIT",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "provider",
+          "long": "provider",
+          "value_names": [
+            "PROVIDER"
+          ],
+          "help": "Run one explicit package provider (`crates-io`, `npm`, `pkg-go-dev`, `deps-dev`, `osv`) with no fallback",
+          "env": "LOOKUP_PROVIDER",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "timeout",
+          "long": "timeout",
+          "value_names": [
+            "TIMEOUT"
+          ],
+          "help": "Request timeout in seconds (1 to 45; defaults to `[http].timeout`)",
+          "env": "LOOKUP_TIMEOUT",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_cache",
+          "long": "no-cache",
+          "value_names": [
+            "NO_CACHE"
+          ],
+          "help": "Skip reading and writing the local cache",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "refresh",
+          "long": "refresh",
+          "value_names": [
+            "REFRESH"
+          ],
+          "help": "Bypass fresh cached entries and write the refreshed result",
+          "env": "LOOKUP_REFRESH",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        }
+      ],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "advisories": {
+            "default": false,
+            "description": "Prioritize security advisory lookup (`osv`, `deps-dev`)",
+            "type": "boolean",
+            "x-ctl-flag": "--advisories"
+          },
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "ecosystem": {
+            "description": "Target ecosystem (`cargo`, `npm`, `pypi`, `go`, `maven`, `nuget`)",
+            "type": "string",
+            "x-ctl-flag": "--ecosystem"
+          },
+          "limit": {
+            "description": "Maximum hits to return (1 to 30; defaults to `[pkg].default_limit`)",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--limit"
+          },
+          "no-cache": {
+            "default": false,
+            "description": "Skip reading and writing the local cache",
+            "type": "boolean",
+            "x-ctl-flag": "--no-cache"
+          },
+          "provider": {
+            "description": "Run one explicit package provider (`crates-io`, `npm`, `pkg-go-dev`, `deps-dev`, `osv`) with no fallback",
+            "type": "string",
+            "x-ctl-flag": "--provider"
+          },
+          "query": {
+            "description": "Package name or registry search query",
+            "type": "string",
+            "x-ctl-positional": 0
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          },
+          "refresh": {
+            "default": false,
+            "description": "Bypass fresh cached entries and write the refreshed result",
+            "type": "boolean",
+            "x-ctl-flag": "--refresh"
+          },
+          "timeout": {
+            "description": "Request timeout in seconds (1 to 45; defaults to `[http].timeout`)",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--timeout"
+          },
+          "version": {
+            "description": "Optional pinned package version (used by `deps-dev` and `osv`)",
+            "type": "string",
+            "x-ctl-flag": "--version"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": true
+      },
+      "errors": [
+        {
+          "kind": "invalid_config",
+          "exit_code": 1,
+          "description": "TOML config failed to load or validate"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "pkg",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "docs"
+      ],
+      "about": "Look up library and crate documentation across Context7, `docs.rs` rustdoc JSON, `DeepWiki` MCP, and Firecrawl Alexandria",
+      "hidden": false,
+      "aliases": [],
+      "arguments": [
+        {
+          "id": "query",
+          "index": 1,
+          "value_names": [
+            "QUERY"
+          ],
+          "help": "Library name, Rust crate name, Context7 ID (`/org/lib`), or GitHub repository (`owner/repo`)",
+          "requirement": "required",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "topic",
+          "long": "topic",
+          "value_names": [
+            "TOPIC"
+          ],
+          "help": "Optional symbol, API, or question focus within the documentation",
+          "env": "LOOKUP_TOPIC",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "version",
+          "long": "version",
+          "value_names": [
+            "VERSION"
+          ],
+          "help": "Optional pinned library or crate version (defaults to `latest`)",
+          "env": "LOOKUP_VERSION",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "limit",
+          "long": "limit",
+          "value_names": [
+            "LIMIT"
+          ],
+          "help": "Maximum hits to return (1 to 30; defaults to `[docs].default_limit`)",
+          "env": "LOOKUP_LIMIT",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "provider",
+          "long": "provider",
+          "value_names": [
+            "PROVIDER"
+          ],
+          "help": "Run one explicit documentation provider (`context7`, `docs-rs`, `deepwiki`, `alexandria`) with no fallback",
+          "env": "LOOKUP_PROVIDER",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "timeout",
+          "long": "timeout",
+          "value_names": [
+            "TIMEOUT"
+          ],
+          "help": "Request timeout in seconds (1 to 45; defaults to `[http].timeout`)",
+          "env": "LOOKUP_TIMEOUT",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_paid",
+          "long": "no-paid",
+          "value_names": [
+            "NO_PAID"
+          ],
+          "help": "Disable paid provider steps",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "no_cache",
+          "long": "no-cache",
+          "value_names": [
+            "NO_CACHE"
+          ],
+          "help": "Skip reading and writing the local cache",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "refresh",
+          "long": "refresh",
+          "value_names": [
+            "REFRESH"
+          ],
+          "help": "Bypass fresh cached entries and write the refreshed result",
+          "env": "LOOKUP_REFRESH",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        }
+      ],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "limit": {
+            "description": "Maximum hits to return (1 to 30; defaults to `[docs].default_limit`)",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--limit"
+          },
+          "no-cache": {
+            "default": false,
+            "description": "Skip reading and writing the local cache",
+            "type": "boolean",
+            "x-ctl-flag": "--no-cache"
+          },
+          "no-paid": {
+            "default": false,
+            "description": "Disable paid provider steps",
+            "type": "boolean",
+            "x-ctl-flag": "--no-paid"
+          },
+          "provider": {
+            "description": "Run one explicit documentation provider (`context7`, `docs-rs`, `deepwiki`, `alexandria`) with no fallback",
+            "type": "string",
+            "x-ctl-flag": "--provider"
+          },
+          "query": {
+            "description": "Library name, Rust crate name, Context7 ID (`/org/lib`), or GitHub repository (`owner/repo`)",
+            "type": "string",
+            "x-ctl-positional": 0
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          },
+          "refresh": {
+            "default": false,
+            "description": "Bypass fresh cached entries and write the refreshed result",
+            "type": "boolean",
+            "x-ctl-flag": "--refresh"
+          },
+          "timeout": {
+            "description": "Request timeout in seconds (1 to 45; defaults to `[http].timeout`)",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--timeout"
+          },
+          "topic": {
+            "description": "Optional symbol, API, or question focus within the documentation",
+            "type": "string",
+            "x-ctl-flag": "--topic"
+          },
+          "version": {
+            "description": "Optional pinned library or crate version (defaults to `latest`)",
+            "type": "string",
+            "x-ctl-flag": "--version"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": true
+      },
+      "errors": [
+        {
+          "kind": "invalid_config",
+          "exit_code": 1,
+          "description": "TOML config failed to load or validate"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "docs",
+      "as_resource": false
+    },
+    {
+      "path": [
         "synthesize"
       ],
       "about": "Synthesize a grounded Markdown brief across Exa deep (or auto) search results",

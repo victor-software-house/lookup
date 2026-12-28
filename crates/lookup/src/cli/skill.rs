@@ -46,6 +46,8 @@ pub(crate) fn doc() -> SkillDoc {
             "Fetch a page as clean Markdown (free sources first)" => "lookup fetch https://docs.rs/clap --format markdown",
             "Search the web and emit structured JSON" => r#"lookup search "rust clap subcommand examples" --json"#,
             "Search public source code (free grep.app MCP first, then GitHub/Sourcegraph/GitLab)" => r#"lookup code "AsyncSingleFlight" --lang Rust --json"#,
+            "Search free package registries and OSV security advisories" => "lookup pkg serde --ecosystem cargo --json",
+            "Look up versioned library docs or docs.rs rustdoc JSON" => "lookup docs clap --topic derive --provider docs-rs --json",
             "Get a cited web answer" => r#"lookup answer "How does cargo workspace inheritance work?""#,
             "Synthesize a deep research brief with Exa" => r#"lookup synthesize "Rust async runtime comparison""#,
             { "Discover site URLs via " code("llms.txt") " and sitemap" } => "lookup map https://docs.rs/clap --no-paid --json",
@@ -55,6 +57,7 @@ pub(crate) fn doc() -> SkillDoc {
         topics [
             providers_topic(),
             code_topic(),
+            indexes_topic(),
             auth_topic(),
             decisions_topic(),
             config_topic(),
@@ -172,6 +175,47 @@ fn code_topic() -> SkillTopic {
     }
 }
 
+fn indexes_topic() -> SkillTopic {
+    topic! {
+        slug: "indexes",
+        summary: "Free developer package, security advisory, and library documentation indexes",
+        aliases: ["pkg", "docs"],
+        keywords: ["crates-io", "npm", "pkg-go-dev", "deps-dev", "osv", "context7", "docs-rs", "deepwiki"],
+
+        section("Package and advisory lookup") {
+            p {
+                code("lookup pkg <query>")
+                " queries free public registries ("
+                code(["crates-io", "npm", "pkg-go-dev", "deps-dev", "osv"])
+                ") honoring " code("[http].user_agent")
+                " and caching results in " code("unixd-cache") "."
+            }
+            ul {
+                li {
+                    "Pin an ecosystem with " code("--ecosystem cargo|npm|pypi|go|maven|nuget")
+                    " or prioritize vulnerability checks with " code("--advisories")
+                    " and optional " code("--version <ver>") "."
+                }
+            }
+        }
+        section("Library documentation lookup") {
+            p {
+                code("lookup docs <query>")
+                " walks " code(["context7", "docs-rs", "deepwiki", "alexandria"])
+                " to retrieve focused API docs, rustdoc JSON ("
+                code(".json.zst") "), repository wikis, and optional paid Firecrawl docsets."
+            }
+            ul {
+                li {
+                    code("context7") " uses " code("CONTEXT7_API_KEY")
+                    " when configured and falls back to keyless access when unset; "
+                    code("--no-paid") " skips " code("alexandria") "."
+                }
+            }
+        }
+    }
+}
+
 fn auth_topic() -> SkillTopic {
     topic! {
         slug: "auth",
@@ -190,6 +234,7 @@ fn auth_topic() -> SkillTopic {
                 row { "GitHub", "github", "GITHUB_TOKEN" }
                 row { "Sourcegraph", "sourcegraph", "SRC_ACCESS_TOKEN" }
                 row { "GitLab", "gitlab", "GITLAB_TOKEN" }
+                row { "Context7", "context7", "CONTEXT7_API_KEY" }
             }
         }
         section("Safe credential management") {
@@ -332,6 +377,12 @@ pub(crate) fn command_meta() -> Vec<CommandMeta> {
             .hints(network_read)
             .error(invalid_config.clone()),
         CommandMeta::new(["code"])
+            .hints(network_read)
+            .error(invalid_config.clone()),
+        CommandMeta::new(["pkg"])
+            .hints(network_read)
+            .error(invalid_config.clone()),
+        CommandMeta::new(["docs"])
             .hints(network_read)
             .error(invalid_config.clone()),
         CommandMeta::new(["synthesize"])

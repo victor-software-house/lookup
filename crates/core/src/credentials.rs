@@ -81,11 +81,13 @@ pub enum ProviderKey {
     Sourcegraph,
     /// GitLab personal access token (`GITLAB_TOKEN`).
     GitLab,
+    /// Context7 documentation API key (`CONTEXT7_API_KEY`).
+    Context7,
 }
 
 impl ProviderKey {
     /// All supported providers in canonical display order.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Exa,
         Self::Perplexity,
         Self::Firecrawl,
@@ -94,6 +96,7 @@ impl ProviderKey {
         Self::GitHub,
         Self::Sourcegraph,
         Self::GitLab,
+        Self::Context7,
     ];
 
     /// Environment variable and keystore account name for this provider.
@@ -108,6 +111,7 @@ impl ProviderKey {
             Self::GitHub => "GITHUB_TOKEN",
             Self::Sourcegraph => "SRC_ACCESS_TOKEN",
             Self::GitLab => "GITLAB_TOKEN",
+            Self::Context7 => "CONTEXT7_API_KEY",
         }
     }
 }
@@ -119,7 +123,7 @@ impl FromStr for ProviderKey {
         Self::parse_str(raw).ok_or_else(|| {
             let other = raw.trim().to_ascii_lowercase();
             format!(
-                "unknown provider `{other}` (expected one of: exa, perplexity, firecrawl, typesafe, parallel, github, sourcegraph, gitlab)"
+                "unknown provider `{other}` (expected one of: exa, perplexity, firecrawl, typesafe, parallel, github, sourcegraph, gitlab, context7)"
             )
         })
     }

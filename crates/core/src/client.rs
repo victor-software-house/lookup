@@ -6,6 +6,7 @@
 //! future language bindings share one cohesive entry point.
 
 mod builder;
+mod dev_indexes;
 mod options;
 pub mod render;
 mod research;
@@ -24,8 +25,8 @@ use url::Url;
 
 pub use self::builder::{ClientBuildError, LookupClientBuilder};
 pub use self::options::{
-    AnswerCallOptions, CodeCallOptions, CrawlCallOptions, DecideCallOptions, FetchCallOptions,
-    MapCallOptions, SearchCallOptions, SynthesizeCallOptions,
+    AnswerCallOptions, CodeCallOptions, CrawlCallOptions, DecideCallOptions, DocsCallOptions,
+    FetchCallOptions, MapCallOptions, PkgCallOptions, SearchCallOptions, SynthesizeCallOptions,
 };
 use crate::answer::{
     AnswerEndpoints, AnswerError, AnswerQuery, AnswerResult, AnswerRetryPolicy, answer_cache_key,
@@ -47,6 +48,7 @@ use crate::decisions::{
     DecideEndpoints, DecideError, DecideQuery, DecideResult, DecisionCalibration, DecisionQuestion,
     decide_cache_key, parse_decision_specs, parse_decision_specs_with_prefix, run_decide,
 };
+use crate::docs::DocsEndpoints;
 use crate::fetch::{
     FetchError, FetchOptions, FetchResult, FreeFetchOutcome, HostCapabilityCache, normalize_url,
 };
@@ -58,6 +60,7 @@ use crate::paid_fetch::firecrawl_batch::{
 use crate::paid_fetch::{
     LazyPaidFetchOptions, LazyPaidKeys, PaidEndpoints, PaidKeys, fetch_with_paid_lazy,
 };
+use crate::pkg::PkgEndpoints;
 use crate::providers::firecrawl_search::KeylessPolicy;
 use crate::render::format_search_evidence;
 use crate::search::{
@@ -78,6 +81,8 @@ struct ClientEndpoints {
     answer: AnswerEndpoints,
     decide: DecideEndpoints,
     code: Option<CodeEndpoints>,
+    pkg: Option<PkgEndpoints>,
+    docs: Option<DocsEndpoints>,
 }
 
 #[derive(Clone, Debug)]

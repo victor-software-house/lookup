@@ -206,6 +206,53 @@ pub fn build_fetch_client() -> Result<Client, reqwest::Error> {
     build_fetch_client_with(&HttpConfig::default())
 }
 
+/// Resolves the effective HTTP `User-Agent` header value from `http`,
+/// defaulting to `lookup/<version> (+<repository>)` when `[http].user_agent`
+/// is unset or blank.
+#[must_use]
+pub fn effective_user_agent(http: &HttpConfig) -> String {
+    http.user_agent
+        .as_deref()
+        .map(str::trim)
+        .filter(|ua| !ua.is_empty())
+        .map_or_else(
+            || {
+                format!(
+                    "lookup/{} (+{})",
+                    env!("CARGO_PKG_VERSION"),
+                    env!("CARGO_PKG_REPOSITORY")
+                )
+            },
+            str::to_owned,
+        )
+}
+
+/// Builds a redirect-following HTTP client with a custom `User-Agent` and
+/// timeout for unauthenticated public package and documentation registries.
+pub(crate) fn build_index_client(
+    timeout: Duration,
+    user_agent: &str,
+) -> Result<Client, reqwest::Error> {
+    Client::builder()
+        .user_agent(user_agent)
+        .timeout(timeout)
+        .redirect(RedirectPolicy::limited(5))
+        .build()
+}
+
+/// Builds a non-redirecting HTTP client with a custom `User-Agent` and timeout
+/// for authenticated API calls so credentials never cross origins.
+pub(crate) fn build_no_redirect_client(
+    timeout: Duration,
+    user_agent: &str,
+) -> Result<Client, reqwest::Error> {
+    Client::builder()
+        .user_agent(user_agent)
+        .timeout(timeout)
+        .redirect(RedirectPolicy::none())
+        .build()
+}
+
 /// Builds the anonymous, redirect-following HTTP client honoring
 /// `connect_timeout`, `max_redirects`, `allow_private_hosts`, and `user_agent`
 /// from `http`.
@@ -218,8 +265,7 @@ pub fn build_fetch_client() -> Result<Client, reqwest::Error> {
 ///
 /// Returns an error if the TLS backend or HTTP client fails to initialize.
 pub fn build_fetch_client_with(http: &HttpConfig) -> Result<Client, reqwest::Error> {
-    let default_ua = format!("lookup/{}", env!("CARGO_PKG_VERSION"));
-    let user_agent = http.user_agent.as_deref().unwrap_or(&default_ua);
+    let user_agent = effective_user_agent(http);
     let max_redirects = http.max_redirects;
     let mut builder = Client::builder().user_agent(user_agent);
     if http.allow_private_hosts {
@@ -402,11 +448,11 @@ fn bounded_header(headers: &HeaderMap, name: &HeaderName) -> Option<String> {
     (!raw.is_empty() && raw.len() <= MAX_VALIDATOR_BYTES).then(|| raw.to_owned())
 }
 
-pub(crate) async fn read_bounded_utf8(
+pub(crate) async fn read_bounded_bytes(
     mut response: Response,
     deadline: Instant,
     cap: usize,
-) -> Result<(String, bool), HttpError> {
+) -> Result<(Vec<u8>, bool), HttpError> {
     let mut bytes = Vec::new();
     let mut truncated = false;
     loop {
@@ -430,6 +476,15 @@ pub(crate) async fn read_bounded_utf8(
         }
         bytes.extend_from_slice(&chunk);
     }
+    Ok((bytes, truncated))
+}
+
+pub(crate) async fn read_bounded_utf8(
+    response: Response,
+    deadline: Instant,
+    cap: usize,
+) -> Result<(String, bool), HttpError> {
+    let (mut bytes, truncated) = read_bounded_bytes(response, deadline, cap).await?;
     if truncated
         && let Err(err) = str::from_utf8(&bytes)
         && err.error_len().is_none()

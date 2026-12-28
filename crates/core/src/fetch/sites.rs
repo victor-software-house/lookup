@@ -39,6 +39,8 @@ pub struct SiteEndpoints {
     pub npm: String,
     /// `PyPI` JSON API base (`https://pypi.org`).
     pub pypi: String,
+    /// `pkg.go.dev` base (`https://pkg.go.dev`).
+    pub pkg_go_dev: String,
     /// Stack Exchange API base (`https://api.stackexchange.com`).
     pub stackexchange: String,
     /// Hacker News Firebase API base (`https://hacker-news.firebaseio.com`).
@@ -60,6 +62,7 @@ impl Default for SiteEndpoints {
             crates_io: "https://crates.io".to_owned(),
             npm: "https://registry.npmjs.org".to_owned(),
             pypi: "https://pypi.org".to_owned(),
+            pkg_go_dev: "https://pkg.go.dev".to_owned(),
             stackexchange: "https://api.stackexchange.com".to_owned(),
             hackernews: "https://hacker-news.firebaseio.com".to_owned(),
             wikipedia: None,
@@ -152,6 +155,13 @@ pub enum SiteMatch {
         /// Optional pinned release version.
         version: Option<String>,
     },
+    /// `pkg.go.dev` Go module or package documentation page.
+    PkgGoDev {
+        /// Go module or package import path.
+        module_path: String,
+        /// Optional pinned version suffix (`@v1.2.3`).
+        version: Option<String>,
+    },
     /// Stack Overflow or Stack Exchange question.
     StackOverflow {
         /// Stack Exchange `site` API parameter (for example `stackoverflow`).
@@ -202,6 +212,10 @@ impl SiteMatch {
                 package: _,
                 version: _,
             } => "site:pypi",
+            Self::PkgGoDev {
+                module_path: _,
+                version: _,
+            } => "site:pkg-go-dev",
             Self::StackOverflow {
                 site_param: _,
                 question_id: _,
@@ -274,6 +288,10 @@ pub(crate) async fn fetch_site_with_deadline(
         SiteMatch::PyPi { package, version } => {
             packages::fetch_pypi(&ctx, package, version.as_deref()).await
         }
+        SiteMatch::PkgGoDev {
+            module_path,
+            version,
+        } => packages::fetch_pkg_go_dev(&ctx, module_path, version.as_deref()).await,
         SiteMatch::StackOverflow {
             site_param,
             question_id,

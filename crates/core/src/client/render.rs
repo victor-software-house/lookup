@@ -9,7 +9,9 @@ use url::Url;
 use crate::answer::AnswerSource;
 use crate::code::CodeHit;
 use crate::decisions::{DecideResult, DecisionAnswer};
+use crate::docs::DocsHit;
 use crate::firecrawl_search::AlexandriaToolContract;
+use crate::pkg::PkgHit;
 use crate::search::{SearchHit, SearchResult, SearchSynthesis};
 
 /// Joins non-empty text blocks with blank lines (`\n\n`).
@@ -219,6 +221,79 @@ pub fn render_code_body_markdown(results: &[CodeHit]) -> String {
             lines.push(format!("```{fence_lang}"));
             lines.push(hit.snippet.trim().to_owned());
             lines.push("```".to_owned());
+        }
+    }
+    lines.join("\n")
+}
+
+/// Renders ranked [`PkgHit`] records into clean Markdown shared by `lookup pkg`
+/// and MCP `pkg`.
+#[must_use]
+pub fn render_pkg_body_markdown(results: &[PkgHit]) -> String {
+    if results.is_empty() {
+        return String::new();
+    }
+    let mut lines = Vec::new();
+    for (idx, hit) in results.iter().enumerate() {
+        if idx > 0 {
+            lines.push(String::new());
+        }
+        let label = hit
+            .version
+            .as_deref()
+            .map_or_else(|| hit.name.clone(), |ver| format!("{} {ver}", hit.name));
+        let link = format_markdown_link(&label, &hit.url);
+        lines.push(format!("{}. {link} [{}]", idx + 1, hit.ecosystem));
+        if !hit.description.trim().is_empty() {
+            lines.push(format!("   {}", hit.description.trim()));
+        }
+        let mut meta = Vec::new();
+        if let Some(lic) = hit.license.as_deref().filter(|s| !s.is_empty()) {
+            meta.push(format!("license: {lic}"));
+        }
+        if let Some(dl) = hit.downloads {
+            meta.push(format!("downloads: {dl}"));
+        }
+        if let Some(repo) = hit.repository.as_deref().filter(|s| !s.is_empty()) {
+            meta.push(format!("repo: {repo}"));
+        }
+        if !meta.is_empty() {
+            lines.push(format!("   {}", meta.join(" | ")));
+        }
+        for adv in &hit.advisories {
+            let mut row = format!("   - Advisory `{}`: {}", adv.id, adv.summary);
+            if let Some(fixed) = adv.fixed_in.as_deref().filter(|s| !s.is_empty()) {
+                let _ = write!(row, " (fixed in {fixed})");
+            }
+            lines.push(row);
+        }
+    }
+    lines.join("\n")
+}
+
+/// Renders ranked [`DocsHit`] records into clean Markdown shared by
+/// `lookup docs` and MCP `docs`.
+#[must_use]
+pub fn render_docs_body_markdown(results: &[DocsHit]) -> String {
+    if results.is_empty() {
+        return String::new();
+    }
+    let mut lines = Vec::new();
+    for (idx, hit) in results.iter().enumerate() {
+        if idx > 0 {
+            lines.push(String::new());
+        }
+        let link = format_markdown_link(&hit.title, &hit.url);
+        let mut header = format!("{}. {link}", idx + 1);
+        if let Some(category) = hit.category.as_deref().filter(|s| !s.is_empty()) {
+            let _ = write!(header, " [{category}]");
+        }
+        if let Some(ver) = hit.version.as_deref().filter(|s| !s.is_empty()) {
+            let _ = write!(header, " ({ver})");
+        }
+        lines.push(header);
+        if !hit.snippet.trim().is_empty() {
+            lines.push(hit.snippet.trim().to_owned());
         }
     }
     lines.join("\n")

@@ -15,9 +15,11 @@ use crate::config::Config;
 use crate::credentials::SecretBroker;
 use crate::credentials::github::{GitHubAuth, GitHubAuthError};
 use crate::decisions::DecideEndpoints;
+use crate::docs::DocsEndpoints;
 use crate::fetch::HostCapabilityCache;
 use crate::http::build_fetch_client_with;
 use crate::paid_fetch::{PaidEndpoints, PaidKeys};
+use crate::pkg::PkgEndpoints;
 use crate::search::SearchEndpoints;
 
 /// Error returned while building a [`LookupClient`].
@@ -172,6 +174,20 @@ impl LookupClientBuilder {
     #[must_use]
     pub fn code_endpoints(mut self, endpoints: CodeEndpoints) -> Self {
         self.settings.endpoints.code = Some(endpoints);
+        self
+    }
+
+    /// Overrides package registry base URLs (for tests).
+    #[must_use]
+    pub fn pkg_endpoints(mut self, endpoints: PkgEndpoints) -> Self {
+        self.settings.endpoints.pkg = Some(endpoints);
+        self
+    }
+
+    /// Overrides documentation index base URLs (for tests).
+    #[must_use]
+    pub fn docs_endpoints(mut self, endpoints: DocsEndpoints) -> Self {
+        self.settings.endpoints.docs = Some(endpoints);
         self
     }
 

@@ -105,8 +105,31 @@ pub(super) fn match_package_site(host: &str, segments: &[&str]) -> Option<SiteMa
                 version,
             })
         }
+        "pkg.go.dev" => match_pkg_go_dev(segments),
         _ => None,
     }
+}
+
+fn match_pkg_go_dev(segments: &[&str]) -> Option<SiteMatch> {
+    let first = *segments.first()?;
+    if matches!(
+        first,
+        "search" | "about" | "license-policy" | "static" | "C" | "robots.txt" | "sitemap.xml"
+    ) || !segments.iter().all(|seg| is_safe_segment(seg))
+    {
+        return None;
+    }
+    let joined = segments.join("/");
+    let (module_path, version) = match joined.split_once('@') {
+        Some((path_part, ver)) if !path_part.is_empty() && !ver.is_empty() => {
+            (path_part.to_owned(), Some(ver.to_owned()))
+        }
+        _ => (joined, None),
+    };
+    Some(SiteMatch::PkgGoDev {
+        module_path,
+        version,
+    })
 }
 
 pub(super) async fn fetch_docs_rs(ctx: &SiteContext<'_>, crate_name: &str) -> Option<FetchResult> {
@@ -393,6 +416,36 @@ pub(super) async fn fetch_pypi(
         final_url: api_url,
         mime: "text/markdown",
         method: "site:pypi",
+        body: out,
+        truncated: payload.truncated,
+    }))
+}
+
+pub(super) async fn fetch_pkg_go_dev(
+    ctx: &SiteContext<'_>,
+    module_path: &str,
+    requested_version: Option<&str>,
+) -> Option<FetchResult> {
+    let suffix = requested_version.map_or_else(
+        || format!("/{module_path}"),
+        |ver| format!("/{module_path}@{ver}"),
+    );
+    let target = join_base(&ctx.endpoints.pkg_go_dev, &suffix)?;
+    let payload = ctx
+        .fetch_text(&target, "text/html, application/xhtml+xml;q=0.9")
+        .await?;
+    let inspection = inspect_html(&payload.body, &payload.final_url, payload.status.as_u16());
+    let markdown = inspection.markdown?;
+    let heading = requested_version.map_or_else(
+        || format!("# {module_path} (pkg.go.dev)"),
+        |ver| format!("# {module_path}@{ver} (pkg.go.dev)"),
+    );
+    let mut out = heading;
+    push_paragraph(&mut out, &markdown);
+    Some(ctx.build_result(SiteOutput {
+        final_url: payload.final_url,
+        mime: "text/markdown",
+        method: "site:pkg-go-dev",
         body: out,
         truncated: payload.truncated,
     }))

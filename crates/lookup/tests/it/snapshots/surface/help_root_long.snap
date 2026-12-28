@@ -19,6 +19,11 @@ Commands
 │ code       ┆ Search public source code, repositories, issues, and commits    │
 │            ┆ across `grep-app`, GitHub, Sourcegraph, GitLab, and Firecrawl   │
 │            ┆ developer index                                                 │
+│ pkg        ┆ Search free developer package registries (`crates.io`, `npm`,   │
+│            ┆ `pkg.go.dev`, `deps.dev`) and `OSV.dev` security advisories     │
+│ docs       ┆ Look up library and crate documentation across Context7,        │
+│            ┆ `docs.rs` rustdoc JSON, `DeepWiki` MCP, and Firecrawl           │
+│            ┆ Alexandria                                                      │
 │ synthesize ┆ Synthesize a grounded Markdown brief across Exa deep (or auto)  │
 │            ┆ search results                                                  │
 │ answer     ┆ Synthesize a cited web answer (default order: Perplexity Agent, │
@@ -73,6 +78,10 @@ Examples
 │ Search public source code (free       ┆ lookup code "AsyncSingleFlight"     │
 │ grep.app MCP first, then              ┆ --lang Rust --json                  │
 │ GitHub/Sourcegraph/GitLab)            ┆                                     │
+│ Search free package registries and    ┆ lookup pkg serde --ecosystem cargo  │
+│ OSV security advisories               ┆ --json                              │
+│ Look up versioned library docs or     ┆ lookup docs clap --topic derive     │
+│ docs.rs rustdoc JSON                  ┆ --provider docs-rs --json           │
 │ Get a cited web answer                ┆ lookup answer "How does cargo       │
 │                                       ┆ workspace inheritance work?"        │
 │ Synthesize a deep research brief with ┆ lookup synthesize "Rust async       │

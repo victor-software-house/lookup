@@ -12,6 +12,7 @@ mod credentials;
 mod daemon;
 mod decisions;
 mod decisions_serde;
+mod dev_indexes;
 mod fast_fallback;
 mod firecrawl_search;
 mod github_auth;
@@ -328,6 +329,6 @@ fn enum_from_str_trims_case_insensitively_and_formats_errors() {
     unknown decide provider `bogus` (expected one of: typesafe, perplexity, parallel)
     unknown exa.search provider `bogus` (expected one of: instant, fast, lite, auto, deep-lite, deep, deep-reasoning)
     unknown parallel.search provider `bogus` (expected one of: turbo, fast, basic, advanced)
-    unknown provider `bogus` (expected one of: exa, perplexity, firecrawl, typesafe, parallel, github, sourcegraph, gitlab)
+    unknown provider `bogus` (expected one of: exa, perplexity, firecrawl, typesafe, parallel, github, sourcegraph, gitlab, context7)
     ");
 }

@@ -13,8 +13,10 @@ use lookup_core::cache::CallTelemetry;
 use lookup_core::code::CodeResult;
 use lookup_core::crawl::CrawlResult;
 use lookup_core::decisions::{DecideResult, DecisionAnswer};
+use lookup_core::docs::DocsResult;
 use lookup_core::fetch::FetchResult;
 use lookup_core::map::MapResult;
+use lookup_core::pkg::PkgResult;
 use lookup_core::search::SearchResult;
 use rmcp::schemars::JsonSchema;
 use serde::Serialize;
@@ -277,6 +279,48 @@ pub struct CodeToolOutput {
 
 impl From<CodeResult> for CodeToolOutput {
     fn from(result: CodeResult) -> Self {
+        Self {
+            result,
+            artifact_uri: None,
+        }
+    }
+}
+
+/// Structured output for the MCP `pkg` tool.
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct PkgToolOutput {
+    /// Core package/advisory lookup payload.
+    #[serde(flatten)]
+    pub result: PkgResult,
+    /// Canonical session artifact resource URI (`lookup://artifacts/<id>`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub artifact_uri: Option<String>,
+}
+
+impl From<PkgResult> for PkgToolOutput {
+    fn from(result: PkgResult) -> Self {
+        Self {
+            result,
+            artifact_uri: None,
+        }
+    }
+}
+
+/// Structured output for the MCP `docs` tool.
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct DocsToolOutput {
+    /// Core documentation lookup payload.
+    #[serde(flatten)]
+    pub result: DocsResult,
+    /// Canonical session artifact resource URI (`lookup://artifacts/<id>`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub artifact_uri: Option<String>,
+}
+
+impl From<DocsResult> for DocsToolOutput {
+    fn from(result: DocsResult) -> Self {
         Self {
             result,
             artifact_uri: None,

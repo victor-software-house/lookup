@@ -8,6 +8,7 @@ expression: __ctl_rendered
 | ----------- | ------------------------ | ------------------------------------------------------------------------------------------- |
 | `providers` | `lookup skill providers` | Free-first fetch order, paid fallbacks, search modes, and highlights                        |
 | `code`      | `lookup skill code`      | Multi-engine public code search across grep-app, GitHub, Sourcegraph, GitLab, and Firecrawl |
+| `indexes`   | `lookup skill indexes`   | Free developer package, security advisory, and library documentation indexes                |
 | `auth`      | `lookup skill auth`      | Storing and checking paid provider API keys in the OS keystore or env                       |
 | `decisions` | `lookup skill decisions` | Typed System-1 decisions (noul, choice, score) and short/long routes                        |
 | `config`    | `lookup skill config`    | TOML configuration, disk cache, and background daemon                                       |

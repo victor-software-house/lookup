@@ -255,6 +255,13 @@ Firecrawl keyless fallback runs only when `FIRECRAWL_API_KEY` is absent and `[fi
 Exa `--additional-query` (up to 10 non-empty query variations, also available on `lookup synthesize` and MCP `search` / `synthesize`) serializes `additionalQueries` on the wire only when set, auto-routes Exa to `type=deep` when `--type` is omitted, and rejects explicit `--type lite` or `--type auto`.
 Any flag the chosen provider cannot honour is an error, not a silent drop.
 
+### Developer package, security, and docs indexes (`lookup pkg`, `lookup docs`)
+
+`lookup pkg QUERY` queries free public package registries (`crates-io`, `npm`, `pkg-go-dev`, `deps-dev` v3) and `OSV.dev` v1 security advisories, sending `lookup/<version> (+<repository>)` by default or honoring `[http].user_agent` overrides, and caching responses under `[cache.ttl.pkg]` (`1h` fresh / `24h` stale).
+`lookup fetch` also recognizes `pkg.go.dev/<module>` URLs at Step 1 (`site:pkg-go-dev`).
+
+`lookup docs QUERY` walks `context7` (using `CONTEXT7_API_KEY` over a non-redirecting client when configured, or keyless access when unset), `docs-rs` (pure-Rust `ruzstd` decompression of rustdoc `.json.zst` under a 32 MiB output cap), `deepwiki` (official MCP Streamable HTTP for `owner/repo` slugs), and paid Firecrawl `alexandria` (`/search/developer`, skipped under `--no-paid`), caching responses under `[cache.ttl.docs]` (`6h` fresh / `72h` stale).
+
 ### Answer
 
 `lookup answer QUESTION` returns answer prose and cited sources (`title`, `url`).
@@ -310,7 +317,7 @@ It shares `lookup-core`, `config.toml`, the daemon/cache tiers, and `unixd-secre
 - `Implementation` metadata (`title`, `description`, `websiteUrl`), tool `title`, semantic `ToolAnnotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), and typed root-object `outputSchema` on every tool,
 - `fetch` (stores full page in a bounded LRU session store capped by `[mcp].max_session_pages` and `max_session_bytes`, returning a bounded slice with `offset`/`length` or `offset`/`until` pagination, optional `decide` specs evaluated against the full page, and a canonical `lookup://pages/{id}` resource URI while still accepting legacy `lookup-page://{id}` on read),
 - `decide` (evaluates typed `noul`/`choice`/`score` questions over inline `state` or a retained `lookup://pages/{id}` resource in one batched call),
-- `search`, `synthesize`, `answer`, `map`, and `crawl` (filterable via `[mcp].tools`), with `notifications/progress` on batch `fetch` and `crawl` when the caller supplies `_meta.progressToken`,
+- `search`, `code`, `pkg`, `docs`, `synthesize`, `answer`, `map`, and `crawl` (filterable via `[mcp].tools`), with `notifications/progress` on batch `fetch` and `crawl` when the caller supplies `_meta.progressToken`,
 - bounded, secret-free session artifact snapshots at `lookup://artifacts/{id}` (capped by `[mcp].retain_artifacts`, `max_session_artifacts`, and `max_session_artifact_bytes`, or disabled per run via `lookup mcp --no-artifacts`) plus `list_resource_templates` and resource `Annotations` (`audience`, `priority`, `lastModified`),
 - both clean human/model text and typed `structuredContent`, with explicit provider `method`, `notes`, degradation warnings, and honest per-call `telemetry` (`cache_status`, `duration_ms`, and real upstream `cost_usd` / `avoided_cost_usd` when providers report spend, never fabricated estimates).
 
