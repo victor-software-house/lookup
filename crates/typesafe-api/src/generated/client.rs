@@ -283,6 +283,9 @@ pub struct SystemoneV1SystemonePostParams {
     pub type_safe_danger_zone_long_context: ::std::option::Option<
         super::types::SystemoneV1SystemonePostTypeSafeDangerZoneImages,
     >,
+    ///
+    /// Sent as the `model` query parameter.
+    pub model: ::std::option::Option<String>,
     /// The request body. Required.
     pub body: super::types::SystemOneRequest,
 }
@@ -355,6 +358,23 @@ impl<'a> SystemoneV1SystemonePostRequest<'a> {
             url
         };
         let mut request = self.client.client().request(::reqwest::Method::POST, url);
+        let mut query: ::std::vec::Vec<(::std::string::String, ::std::string::String)> = ::std::vec::Vec::new();
+        if let ::std::option::Option::Some(value) = &self.params.model {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "model",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if !query.is_empty() {
+            request = request.query(&query);
+        }
         if let ::std::option::Option::Some(value) = &self
             .params
             .type_safe_danger_zone_images

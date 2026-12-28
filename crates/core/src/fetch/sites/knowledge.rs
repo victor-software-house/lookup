@@ -419,14 +419,9 @@ pub(super) async fn fetch_arxiv(ctx: &SiteContext<'_>, id: &str) -> Option<Fetch
 
 pub(super) async fn fetch_rfc(ctx: &SiteContext<'_>, number: u32) -> Option<FetchResult> {
     let txt_url = join_base(&ctx.endpoints.rfc_editor, &format!("/rfc/rfc{number}.txt"))?;
-    let payload = ctx.fetch_text(&txt_url, "text/plain").await?;
-    Some(ctx.build_result(SiteOutput {
-        final_url: payload.final_url,
-        mime: "text/plain",
-        method: "site:rfc",
-        body: payload.body,
-        truncated: payload.truncated,
-    }))
+    let mut payload = ctx.fetch_text(&txt_url, "text/plain").await?;
+    payload.mime.replace_range(.., "text/plain");
+    Some(ctx.build_payload_result(payload, "site:rfc"))
 }
 
 fn find_tag_body<'a>(xml: &'a str, tag: &str) -> Option<(&'a str, &'a str)> {

@@ -1,6 +1,5 @@
 ---
 source: crates/lookup/tests/it/surface.rs
-assertion_line: 7
 expression: __ctl_rendered
 ---
 # lookup
@@ -117,22 +116,22 @@ Run `lookup describe <command> --json` or `lookup <command> --help` for exact fl
 
 #### `lookup synthesize`
 
-| Key                | Type      | Required | Details                                                                                                 |
-| ------------------ | --------- | -------- | ------------------------------------------------------------------------------------------------------- |
-| `additional-query` | `array`   | no       | Extra Exa query variants (`additionalQueries`, up to 10; repeatable; `deep` only)                       |
-| `config`           | `string`  | no       | Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)                                       |
-| `decision`         | `array`   | no       | Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`, `score:`, or JSON; repeatable) |
-| `exclude-domain`   | `array`   | no       | Exclude results from one or more domains                                                                |
-| `include-domain`   | `array`   | no       | Restrict results to one or more domains                                                                 |
-| `limit`            | `integer` | no       | Maximum number of supporting hits to return (1 to 20); default: 10                                      |
-| `no-cache`         | `boolean` | no       | Skip reading and writing the local cache; default: false                                                |
-| `no-paid`          | `boolean` | no       | Disable paid provider steps; default: false                                                             |
-| `query`            | `string`  | yes      | Research query to synthesize via Exa deep search                                                        |
-| `quiet`            | `boolean` | no       | Suppress successful pretty output; default: false                                                       |
-| `refresh`          | `boolean` | no       | Bypass fresh cached entries and write the refreshed result; default: false                              |
-| `since`            | `string`  | no       | Inclusive lower bound on publication date (`YYYY-MM-DD`)                                                |
-| `timeout`          | `integer` | no       | Request timeout in seconds (1 to 60; defaults to 45 s)                                                  |
-| `type`             | `string`  | no       | Exa search type (`deep` default, or `auto`; `lite` is rejected); default: "deep"                        |
+| Key                | Type      | Required | Details                                                                                                                                |
+| ------------------ | --------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `additional-query` | `array`   | no       | Extra Exa query variants (`additionalQueries`, up to 10; repeatable; Exa `deep` only — auto-routes to `deep` when `--type` is omitted) |
+| `config`           | `string`  | no       | Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)                                                                      |
+| `decision`         | `array`   | no       | Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`, `score:`, or JSON; repeatable; Exa only)                      |
+| `exclude-domain`   | `array`   | no       | Exclude results from one or more domains                                                                                               |
+| `include-domain`   | `array`   | no       | Restrict results to one or more domains                                                                                                |
+| `limit`            | `integer` | no       | Maximum number of hits to return (1 to 20); default: 10                                                                                |
+| `no-cache`         | `boolean` | no       | Skip reading and writing the local cache; default: false                                                                               |
+| `no-paid`          | `boolean` | no       | Disable paid provider steps; default: false                                                                                            |
+| `query`            | `string`  | yes      | Research query to synthesize via Exa deep search                                                                                       |
+| `quiet`            | `boolean` | no       | Suppress successful pretty output; default: false                                                                                      |
+| `refresh`          | `boolean` | no       | Bypass fresh cached entries and write the refreshed result; default: false                                                             |
+| `since`            | `string`  | no       | Inclusive lower bound on publication date (`YYYY-MM-DD`)                                                                               |
+| `timeout`          | `integer` | no       | Request timeout in seconds (1 to 60; defaults to 45 s)                                                                                 |
+| `type`             | `string`  | no       | Exa search type (`deep` default, or `auto`; `lite` is rejected); default: "deep"                                                       |
 
 #### `lookup answer`
 

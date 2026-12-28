@@ -8,6 +8,7 @@ use std::collections::HashSet;
 
 use serde_json::Value;
 use url::Url;
+pub use yolowhtml::Barrier as AccessBarrier;
 use yolowhtml::yolowhtml_dom::Html;
 use yolowhtml::{Options as YoloOptions, ProcessWorkspace, process_with_workspace_then};
 
@@ -25,21 +26,6 @@ const MAX_SPA_OUTPUT_CHARS: usize = 32_000;
 
 thread_local! {
     static WORKSPACE: RefCell<ProcessWorkspace> = RefCell::new(ProcessWorkspace::default());
-}
-
-/// Anti-bot, captcha, login-wall, or WAF barrier classified during HTML
-/// extraction.
-#[derive(Clone, Debug, PartialEq)]
-pub struct AccessBarrier {
-    /// Vendor identifier (for example `cloudflare`, `datadome`, or `generic`).
-    pub vendor: String,
-    /// Barrier category (`challenge`, `captcha`, `login_wall`, `interstitial`,
-    /// or `block`).
-    pub category: String,
-    /// Matching rule identifier from `yolowhtml`.
-    pub rule_id: String,
-    /// Confidence score in `[0.0, 1.0]`.
-    pub confidence: f32,
 }
 
 /// Complete single-parse analysis of one HTML response.
@@ -81,12 +67,7 @@ pub fn inspect_html(html: &str, final_url: &Url, status: u16) -> HtmlInspection 
 
     let markdown = non_empty_trimmed(&doc.markdown);
     let title = doc.metadata.title.as_deref().and_then(non_empty_trimmed);
-    let barrier = doc.barrier.map(|b| AccessBarrier {
-        vendor: b.vendor.to_owned(),
-        category: b.kind.as_str().to_owned(),
-        rule_id: b.rule_id.to_owned(),
-        confidence: b.confidence,
-    });
+    let barrier = doc.barrier;
     let spa_markdown =
         extract_spa_markdown(title.as_deref(), &doc.metadata.json_ld, &script_payloads);
 

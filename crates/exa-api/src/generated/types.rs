@@ -6153,3 +6153,147 @@ impl serde::Serialize for X402PaymentChallengeResource {
         state.end()
     }
 }
+/// Generated from `/webhooks/monitorEvent/post/parameters/1/schema`.
+#[derive(Clone, Debug)]
+pub enum MonitorEventWebhookUserAgent {
+    ExaWebhook10,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl MonitorEventWebhookUserAgent {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::ExaWebhook10 => "Exa-Webhook/1.0",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for MonitorEventWebhookUserAgent {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "MonitorEventWebhookUserAgent",
+                |name| match name {
+                    "Exa-Webhook/1.0" => Some(Self::ExaWebhook10),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for MonitorEventWebhookUserAgent {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/webhooks/monitorEvent/post/parameters/2/schema`.
+#[derive(Clone, Debug)]
+pub enum MonitorEventWebhookExaWebhookFormat {
+    MonitorEventV1,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl MonitorEventWebhookExaWebhookFormat {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::MonitorEventV1 => "monitor-event.v1",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for MonitorEventWebhookExaWebhookFormat {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "MonitorEventWebhookExaWebhookFormat",
+                |name| match name {
+                    "monitor-event.v1" => Some(Self::MonitorEventV1),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for MonitorEventWebhookExaWebhookFormat {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/webhooks/websetsEvent/post/parameters/2/schema`.
+#[derive(Clone, Debug)]
+pub enum WebhooksEventExaWebhookFormat {
+    WebsetsEventV1,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl WebhooksEventExaWebhookFormat {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::WebsetsEventV1 => "websets-event.v1",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for WebhooksEventExaWebhookFormat {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "WebhooksEventExaWebhookFormat",
+                |name| match name {
+                    "websets-event.v1" => Some(Self::WebsetsEventV1),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for WebhooksEventExaWebhookFormat {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}

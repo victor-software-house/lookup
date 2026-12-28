@@ -226,7 +226,7 @@ async fn additional_queries_reject_invalid_modes_counts_blanks_and_other_provide
     )
     .await
     .unwrap_err();
-    assert!(matches!(err, SearchError::UnsupportedFlag(_)));
+    assert!(err.is_unsupported_flag());
     assert_eq!(err.to_string(), expected);
 }
 

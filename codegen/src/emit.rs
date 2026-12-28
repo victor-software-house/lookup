@@ -109,7 +109,9 @@ pub(crate) fn require_progeny_file<'a>(
     files
         .get(Utf8Path::new(key))
         .map(String::as_str)
-        .ok_or_else(|| CodegenError::Transform(format!("progeny output missing `{key}`")))
+        .ok_or_else(|| CodegenError::MissingProgenyFile {
+            file: key.to_owned(),
+        })
 }
 
 fn render_plain_module(ast: &File) -> Result<String, CodegenError> {
@@ -122,7 +124,10 @@ fn render_plain_module(ast: &File) -> Result<String, CodegenError> {
 }
 
 fn parse_rust(label: &str, source: &str) -> Result<File, CodegenError> {
-    syn::parse_file(source).map_err(|err| CodegenError::Transform(format!("parse {label}: {err}")))
+    syn::parse_file(source).map_err(|source| CodegenError::ParseRust {
+        label: label.to_owned(),
+        source,
+    })
 }
 
 fn strip_allow_attrs(ast: &mut File) {
@@ -218,14 +223,15 @@ fn harden_client_constructors(
     });
 
     if !removed_new {
-        return Err(CodegenError::Transform(format!(
-            "{provider_name}: expected `Client::new` in progeny output before removing it"
-        )));
+        return Err(CodegenError::MissingClientNew {
+            provider: provider_name.to_owned(),
+        });
     }
     if !saw_auth_method {
-        return Err(CodegenError::Transform(format!(
-            "{provider_name}: configured auth_method `{auth_method}` not found on generated Client"
-        )));
+        return Err(CodegenError::MissingAuthMethod {
+            provider: provider_name.to_owned(),
+            method: auth_method.to_owned(),
+        });
     }
     Ok(())
 }

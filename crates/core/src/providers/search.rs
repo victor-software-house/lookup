@@ -7,13 +7,13 @@
 //! being silently dropped.
 
 use std::collections::BTreeMap;
-use std::error::Error;
-use std::fmt;
 use std::time::Duration;
 
+use bok::With;
 use jiff::civil::Date as CivilDate;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
+use thiserror::Error as ThisError;
 use unixd::cache::{Cache, Error as CacheError, Key, Policy};
 
 use super::duckduckgo::search_duckduckgo;
@@ -68,7 +68,7 @@ impl Default for SearchEndpoints {
 }
 
 /// Parameters for one `lookup search` call.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, With)]
 pub struct SearchQuery {
     /// Query text.
     pub query: String,
@@ -108,8 +108,34 @@ pub struct SearchQuery {
     pub timeout: Duration,
 }
 
+impl SearchQuery {
+    /// Creates default search query parameters for `query`.
+    #[must_use]
+    pub fn new(query: impl Into<String>) -> Self {
+        Self {
+            query: query.into(),
+            limit: 10,
+            include_domains: Vec::new(),
+            exclude_domains: Vec::new(),
+            since: None,
+            exa_mode: ExaSearchMode::default(),
+            explicit_exa_mode: None,
+            additional_queries: Vec::new(),
+            perplexity_mode: PerplexitySearchMode::default(),
+            parallel_mode: ParallelSearchMode::default(),
+            parallel_max_age_seconds: None,
+            decisions: Vec::new(),
+            calibration: DecisionCalibration::default(),
+            exa_dilution_limit: 5,
+            synthesize: false,
+            timeout: Duration::from_secs(20),
+        }
+    }
+}
+
 /// One search result hit.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct SearchHit {
     /// Page title.
     pub title: String,
@@ -122,8 +148,28 @@ pub struct SearchHit {
     pub published_date: Option<String>,
 }
 
+impl SearchHit {
+    /// Builds one ranked search hit from its title, URL, snippet, and optional
+    /// publication date.
+    #[must_use]
+    pub const fn new(
+        title: String,
+        url: String,
+        snippet: String,
+        published_date: Option<String>,
+    ) -> Self {
+        Self {
+            title,
+            url,
+            snippet,
+            published_date,
+        }
+    }
+}
+
 /// One supporting citation inside Exa synthesis field-level grounding.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct SynthesisCitation {
     /// Source page title.
     pub title: String,
@@ -133,6 +179,7 @@ pub struct SynthesisCitation {
 
 /// Field-level grounding item returned by Exa deep/schema synthesis.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct SynthesisGrounding {
     /// Field path inside synthesized output (for example `content`).
     pub field: String,
@@ -145,6 +192,7 @@ pub struct SynthesisGrounding {
 
 /// Structured synthesis payload decoded from Exa `SearchSynthesisResponse`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct SearchSynthesis {
     /// Synthesized Markdown prose (or formatted JSON when an object schema was
     /// returned).
@@ -156,6 +204,7 @@ pub struct SearchSynthesis {
 
 /// Structured result of `lookup search` and `lookup synthesize`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct SearchResult {
     /// Query string submitted.
     pub query: String,
@@ -189,23 +238,101 @@ impl CacheableResult for SearchResult {
 }
 
 /// Why `lookup search` failed.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, ThisError)]
 pub enum SearchError {
     /// A requested flag is not supported by the chosen provider or is invalid.
+    #[error("{0}")]
     UnsupportedFlag(String),
+    /// `--since` did not parse as `YYYY-MM-DD`.
+    #[error("invalid `--since` date `{raw}` (expected YYYY-MM-DD): {detail}")]
+    InvalidSince {
+        /// Raw `--since` input value.
+        raw: String,
+        /// Date parse error detail.
+        detail: String,
+    },
+    /// Too many `--additional-query` values were supplied.
+    #[error("Exa `--additional-query` accepts at most {max} query variations (got {got})")]
+    TooManyAdditionalQueries {
+        /// Maximum allowed additional queries.
+        max: usize,
+        /// Number supplied by the caller.
+        got: usize,
+    },
+    /// `--additional-query` was paired with a non-`deep` Exa mode.
+    #[error("Exa `--additional-query` requires `--type deep` (not `{mode}`)")]
+    AdditionalQueryRequiresDeep {
+        /// Rejected Exa search mode.
+        mode: ExaSearchMode,
+    },
+    /// A non-Exa provider does not support a requested flag.
+    #[error("provider `{provider}` does not support `{flag}`")]
+    ProviderUnsupportedFlag {
+        /// Provider name.
+        provider: &'static str,
+        /// Unsupported flag name.
+        flag: &'static str,
+    },
+    /// A non-Exa provider does not support synthesis.
+    #[error("provider `{provider}` does not support synthesis; use Exa or `lookup answer`")]
+    ProviderUnsupportedSynthesis {
+        /// Provider name.
+        provider: &'static str,
+    },
+    /// Inline and post-search decision names collided.
+    #[error(
+        "duplicate decision name `{name}` across inline search decisions and post-search decide; give them distinct `NAME=` keys"
+    )]
+    DuplicateDecisionName {
+        /// Colliding decision key name.
+        name: String,
+    },
+    /// Initializing an HTTP client for search failed.
+    #[error("HTTP client init failed: {detail}")]
+    HttpClientInit {
+        /// Underlying client initialization error.
+        detail: String,
+    },
+    /// Post-search `--decide` evaluation failed.
+    #[error("post-search decide failed: {detail}")]
+    PostSearchDecide {
+        /// Underlying decision error.
+        detail: String,
+    },
     /// Every candidate provider was skipped or failed.
+    #[error("{0}")]
     Failed(String),
 }
 
-impl fmt::Display for SearchError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl SearchError {
+    /// Returns `true` when this error stems from invalid or
+    /// provider-unsupported flags rather than an upstream runtime failure.
+    #[must_use]
+    pub const fn is_unsupported_flag(&self) -> bool {
         match self {
-            Self::UnsupportedFlag(msg) | Self::Failed(msg) => f.write_str(msg),
+            Self::UnsupportedFlag(_)
+            | Self::InvalidSince { raw: _, detail: _ }
+            | Self::TooManyAdditionalQueries { max: _, got: _ }
+            | Self::AdditionalQueryRequiresDeep { mode: _ }
+            | Self::ProviderUnsupportedFlag {
+                provider: _,
+                flag: _,
+            }
+            | Self::ProviderUnsupportedSynthesis { provider: _ }
+            | Self::DuplicateDecisionName { name: _ } => true,
+            Self::HttpClientInit { detail: _ }
+            | Self::PostSearchDecide { detail: _ }
+            | Self::Failed(_) => false,
         }
     }
-}
 
-impl Error for SearchError {}
+    /// Returns `true` when this error represents a runtime/upstream failure
+    /// eligible for stale-if-error cache fallback.
+    #[must_use]
+    pub const fn is_failed(&self) -> bool {
+        !self.is_unsupported_flag()
+    }
+}
 
 /// Builds the deterministic `unixd-cache` key for a `search` call.
 ///
@@ -330,7 +457,7 @@ pub async fn search_cached_with_ttl(
             stale_note: "served stale cache entry after search failure",
         },
         search_cache_key(request, order, paid, only),
-        |error| matches!(error, SearchError::Failed(_)),
+        SearchError::is_failed,
         || run_search(request, order, only, paid, keys, endpoints),
     )
     .await
@@ -357,11 +484,13 @@ pub async fn run_search(
     }
     validate_additional_queries(&request.additional_queries)?;
     let since_date = match request.since.as_deref() {
-        Some(raw) => Some(raw.parse::<CivilDate>().map_err(|err| {
-            SearchError::UnsupportedFlag(format!(
-                "invalid `--since` date `{raw}` (expected YYYY-MM-DD): {err}"
-            ))
-        })?),
+        Some(raw) => Some(
+            raw.parse::<CivilDate>()
+                .map_err(|err| SearchError::InvalidSince {
+                    raw: raw.to_owned(),
+                    detail: err.to_string(),
+                })?,
+        ),
         None => None,
     };
     if let Some(chosen) = only {
@@ -370,19 +499,21 @@ pub async fn run_search(
         && let Some(explicit) = request.explicit_exa_mode
         && explicit != ExaSearchMode::Deep
     {
-        return Err(SearchError::UnsupportedFlag(format!(
-            "Exa `--additional-query` requires `--type deep` (not `{explicit}`)"
-        )));
+        return Err(SearchError::AdditionalQueryRequiresDeep { mode: explicit });
     }
 
-    let paid_client = build_paid_client(request.timeout)
-        .map_err(|err| SearchError::Failed(format!("HTTP client init failed: {err}")))?;
+    let paid_client =
+        build_paid_client(request.timeout).map_err(|err| SearchError::HttpClientInit {
+            detail: err.to_string(),
+        })?;
     let ddg_http = HttpConfig {
         allow_private_hosts: endpoints.duckduckgo != DUCKDUCKGO_URL,
         ..HttpConfig::default()
     };
-    let free_client = build_fetch_client_with(&ddg_http)
-        .map_err(|err| SearchError::Failed(format!("HTTP client init failed: {err}")))?;
+    let free_client =
+        build_fetch_client_with(&ddg_http).map_err(|err| SearchError::HttpClientInit {
+            detail: err.to_string(),
+        })?;
 
     let walk = walk_providers(
         order,
@@ -423,10 +554,10 @@ pub async fn run_search(
 /// strings when set).
 pub(crate) fn validate_additional_queries(raw: &[String]) -> Result<Vec<String>, SearchError> {
     if raw.len() > MAX_EXA_ADDITIONAL_QUERIES {
-        return Err(SearchError::UnsupportedFlag(format!(
-            "Exa `--additional-query` accepts at most {MAX_EXA_ADDITIONAL_QUERIES} query variations (got {})",
-            raw.len()
-        )));
+        return Err(SearchError::TooManyAdditionalQueries {
+            max: MAX_EXA_ADDITIONAL_QUERIES,
+            got: raw.len(),
+        });
     }
     let mut trimmed = Vec::with_capacity(raw.len());
     for entry in raw {
@@ -472,26 +603,32 @@ pub(crate) fn resolved_exa_search_mode(request: &SearchQuery) -> (ExaSearchMode,
     (request.exa_mode, None)
 }
 
-fn validate_non_exa_flags(provider_name: &str, request: &SearchQuery) -> Result<(), SearchError> {
+fn validate_non_exa_flags(
+    provider_name: &'static str,
+    request: &SearchQuery,
+) -> Result<(), SearchError> {
     if request.synthesize {
-        return Err(SearchError::UnsupportedFlag(format!(
-            "provider `{provider_name}` does not support synthesis; use Exa or `lookup answer`"
-        )));
+        return Err(SearchError::ProviderUnsupportedSynthesis {
+            provider: provider_name,
+        });
     }
     if request.explicit_exa_mode.is_some() {
-        return Err(SearchError::UnsupportedFlag(format!(
-            "provider `{provider_name}` does not support `--type`"
-        )));
+        return Err(SearchError::ProviderUnsupportedFlag {
+            provider: provider_name,
+            flag: "--type",
+        });
     }
     if !request.additional_queries.is_empty() {
-        return Err(SearchError::UnsupportedFlag(format!(
-            "provider `{provider_name}` does not support `--additional-query`"
-        )));
+        return Err(SearchError::ProviderUnsupportedFlag {
+            provider: provider_name,
+            flag: "--additional-query",
+        });
     }
     if !request.decisions.is_empty() {
-        return Err(SearchError::UnsupportedFlag(format!(
-            "provider `{provider_name}` does not support `--decision`"
-        )));
+        return Err(SearchError::ProviderUnsupportedFlag {
+            provider: provider_name,
+            flag: "--decision",
+        });
     }
     Ok(())
 }
@@ -507,9 +644,7 @@ pub(crate) fn validate_provider_flags(
                 && let Some(explicit) = request.explicit_exa_mode
                 && explicit != ExaSearchMode::Deep
             {
-                return Err(SearchError::UnsupportedFlag(format!(
-                    "Exa `--additional-query` requires `--type deep` (not `{explicit}`)"
-                )));
+                return Err(SearchError::AdditionalQueryRequiresDeep { mode: explicit });
             }
             let (effective_mode, _) = resolved_exa_search_mode(request);
             if request.synthesize && effective_mode == ExaSearchMode::Lite {

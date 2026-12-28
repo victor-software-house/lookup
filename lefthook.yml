@@ -6,13 +6,31 @@
 # from the hookenv anchor on the first command, except lockfile below. MISE_ENV
 # replaces the .miserc.toml default, so the value lists dev again, and
 # MISE_DEPS_AUTO=0 disables auto [deps.*] providers inside hooks.
+#
+# Pre-commit runs only fast, staged-file checks (formatting, ast-grep patterns,
+# TOML/shell/Python lints, and staged secret scanning) with zero builds.
 pre-commit:
+  parallel: true
   commands:
     format:
       # *.rs matches every depth; **/*.rs misses files at the root.
       glob: "*.rs"
       env: &hookenv { MISE_ENV: "dev,checks", MISE_DEPS_AUTO: "0" }
       run: mise run format
+    patterns:
+      glob: "*.rs"
+      env: *hookenv
+      run: mise run lint:patterns {staged_files}
+    toml:
+      glob: "*.toml"
+      env: *hookenv
+      # Quoted: ":::" contains ": ", which YAML reads as a mapping.
+      run: "mise run lint:toml {staged_files} ::: format:toml {staged_files}"
+    shell:
+      glob: "*.{sh,bash}"
+      env: *hookenv
+      # Quoted: ":::" contains ": ", which YAML reads as a mapping.
+      run: "mise run lint:shell {staged_files} ::: format:shell {staged_files}"
     staged-secrets:
       env: *hookenv
       run: mise run hooks:secrets:staged
@@ -80,6 +98,10 @@ pre-push:
         - "mise-tasks/**/*"
       env: *hookenv
       run: mise run lint:mise-layout
+    patterns:
+      glob: "*.rs"
+      env: *hookenv
+      run: mise run lint:patterns {push_files}
     deny:
       glob: ["Cargo.toml", "*/Cargo.toml", "Cargo.lock", "*/Cargo.lock", "deny.toml"]
       env: *hookenv

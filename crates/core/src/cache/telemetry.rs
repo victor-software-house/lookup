@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 /// Cache resolution status recorded for one lookup call.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum CacheStatus {
     /// Served fresh from the disk or daemon in-memory cache without contacting
@@ -42,6 +43,7 @@ impl CacheStatus {
 /// `costDollars.total` or Perplexity `usage.cost.total_cost`); never
 /// fabricates estimated prices.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct CallTelemetry {
     /// Cache resolution status for this call.
     pub cache_status: CacheStatus,

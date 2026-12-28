@@ -462,60 +462,44 @@ pub fn parse_config(toml_text: &str) -> Result<Config, ConfigError> {
     let raw: RawConfig =
         toml::from_str(toml_text).map_err(|err| ConfigError::Parse(err.to_string()))?;
 
-    validate_limits(&raw)?;
-    let fetch_paid = match raw.fetch.paid {
-        Some(list) => {
-            parse_provider_list::<PaidFetchProvider>("fetch.paid", &list, EmptyPolicy::Allow)?
-        }
-        None => default_fetch_paid_order(),
-    };
-    let search_order = match raw.search.order {
-        Some(list) => {
-            parse_provider_list::<SearchProvider>("search.order", &list, EmptyPolicy::Reject)?
-        }
-        None => default_search_order(),
-    };
-    let answer_order = match raw.answer.order {
-        Some(list) => {
-            parse_provider_list::<AnswerProvider>("answer.order", &list, EmptyPolicy::Reject)?
-        }
-        None => default_answer_order(),
-    };
-    let decide = raw.decide.resolve()?;
+    let mut config = Config::default()
+        .with_exa(|_| raw.exa)
+        .with_parallel(|_| raw.parallel)
+        .with_http(|_| raw.http)
+        .with_cache(|_| raw.cache)
+        .with_crawl(|_| raw.crawl)
+        .with_daemon(|_| raw.daemon)
+        .with_secrets(|_| raw.secrets)
+        .with_mcp(|_| raw.mcp);
 
+    validate_limits(&config)?;
+    if let Some(list) = raw.fetch.paid {
+        config.fetch.paid =
+            parse_provider_list::<PaidFetchProvider>("fetch.paid", &list, EmptyPolicy::Allow)?;
+    }
+    if let Some(list) = raw.search.order {
+        config.search.order =
+            parse_provider_list::<SearchProvider>("search.order", &list, EmptyPolicy::Reject)?;
+    }
+    if let Some(list) = raw.answer.order {
+        config.answer.order =
+            parse_provider_list::<AnswerProvider>("answer.order", &list, EmptyPolicy::Reject)?;
+    }
+    if let Some(retries) = raw.answer.retry_429_max_retries {
+        config.answer.retry_429_max_retries = retries;
+    }
+    if let Some(wait) = raw.answer.retry_429_max_wait {
+        config.answer.retry_429_max_wait = wait;
+    }
+    config.decide = raw.decide.resolve()?;
     let perplexity_search = raw.perplexity.search.unwrap_or_default();
     let target = resolve_perplexity_target(raw.perplexity)?;
+    config.perplexity = PerplexityConfig {
+        target,
+        search: perplexity_search,
+    };
 
-    Ok(Config {
-        fetch: FetchConfig { paid: fetch_paid },
-        search: SearchConfig {
-            order: search_order,
-        },
-        answer: AnswerConfig {
-            order: answer_order,
-            retry_429_max_retries: raw
-                .answer
-                .retry_429_max_retries
-                .unwrap_or(DEFAULT_ANSWER_RETRY_429_MAX_RETRIES),
-            retry_429_max_wait: raw
-                .answer
-                .retry_429_max_wait
-                .unwrap_or(DEFAULT_ANSWER_RETRY_429_MAX_WAIT),
-        },
-        decide,
-        exa: raw.exa,
-        parallel: raw.parallel,
-        perplexity: PerplexityConfig {
-            target,
-            search: perplexity_search,
-        },
-        http: raw.http,
-        cache: raw.cache,
-        crawl: raw.crawl,
-        daemon: raw.daemon,
-        secrets: raw.secrets,
-        mcp: raw.mcp,
-    })
+    Ok(config)
 }
 
 fn resolve_perplexity_target(raw: RawPerplexityConfig) -> Result<PerplexityTarget, ConfigError> {
@@ -548,8 +532,8 @@ fn resolve_perplexity_target(raw: RawPerplexityConfig) -> Result<PerplexityTarge
     }
 }
 
-fn validate_limits(raw: &RawConfig) -> Result<(), ConfigError> {
-    if let Some(max_age) = raw.parallel.max_age_seconds
+fn validate_limits(config: &Config) -> Result<(), ConfigError> {
+    if let Some(max_age) = config.parallel.max_age_seconds
         && max_age < 600
     {
         return Err(ConfigError::Invalid {
@@ -557,32 +541,32 @@ fn validate_limits(raw: &RawConfig) -> Result<(), ConfigError> {
             message: "must be at least 600 seconds".to_owned(),
         });
     }
-    if raw.http.timeout.is_zero() {
+    if config.http.timeout.is_zero() {
         return Err(ConfigError::Invalid {
             key: "http.timeout",
             message: "timeout must be greater than zero".to_owned(),
         });
     }
-    if raw.http.max_body_bytes == 0 {
+    if config.http.max_body_bytes == 0 {
         return Err(ConfigError::Invalid {
             key: "http.max_body_bytes",
             message: "max_body_bytes must be greater than zero".to_owned(),
         });
     }
-    if raw.crawl.max_pages == 0 || raw.crawl.concurrency == 0 {
+    if config.crawl.max_pages == 0 || config.crawl.concurrency == 0 {
         return Err(ConfigError::Invalid {
             key: "crawl",
             message: "`crawl.max_pages` and `crawl.concurrency` must be at least 1".to_owned(),
         });
     }
-    if raw.daemon.max_concurrent_rpc == 0 || raw.daemon.max_frame_bytes == 0 {
+    if config.daemon.limits.max_concurrent_rpc == 0 || config.daemon.limits.max_frame_bytes == 0 {
         return Err(ConfigError::Invalid {
             key: "daemon",
             message: "`daemon.max_concurrent_rpc` and `daemon.max_frame_bytes` must be at least 1"
                 .to_owned(),
         });
     }
-    if let Some(cmd) = &raw.secrets.command
+    if let Some(cmd) = &config.secrets.command
         && cmd.first().is_none_or(|arg| arg.trim().is_empty())
     {
         return Err(ConfigError::Invalid {
@@ -590,20 +574,22 @@ fn validate_limits(raw: &RawConfig) -> Result<(), ConfigError> {
             message: "secret command must contain a non-empty program name".to_owned(),
         });
     }
-    if raw.mcp.default_read_chars == 0 || raw.mcp.default_read_chars > raw.mcp.max_read_chars {
+    if config.mcp.default_read_chars == 0
+        || config.mcp.default_read_chars > config.mcp.max_read_chars
+    {
         return Err(ConfigError::Invalid {
             key: "mcp.default_read_chars",
             message: "must be between 1 and `mcp.max_read_chars`".to_owned(),
         });
     }
-    if raw.mcp.max_session_pages == 0 || raw.mcp.max_session_bytes == 0 {
+    if config.mcp.max_session_pages == 0 || config.mcp.max_session_bytes == 0 {
         return Err(ConfigError::Invalid {
             key: "mcp",
             message: "`mcp.max_session_pages` and `mcp.max_session_bytes` must be at least 1"
                 .to_owned(),
         });
     }
-    for tool in &raw.mcp.tools {
+    for tool in &config.mcp.tools {
         if !matches!(
             tool.as_str(),
             "fetch" | "search" | "synthesize" | "answer" | "decide" | "map" | "crawl"

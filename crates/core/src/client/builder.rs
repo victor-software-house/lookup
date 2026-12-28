@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use unixd::cache::Error as CacheError;
 
-use super::{LookupClient, LookupClientInner};
+use super::{ClientEndpoints, ClientSettings, LookupClient, LookupClientInner};
 use crate::answer::AnswerEndpoints;
 use crate::cache::{open_cache_with_limits, resolve_cache_root};
 use crate::config::Config;
@@ -48,31 +48,24 @@ impl Error for ClientBuildError {
 /// Builder for [`LookupClient`].
 #[derive(Clone, Debug)]
 pub struct LookupClientBuilder {
-    config: Config,
-    keys: Option<PaidKeys>,
+    settings: ClientSettings,
     secrets: Option<Arc<SecretBroker>>,
     cache_root: Option<PathBuf>,
     use_default_cache: bool,
-    daemon_socket: Option<PathBuf>,
-    paid_endpoints: PaidEndpoints,
-    search_endpoints: SearchEndpoints,
-    answer_endpoints: AnswerEndpoints,
-    decide_endpoints: DecideEndpoints,
 }
 
 impl Default for LookupClientBuilder {
     fn default() -> Self {
         Self {
-            config: Config::default(),
-            keys: None,
+            settings: ClientSettings {
+                config: Config::default(),
+                explicit_keys: None,
+                daemon_socket: None,
+                endpoints: ClientEndpoints::default(),
+            },
             secrets: None,
             cache_root: None,
             use_default_cache: true,
-            daemon_socket: None,
-            paid_endpoints: PaidEndpoints::default(),
-            search_endpoints: SearchEndpoints::default(),
-            answer_endpoints: AnswerEndpoints::default(),
-            decide_endpoints: DecideEndpoints::default(),
         }
     }
 }
@@ -81,14 +74,14 @@ impl LookupClientBuilder {
     /// Sets the validated [`Config`].
     #[must_use]
     pub fn config(mut self, config: Config) -> Self {
-        self.config = config;
+        self.settings.config = config;
         self
     }
 
     /// Sets explicit [`PaidKeys`] instead of using [`SecretBroker`].
     #[must_use]
     pub fn keys(mut self, keys: PaidKeys) -> Self {
-        self.keys = Some(keys);
+        self.settings.explicit_keys = Some(keys);
         self
     }
 
@@ -120,42 +113,42 @@ impl LookupClientBuilder {
     /// daemon is listening.
     #[must_use]
     pub fn daemon_socket(mut self, socket: PathBuf) -> Self {
-        self.daemon_socket = Some(socket);
+        self.settings.daemon_socket = Some(socket);
         self
     }
 
     /// Disables routing fetch requests through the `unixd` daemon.
     #[must_use]
     pub fn without_daemon(mut self) -> Self {
-        self.daemon_socket = None;
+        self.settings.daemon_socket = None;
         self
     }
 
     /// Overrides paid fetch base URLs (for tests).
     #[must_use]
     pub fn paid_endpoints(mut self, endpoints: PaidEndpoints) -> Self {
-        self.paid_endpoints = endpoints;
+        self.settings.endpoints.paid = endpoints;
         self
     }
 
     /// Overrides search provider base URLs (for tests).
     #[must_use]
     pub fn search_endpoints(mut self, endpoints: SearchEndpoints) -> Self {
-        self.search_endpoints = endpoints;
+        self.settings.endpoints.search = endpoints;
         self
     }
 
     /// Overrides answer provider base URLs (for tests).
     #[must_use]
     pub fn answer_endpoints(mut self, endpoints: AnswerEndpoints) -> Self {
-        self.answer_endpoints = endpoints;
+        self.settings.endpoints.answer = endpoints;
         self
     }
 
     /// Overrides decider provider base URLs (for tests).
     #[must_use]
     pub fn decide_endpoints(mut self, endpoints: DecideEndpoints) -> Self {
-        self.decide_endpoints = endpoints;
+        self.settings.endpoints.decide = endpoints;
         self
     }
 
@@ -167,35 +160,32 @@ impl LookupClientBuilder {
     /// directory fails to initialize.
     pub fn build(self) -> Result<LookupClient, ClientBuildError> {
         let free_client =
-            build_fetch_client_with(&self.config.http).map_err(ClientBuildError::Http)?;
+            build_fetch_client_with(&self.settings.config.http).map_err(ClientBuildError::Http)?;
         let cache = if let Some(root) = self.cache_root {
             Some(
-                open_cache_with_limits(&root, self.config.cache.disk)
+                open_cache_with_limits(&root, self.settings.config.cache.disk)
                     .map_err(ClientBuildError::Cache)?,
             )
         } else if self.use_default_cache {
-            resolve_cache_root()
-                .and_then(|root| open_cache_with_limits(&root, self.config.cache.disk).ok())
+            resolve_cache_root().and_then(|root| {
+                open_cache_with_limits(&root, self.settings.config.cache.disk).ok()
+            })
         } else {
             None
         };
         let secrets = self
             .secrets
-            .unwrap_or_else(|| Arc::new(SecretBroker::new(&self.config.secrets)));
-        let host_cache = Arc::new(HostCapabilityCache::new(self.config.http.host_cache_ttl));
+            .unwrap_or_else(|| Arc::new(SecretBroker::new(&self.settings.config.secrets)));
+        let host_cache = Arc::new(HostCapabilityCache::new(
+            self.settings.config.http.host_cache_ttl,
+        ));
         Ok(LookupClient {
             inner: Arc::new(LookupClientInner {
-                config: self.config,
-                explicit_keys: self.keys,
+                settings: self.settings,
                 secrets,
                 free_client,
                 cache,
-                daemon_socket: self.daemon_socket,
                 host_cache,
-                paid_endpoints: self.paid_endpoints,
-                search_endpoints: self.search_endpoints,
-                answer_endpoints: self.answer_endpoints,
-                decide_endpoints: self.decide_endpoints,
             }),
         })
     }

@@ -1,20 +1,20 @@
 //! Presentation types for `lookup` commands (`text`, `json`, `markdown`).
 
-use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use ctl_core::prelude::*;
 use ctl_core::shell::Script;
-use lookup_core::cache::CallTelemetry;
 use lookup_core::crawl::CrawlResult;
 use lookup_core::credentials::ProviderStatus;
-use lookup_core::decisions::{DecideResult, DecisionAnswer};
+use lookup_core::decisions::DecideResult;
 use lookup_core::map::MapResult;
 use lookup_core::render::{
     append_decisions_section, format_markdown_link, render_answer_body_markdown,
     render_decide_body_markdown, render_search_body_markdown,
 };
-use serde::Serialize;
+use serde::ser::SerializeStruct;
+use serde::{Serialize, Serializer};
+use unixd::cache::Prune as CachePruneReport;
 
 use crate::answer::AnswerResult;
 use crate::fetch::FetchResult;
@@ -71,68 +71,34 @@ impl Present for CommandOutput {
 
 /// Output payload for `lookup fetch`.
 #[derive(Debug, Serialize)]
-pub struct FetchOutput {
-    /// Normalized requested URL.
-    pub url: String,
-    /// Final URL after redirects or alternate probes.
-    pub final_url: String,
-    /// Resolved media type.
-    #[serde(rename = "content_type")]
-    pub mime: String,
-    /// Free or paid fetch method that succeeded.
-    pub method: String,
-    /// Whether the body was truncated.
-    pub truncated: bool,
-    /// Optional query-focused highlight excerpts returned alongside
-    /// [`Self::body`].
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub highlights: Option<String>,
-    /// Typed calibrated decision answers evaluated against the full page body
-    /// when `--decide` is passed.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub decisions: BTreeMap<String, DecisionAnswer>,
-    /// Diagnostic notes.
-    pub notes: Vec<String>,
-    /// Per-call cache, latency, and real upstream cost telemetry.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub telemetry: Option<CallTelemetry>,
-    /// Extracted body content.
-    pub body: String,
-}
+#[serde(transparent)]
+pub struct FetchOutput(pub FetchResult);
 
 impl From<FetchResult> for FetchOutput {
-    fn from(result: FetchResult) -> Self {
-        Self {
-            url: result.url,
-            final_url: result.final_url,
-            mime: result.mime,
-            method: result.method,
-            truncated: result.truncated,
-            highlights: result.highlights,
-            decisions: result.decisions,
-            notes: result.notes,
-            telemetry: result.telemetry,
-            body: result.body,
-        }
+    fn from(mut result: FetchResult) -> Self {
+        result.etag = None;
+        result.last_modified = None;
+        Self(result)
     }
 }
 
 impl Present for FetchOutput {
     fn present(&self) -> Document {
+        let res = &self.0;
         let mut fields = Fields::new()
-            .row("url", self.url.as_str())
-            .row("final_url", self.final_url.as_str())
-            .row("content_type", self.mime.as_str())
-            .row("method", self.method.as_str());
-        if self.truncated {
+            .row("url", res.url.as_str())
+            .row("final_url", res.final_url.as_str())
+            .row("content_type", res.mime.as_str())
+            .row("method", res.method.as_str());
+        if res.truncated {
             fields = fields.row("truncated", "true");
         }
-        if !self.notes.is_empty() {
-            fields = fields.row("notes", self.notes.join("; "));
+        if !res.notes.is_empty() {
+            fields = fields.row("notes", res.notes.join("; "));
         }
         let mut lines = Vec::new();
-        append_decisions_section(&mut lines, &self.decisions);
-        if let Some(highlights) = &self.highlights {
+        append_decisions_section(&mut lines, &res.decisions);
+        if let Some(highlights) = &res.highlights {
             if !lines.is_empty() {
                 lines.push(String::new());
             }
@@ -141,12 +107,12 @@ impl Present for FetchOutput {
             lines.push(highlights.clone());
         }
         let body = if lines.is_empty() {
-            self.body.clone()
+            res.body.clone()
         } else {
             lines.push(String::new());
             lines.push("## Content".to_owned());
             lines.push(String::new());
-            lines.push(self.body.clone());
+            lines.push(res.body.clone());
             lines.join("\n")
         };
         Document::new().fields(fields).verbatim(body)
@@ -263,24 +229,30 @@ impl Present for CachePathOutput {
 }
 
 /// Output payload for `lookup cache prune`.
-#[derive(Debug, Serialize)]
+#[derive(Debug)]
 pub struct CachePruneOutput {
     /// Cache directory path.
     pub path: String,
-    /// Entries before pruning.
-    pub before_entries: u64,
-    /// Entries after pruning.
-    pub after_entries: u64,
-    /// Bytes before pruning.
-    pub before_bytes: u64,
-    /// Bytes after pruning.
-    pub after_bytes: u64,
-    /// Entries removed due to expiry.
-    pub expired_removed: u64,
-    /// Entries removed due to staleness/inactivity.
-    pub unused_removed: u64,
-    /// Entries removed to meet the byte cap.
-    pub capacity_removed: u64,
+    /// Prune counters reported by `unixd-cache`.
+    pub report: CachePruneReport,
+}
+
+impl Serialize for CachePruneOutput {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let mut state = serializer.serialize_struct("CachePruneOutput", 8)?;
+        state.serialize_field("path", &self.path)?;
+        state.serialize_field("before_entries", &self.report.before_entries)?;
+        state.serialize_field("after_entries", &self.report.after_entries)?;
+        state.serialize_field("before_bytes", &self.report.before_bytes)?;
+        state.serialize_field("after_bytes", &self.report.after_bytes)?;
+        state.serialize_field("expired_removed", &self.report.expired_removed)?;
+        state.serialize_field("unused_removed", &self.report.unused_removed)?;
+        state.serialize_field("capacity_removed", &self.report.capacity_removed)?;
+        state.end()
+    }
 }
 
 impl Present for CachePruneOutput {
@@ -288,11 +260,11 @@ impl Present for CachePruneOutput {
         Document::new().fields(
             Fields::new()
                 .row("path", self.path.as_str())
-                .row("before_entries", self.before_entries.to_string())
-                .row("after_entries", self.after_entries.to_string())
-                .row("expired_removed", self.expired_removed.to_string())
-                .row("unused_removed", self.unused_removed.to_string())
-                .row("capacity_removed", self.capacity_removed.to_string()),
+                .row("before_entries", self.report.before_entries.to_string())
+                .row("after_entries", self.report.after_entries.to_string())
+                .row("expired_removed", self.report.expired_removed.to_string())
+                .row("unused_removed", self.report.unused_removed.to_string())
+                .row("capacity_removed", self.report.capacity_removed.to_string()),
         )
     }
 }
@@ -372,11 +344,11 @@ impl Present for CrawlOutput {
                 "## Page {} (depth {}, {}): {}",
                 idx + 1,
                 page.depth,
-                page.method,
-                page.final_url
+                page.page.method,
+                page.page.final_url
             ));
             lines.push(String::new());
-            lines.push(page.body.clone());
+            lines.push(page.page.body.clone());
         }
         Document::new().fields(fields).verbatim(lines.join("\n"))
     }

@@ -603,18 +603,19 @@ fn build_fetch_call_opts(params: &FetchToolParams) -> Result<FetchCallOptions, M
         None => None,
     };
     let decide_provider = parse_optional_decide_provider(params.decide_provider.as_deref())?;
-    Ok(FetchCallOptions {
-        timeout: params
-            .timeout_secs
-            .map(|s| Duration::from_secs(s.clamp(1, 45))),
-        provider,
-        paid: if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed },
-        cache_policy: if params.refresh { CachePolicy::Refresh } else { CachePolicy::Normal },
-        highlights_query: params.highlights_query.clone(),
-        highlights_max_tokens: params.highlights_max_tokens,
-        decide: params.decide.clone(),
-        decide_provider,
-    })
+    Ok(FetchCallOptions::default()
+        .maybe_timeout(
+            params
+                .timeout_secs
+                .map(|s| Duration::from_secs(s.clamp(1, 45))),
+        )
+        .maybe_provider(provider)
+        .with_paid(if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed })
+        .with_cache_policy(if params.refresh { CachePolicy::Refresh } else { CachePolicy::Normal })
+        .maybe_highlights_query(params.highlights_query.clone())
+        .maybe_highlights_max_tokens(params.highlights_max_tokens)
+        .with_decide(params.decide.clone())
+        .maybe_decide_provider(decide_provider))
 }
 
 pub(crate) fn record_artifact_block(
@@ -630,10 +631,13 @@ pub(crate) fn record_artifact_block(
         return (None, None);
     }
     if let Some(obj) = structured.as_object_mut() {
-        obj.insert("artifact_uri".to_owned(), Value::String(stored.uri.clone()));
+        obj.insert(
+            "artifact_uri".to_owned(),
+            Value::String(stored.meta.uri.clone()),
+        );
     }
-    let link = ContentBlock::resource_link(artifact_resource(&stored.meta()));
-    (Some(stored.uri), Some(link))
+    let link = ContentBlock::resource_link(artifact_resource(&stored.meta));
+    (Some(stored.meta.uri), Some(link))
 }
 
 #[derive(Clone, Copy)]

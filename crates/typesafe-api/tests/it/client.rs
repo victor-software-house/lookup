@@ -98,13 +98,14 @@ async fn systemone_deserializes_mixed_answers_and_sends_long_context_header() {
     let response = client(&server)
         .unwrap()
         .systemone_v1_systemone_post(SystemoneV1SystemonePostParams {
+            model: None,
             type_safe_danger_zone_images: None,
             type_safe_danger_zone_long_context: Some(
                 SystemoneV1SystemonePostTypeSafeDangerZoneImages::True,
             ),
             body: SystemOneRequest {
                 assets: None,
-                model: "jev-latest".to_owned(),
+                model: Some("jev-latest".to_owned()),
                 state: ScoreAnswerLegendValue::Text(Box::new(
                     "I was charged twice for my subscription.".to_owned(),
                 )),
@@ -166,11 +167,12 @@ async fn max_tokens_exceeded_400_exposes_typed_detail_and_redacts_key(
     let client = client(&server).unwrap();
     let error = client
         .systemone_v1_systemone_post(SystemoneV1SystemonePostParams {
+            model: None,
             type_safe_danger_zone_images: None,
             type_safe_danger_zone_long_context: None,
             body: SystemOneRequest {
                 assets: None,
-                model: "jev-latest".to_owned(),
+                model: Some("jev-latest".to_owned()),
                 state: ScoreAnswerLegendValue::Text(Box::new("long".to_owned())),
                 questions,
             },
@@ -268,11 +270,12 @@ async fn systemone_preserves_batch_when_unknown_answer_variant_appears() {
     let response = client(&server)
         .unwrap()
         .systemone_v1_systemone_post(SystemoneV1SystemonePostParams {
+            model: None,
             type_safe_danger_zone_images: None,
             type_safe_danger_zone_long_context: None,
             body: SystemOneRequest {
                 assets: None,
-                model: "jev-latest".to_owned(),
+                model: Some("jev-latest".to_owned()),
                 state: ScoreAnswerLegendValue::Text(Box::new("Charged twice.".to_owned())),
                 questions,
             },

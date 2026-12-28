@@ -614,9 +614,12 @@ pub struct ApiSearchRequest {
     pub display_server_time: Option<bool>,
     pub last_updated_after_filter: Option<Date>,
     pub last_updated_before_filter: Option<Date>,
+    pub latitude: Option<f64>,
+    pub longitude: Option<f64>,
     ///
     /// The server assumes `10` when this member is absent.
     pub max_results: Option<u64>,
+    pub max_tokens_per_page: Option<u64>,
     pub query: ApiSearchRequestQuery,
     pub search_after_date_filter: Option<Date>,
     pub search_before_date_filter: Option<Date>,
@@ -635,7 +638,10 @@ impl<'de> super::support::Assemble<'de> for ApiSearchRequest {
         "display_server_time",
         "last_updated_after_filter",
         "last_updated_before_filter",
+        "latitude",
+        "longitude",
         "max_results",
+        "max_tokens_per_page",
         "query",
         "search_after_date_filter",
         "search_before_date_filter",
@@ -654,7 +660,10 @@ impl<'de> super::support::Assemble<'de> for ApiSearchRequest {
             display_server_time: buffer.take("display_server_time")?,
             last_updated_after_filter: buffer.take("last_updated_after_filter")?,
             last_updated_before_filter: buffer.take("last_updated_before_filter")?,
+            latitude: buffer.take("latitude")?,
+            longitude: buffer.take("longitude")?,
             max_results: buffer.take("max_results")?,
+            max_tokens_per_page: buffer.take("max_tokens_per_page")?,
             query: buffer.take("query")?,
             search_after_date_filter: buffer.take("search_after_date_filter")?,
             search_before_date_filter: buffer.take("search_before_date_filter")?,
@@ -699,7 +708,16 @@ impl serde::Serialize for ApiSearchRequest {
         if self.last_updated_before_filter.is_some() {
             count += 1;
         }
+        if self.latitude.is_some() {
+            count += 1;
+        }
+        if self.longitude.is_some() {
+            count += 1;
+        }
         if self.max_results.is_some() {
+            count += 1;
+        }
+        if self.max_tokens_per_page.is_some() {
             count += 1;
         }
         if self.search_after_date_filter.is_some() {
@@ -752,10 +770,25 @@ impl serde::Serialize for ApiSearchRequest {
         } else {
             state.skip_field("last_updated_before_filter")?;
         }
+        if self.latitude.is_some() {
+            state.serialize_field("latitude", &self.latitude)?;
+        } else {
+            state.skip_field("latitude")?;
+        }
+        if self.longitude.is_some() {
+            state.serialize_field("longitude", &self.longitude)?;
+        } else {
+            state.skip_field("longitude")?;
+        }
         if self.max_results.is_some() {
             state.serialize_field("max_results", &self.max_results)?;
         } else {
             state.skip_field("max_results")?;
+        }
+        if self.max_tokens_per_page.is_some() {
+            state.serialize_field("max_tokens_per_page", &self.max_tokens_per_page)?;
+        } else {
+            state.skip_field("max_tokens_per_page")?;
         }
         state.serialize_field("query", &self.query)?;
         if self.search_after_date_filter.is_some() {
@@ -1111,6 +1144,56 @@ impl serde::Serialize for ApprovalFilters {
         state.end()
     }
 }
+/// Generated from `/components/schemas/BrowserTool`.
+#[derive(Clone, Debug, Default)]
+pub struct BrowserTool {
+    pub allowed_callers: Option<AllowedToolCallers>,
+}
+impl<'de> super::support::Assemble<'de> for BrowserTool {
+    const NAME: &'static str = "BrowserTool";
+    const FIELDS: &'static [&'static str] = &["allowed_callers"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            allowed_callers: buffer.take("allowed_callers")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for BrowserTool {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for BrowserTool {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.allowed_callers.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("BrowserTool", count)?;
+        if self.allowed_callers.is_some() {
+            state.serialize_field("allowed_callers", &self.allowed_callers)?;
+        } else {
+            state.skip_field("allowed_callers")?;
+        }
+        state.end()
+    }
+}
 /// Generated from `/components/schemas/BuiltinSkill`.
 #[derive(Clone, Debug)]
 pub struct BuiltinSkill {
@@ -1205,6 +1288,236 @@ impl<'de> serde::Deserialize<'de> for BuiltinSkillName {
     }
 }
 impl serde::Serialize for BuiltinSkillName {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/ChildAgentConfig`.
+#[derive(Clone, Debug, Default)]
+pub struct ChildAgentConfig {
+    pub instructions: Option<String>,
+    pub max_output_tokens: Option<u64>,
+    pub max_steps: Option<u64>,
+    pub model: Option<String>,
+    pub reasoning_effort: Option<ChildAgentConfigReasoningEffort>,
+    pub tools: Option<Vec<ChildAgentConfigToolsItem>>,
+}
+impl<'de> super::support::Assemble<'de> for ChildAgentConfig {
+    const NAME: &'static str = "ChildAgentConfig";
+    const FIELDS: &'static [&'static str] = &[
+        "instructions",
+        "max_output_tokens",
+        "max_steps",
+        "model",
+        "reasoning_effort",
+        "tools",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            instructions: buffer.take("instructions")?,
+            max_output_tokens: buffer.take("max_output_tokens")?,
+            max_steps: buffer.take("max_steps")?,
+            model: buffer.take("model")?,
+            reasoning_effort: buffer.take("reasoning_effort")?,
+            tools: buffer.take("tools")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ChildAgentConfig {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ChildAgentConfig {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.instructions.is_some() {
+            count += 1;
+        }
+        if self.max_output_tokens.is_some() {
+            count += 1;
+        }
+        if self.max_steps.is_some() {
+            count += 1;
+        }
+        if self.model.is_some() {
+            count += 1;
+        }
+        if self.reasoning_effort.is_some() {
+            count += 1;
+        }
+        if self.tools.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("ChildAgentConfig", count)?;
+        if self.instructions.is_some() {
+            state.serialize_field("instructions", &self.instructions)?;
+        } else {
+            state.skip_field("instructions")?;
+        }
+        if self.max_output_tokens.is_some() {
+            state.serialize_field("max_output_tokens", &self.max_output_tokens)?;
+        } else {
+            state.skip_field("max_output_tokens")?;
+        }
+        if self.max_steps.is_some() {
+            state.serialize_field("max_steps", &self.max_steps)?;
+        } else {
+            state.skip_field("max_steps")?;
+        }
+        if self.model.is_some() {
+            state.serialize_field("model", &self.model)?;
+        } else {
+            state.skip_field("model")?;
+        }
+        if self.reasoning_effort.is_some() {
+            state.serialize_field("reasoning_effort", &self.reasoning_effort)?;
+        } else {
+            state.skip_field("reasoning_effort")?;
+        }
+        if self.tools.is_some() {
+            state.serialize_field("tools", &self.tools)?;
+        } else {
+            state.skip_field("tools")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ChildAgentConfig/properties/reasoning_effort`.
+#[derive(Clone, Debug)]
+pub enum ChildAgentConfigReasoningEffort {
+    None,
+    Minimal,
+    Low,
+    Medium,
+    High,
+    Xhigh,
+    Max,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl ChildAgentConfigReasoningEffort {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::None => "none",
+            Self::Minimal => "minimal",
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
+            Self::Xhigh => "xhigh",
+            Self::Max => "max",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for ChildAgentConfigReasoningEffort {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "ChildAgentConfigReasoningEffort",
+                |name| match name {
+                    "none" => Some(Self::None),
+                    "minimal" => Some(Self::Minimal),
+                    "low" => Some(Self::Low),
+                    "medium" => Some(Self::Medium),
+                    "high" => Some(Self::High),
+                    "xhigh" => Some(Self::Xhigh),
+                    "max" => Some(Self::Max),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for ChildAgentConfigReasoningEffort {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/ChildAgentConfig/properties/tools/items`.
+#[derive(Clone, Debug)]
+pub enum ChildAgentConfigToolsItem {
+    WebSearch,
+    FetchUrl,
+    Sandbox,
+    FinanceSearch,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl ChildAgentConfigToolsItem {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::WebSearch => "web_search",
+            Self::FetchUrl => "fetch_url",
+            Self::Sandbox => "sandbox",
+            Self::FinanceSearch => "finance_search",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for ChildAgentConfigToolsItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "ChildAgentConfigToolsItem",
+                |name| match name {
+                    "web_search" => Some(Self::WebSearch),
+                    "fetch_url" => Some(Self::FetchUrl),
+                    "sandbox" => Some(Self::Sandbox),
+                    "finance_search" => Some(Self::FinanceSearch),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for ChildAgentConfigToolsItem {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: serde::Serializer,
@@ -1864,7 +2177,6 @@ impl serde::Serialize for ContextDecisionNoulAnswer {
 #[derive(Clone, Debug)]
 pub struct ContextDocument {
     pub criteria: Option<std::collections::BTreeMap<String, ContextDecisionNoulAnswer>>,
-    pub criteria_error: Option<ContextDocumentCriteriaError>,
     pub highlights: Option<String>,
     pub html: Option<String>,
     pub links: Option<Vec<String>>,
@@ -1877,7 +2189,6 @@ impl<'de> super::support::Assemble<'de> for ContextDocument {
     const NAME: &'static str = "ContextDocument";
     const FIELDS: &'static [&'static str] = &[
         "criteria",
-        "criteria_error",
         "highlights",
         "html",
         "links",
@@ -1892,7 +2203,6 @@ impl<'de> super::support::Assemble<'de> for ContextDocument {
     {
         Ok(Self {
             criteria: buffer.take("criteria")?,
-            criteria_error: buffer.take("criteria_error")?,
             highlights: buffer.take("highlights")?,
             html: buffer.take("html")?,
             links: buffer.take("links")?,
@@ -1927,9 +2237,6 @@ impl serde::Serialize for ContextDocument {
         if self.criteria.is_some() {
             count += 1;
         }
-        if self.criteria_error.is_some() {
-            count += 1;
-        }
         if self.highlights.is_some() {
             count += 1;
         }
@@ -1950,11 +2257,6 @@ impl serde::Serialize for ContextDocument {
             state.serialize_field("criteria", &self.criteria)?;
         } else {
             state.skip_field("criteria")?;
-        }
-        if self.criteria_error.is_some() {
-            state.serialize_field("criteria_error", &self.criteria_error)?;
-        } else {
-            state.skip_field("criteria_error")?;
         }
         if self.highlights.is_some() {
             state.serialize_field("highlights", &self.highlights)?;
@@ -1984,60 +2286,6 @@ impl serde::Serialize for ContextDocument {
         state.serialize_field("status", &self.status)?;
         state.serialize_field("url", &self.url)?;
         state.end()
-    }
-}
-/// Generated from `/components/schemas/ContextDocument/properties/criteria_error`.
-#[derive(Clone, Debug)]
-pub enum ContextDocumentCriteriaError {
-    Timeout,
-    Overloaded,
-    Error,
-    /// A value the description does not list, kept exactly as it arrived.
-    ///
-    /// Written back unchanged, so a value round-trips whether or not the
-    /// description knows it, and a request can carry one the description has
-    /// not caught up with.
-    Unknown(String),
-}
-impl ContextDocumentCriteriaError {
-    /// The string this value puts on the wire: the `enum` value the document declares,
-    /// not the Rust variant name — or the unlisted value itself.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        match self {
-            Self::Timeout => "timeout",
-            Self::Overloaded => "overloaded",
-            Self::Error => "error",
-            Self::Unknown(value) => value,
-        }
-    }
-}
-impl<'de> serde::Deserialize<'de> for ContextDocumentCriteriaError {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        serde::Deserializer::deserialize_str(
-            deserializer,
-            super::support::OpenVariants::new(
-                "ContextDocumentCriteriaError",
-                |name| match name {
-                    "timeout" => Some(Self::Timeout),
-                    "overloaded" => Some(Self::Overloaded),
-                    "error" => Some(Self::Error),
-                    _ => None,
-                },
-                Self::Unknown,
-            ),
-        )
-    }
-}
-impl serde::Serialize for ContextDocumentCriteriaError {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        serializer.serialize_str(self.as_str())
     }
 }
 /// Generated from `/components/schemas/ContextMetadata`.
@@ -2284,6 +2532,8 @@ pub enum ContextStatusType {
     CrawlTimeout,
     NoText,
     NoContent,
+    TransientError,
+    PersistentError,
     InternalError,
     /// A value the description does not list, kept exactly as it arrived.
     ///
@@ -2307,6 +2557,8 @@ impl ContextStatusType {
             Self::CrawlTimeout => "crawl_timeout",
             Self::NoText => "no_text",
             Self::NoContent => "no_content",
+            Self::TransientError => "transient_error",
+            Self::PersistentError => "persistent_error",
             Self::InternalError => "internal_error",
             Self::Unknown(value) => value,
         }
@@ -2331,6 +2583,8 @@ impl<'de> serde::Deserialize<'de> for ContextStatusType {
                     "crawl_timeout" => Some(Self::CrawlTimeout),
                     "no_text" => Some(Self::NoText),
                     "no_content" => Some(Self::NoContent),
+                    "transient_error" => Some(Self::TransientError),
+                    "persistent_error" => Some(Self::PersistentError),
                     "internal_error" => Some(Self::InternalError),
                     _ => None,
                 },
@@ -2565,10 +2819,15 @@ pub struct ContextHighlights {
     /// The server assumes `1024` when this member is absent.
     pub max_tokens_per_url: Option<u64>,
     pub query: String,
+    pub subqueries: Option<Vec<String>>,
 }
 impl<'de> super::support::Assemble<'de> for ContextHighlights {
     const NAME: &'static str = "ContextHighlights";
-    const FIELDS: &'static [&'static str] = &["max_tokens_per_url", "query"];
+    const FIELDS: &'static [&'static str] = &[
+        "max_tokens_per_url",
+        "query",
+        "subqueries",
+    ];
     fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
     where
         E: serde::de::Error,
@@ -2576,6 +2835,7 @@ impl<'de> super::support::Assemble<'de> for ContextHighlights {
         Ok(Self {
             max_tokens_per_url: buffer.take("max_tokens_per_url")?,
             query: buffer.take("query")?,
+            subqueries: buffer.take("subqueries")?,
         })
     }
 }
@@ -2603,6 +2863,9 @@ impl serde::Serialize for ContextHighlights {
         if self.max_tokens_per_url.is_some() {
             count += 1;
         }
+        if self.subqueries.is_some() {
+            count += 1;
+        }
         let mut state = serializer.serialize_struct("ContextHighlights", count)?;
         if self.max_tokens_per_url.is_some() {
             state.serialize_field("max_tokens_per_url", &self.max_tokens_per_url)?;
@@ -2610,6 +2873,63 @@ impl serde::Serialize for ContextHighlights {
             state.skip_field("max_tokens_per_url")?;
         }
         state.serialize_field("query", &self.query)?;
+        if self.subqueries.is_some() {
+            state.serialize_field("subqueries", &self.subqueries)?;
+        } else {
+            state.skip_field("subqueries")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ContextMarkdownOptions`.
+#[derive(Clone, Debug, Default)]
+pub struct ContextMarkdownOptions {
+    ///
+    /// The server assumes `false` when this member is absent.
+    pub inline_links: Option<bool>,
+}
+impl<'de> super::support::Assemble<'de> for ContextMarkdownOptions {
+    const NAME: &'static str = "ContextMarkdownOptions";
+    const FIELDS: &'static [&'static str] = &["inline_links"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            inline_links: buffer.take("inline_links")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ContextMarkdownOptions {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ContextMarkdownOptions {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.inline_links.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("ContextMarkdownOptions", count)?;
+        if self.inline_links.is_some() {
+            state.serialize_field("inline_links", &self.inline_links)?;
+        } else {
+            state.skip_field("inline_links")?;
+        }
         state.end()
     }
 }
@@ -2625,12 +2945,13 @@ pub struct ContextRequest {
     pub formats: Option<Vec<ContextRequestFormatsItem>>,
     pub highlights: Option<ContextHighlights>,
     pub if_modified_since: Option<String>,
+    pub markdown: Option<ContextMarkdownOptions>,
     ///
     /// The server assumes `172800` when this member is absent.
     pub max_age_seconds: Option<u64>,
     pub snapshot_as_of: Option<String>,
     ///
-    /// The server assumes `110000` when this member is absent.
+    /// The server assumes `120000` when this member is absent.
     pub timeout_ms: Option<u64>,
     pub urls: Vec<String>,
 }
@@ -2642,6 +2963,7 @@ impl<'de> super::support::Assemble<'de> for ContextRequest {
         "formats",
         "highlights",
         "if_modified_since",
+        "markdown",
         "max_age_seconds",
         "snapshot_as_of",
         "timeout_ms",
@@ -2657,6 +2979,7 @@ impl<'de> super::support::Assemble<'de> for ContextRequest {
             formats: buffer.take("formats")?,
             highlights: buffer.take("highlights")?,
             if_modified_since: buffer.take("if_modified_since")?,
+            markdown: buffer.take("markdown")?,
             max_age_seconds: buffer.take("max_age_seconds")?,
             snapshot_as_of: buffer.take("snapshot_as_of")?,
             timeout_ms: buffer.take("timeout_ms")?,
@@ -2700,6 +3023,9 @@ impl serde::Serialize for ContextRequest {
         if self.if_modified_since.is_some() {
             count += 1;
         }
+        if self.markdown.is_some() {
+            count += 1;
+        }
         if self.max_age_seconds.is_some() {
             count += 1;
         }
@@ -2734,6 +3060,11 @@ impl serde::Serialize for ContextRequest {
             state.serialize_field("if_modified_since", &self.if_modified_since)?;
         } else {
             state.skip_field("if_modified_since")?;
+        }
+        if self.markdown.is_some() {
+            state.serialize_field("markdown", &self.markdown)?;
+        } else {
+            state.skip_field("markdown")?;
         }
         if self.max_age_seconds.is_some() {
             state.serialize_field("max_age_seconds", &self.max_age_seconds)?;
@@ -4185,6 +4516,725 @@ impl serde::Serialize for FetchUrlToolFilters {
         state.end()
     }
 }
+/// Generated from `/components/schemas/FileSearchCallAnswer`.
+#[derive(Clone, Debug, Default)]
+pub struct FileSearchCallAnswer {
+    pub answer: std::collections::BTreeMap<String, serde_json::Value>,
+    pub namespace: String,
+}
+impl<'de> super::support::Assemble<'de> for FileSearchCallAnswer {
+    const NAME: &'static str = "FileSearchCallAnswer";
+    const FIELDS: &'static [&'static str] = &["answer", "namespace"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            answer: buffer.take("answer")?,
+            namespace: buffer.take("namespace")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for FileSearchCallAnswer {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for FileSearchCallAnswer {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 2usize;
+        let mut state = serializer.serialize_struct("FileSearchCallAnswer", count)?;
+        state.serialize_field("answer", &self.answer)?;
+        state.serialize_field("namespace", &self.namespace)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/FileSearchCallError`.
+#[derive(Clone, Debug, Default)]
+pub struct FileSearchCallError {
+    pub message: String,
+    pub namespace: String,
+    pub reason: Option<String>,
+    pub type_: String,
+}
+impl<'de> super::support::Assemble<'de> for FileSearchCallError {
+    const NAME: &'static str = "FileSearchCallError";
+    const FIELDS: &'static [&'static str] = &["message", "namespace", "reason", "type"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            message: buffer.take("message")?,
+            namespace: buffer.take("namespace")?,
+            reason: buffer.take("reason")?,
+            type_: buffer.take("type")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for FileSearchCallError {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for FileSearchCallError {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 3usize;
+        if self.reason.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("FileSearchCallError", count)?;
+        state.serialize_field("message", &self.message)?;
+        state.serialize_field("namespace", &self.namespace)?;
+        if self.reason.is_some() {
+            state.serialize_field("reason", &self.reason)?;
+        } else {
+            state.skip_field("reason")?;
+        }
+        state.serialize_field("type", &self.type_)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/FileSearchCallOutputItem`.
+#[derive(Clone, Debug, Default)]
+pub struct FileSearchCallOutputItem {
+    pub action: Option<String>,
+    pub answers: Option<Vec<FileSearchCallAnswer>>,
+    pub arguments: Option<String>,
+    pub error: Option<String>,
+    pub errors: Option<Vec<FileSearchCallError>>,
+    pub filters: Option<std::collections::BTreeMap<String, serde_json::Value>>,
+    pub id: String,
+    pub queries: Vec<String>,
+    pub results: Option<Vec<FileSearchCallResult>>,
+    pub status: String,
+}
+impl<'de> super::support::Assemble<'de> for FileSearchCallOutputItem {
+    const NAME: &'static str = "FileSearchCallOutputItem";
+    const FIELDS: &'static [&'static str] = &[
+        "action",
+        "answers",
+        "arguments",
+        "error",
+        "errors",
+        "filters",
+        "id",
+        "queries",
+        "results",
+        "status",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            action: buffer.take("action")?,
+            answers: buffer.take("answers")?,
+            arguments: buffer.take("arguments")?,
+            error: buffer.take("error")?,
+            errors: buffer.take("errors")?,
+            filters: buffer.take("filters")?,
+            id: buffer.take("id")?,
+            queries: buffer.take("queries")?,
+            results: buffer.take("results")?,
+            status: buffer.take("status")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for FileSearchCallOutputItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for FileSearchCallOutputItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 3usize;
+        if self.action.is_some() {
+            count += 1;
+        }
+        if self.answers.is_some() {
+            count += 1;
+        }
+        if self.arguments.is_some() {
+            count += 1;
+        }
+        if self.error.is_some() {
+            count += 1;
+        }
+        if self.errors.is_some() {
+            count += 1;
+        }
+        if self.filters.is_some() {
+            count += 1;
+        }
+        if self.results.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("FileSearchCallOutputItem", count)?;
+        if self.action.is_some() {
+            state.serialize_field("action", &self.action)?;
+        } else {
+            state.skip_field("action")?;
+        }
+        if self.answers.is_some() {
+            state.serialize_field("answers", &self.answers)?;
+        } else {
+            state.skip_field("answers")?;
+        }
+        if self.arguments.is_some() {
+            state.serialize_field("arguments", &self.arguments)?;
+        } else {
+            state.skip_field("arguments")?;
+        }
+        if self.error.is_some() {
+            state.serialize_field("error", &self.error)?;
+        } else {
+            state.skip_field("error")?;
+        }
+        if self.errors.is_some() {
+            state.serialize_field("errors", &self.errors)?;
+        } else {
+            state.skip_field("errors")?;
+        }
+        if self.filters.is_some() {
+            state.serialize_field("filters", &self.filters)?;
+        } else {
+            state.skip_field("filters")?;
+        }
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("queries", &self.queries)?;
+        if self.results.is_some() {
+            state.serialize_field("results", &self.results)?;
+        } else {
+            state.skip_field("results")?;
+        }
+        state.serialize_field("status", &self.status)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/FileSearchCallResult`.
+#[derive(Clone, Debug, Default)]
+pub struct FileSearchCallResult {
+    pub attributes: Option<std::collections::BTreeMap<String, serde_json::Value>>,
+    pub file_id: String,
+    pub filename: String,
+    pub namespace: Option<String>,
+    pub page_numbers: Option<Vec<i64>>,
+    pub score: f64,
+    pub text: String,
+    pub title: Option<String>,
+}
+impl<'de> super::support::Assemble<'de> for FileSearchCallResult {
+    const NAME: &'static str = "FileSearchCallResult";
+    const FIELDS: &'static [&'static str] = &[
+        "attributes",
+        "file_id",
+        "filename",
+        "namespace",
+        "page_numbers",
+        "score",
+        "text",
+        "title",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            attributes: buffer.take("attributes")?,
+            file_id: buffer.take("file_id")?,
+            filename: buffer.take("filename")?,
+            namespace: buffer.take("namespace")?,
+            page_numbers: buffer.take("page_numbers")?,
+            score: buffer.take("score")?,
+            text: buffer.take("text")?,
+            title: buffer.take("title")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for FileSearchCallResult {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for FileSearchCallResult {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 4usize;
+        if self.attributes.is_some() {
+            count += 1;
+        }
+        if self.namespace.is_some() {
+            count += 1;
+        }
+        if self.page_numbers.is_some() {
+            count += 1;
+        }
+        if self.title.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("FileSearchCallResult", count)?;
+        if self.attributes.is_some() {
+            state.serialize_field("attributes", &self.attributes)?;
+        } else {
+            state.skip_field("attributes")?;
+        }
+        state.serialize_field("file_id", &self.file_id)?;
+        state.serialize_field("filename", &self.filename)?;
+        if self.namespace.is_some() {
+            state.serialize_field("namespace", &self.namespace)?;
+        } else {
+            state.skip_field("namespace")?;
+        }
+        if self.page_numbers.is_some() {
+            state.serialize_field("page_numbers", &self.page_numbers)?;
+        } else {
+            state.skip_field("page_numbers")?;
+        }
+        state.serialize_field("score", &self.score)?;
+        state.serialize_field("text", &self.text)?;
+        if self.title.is_some() {
+            state.serialize_field("title", &self.title)?;
+        } else {
+            state.skip_field("title")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/FileSearchHybridSearch`.
+#[derive(Clone, Debug, Default)]
+pub struct FileSearchHybridSearch {
+    pub dense_weight: Option<f64>,
+    pub embedding_weight: Option<f64>,
+    pub lexical_weight: Option<f64>,
+    pub text_weight: Option<f64>,
+}
+impl<'de> super::support::Assemble<'de> for FileSearchHybridSearch {
+    const NAME: &'static str = "FileSearchHybridSearch";
+    const FIELDS: &'static [&'static str] = &[
+        "dense_weight",
+        "embedding_weight",
+        "lexical_weight",
+        "text_weight",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            dense_weight: buffer.take("dense_weight")?,
+            embedding_weight: buffer.take("embedding_weight")?,
+            lexical_weight: buffer.take("lexical_weight")?,
+            text_weight: buffer.take("text_weight")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for FileSearchHybridSearch {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for FileSearchHybridSearch {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.dense_weight.is_some() {
+            count += 1;
+        }
+        if self.embedding_weight.is_some() {
+            count += 1;
+        }
+        if self.lexical_weight.is_some() {
+            count += 1;
+        }
+        if self.text_weight.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("FileSearchHybridSearch", count)?;
+        if self.dense_weight.is_some() {
+            state.serialize_field("dense_weight", &self.dense_weight)?;
+        } else {
+            state.skip_field("dense_weight")?;
+        }
+        if self.embedding_weight.is_some() {
+            state.serialize_field("embedding_weight", &self.embedding_weight)?;
+        } else {
+            state.skip_field("embedding_weight")?;
+        }
+        if self.lexical_weight.is_some() {
+            state.serialize_field("lexical_weight", &self.lexical_weight)?;
+        } else {
+            state.skip_field("lexical_weight")?;
+        }
+        if self.text_weight.is_some() {
+            state.serialize_field("text_weight", &self.text_weight)?;
+        } else {
+            state.skip_field("text_weight")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/FileSearchNamespace`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum FileSearchNamespace {
+    Text(Box<String>),
+    FileSearchNamespaceObject(Box<FileSearchNamespaceObject>),
+    /// A payload that fits no variant's shape, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
+    Unknown(Box<serde_json::Value>),
+}
+/// Generated from `/components/schemas/FileSearchNamespaceObject`.
+#[derive(Clone, Debug, Default)]
+pub struct FileSearchNamespaceObject {
+    pub namespace: String,
+    pub permission: Option<FileSearchPermission>,
+}
+impl<'de> super::support::Assemble<'de> for FileSearchNamespaceObject {
+    const NAME: &'static str = "FileSearchNamespaceObject";
+    const FIELDS: &'static [&'static str] = &["namespace", "permission"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            namespace: buffer.take("namespace")?,
+            permission: buffer.take("permission")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for FileSearchNamespaceObject {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for FileSearchNamespaceObject {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 1usize;
+        if self.permission.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("FileSearchNamespaceObject", count)?;
+        state.serialize_field("namespace", &self.namespace)?;
+        if self.permission.is_some() {
+            state.serialize_field("permission", &self.permission)?;
+        } else {
+            state.skip_field("permission")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/FileSearchPermission`.
+#[derive(Clone, Debug)]
+pub enum FileSearchPermission {
+    Read,
+    ReadWrite,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl FileSearchPermission {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Read => "read",
+            Self::ReadWrite => "read_write",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for FileSearchPermission {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "FileSearchPermission",
+                |name| match name {
+                    "read" => Some(Self::Read),
+                    "read_write" => Some(Self::ReadWrite),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for FileSearchPermission {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/FileSearchRankingOptions`.
+#[derive(Clone, Debug, Default)]
+pub struct FileSearchRankingOptions {
+    pub hybrid_search: Option<FileSearchHybridSearch>,
+    ///
+    /// The server assumes `"auto"` when this member is absent.
+    pub ranker: Option<String>,
+    pub score_threshold: Option<f64>,
+}
+impl<'de> super::support::Assemble<'de> for FileSearchRankingOptions {
+    const NAME: &'static str = "FileSearchRankingOptions";
+    const FIELDS: &'static [&'static str] = &[
+        "hybrid_search",
+        "ranker",
+        "score_threshold",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            hybrid_search: buffer.take("hybrid_search")?,
+            ranker: buffer.take("ranker")?,
+            score_threshold: buffer.take("score_threshold")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for FileSearchRankingOptions {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for FileSearchRankingOptions {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.hybrid_search.is_some() {
+            count += 1;
+        }
+        if self.ranker.is_some() {
+            count += 1;
+        }
+        if self.score_threshold.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("FileSearchRankingOptions", count)?;
+        if self.hybrid_search.is_some() {
+            state.serialize_field("hybrid_search", &self.hybrid_search)?;
+        } else {
+            state.skip_field("hybrid_search")?;
+        }
+        if self.ranker.is_some() {
+            state.serialize_field("ranker", &self.ranker)?;
+        } else {
+            state.skip_field("ranker")?;
+        }
+        if self.score_threshold.is_some() {
+            state.serialize_field("score_threshold", &self.score_threshold)?;
+        } else {
+            state.skip_field("score_threshold")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/FileSearchTool`.
+#[derive(Clone, Debug, Default)]
+pub struct FileSearchTool {
+    pub allowed_callers: Option<AllowedToolCallers>,
+    pub filters: Option<std::collections::BTreeMap<String, serde_json::Value>>,
+    pub max_num_results: Option<u64>,
+    pub namespaces: Option<Vec<FileSearchNamespace>>,
+    pub ranking_options: Option<FileSearchRankingOptions>,
+    pub vector_store_ids: Option<Vec<String>>,
+}
+impl<'de> super::support::Assemble<'de> for FileSearchTool {
+    const NAME: &'static str = "FileSearchTool";
+    const FIELDS: &'static [&'static str] = &[
+        "allowed_callers",
+        "filters",
+        "max_num_results",
+        "namespaces",
+        "ranking_options",
+        "vector_store_ids",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            allowed_callers: buffer.take("allowed_callers")?,
+            filters: buffer.take("filters")?,
+            max_num_results: buffer.take("max_num_results")?,
+            namespaces: buffer.take("namespaces")?,
+            ranking_options: buffer.take("ranking_options")?,
+            vector_store_ids: buffer.take("vector_store_ids")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for FileSearchTool {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for FileSearchTool {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.allowed_callers.is_some() {
+            count += 1;
+        }
+        if self.filters.is_some() {
+            count += 1;
+        }
+        if self.max_num_results.is_some() {
+            count += 1;
+        }
+        if self.namespaces.is_some() {
+            count += 1;
+        }
+        if self.ranking_options.is_some() {
+            count += 1;
+        }
+        if self.vector_store_ids.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("FileSearchTool", count)?;
+        if self.allowed_callers.is_some() {
+            state.serialize_field("allowed_callers", &self.allowed_callers)?;
+        } else {
+            state.skip_field("allowed_callers")?;
+        }
+        if self.filters.is_some() {
+            state.serialize_field("filters", &self.filters)?;
+        } else {
+            state.skip_field("filters")?;
+        }
+        if self.max_num_results.is_some() {
+            state.serialize_field("max_num_results", &self.max_num_results)?;
+        } else {
+            state.skip_field("max_num_results")?;
+        }
+        if self.namespaces.is_some() {
+            state.serialize_field("namespaces", &self.namespaces)?;
+        } else {
+            state.skip_field("namespaces")?;
+        }
+        if self.ranking_options.is_some() {
+            state.serialize_field("ranking_options", &self.ranking_options)?;
+        } else {
+            state.skip_field("ranking_options")?;
+        }
+        if self.vector_store_ids.is_some() {
+            state.serialize_field("vector_store_ids", &self.vector_store_ids)?;
+        } else {
+            state.skip_field("vector_store_ids")?;
+        }
+        state.end()
+    }
+}
 /// Generated from `/components/schemas/FinanceResult`.
 #[derive(Clone, Debug, Default)]
 pub struct FinanceResult {
@@ -5021,7 +6071,7 @@ impl serde::Serialize for Status {
 #[derive(Clone, Debug, Default)]
 pub struct FunctionTool {
     pub allowed_callers: Option<AllowedToolCallers>,
-    pub description: Option<String>,
+    pub description: String,
     pub name: String,
     pub output_schema: Option<std::collections::BTreeMap<String, serde_json::Value>>,
     pub parameters: Option<std::collections::BTreeMap<String, serde_json::Value>>,
@@ -5071,11 +6121,8 @@ impl serde::Serialize for FunctionTool {
         S: serde::Serializer,
     {
         use serde::ser::SerializeStruct as _;
-        let mut count = 1usize;
+        let mut count = 2usize;
         if self.allowed_callers.is_some() {
-            count += 1;
-        }
-        if self.description.is_some() {
             count += 1;
         }
         if self.output_schema.is_some() {
@@ -5093,11 +6140,7 @@ impl serde::Serialize for FunctionTool {
         } else {
             state.skip_field("allowed_callers")?;
         }
-        if self.description.is_some() {
-            state.serialize_field("description", &self.description)?;
-        } else {
-            state.skip_field("description")?;
-        }
+        state.serialize_field("description", &self.description)?;
         state.serialize_field("name", &self.name)?;
         if self.output_schema.is_some() {
             state.serialize_field("output_schema", &self.output_schema)?;
@@ -5461,6 +6504,49 @@ impl serde::Serialize for ImageSearchTool {
         } else {
             state.skip_field("max_results")?;
         }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/IncompleteDetails`.
+#[derive(Clone, Debug, Default)]
+pub struct IncompleteDetails {
+    pub reason: String,
+}
+impl<'de> super::support::Assemble<'de> for IncompleteDetails {
+    const NAME: &'static str = "IncompleteDetails";
+    const FIELDS: &'static [&'static str] = &["reason"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            reason: buffer.take("reason")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for IncompleteDetails {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for IncompleteDetails {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 1usize;
+        let mut state = serializer.serialize_struct("IncompleteDetails", count)?;
+        state.serialize_field("reason", &self.reason)?;
         state.end()
     }
 }
@@ -6610,7 +7696,7 @@ impl serde::Serialize for InputTokensDetails {
 #[derive(Clone, Debug, Default)]
 pub struct JsonSchemaFormat {
     pub description: Option<String>,
-    pub name: String,
+    pub name: Option<String>,
     pub schema: std::collections::BTreeMap<String, serde_json::Value>,
     pub strict: Option<bool>,
 }
@@ -6649,8 +7735,11 @@ impl serde::Serialize for JsonSchemaFormat {
         S: serde::Serializer,
     {
         use serde::ser::SerializeStruct as _;
-        let mut count = 2usize;
+        let mut count = 1usize;
         if self.description.is_some() {
+            count += 1;
+        }
+        if self.name.is_some() {
             count += 1;
         }
         if self.strict.is_some() {
@@ -6662,7 +7751,11 @@ impl serde::Serialize for JsonSchemaFormat {
         } else {
             state.skip_field("description")?;
         }
-        state.serialize_field("name", &self.name)?;
+        if self.name.is_some() {
+            state.serialize_field("name", &self.name)?;
+        } else {
+            state.skip_field("name")?;
+        }
         state.serialize_field("schema", &self.schema)?;
         if self.strict.is_some() {
             state.serialize_field("strict", &self.strict)?;
@@ -7143,6 +8236,265 @@ impl serde::Serialize for RoleType {
         serializer.serialize_str(self.as_str())
     }
 }
+/// Generated from `/components/schemas/ChildAgentConfig`.
+#[derive(Clone, Debug, Default)]
+pub struct MultiAgentConfig {
+    pub enabled: bool,
+    pub instructions: Option<String>,
+    pub max_agents: Option<u64>,
+    pub max_concurrent_agents: Option<u64>,
+    pub max_output_tokens: Option<u64>,
+    pub max_steps: Option<u64>,
+    pub model: Option<String>,
+    pub predefined_agents: Option<Vec<PredefinedAgent>>,
+    pub reasoning_effort: Option<ChildAgentConfigReasoningEffort>,
+    pub tools: Option<Vec<ChildAgentConfigToolsItem>>,
+}
+impl<'de> super::support::Assemble<'de> for MultiAgentConfig {
+    const NAME: &'static str = "MultiAgentConfig";
+    const FIELDS: &'static [&'static str] = &[
+        "enabled",
+        "instructions",
+        "max_agents",
+        "max_concurrent_agents",
+        "max_output_tokens",
+        "max_steps",
+        "model",
+        "predefined_agents",
+        "reasoning_effort",
+        "tools",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            enabled: buffer.take("enabled")?,
+            instructions: buffer.take("instructions")?,
+            max_agents: buffer.take("max_agents")?,
+            max_concurrent_agents: buffer.take("max_concurrent_agents")?,
+            max_output_tokens: buffer.take("max_output_tokens")?,
+            max_steps: buffer.take("max_steps")?,
+            model: buffer.take("model")?,
+            predefined_agents: buffer.take("predefined_agents")?,
+            reasoning_effort: buffer.take("reasoning_effort")?,
+            tools: buffer.take("tools")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for MultiAgentConfig {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for MultiAgentConfig {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 1usize;
+        if self.instructions.is_some() {
+            count += 1;
+        }
+        if self.max_agents.is_some() {
+            count += 1;
+        }
+        if self.max_concurrent_agents.is_some() {
+            count += 1;
+        }
+        if self.max_output_tokens.is_some() {
+            count += 1;
+        }
+        if self.max_steps.is_some() {
+            count += 1;
+        }
+        if self.model.is_some() {
+            count += 1;
+        }
+        if self.predefined_agents.is_some() {
+            count += 1;
+        }
+        if self.reasoning_effort.is_some() {
+            count += 1;
+        }
+        if self.tools.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("MultiAgentConfig", count)?;
+        state.serialize_field("enabled", &self.enabled)?;
+        if self.instructions.is_some() {
+            state.serialize_field("instructions", &self.instructions)?;
+        } else {
+            state.skip_field("instructions")?;
+        }
+        if self.max_agents.is_some() {
+            state.serialize_field("max_agents", &self.max_agents)?;
+        } else {
+            state.skip_field("max_agents")?;
+        }
+        if self.max_concurrent_agents.is_some() {
+            state.serialize_field("max_concurrent_agents", &self.max_concurrent_agents)?;
+        } else {
+            state.skip_field("max_concurrent_agents")?;
+        }
+        if self.max_output_tokens.is_some() {
+            state.serialize_field("max_output_tokens", &self.max_output_tokens)?;
+        } else {
+            state.skip_field("max_output_tokens")?;
+        }
+        if self.max_steps.is_some() {
+            state.serialize_field("max_steps", &self.max_steps)?;
+        } else {
+            state.skip_field("max_steps")?;
+        }
+        if self.model.is_some() {
+            state.serialize_field("model", &self.model)?;
+        } else {
+            state.skip_field("model")?;
+        }
+        if self.predefined_agents.is_some() {
+            state.serialize_field("predefined_agents", &self.predefined_agents)?;
+        } else {
+            state.skip_field("predefined_agents")?;
+        }
+        if self.reasoning_effort.is_some() {
+            state.serialize_field("reasoning_effort", &self.reasoning_effort)?;
+        } else {
+            state.skip_field("reasoning_effort")?;
+        }
+        if self.tools.is_some() {
+            state.serialize_field("tools", &self.tools)?;
+        } else {
+            state.skip_field("tools")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ChildAgentConfig`.
+#[derive(Clone, Debug, Default)]
+pub struct PredefinedAgent {
+    pub description: String,
+    pub instructions: Option<String>,
+    pub max_output_tokens: Option<u64>,
+    pub max_steps: Option<u64>,
+    pub model: Option<String>,
+    pub name: String,
+    pub reasoning_effort: Option<ChildAgentConfigReasoningEffort>,
+    pub tools: Option<Vec<ChildAgentConfigToolsItem>>,
+}
+impl<'de> super::support::Assemble<'de> for PredefinedAgent {
+    const NAME: &'static str = "PredefinedAgent";
+    const FIELDS: &'static [&'static str] = &[
+        "description",
+        "instructions",
+        "max_output_tokens",
+        "max_steps",
+        "model",
+        "name",
+        "reasoning_effort",
+        "tools",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            description: buffer.take("description")?,
+            instructions: buffer.take("instructions")?,
+            max_output_tokens: buffer.take("max_output_tokens")?,
+            max_steps: buffer.take("max_steps")?,
+            model: buffer.take("model")?,
+            name: buffer.take("name")?,
+            reasoning_effort: buffer.take("reasoning_effort")?,
+            tools: buffer.take("tools")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for PredefinedAgent {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for PredefinedAgent {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 2usize;
+        if self.instructions.is_some() {
+            count += 1;
+        }
+        if self.max_output_tokens.is_some() {
+            count += 1;
+        }
+        if self.max_steps.is_some() {
+            count += 1;
+        }
+        if self.model.is_some() {
+            count += 1;
+        }
+        if self.reasoning_effort.is_some() {
+            count += 1;
+        }
+        if self.tools.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("PredefinedAgent", count)?;
+        state.serialize_field("description", &self.description)?;
+        if self.instructions.is_some() {
+            state.serialize_field("instructions", &self.instructions)?;
+        } else {
+            state.skip_field("instructions")?;
+        }
+        if self.max_output_tokens.is_some() {
+            state.serialize_field("max_output_tokens", &self.max_output_tokens)?;
+        } else {
+            state.skip_field("max_output_tokens")?;
+        }
+        if self.max_steps.is_some() {
+            state.serialize_field("max_steps", &self.max_steps)?;
+        } else {
+            state.skip_field("max_steps")?;
+        }
+        if self.model.is_some() {
+            state.serialize_field("model", &self.model)?;
+        } else {
+            state.skip_field("model")?;
+        }
+        state.serialize_field("name", &self.name)?;
+        if self.reasoning_effort.is_some() {
+            state.serialize_field("reasoning_effort", &self.reasoning_effort)?;
+        } else {
+            state.skip_field("reasoning_effort")?;
+        }
+        if self.tools.is_some() {
+            state.serialize_field("tools", &self.tools)?;
+        } else {
+            state.skip_field("tools")?;
+        }
+        state.end()
+    }
+}
 /// Generated from `/components/schemas/NamespaceTool`.
 #[derive(Clone, Debug)]
 pub struct NamespaceTool {
@@ -7402,6 +8754,8 @@ pub enum OutputItem {
     Program(Box<ProgramOutputItem>),
     #[serde(rename = "program_output")]
     ProgramOutput(Box<ProgramResultOutputItem>),
+    #[serde(rename = "file_search_call")]
+    FileSearchCall(Box<FileSearchCallOutputItem>),
     #[serde(untagged)]
     /// A payload that names no variant in its tag, kept exactly as it arrived.
     ///
@@ -7412,7 +8766,7 @@ pub enum OutputItem {
 #[derive(Clone, Debug, Default)]
 pub struct SearchResultsOutputItem {
     pub queries: Option<Vec<String>>,
-    pub results: Vec<SearchResult>,
+    pub results: Option<Vec<SearchResult>>,
 }
 impl<'de> super::support::Assemble<'de> for SearchResultsOutputItem {
     const NAME: &'static str = "SearchResultsOutputItem";
@@ -7603,7 +8957,7 @@ impl serde::Serialize for SearchSource {
 #[derive(Clone, Debug, Default)]
 pub struct PeopleSearchResultsOutputItem {
     pub queries: Option<Vec<String>>,
-    pub results: Vec<SearchResult>,
+    pub results: Option<Vec<SearchResult>>,
 }
 impl<'de> super::support::Assemble<'de> for PeopleSearchResultsOutputItem {
     const NAME: &'static str = "PeopleSearchResultsOutputItem";
@@ -8558,7 +9912,7 @@ impl serde::Serialize for PromptCacheOptionsMode {
 /// Generated from `/components/schemas/ReasoningConfig`.
 #[derive(Clone, Debug, Default)]
 pub struct ReasoningConfig {
-    pub effort: Option<ReasoningConfigEffort>,
+    pub effort: Option<ChildAgentConfigReasoningEffort>,
 }
 impl<'de> super::support::Assemble<'de> for ReasoningConfig {
     const NAME: &'static str = "ReasoningConfig";
@@ -8603,69 +9957,6 @@ impl serde::Serialize for ReasoningConfig {
             state.skip_field("effort")?;
         }
         state.end()
-    }
-}
-/// Generated from `/components/schemas/ReasoningConfig/properties/effort`.
-#[derive(Clone, Debug)]
-pub enum ReasoningConfigEffort {
-    Minimal,
-    Low,
-    Medium,
-    High,
-    Xhigh,
-    Max,
-    /// A value the description does not list, kept exactly as it arrived.
-    ///
-    /// Written back unchanged, so a value round-trips whether or not the
-    /// description knows it, and a request can carry one the description has
-    /// not caught up with.
-    Unknown(String),
-}
-impl ReasoningConfigEffort {
-    /// The string this value puts on the wire: the `enum` value the document declares,
-    /// not the Rust variant name — or the unlisted value itself.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        match self {
-            Self::Minimal => "minimal",
-            Self::Low => "low",
-            Self::Medium => "medium",
-            Self::High => "high",
-            Self::Xhigh => "xhigh",
-            Self::Max => "max",
-            Self::Unknown(value) => value,
-        }
-    }
-}
-impl<'de> serde::Deserialize<'de> for ReasoningConfigEffort {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        serde::Deserializer::deserialize_str(
-            deserializer,
-            super::support::OpenVariants::new(
-                "ReasoningConfigEffort",
-                |name| match name {
-                    "minimal" => Some(Self::Minimal),
-                    "low" => Some(Self::Low),
-                    "medium" => Some(Self::Medium),
-                    "high" => Some(Self::High),
-                    "xhigh" => Some(Self::Xhigh),
-                    "max" => Some(Self::Max),
-                    _ => None,
-                },
-                Self::Unknown,
-            ),
-        )
-    }
-}
-impl serde::Serialize for ReasoningConfigEffort {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        serializer.serialize_str(self.as_str())
     }
 }
 /// Generated from `/components/schemas/ResponseFormat`.
@@ -8762,6 +10053,54 @@ impl<'de> serde::Deserialize<'de> for ResponseFormatType {
     }
 }
 impl serde::Serialize for ResponseFormatType {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/ResponseIncludable`.
+#[derive(Clone, Debug)]
+pub enum ResponseIncludable {
+    FileSearchCallResults,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl ResponseIncludable {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::FileSearchCallResults => "file_search_call.results",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for ResponseIncludable {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "ResponseIncludable",
+                |name| match name {
+                    "file_search_call.results" => Some(Self::FileSearchCallResults),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for ResponseIncludable {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: serde::Serializer,
@@ -8927,19 +10266,23 @@ impl serde::Serialize for ResponsesObjectType {
 pub struct ResponsesRequest {
     pub background: Option<bool>,
     pub effort: Option<String>,
+    pub include: Option<Vec<ResponseIncludable>>,
     pub input: Input,
     pub instructions: Option<String>,
     pub language_preference: Option<String>,
     pub max_output_tokens: Option<u64>,
     pub max_steps: Option<u64>,
+    pub metadata: Option<std::collections::BTreeMap<String, String>>,
     pub model: Option<String>,
     pub models: Option<Vec<String>>,
+    pub multi_agent: Option<MultiAgentConfig>,
     pub previous_response_id: Option<String>,
     pub profile: Option<ProfileReference>,
     pub prompt_cache_key: Option<String>,
     pub prompt_cache_options: Option<PromptCacheOptions>,
     pub reasoning: Option<ReasoningConfig>,
     pub response_format: Option<ResponseFormat>,
+    pub safety_identifier: Option<String>,
     pub skills: Option<Vec<Skill>>,
     pub store: Option<bool>,
     pub stream: Option<bool>,
@@ -8947,25 +10290,31 @@ pub struct ResponsesRequest {
     pub tool_choice: Option<ToolChoice>,
     pub tools: Option<Vec<Tool>>,
     pub top_p: Option<f64>,
+    pub truncation: Option<ResponsesRequestTruncation0>,
+    pub user: Option<String>,
 }
 impl<'de> super::support::Assemble<'de> for ResponsesRequest {
     const NAME: &'static str = "ResponsesRequest";
     const FIELDS: &'static [&'static str] = &[
         "background",
         "effort",
+        "include",
         "input",
         "instructions",
         "language_preference",
         "max_output_tokens",
         "max_steps",
+        "metadata",
         "model",
         "models",
+        "multi_agent",
         "previous_response_id",
         "profile",
         "prompt_cache_key",
         "prompt_cache_options",
         "reasoning",
         "response_format",
+        "safety_identifier",
         "skills",
         "store",
         "stream",
@@ -8973,6 +10322,8 @@ impl<'de> super::support::Assemble<'de> for ResponsesRequest {
         "tool_choice",
         "tools",
         "top_p",
+        "truncation",
+        "user",
     ];
     fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
     where
@@ -8981,19 +10332,23 @@ impl<'de> super::support::Assemble<'de> for ResponsesRequest {
         Ok(Self {
             background: buffer.take("background")?,
             effort: buffer.take("effort")?,
+            include: buffer.take("include")?,
             input: buffer.take("input")?,
             instructions: buffer.take("instructions")?,
             language_preference: buffer.take("language_preference")?,
             max_output_tokens: buffer.take("max_output_tokens")?,
             max_steps: buffer.take("max_steps")?,
+            metadata: buffer.take("metadata")?,
             model: buffer.take("model")?,
             models: buffer.take("models")?,
+            multi_agent: buffer.take("multi_agent")?,
             previous_response_id: buffer.take("previous_response_id")?,
             profile: buffer.take("profile")?,
             prompt_cache_key: buffer.take("prompt_cache_key")?,
             prompt_cache_options: buffer.take("prompt_cache_options")?,
             reasoning: buffer.take("reasoning")?,
             response_format: buffer.take("response_format")?,
+            safety_identifier: buffer.take("safety_identifier")?,
             skills: buffer.take("skills")?,
             store: buffer.take("store")?,
             stream: buffer.take("stream")?,
@@ -9001,6 +10356,8 @@ impl<'de> super::support::Assemble<'de> for ResponsesRequest {
             tool_choice: buffer.take("tool_choice")?,
             tools: buffer.take("tools")?,
             top_p: buffer.take("top_p")?,
+            truncation: buffer.take("truncation")?,
+            user: buffer.take("user")?,
         })
     }
 }
@@ -9031,6 +10388,9 @@ impl serde::Serialize for ResponsesRequest {
         if self.effort.is_some() {
             count += 1;
         }
+        if self.include.is_some() {
+            count += 1;
+        }
         if self.instructions.is_some() {
             count += 1;
         }
@@ -9043,10 +10403,16 @@ impl serde::Serialize for ResponsesRequest {
         if self.max_steps.is_some() {
             count += 1;
         }
+        if self.metadata.is_some() {
+            count += 1;
+        }
         if self.model.is_some() {
             count += 1;
         }
         if self.models.is_some() {
+            count += 1;
+        }
+        if self.multi_agent.is_some() {
             count += 1;
         }
         if self.previous_response_id.is_some() {
@@ -9065,6 +10431,9 @@ impl serde::Serialize for ResponsesRequest {
             count += 1;
         }
         if self.response_format.is_some() {
+            count += 1;
+        }
+        if self.safety_identifier.is_some() {
             count += 1;
         }
         if self.skills.is_some() {
@@ -9088,6 +10457,12 @@ impl serde::Serialize for ResponsesRequest {
         if self.top_p.is_some() {
             count += 1;
         }
+        if self.truncation.is_some() {
+            count += 1;
+        }
+        if self.user.is_some() {
+            count += 1;
+        }
         let mut state = serializer.serialize_struct("ResponsesRequest", count)?;
         if self.background.is_some() {
             state.serialize_field("background", &self.background)?;
@@ -9098,6 +10473,11 @@ impl serde::Serialize for ResponsesRequest {
             state.serialize_field("effort", &self.effort)?;
         } else {
             state.skip_field("effort")?;
+        }
+        if self.include.is_some() {
+            state.serialize_field("include", &self.include)?;
+        } else {
+            state.skip_field("include")?;
         }
         state.serialize_field("input", &self.input)?;
         if self.instructions.is_some() {
@@ -9120,6 +10500,11 @@ impl serde::Serialize for ResponsesRequest {
         } else {
             state.skip_field("max_steps")?;
         }
+        if self.metadata.is_some() {
+            state.serialize_field("metadata", &self.metadata)?;
+        } else {
+            state.skip_field("metadata")?;
+        }
         if self.model.is_some() {
             state.serialize_field("model", &self.model)?;
         } else {
@@ -9129,6 +10514,11 @@ impl serde::Serialize for ResponsesRequest {
             state.serialize_field("models", &self.models)?;
         } else {
             state.skip_field("models")?;
+        }
+        if self.multi_agent.is_some() {
+            state.serialize_field("multi_agent", &self.multi_agent)?;
+        } else {
+            state.skip_field("multi_agent")?;
         }
         if self.previous_response_id.is_some() {
             state.serialize_field("previous_response_id", &self.previous_response_id)?;
@@ -9159,6 +10549,11 @@ impl serde::Serialize for ResponsesRequest {
             state.serialize_field("response_format", &self.response_format)?;
         } else {
             state.skip_field("response_format")?;
+        }
+        if self.safety_identifier.is_some() {
+            state.serialize_field("safety_identifier", &self.safety_identifier)?;
+        } else {
+            state.skip_field("safety_identifier")?;
         }
         if self.skills.is_some() {
             state.serialize_field("skills", &self.skills)?;
@@ -9194,6 +10589,16 @@ impl serde::Serialize for ResponsesRequest {
             state.serialize_field("top_p", &self.top_p)?;
         } else {
             state.skip_field("top_p")?;
+        }
+        if self.truncation.is_some() {
+            state.serialize_field("truncation", &self.truncation)?;
+        } else {
+            state.skip_field("truncation")?;
+        }
+        if self.user.is_some() {
+            state.serialize_field("user", &self.user)?;
+        } else {
+            state.skip_field("user")?;
         }
         state.end()
     }
@@ -9303,6 +10708,10 @@ pub enum Tool {
     Connector(Box<ConnectorTool>),
     #[serde(rename = "programmatic_tool_calling")]
     ProgrammaticToolCalling(Box<ProgrammaticToolCallingTool>),
+    #[serde(rename = "browser")]
+    Browser(Box<BrowserTool>),
+    #[serde(rename = "file_search")]
+    FileSearch(Box<FileSearchTool>),
     #[serde(untagged)]
     /// A payload that names no variant in its tag, kept exactly as it arrived.
     ///
@@ -9758,46 +11167,159 @@ impl serde::Serialize for SandboxTool {
         state.end()
     }
 }
+/// Generated from `/components/schemas/ResponsesRequest/properties/truncation/anyOf/0`.
+#[derive(Clone, Debug)]
+pub enum ResponsesRequestTruncation0 {
+    Auto,
+    Disabled,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl ResponsesRequestTruncation0 {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Auto => "auto",
+            Self::Disabled => "disabled",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for ResponsesRequestTruncation0 {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "ResponsesRequestTruncation0",
+                |name| match name {
+                    "auto" => Some(Self::Auto),
+                    "disabled" => Some(Self::Disabled),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for ResponsesRequestTruncation0 {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
 /// Generated from `/components/schemas/ResponsesResponse`.
 #[derive(Clone, Debug)]
 pub struct ResponsesResponse {
+    pub background: Option<bool>,
+    pub completed_at: Option<i64>,
     pub created_at: i64,
     pub effort: Option<String>,
     pub error: Option<ErrorInfo>,
+    pub frequency_penalty: Option<f64>,
     pub id: String,
+    pub incomplete_details: Option<IncompleteDetails>,
+    pub instructions: Option<String>,
+    pub max_output_tokens: Option<i64>,
+    pub metadata: Option<std::collections::BTreeMap<String, serde_json::Value>>,
     pub model: String,
     pub object: ResponsesObjectType,
     pub output: Vec<OutputItem>,
+    pub presence_penalty: Option<f64>,
+    #[deprecated]
+    pub preset: Option<String>,
+    pub prompt_cache_options: Option<ResponsesResponsePromptCacheOptions>,
+    pub reasoning: Option<ResponsesResponseReasoning0>,
+    pub safety_identifier: Option<String>,
+    pub service_tier: Option<String>,
     pub status: Status,
+    pub store: Option<bool>,
+    pub temperature: Option<f64>,
+    pub tools: Option<Vec<ResponsesResponseToolsItem>>,
+    pub top_p: Option<f64>,
+    pub truncation: Option<String>,
     pub usage: Option<ResponsesUsage>,
+    pub user: Option<String>,
 }
 impl<'de> super::support::Assemble<'de> for ResponsesResponse {
     const NAME: &'static str = "ResponsesResponse";
     const FIELDS: &'static [&'static str] = &[
+        "background",
+        "completed_at",
         "created_at",
         "effort",
         "error",
+        "frequency_penalty",
         "id",
+        "incomplete_details",
+        "instructions",
+        "max_output_tokens",
+        "metadata",
         "model",
         "object",
         "output",
+        "presence_penalty",
+        "preset",
+        "prompt_cache_options",
+        "reasoning",
+        "safety_identifier",
+        "service_tier",
         "status",
+        "store",
+        "temperature",
+        "tools",
+        "top_p",
+        "truncation",
         "usage",
+        "user",
     ];
     fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
     where
         E: serde::de::Error,
     {
         Ok(Self {
+            background: buffer.take("background")?,
+            completed_at: buffer.take("completed_at")?,
             created_at: buffer.take("created_at")?,
             effort: buffer.take("effort")?,
             error: buffer.take("error")?,
+            frequency_penalty: buffer.take("frequency_penalty")?,
             id: buffer.take("id")?,
+            incomplete_details: buffer.take("incomplete_details")?,
+            instructions: buffer.take("instructions")?,
+            max_output_tokens: buffer.take("max_output_tokens")?,
+            metadata: buffer.take("metadata")?,
             model: buffer.take("model")?,
             object: buffer.take("object")?,
             output: buffer.take("output")?,
+            presence_penalty: buffer.take("presence_penalty")?,
+            #[expect(
+                deprecated,
+                reason = "the generated serializer must preserve this deprecated contract member"
+            )]
+            preset: buffer.take("preset")?,
+            prompt_cache_options: buffer.take("prompt_cache_options")?,
+            reasoning: buffer.take("reasoning")?,
+            safety_identifier: buffer.take("safety_identifier")?,
+            service_tier: buffer.take("service_tier")?,
             status: buffer.take("status")?,
+            store: buffer.take("store")?,
+            temperature: buffer.take("temperature")?,
+            tools: buffer.take("tools")?,
+            top_p: buffer.take("top_p")?,
+            truncation: buffer.take("truncation")?,
             usage: buffer.take("usage")?,
+            user: buffer.take("user")?,
         })
     }
 }
@@ -9822,16 +11344,87 @@ impl serde::Serialize for ResponsesResponse {
     {
         use serde::ser::SerializeStruct as _;
         let mut count = 6usize;
+        if self.background.is_some() {
+            count += 1;
+        }
+        if self.completed_at.is_some() {
+            count += 1;
+        }
         if self.effort.is_some() {
             count += 1;
         }
         if self.error.is_some() {
             count += 1;
         }
+        if self.frequency_penalty.is_some() {
+            count += 1;
+        }
+        if self.incomplete_details.is_some() {
+            count += 1;
+        }
+        if self.instructions.is_some() {
+            count += 1;
+        }
+        if self.max_output_tokens.is_some() {
+            count += 1;
+        }
+        if self.metadata.is_some() {
+            count += 1;
+        }
+        if self.presence_penalty.is_some() {
+            count += 1;
+        }
+        #[expect(
+            deprecated,
+            reason = "the generated serializer must preserve this deprecated contract member"
+        )]
+        if self.preset.is_some() {
+            count += 1;
+        }
+        if self.prompt_cache_options.is_some() {
+            count += 1;
+        }
+        if self.reasoning.is_some() {
+            count += 1;
+        }
+        if self.safety_identifier.is_some() {
+            count += 1;
+        }
+        if self.service_tier.is_some() {
+            count += 1;
+        }
+        if self.store.is_some() {
+            count += 1;
+        }
+        if self.temperature.is_some() {
+            count += 1;
+        }
+        if self.tools.is_some() {
+            count += 1;
+        }
+        if self.top_p.is_some() {
+            count += 1;
+        }
+        if self.truncation.is_some() {
+            count += 1;
+        }
         if self.usage.is_some() {
             count += 1;
         }
+        if self.user.is_some() {
+            count += 1;
+        }
         let mut state = serializer.serialize_struct("ResponsesResponse", count)?;
+        if self.background.is_some() {
+            state.serialize_field("background", &self.background)?;
+        } else {
+            state.skip_field("background")?;
+        }
+        if self.completed_at.is_some() {
+            state.serialize_field("completed_at", &self.completed_at)?;
+        } else {
+            state.skip_field("completed_at")?;
+        }
         state.serialize_field("created_at", &self.created_at)?;
         if self.effort.is_some() {
             state.serialize_field("effort", &self.effort)?;
@@ -9843,16 +11436,242 @@ impl serde::Serialize for ResponsesResponse {
         } else {
             state.skip_field("error")?;
         }
+        if self.frequency_penalty.is_some() {
+            state.serialize_field("frequency_penalty", &self.frequency_penalty)?;
+        } else {
+            state.skip_field("frequency_penalty")?;
+        }
         state.serialize_field("id", &self.id)?;
+        if self.incomplete_details.is_some() {
+            state.serialize_field("incomplete_details", &self.incomplete_details)?;
+        } else {
+            state.skip_field("incomplete_details")?;
+        }
+        if self.instructions.is_some() {
+            state.serialize_field("instructions", &self.instructions)?;
+        } else {
+            state.skip_field("instructions")?;
+        }
+        if self.max_output_tokens.is_some() {
+            state.serialize_field("max_output_tokens", &self.max_output_tokens)?;
+        } else {
+            state.skip_field("max_output_tokens")?;
+        }
+        if self.metadata.is_some() {
+            state.serialize_field("metadata", &self.metadata)?;
+        } else {
+            state.skip_field("metadata")?;
+        }
         state.serialize_field("model", &self.model)?;
         state.serialize_field("object", &self.object)?;
         state.serialize_field("output", &self.output)?;
+        if self.presence_penalty.is_some() {
+            state.serialize_field("presence_penalty", &self.presence_penalty)?;
+        } else {
+            state.skip_field("presence_penalty")?;
+        }
+        #[expect(
+            deprecated,
+            reason = "the generated serializer must preserve this deprecated contract member"
+        )]
+        if self.preset.is_some() {
+            state.serialize_field("preset", &self.preset)?;
+        } else {
+            state.skip_field("preset")?;
+        }
+        if self.prompt_cache_options.is_some() {
+            state.serialize_field("prompt_cache_options", &self.prompt_cache_options)?;
+        } else {
+            state.skip_field("prompt_cache_options")?;
+        }
+        if self.reasoning.is_some() {
+            state.serialize_field("reasoning", &self.reasoning)?;
+        } else {
+            state.skip_field("reasoning")?;
+        }
+        if self.safety_identifier.is_some() {
+            state.serialize_field("safety_identifier", &self.safety_identifier)?;
+        } else {
+            state.skip_field("safety_identifier")?;
+        }
+        if self.service_tier.is_some() {
+            state.serialize_field("service_tier", &self.service_tier)?;
+        } else {
+            state.skip_field("service_tier")?;
+        }
         state.serialize_field("status", &self.status)?;
+        if self.store.is_some() {
+            state.serialize_field("store", &self.store)?;
+        } else {
+            state.skip_field("store")?;
+        }
+        if self.temperature.is_some() {
+            state.serialize_field("temperature", &self.temperature)?;
+        } else {
+            state.skip_field("temperature")?;
+        }
+        if self.tools.is_some() {
+            state.serialize_field("tools", &self.tools)?;
+        } else {
+            state.skip_field("tools")?;
+        }
+        if self.top_p.is_some() {
+            state.serialize_field("top_p", &self.top_p)?;
+        } else {
+            state.skip_field("top_p")?;
+        }
+        if self.truncation.is_some() {
+            state.serialize_field("truncation", &self.truncation)?;
+        } else {
+            state.skip_field("truncation")?;
+        }
         if self.usage.is_some() {
             state.serialize_field("usage", &self.usage)?;
         } else {
             state.skip_field("usage")?;
         }
+        if self.user.is_some() {
+            state.serialize_field("user", &self.user)?;
+        } else {
+            state.skip_field("user")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ResponsesResponse/properties/prompt_cache_options`.
+#[derive(Clone, Debug)]
+pub struct ResponsesResponsePromptCacheOptions {
+    pub mode: PromptCacheOptionsMode,
+}
+impl<'de> super::support::Assemble<'de> for ResponsesResponsePromptCacheOptions {
+    const NAME: &'static str = "ResponsesResponsePromptCacheOptions";
+    const FIELDS: &'static [&'static str] = &["mode"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self { mode: buffer.take("mode")? })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ResponsesResponsePromptCacheOptions {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ResponsesResponsePromptCacheOptions {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 1usize;
+        let mut state = serializer
+            .serialize_struct("ResponsesResponsePromptCacheOptions", count)?;
+        state.serialize_field("mode", &self.mode)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ResponsesResponse/properties/reasoning/anyOf/0`.
+#[derive(Clone, Debug, Default)]
+pub struct ResponsesResponseReasoning0 {
+    pub effort: Option<String>,
+}
+impl<'de> super::support::Assemble<'de> for ResponsesResponseReasoning0 {
+    const NAME: &'static str = "ResponsesResponseReasoning0";
+    const FIELDS: &'static [&'static str] = &["effort"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            effort: buffer.take("effort")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ResponsesResponseReasoning0 {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ResponsesResponseReasoning0 {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.effort.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("ResponsesResponseReasoning0", count)?;
+        if self.effort.is_some() {
+            state.serialize_field("effort", &self.effort)?;
+        } else {
+            state.skip_field("effort")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ResponsesResponse/properties/tools/items`.
+#[derive(Clone, Debug, Default)]
+pub struct ResponsesResponseToolsItem {
+    pub type_: String,
+}
+impl<'de> super::support::Assemble<'de> for ResponsesResponseToolsItem {
+    const NAME: &'static str = "ResponsesResponseToolsItem";
+    const FIELDS: &'static [&'static str] = &["type"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            type_: buffer.take("type")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ResponsesResponseToolsItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ResponsesResponseToolsItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 1usize;
+        let mut state = serializer
+            .serialize_struct("ResponsesResponseToolsItem", count)?;
+        state.serialize_field("type", &self.type_)?;
         state.end()
     }
 }

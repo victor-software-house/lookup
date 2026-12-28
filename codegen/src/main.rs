@@ -65,12 +65,34 @@ pub(crate) enum CodegenError {
     },
     #[error("parse OpenAPI YAML {path}: {detail}")]
     OpenApiYaml { path: PathBuf, detail: String },
-    #[error("invalid OpenAPI structure: {0}")]
-    InvalidSpec(String),
+    #[error("invalid OpenAPI structure: {provider}: root is not a JSON object")]
+    RootNotObject { provider: String },
+    #[error("invalid OpenAPI structure: {provider}: missing top-level `paths`")]
+    MissingPaths { provider: String },
+    #[error("invalid OpenAPI structure: {provider}: required path `{path}` missing from spec")]
+    MissingRequiredPath { provider: String, path: String },
+    #[error("invalid OpenAPI structure: no providers configured in .config/openapi-providers.toml")]
+    EmptyManifest,
     #[error("progeny rejected spec: {0}")]
     Progeny(#[from] RejectError),
-    #[error("transform generated output: {0}")]
-    Transform(String),
+    #[error("transform generated output: progeny output missing `{file}`")]
+    MissingProgenyFile { file: String },
+    #[error("transform generated output: parse {label}: {source}")]
+    ParseRust { label: String, source: syn::Error },
+    #[error(
+        "transform generated output: {provider}: expected `Client::new` in progeny output before removing it"
+    )]
+    MissingClientNew { provider: String },
+    #[error(
+        "transform generated output: {provider}: configured auth_method `{method}` not found on generated Client"
+    )]
+    MissingAuthMethod { provider: String, method: String },
+    #[error("transform generated output: {provider}: generated_path has no parent directory")]
+    MissingGeneratedParent { provider: String },
+    #[error(
+        "transform generated output: {provider}: progeny emitted a different src/support.rs than previous providers"
+    )]
+    DivergentSupport { provider: String },
     #[error("render template: {0}")]
     Template(String),
     #[error("generated files are out of date: {0}")]
@@ -134,10 +156,9 @@ fn run() -> Result<(), CodegenError> {
 
         let generated_root = root.join(&provider.generated_path);
         let src_dir = generated_root.parent().ok_or_else(|| {
-            CodegenError::Transform(format!(
-                "{}: generated_path has no parent directory",
-                provider.name
-            ))
+            CodegenError::MissingGeneratedParent {
+                provider: provider.name.clone(),
+            }
         })?;
         managed_dirs.push(src_dir.join("generated"));
 
@@ -146,11 +167,7 @@ fn run() -> Result<(), CodegenError> {
         }
     }
 
-    let raw_support = shared_support.ok_or_else(|| {
-        CodegenError::InvalidSpec(
-            "no providers configured in .config/openapi-providers.toml".to_owned(),
-        )
-    })?;
+    let raw_support = shared_support.ok_or(CodegenError::EmptyManifest)?;
     let support_rendered = render_support_module(&raw_support)?;
     expected_files.insert(root.join(SUPPORT_OUTPUT_PATH), support_rendered);
 
@@ -208,9 +225,9 @@ fn record_shared_support(
     provider_name: &str,
 ) -> Result<(), CodegenError> {
     match slot {
-        Some(existing) if existing != candidate => Err(CodegenError::Transform(format!(
-            "{provider_name}: progeny emitted a different src/support.rs than previous providers"
-        ))),
+        Some(existing) if existing != candidate => Err(CodegenError::DivergentSupport {
+            provider: provider_name.to_owned(),
+        }),
         Some(_) => Ok(()),
         None => {
             *slot = Some(candidate.to_owned());

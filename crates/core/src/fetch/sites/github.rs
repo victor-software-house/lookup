@@ -154,13 +154,7 @@ async fn fetch_blob(
         &format!("/{owner}/{repo}/{git_ref}/{path}"),
     )?;
     let payload = ctx.fetch_text(&raw_url, "text/plain, */*;q=0.8").await?;
-    Some(ctx.build_result(SiteOutput {
-        final_url: payload.final_url,
-        mime: &payload.mime,
-        method: "site:github",
-        body: payload.body,
-        truncated: payload.truncated,
-    }))
+    Some(ctx.build_payload_result(payload, "site:github"))
 }
 
 #[derive(Deserialize)]

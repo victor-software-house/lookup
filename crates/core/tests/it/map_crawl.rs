@@ -239,7 +239,7 @@ async fn crawl_enforces_depth_max_pages_child_prefix_and_query_dedup() {
         )
         .await
         .unwrap();
-    let visited: Vec<&str> = depth1.pages.iter().map(|p| p.url.as_str()).collect();
+    let visited: Vec<&str> = depth1.pages.iter().map(|p| p.page.url.as_str()).collect();
     assert_eq!(
         visited,
         vec![

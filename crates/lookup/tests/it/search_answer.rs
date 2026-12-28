@@ -345,7 +345,7 @@ async fn search_rejects_unsupported_flags_and_preserves_fallback_errors() {
     )
     .await
     .unwrap_err();
-    assert!(matches!(type_err, SearchError::UnsupportedFlag(_)));
+    assert!(type_err.is_unsupported_flag());
 
     let mut pplx_decision = base_search_query("rust");
     pplx_decision
@@ -361,7 +361,7 @@ async fn search_rejects_unsupported_flags_and_preserves_fallback_errors() {
     )
     .await
     .unwrap_err();
-    assert!(matches!(dec_err, SearchError::UnsupportedFlag(_)));
+    assert!(dec_err.is_unsupported_flag());
 
     let fallback_err = run_search(
         &ddg_since,
@@ -645,7 +645,7 @@ async fn synthesize_exa_deep_decodes_grounding_and_rejects_lite() {
     let mut lite_opts = SynthesizeCallOptions::new("rust 1.100 workspace lints");
     lite_opts.search_mode = ExaSearchMode::Lite;
     let err = client.synthesize(lite_opts).await.unwrap_err();
-    assert!(matches!(err, SearchError::UnsupportedFlag(_)));
+    assert!(err.is_unsupported_flag());
 
     let plain_q = base_search_query("rust 1.100 workspace lints");
     let mut synth_q = base_search_query("rust 1.100 workspace lints");
@@ -768,7 +768,7 @@ async fn search_parallel_rejects_exa_only_flags() {
     )
     .await
     .unwrap_err();
-    assert!(matches!(err, SearchError::UnsupportedFlag(_)));
+    assert!(err.is_unsupported_flag());
 
     let mut bad_decision = base_search_query("rust 1.100 cargo lints");
     bad_decision.decisions.push("q=Is this true?".to_owned());
@@ -782,5 +782,5 @@ async fn search_parallel_rejects_exa_only_flags() {
     )
     .await
     .unwrap_err();
-    assert!(matches!(err, SearchError::UnsupportedFlag(_)));
+    assert!(err.is_unsupported_flag());
 }

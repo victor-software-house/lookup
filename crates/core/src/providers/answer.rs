@@ -94,6 +94,7 @@ pub struct AnswerQuery {
 
 /// One source citation returned beside an answer.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct AnswerSource {
     /// Source title.
     pub title: String,
@@ -103,6 +104,7 @@ pub struct AnswerSource {
 
 /// Structured result of `lookup answer`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct AnswerResult {
     /// Original question.
     pub question: String,
@@ -347,7 +349,7 @@ async fn answer_perplexity(
                 }
             }
             OutputItem::SearchResults(search_item) => {
-                for result in search_item.results {
+                for result in search_item.results.into_iter().flatten() {
                     sources.push(AnswerSource {
                         title: result.title,
                         url: result.url,
@@ -370,6 +372,7 @@ async fn answer_perplexity(
             | OutputItem::ToolSearchOutput(_)
             | OutputItem::Program(_)
             | OutputItem::ProgramOutput(_)
+            | OutputItem::FileSearchCall(_)
             | OutputItem::Unknown(_) => {}
         }
     }
@@ -427,17 +430,21 @@ async fn send_perplexity_agent_attempts(
                     effort,
                     profile,
                     background: None,
+                    include: None,
                     instructions: None,
                     language_preference: None,
                     max_output_tokens: None,
                     max_steps: None,
+                    metadata: None,
                     model: None,
                     models: None,
+                    multi_agent: None,
                     previous_response_id: None,
                     prompt_cache_key: None,
                     prompt_cache_options: None,
                     reasoning: None,
                     response_format: None,
+                    safety_identifier: None,
                     skills: None,
                     store: None,
                     stream: None,
@@ -445,6 +452,8 @@ async fn send_perplexity_agent_attempts(
                     tool_choice: None,
                     tools: None,
                     top_p: None,
+                    truncation: None,
+                    user: None,
                 },
             })
             .send()

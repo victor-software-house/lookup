@@ -22,7 +22,7 @@ path = "tests/it/main.rs"
 workspace = true
 
 [dependencies]
-lookup-core.workspace = true
+lookup-core = { workspace = true, features = ["schemars"] }
 rmcp = { workspace = true, features = [
   "schemars",
   "server",

@@ -10,9 +10,7 @@ use anyhow::Result;
 use ctl_core::prelude::*;
 use lookup_core::client::{DecideCallOptions, FetchCallOptions};
 use lookup_core::config::{Config, DecideProvider};
-use lookup_core::decisions::{
-    DecideError, DecisionQuestion, parse_decision_specs, parse_questions_json,
-};
+use lookup_core::decisions::{DecisionQuestion, parse_decision_specs, parse_questions_json};
 
 use super::{
     DaemonRouting, ExecutionArgs, build_sdk_client, command_error, map_fetch_error, run_async,
@@ -95,9 +93,9 @@ pub(super) fn run_decide_cmd(
             paid,
             cache_policy,
         };
-        client.decide(opts).await.map_err(|err| match err {
-            DecideError::InvalidInput(msg) => command_error("invalid_input".to_owned(), msg),
-            DecideError::Failed(msg) => command_error("decide_failed".to_owned(), msg),
+        client.decide(opts).await.map_err(|err| {
+            let code = if err.is_invalid_input() { "invalid_input" } else { "decide_failed" };
+            command_error(code.to_owned(), err.to_string())
         })
     })?;
     Ok(DecideOutput::from(result))

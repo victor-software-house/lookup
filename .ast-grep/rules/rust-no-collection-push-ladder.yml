@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: no-collection-push-ladder
+language: rust
+severity: warning
+message: Four or more consecutive push/insert calls on one collection; build declaratively with from([...]), vec![...], or extend([...])
+note: >-
+  Replace repeated `vec.push(...)` or `map.insert(...)` ladders with
+  declarative collection literals (`vec![...]`, `BTreeMap::from([...])`,
+  `HashMap::from([...])`, `HashSet::from([...])`) or `.extend([...])` so static
+  structure is readable at a glance.
+ignores:
+  - "crates/api-auth/src/support.rs"
+  - "crates/exa-api/src/generated.rs"
+  - "crates/exa-api/src/generated/**"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated/**"
+  - "crates/firecrawl-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated/**"
+  - "crates/typesafe-api/src/generated.rs"
+  - "crates/typesafe-api/src/generated/**"
+  - "crates/parallel-api/src/generated.rs"
+  - "crates/parallel-api/src/generated/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
+  - "crates/*/tests/it/fixtures/**"
+utils:
+  push-stmt:
+    kind: expression_statement
+    has:
+      kind: call_expression
+      has:
+        field: function
+        kind: field_expression
+        all:
+          - has:
+              field: value
+              pattern: $COL
+          - has:
+              field: field
+              kind: field_identifier
+              regex: '^(?:push|insert)$'
+rule:
+  all:
+    - matches: push-stmt
+    - not:
+        follows:
+          stopBy: neighbor
+          matches: push-stmt
+    - precedes:
+        stopBy: neighbor
+        all:
+          - matches: push-stmt
+          - precedes:
+              stopBy: neighbor
+              all:
+                - matches: push-stmt
+                - precedes:
+                    stopBy: neighbor
+                    matches: push-stmt

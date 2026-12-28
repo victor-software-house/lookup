@@ -325,16 +325,14 @@ pub(crate) async fn run_map_tool(
     artifacts: &SessionArtifactStore,
     params: MapToolParams,
 ) -> CallToolResult {
-    let opts = MapCallOptions {
-        search: params.search,
-        include_paths: params.include_paths,
-        exclude_paths: params.exclude_paths,
-        include_subdomains: params.include_subdomains.unwrap_or(false),
-        ignore_query_params: params.ignore_query_params.unwrap_or(true),
-        limit: params.limit.unwrap_or(100).clamp(1, 500),
-        timeout: None,
-        paid: if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed },
-    };
+    let mut opts = MapCallOptions::default()
+        .maybe_search(params.search)
+        .with_include_paths(params.include_paths)
+        .with_exclude_paths(params.exclude_paths)
+        .with_limit(params.limit.unwrap_or(100).clamp(1, 500))
+        .with_paid(if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed });
+    opts.include_subdomains = params.include_subdomains.unwrap_or(false);
+    opts.ignore_query_params = params.ignore_query_params.unwrap_or(true);
     match client.map(&params.url, opts).await {
         Ok(result) => {
             let title = format!("map: {}", result.url);
@@ -359,18 +357,15 @@ pub(crate) async fn run_crawl_tool(
     params: CrawlToolParams,
     progress: Option<ProgressReporter>,
 ) -> CallToolResult {
-    let opts = CrawlCallOptions {
-        max_pages: params.max_pages,
-        max_depth: params.max_depth,
-        concurrency: params.concurrency,
-        child_prefix_only: params.child_prefix_only,
-        ignore_query_params: params.ignore_query_params,
-        include_subdomains: params.include_subdomains.unwrap_or(false),
-        provider: None,
-        timeout: None,
-        paid: if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed },
-        cache_policy: if params.refresh { CachePolicy::Refresh } else { CachePolicy::Normal },
-    };
+    let mut opts = CrawlCallOptions::default()
+        .maybe_max_pages(params.max_pages)
+        .maybe_max_depth(params.max_depth)
+        .maybe_concurrency(params.concurrency)
+        .maybe_child_prefix_only(params.child_prefix_only)
+        .maybe_ignore_query_params(params.ignore_query_params)
+        .with_paid(if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed })
+        .with_cache_policy(if params.refresh { CachePolicy::Refresh } else { CachePolicy::Normal });
+    opts.include_subdomains = params.include_subdomains.unwrap_or(false);
 
     let crawl_res = if let Some(reporter) = progress {
         let (tx, mut rx) = mpsc::channel::<CrawlProgress>(64);
