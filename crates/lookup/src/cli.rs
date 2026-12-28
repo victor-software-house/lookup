@@ -233,11 +233,10 @@ pub struct CrawlArgs {
     pub exec: ExecutionArgs,
 }
 
-/// Arguments for `lookup search`.
+/// Shared domain and date filter flags flattened into `search` and
+/// `synthesize`.
 #[derive(Debug, Args)]
-pub struct SearchArgs {
-    /// Search query text.
-    pub query: String,
+pub struct SearchFilterArgs {
     /// Maximum number of hits to return (1 to 20).
     #[arg(long, default_value_t = 10, value_parser = clap::value_parser!(u64).range(1..=20))]
     pub limit: u64,
@@ -250,9 +249,12 @@ pub struct SearchArgs {
     /// Inclusive lower bound on publication date (`YYYY-MM-DD`).
     #[arg(long)]
     pub since: Option<String>,
-    /// Exa search type (`lite`, `auto`, `deep`), overriding `[exa].search`.
-    #[arg(id = "search_type", long = "type")]
-    pub search_mode: Option<ExaSearchMode>,
+}
+
+/// Shared Exa query-expansion and inline decision flags flattened into
+/// `search` and `synthesize`.
+#[derive(Debug, Args)]
+pub struct ExaExpansionArgs {
     /// Extra Exa query variants (`additionalQueries`, up to 10; repeatable;
     /// Exa `deep` only — auto-routes to `deep` when `--type` is omitted).
     #[arg(long = "additional-query")]
@@ -261,6 +263,22 @@ pub struct SearchArgs {
     /// `score:`, or JSON; repeatable; Exa only).
     #[arg(long = "decision")]
     pub decisions: Vec<String>,
+}
+
+/// Arguments for `lookup search`.
+#[derive(Debug, Args)]
+pub struct SearchArgs {
+    /// Search query text.
+    pub query: String,
+    /// Shared search domain and date filter flags.
+    #[command(flatten)]
+    pub filters: SearchFilterArgs,
+    /// Exa search type (`lite`, `auto`, `deep`), overriding `[exa].search`.
+    #[arg(id = "search_type", long = "type")]
+    pub search_mode: Option<ExaSearchMode>,
+    /// Shared Exa query-expansion and inline decision flags.
+    #[command(flatten)]
+    pub exa: ExaExpansionArgs,
     /// Evaluate one or more typed decision specs against the returned search
     /// hits via standalone decider providers (`typesafe`, `perplexity`).
     #[arg(long = "decide")]
@@ -286,29 +304,15 @@ pub struct SearchArgs {
 pub struct SynthesizeArgs {
     /// Research query to synthesize via Exa deep search.
     pub query: String,
-    /// Maximum number of supporting hits to return (1 to 20).
-    #[arg(long, default_value_t = 10, value_parser = clap::value_parser!(u64).range(1..=20))]
-    pub limit: u64,
-    /// Restrict results to one or more domains.
-    #[arg(long = "include-domain")]
-    pub include_domains: Vec<String>,
-    /// Exclude results from one or more domains.
-    #[arg(long = "exclude-domain")]
-    pub exclude_domains: Vec<String>,
-    /// Inclusive lower bound on publication date (`YYYY-MM-DD`).
-    #[arg(long)]
-    pub since: Option<String>,
+    /// Shared search domain and date filter flags.
+    #[command(flatten)]
+    pub filters: SearchFilterArgs,
     /// Exa search type (`deep` default, or `auto`; `lite` is rejected).
     #[arg(id = "search_type", long = "type", default_value = "deep")]
     pub search_mode: ExaSearchMode,
-    /// Extra Exa query variants (`additionalQueries`, up to 10; repeatable;
-    /// `deep` only).
-    #[arg(long = "additional-query")]
-    pub additional_queries: Vec<String>,
-    /// Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`,
-    /// `score:`, or JSON; repeatable).
-    #[arg(long = "decision")]
-    pub decisions: Vec<String>,
+    /// Shared Exa query-expansion and inline decision flags.
+    #[command(flatten)]
+    pub exa: ExaExpansionArgs,
     /// Request timeout in seconds (1 to 60; defaults to 45 s).
     #[arg(long, value_parser = clap::value_parser!(u64).range(1..=60))]
     pub timeout: Option<u64>,
@@ -484,16 +488,15 @@ fn run_fetch_cmd(args: &FetchArgs, config: &Config, daemon: DaemonRouting) -> Re
 
     let result = run_async(async {
         let client = build_sdk_client(config, daemon)?;
-        let opts = FetchCallOptions {
-            timeout: Some(effective_timeout),
-            provider: args.provider,
-            paid,
-            cache_policy: policy,
-            highlights_query: args.highlights_query.clone(),
-            highlights_max_tokens: args.highlights_max_tokens,
-            decide: args.decide.clone(),
-            decide_provider: args.decide_provider,
-        };
+        let opts = FetchCallOptions::default()
+            .with_timeout(effective_timeout)
+            .maybe_provider(args.provider)
+            .with_paid(paid)
+            .with_cache_policy(policy)
+            .maybe_highlights_query(args.highlights_query.clone())
+            .maybe_highlights_max_tokens(args.highlights_max_tokens)
+            .with_decide(args.decide.clone())
+            .maybe_decide_provider(args.decide_provider);
         client
             .fetch(&args.url, opts)
             .await
@@ -525,32 +528,26 @@ fn run_subpages_cmd(
     daemon: DaemonRouting,
 ) -> Result<CrawlOutput> {
     let subpage_count = usize::try_from(subpages).unwrap_or(50);
-    let opts = CrawlCallOptions {
-        max_pages: Some(subpage_count.saturating_add(1)),
-        max_depth: Some(1),
-        concurrency: None,
-        child_prefix_only: Some(true),
-        ignore_query_params: None,
-        include_subdomains: false,
-        provider: args.provider,
-        timeout: args.timeout.map(Duration::from_secs),
-        paid: args.exec.paid_mode(),
-        cache_policy: args.exec.cache_policy(),
-    };
+    let opts = CrawlCallOptions::default()
+        .with_max_pages(subpage_count.saturating_add(1))
+        .with_max_depth(1)
+        .with_child_prefix_only(true)
+        .maybe_provider(args.provider)
+        .maybe_timeout(args.timeout.map(Duration::from_secs))
+        .with_paid(args.exec.paid_mode())
+        .with_cache_policy(args.exec.cache_policy());
     execute_crawl(&args.url, opts, config, daemon)
 }
 
 fn run_map_cmd(args: &MapArgs, config: &Config) -> Result<MapOutput> {
-    let opts = MapCallOptions {
-        search: args.search.clone(),
-        include_paths: args.include_paths.clone(),
-        exclude_paths: args.exclude_paths.clone(),
-        include_subdomains: args.include_subdomains,
-        ignore_query_params: !args.keep_query_params,
-        limit: usize::try_from(args.limit).unwrap_or(100),
-        timeout: None,
-        paid: if args.no_paid { PaidMode::Disabled } else { PaidMode::Allowed },
-    };
+    let mut opts = MapCallOptions::default()
+        .maybe_search(args.search.clone())
+        .with_include_paths(args.include_paths.clone())
+        .with_exclude_paths(args.exclude_paths.clone())
+        .with_limit(usize::try_from(args.limit).unwrap_or(100))
+        .with_paid(if args.no_paid { PaidMode::Disabled } else { PaidMode::Allowed });
+    opts.include_subdomains = args.include_subdomains;
+    opts.ignore_query_params = !args.keep_query_params;
     let result = run_async(async {
         let client = build_sdk_client(config, DaemonRouting::Direct)?;
         client
@@ -562,40 +559,34 @@ fn run_map_cmd(args: &MapArgs, config: &Config) -> Result<MapOutput> {
 }
 
 fn run_crawl_cmd(args: &CrawlArgs, config: &Config, daemon: DaemonRouting) -> Result<CrawlOutput> {
-    let opts = CrawlCallOptions {
-        max_pages: args.max_pages.map(|v| usize::try_from(v).unwrap_or(100)),
-        max_depth: args.max_depth.map(|v| usize::try_from(v).unwrap_or(5)),
-        concurrency: args.concurrency.map(|v| usize::try_from(v).unwrap_or(32)),
-        child_prefix_only: args.all_paths.then_some(false),
-        ignore_query_params: args.keep_query_params.then_some(false),
-        include_subdomains: args.include_subdomains,
-        provider: None,
-        timeout: None,
-        paid: args.exec.paid_mode(),
-        cache_policy: args.exec.cache_policy(),
-    };
+    let mut opts = CrawlCallOptions::default()
+        .maybe_max_pages(args.max_pages.map(|v| usize::try_from(v).unwrap_or(100)))
+        .maybe_max_depth(args.max_depth.map(|v| usize::try_from(v).unwrap_or(5)))
+        .maybe_concurrency(args.concurrency.map(|v| usize::try_from(v).unwrap_or(32)))
+        .maybe_child_prefix_only(args.all_paths.then_some(false))
+        .maybe_ignore_query_params(args.keep_query_params.then_some(false))
+        .with_paid(args.exec.paid_mode())
+        .with_cache_policy(args.exec.cache_policy());
+    opts.include_subdomains = args.include_subdomains;
     execute_crawl(&args.url, opts, config, daemon)
 }
 
 fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
     let client = build_sdk_client(config, DaemonRouting::Direct)?;
-    let opts = SearchCallOptions {
-        query: args.query.clone(),
-        limit: args.limit,
-        include_domains: args.include_domains.clone(),
-        exclude_domains: args.exclude_domains.clone(),
-        since: args.since.clone(),
-        search_mode: args.search_mode,
-        additional_queries: args.additional_queries.clone(),
-        decisions: args.decisions.clone(),
-        decide: args.decide.clone(),
-        decide_provider: args.decide_provider,
-        synthesize: false,
-        provider: args.provider,
-        timeout: args.timeout.map(Duration::from_secs),
-        paid: args.exec.paid_mode(),
-        cache_policy: args.exec.cache_policy(),
-    };
+    let opts = SearchCallOptions::new(args.query.clone())
+        .with_limit(args.filters.limit)
+        .with_include_domains(args.filters.include_domains.clone())
+        .with_exclude_domains(args.filters.exclude_domains.clone())
+        .maybe_since(args.filters.since.clone())
+        .maybe_search_mode(args.search_mode)
+        .with_additional_queries(args.exa.additional_queries.clone())
+        .with_decisions(args.exa.decisions.clone())
+        .with_decide(args.decide.clone())
+        .maybe_decide_provider(args.decide_provider)
+        .maybe_provider(args.provider)
+        .maybe_timeout(args.timeout.map(Duration::from_secs))
+        .with_paid(args.exec.paid_mode())
+        .with_cache_policy(args.exec.cache_policy());
     let result = run_async(async {
         client.search(opts).await.map_err(|err| match err {
             SearchError::UnsupportedFlag(msg) => command_error("unsupported_flag".to_owned(), msg),
@@ -607,19 +598,17 @@ fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
 
 fn run_synthesize_cmd(args: &SynthesizeArgs, config: &Config) -> Result<SearchOutput> {
     let client = build_sdk_client(config, DaemonRouting::Direct)?;
-    let opts = SynthesizeCallOptions {
-        query: args.query.clone(),
-        limit: args.limit,
-        include_domains: args.include_domains.clone(),
-        exclude_domains: args.exclude_domains.clone(),
-        since: args.since.clone(),
-        search_mode: args.search_mode,
-        additional_queries: args.additional_queries.clone(),
-        decisions: args.decisions.clone(),
-        timeout: args.timeout.map(Duration::from_secs),
-        paid: args.exec.paid_mode(),
-        cache_policy: args.exec.cache_policy(),
-    };
+    let opts = SynthesizeCallOptions::new(args.query.clone())
+        .with_limit(args.filters.limit)
+        .with_include_domains(args.filters.include_domains.clone())
+        .with_exclude_domains(args.filters.exclude_domains.clone())
+        .maybe_since(args.filters.since.clone())
+        .with_search_mode(args.search_mode)
+        .with_additional_queries(args.exa.additional_queries.clone())
+        .with_decisions(args.exa.decisions.clone())
+        .maybe_timeout(args.timeout.map(Duration::from_secs))
+        .with_paid(args.exec.paid_mode())
+        .with_cache_policy(args.exec.cache_policy());
     let result = run_async(async {
         client.synthesize(opts).await.map_err(|err| match err {
             SearchError::UnsupportedFlag(msg) => command_error("unsupported_flag".to_owned(), msg),
@@ -730,13 +719,7 @@ fn run_cache(action: &CacheAction, config: &Config) -> Result<CommandOutput> {
                 .map_err(|err| command_error("cache_error".to_owned(), err.to_string()))?;
             Ok(CommandOutput::CachePrune(CachePruneOutput {
                 path: path_str,
-                before_entries: report.before_entries,
-                after_entries: report.after_entries,
-                before_bytes: report.before_bytes,
-                after_bytes: report.after_bytes,
-                expired_removed: report.expired_removed,
-                unused_removed: report.unused_removed,
-                capacity_removed: report.capacity_removed,
+                report,
             }))
         }
         CacheAction::Clear => {

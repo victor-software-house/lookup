@@ -1387,6 +1387,7 @@ dependencies = [
  "quick_cache",
  "reqwest",
  "rstest",
+ "schemars",
  "serde",
  "serde_json",
  "tempfile",

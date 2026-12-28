@@ -331,11 +331,12 @@ async fn call_typesafe(
         .then_some(SystemoneV1SystemonePostTypeSafeDangerZoneImages::True);
     let response = client
         .systemone_v1_systemone_post(SystemoneV1SystemonePostParams {
+            model: None,
             type_safe_danger_zone_images: None,
             type_safe_danger_zone_long_context: long_context_header,
             body: SystemOneRequest {
                 assets: None,
-                model,
+                model: Some(model),
                 state: TsLegendValue::Text(Box::new(ctx.query.state.clone())),
                 questions,
             },

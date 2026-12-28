@@ -3,6 +3,8 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
+use bok::With;
+
 use crate::cache::{CachePolicy, PaidMode};
 use crate::config::{
     AnswerProvider, DecideProvider, ExaSearchMode, PaidFetchProvider, SearchProvider,
@@ -11,7 +13,7 @@ use crate::decisions::DecisionQuestion;
 use crate::fetch::map::DEFAULT_MAP_LIMIT;
 
 /// Per-call options for [`super::LookupClient::fetch`].
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, With)]
 pub struct FetchCallOptions {
     /// Override overall request timeout (defaults to `config.http.timeout`).
     pub timeout: Option<Duration>,
@@ -35,7 +37,7 @@ pub struct FetchCallOptions {
 }
 
 /// Per-call options for [`super::LookupClient::search`].
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, With)]
 pub struct SearchCallOptions {
     /// Search query string.
     pub query: String,
@@ -98,7 +100,7 @@ impl SearchCallOptions {
 }
 
 /// Per-call options for [`super::LookupClient::decide`].
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, With)]
 pub struct DecideCallOptions {
     /// Document or evidence text evaluated by every question in one batch.
     pub state: String,
@@ -134,7 +136,7 @@ impl DecideCallOptions {
 }
 
 /// Per-call options for [`super::LookupClient::synthesize`].
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, With)]
 pub struct SynthesizeCallOptions {
     /// Research query to synthesize via Exa deep search.
     pub query: String,
@@ -183,7 +185,7 @@ impl SynthesizeCallOptions {
 }
 
 /// Per-call options for [`super::LookupClient::answer`].
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, With)]
 pub struct AnswerCallOptions {
     /// Question to answer with citations.
     pub question: String,
@@ -212,7 +214,7 @@ impl AnswerCallOptions {
 }
 
 /// Per-call options for [`super::LookupClient::map`].
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, With)]
 pub struct MapCallOptions {
     /// Optional relevance query filtering discovered URLs.
     pub search: Option<String>,
@@ -249,7 +251,7 @@ impl Default for MapCallOptions {
 
 /// Per-call options for [`super::LookupClient::crawl`]. Unset fields fall back
 /// to `[crawl]` configuration defaults.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, With)]
 pub struct CrawlCallOptions {
     /// Override maximum pages fetched (defaults to `[crawl].max_pages`).
     pub max_pages: Option<usize>,

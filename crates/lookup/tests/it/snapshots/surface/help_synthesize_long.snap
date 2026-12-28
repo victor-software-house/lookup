@@ -1,6 +1,5 @@
 ---
 source: crates/lookup/tests/it/surface.rs
-assertion_line: 7
 expression: __ctl_rendered
 ---
 Usage: lookup synthesize [OPTIONS] <QUERY>
@@ -14,10 +13,9 @@ Arguments
 
 Options
 ┌──┬────────────────────┬────────────────────┬─────────────────────────────────┐
-│  ┆ --limit            ┆ LIMIT              ┆ Maximum number of supporting    │
-│  ┆                    ┆                    ┆ hits to return (1 to 20)        │
-│  ┆                    ┆                    ┆ [default: 10] [env:             │
-│  ┆                    ┆                    ┆ LOOKUP_LIMIT]                   │
+│  ┆ --limit            ┆ LIMIT              ┆ Maximum number of hits to       │
+│  ┆                    ┆                    ┆ return (1 to 20) [default: 10]  │
+│  ┆                    ┆                    ┆ [env: LOOKUP_LIMIT]             │
 │  ┆ --include-domain   ┆ INCLUDE_DOMAINS    ┆ Restrict results to one or more │
 │  ┆                    ┆                    ┆ domains [env:                   │
 │  ┆                    ┆                    ┆ LOOKUP_INCLUDE_DOMAIN]          │
@@ -33,13 +31,15 @@ Options
 │  ┆                    ┆                    ┆ LOOKUP_TYPE]                    │
 │  ┆ --additional-query ┆ ADDITIONAL_QUERIES ┆ Extra Exa query variants        │
 │  ┆                    ┆                    ┆ (`additionalQueries`, up to 10; │
-│  ┆                    ┆                    ┆ repeatable; `deep` only) [env:  │
+│  ┆                    ┆                    ┆ repeatable; Exa `deep` only —   │
+│  ┆                    ┆                    ┆ auto-routes to `deep` when      │
+│  ┆                    ┆                    ┆ `--type` is omitted) [env:      │
 │  ┆                    ┆                    ┆ LOOKUP_ADDITIONAL_QUERY]        │
 │  ┆ --decision         ┆ DECISIONS          ┆ Attach an Exa Decisions         │
 │  ┆                    ┆                    ┆ question (`[NAME=]QUESTION`,    │
 │  ┆                    ┆                    ┆ `noul:`, `choice:`, `score:`,   │
-│  ┆                    ┆                    ┆ or JSON; repeatable) [env:      │
-│  ┆                    ┆                    ┆ LOOKUP_DECISION]                │
+│  ┆                    ┆                    ┆ or JSON; repeatable; Exa only)  │
+│  ┆                    ┆                    ┆ [env: LOOKUP_DECISION]          │
 │  ┆ --timeout          ┆ TIMEOUT            ┆ Request timeout in seconds (1   │
 │  ┆                    ┆                    ┆ to 60; defaults to 45 s) [env:  │
 │  ┆                    ┆                    ┆ LOOKUP_TIMEOUT]                 │

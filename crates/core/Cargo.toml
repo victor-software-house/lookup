@@ -18,6 +18,10 @@ rustdoc-args = ["--cfg", "docsrs", "--cap-lints", "warn"]
 name = "it"
 path = "tests/it/main.rs"
 
+[features]
+default = []
+schemars = ["dep:schemars"]
+
 [lints]
 workspace = true
 
@@ -36,6 +40,7 @@ reqwest = { workspace = true, features = [
   "rustls",
   "stream",
 ] }
+schemars = { workspace = true, optional = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 tokio = { workspace = true, features = [

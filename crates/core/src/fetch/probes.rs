@@ -4,14 +4,14 @@
 
 use std::collections::HashSet;
 use std::mem;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use reqwest::Client;
 use tokio::task::JoinSet;
 use url::Url;
 
-use super::host_cache::HostCapabilityCache;
-use super::{FetchResult, record_fallback, result_from_probe_payload};
+use super::{FetchOptions, FetchResult, record_fallback, result_from_probe_payload};
 use crate::http::{HttpError, HttpOutcome, HttpRequestOptions, MediaClass, get_text_with};
 use crate::quality::passes_quality_gate;
 
@@ -27,10 +27,7 @@ pub(super) struct ProbeContext<'a> {
     pub client: &'a Client,
     pub requested: &'a Url,
     pub deadline: Instant,
-    pub ttfb_timeout: Duration,
-    pub probe_timeout: Duration,
-    pub max_body_bytes: usize,
-    pub host_cache: Option<&'a HostCapabilityCache>,
+    pub options: &'a FetchOptions,
 }
 
 /// Derives the `.md` mirror URL for step 5: `/a/` becomes `/a/index.html.md`,
@@ -134,14 +131,18 @@ struct ProbeReport {
     all_definitive_misses: bool,
 }
 
-struct SingleProbe {
+struct ProbeShared {
     client: Client,
     requested: Url,
+    ttfb_timeout: Duration,
+    max_body_bytes: usize,
+}
+
+struct SingleProbe {
+    shared: Arc<ProbeShared>,
     candidate_url: Url,
     method_name: &'static str,
     probe_deadline: Instant,
-    ttfb_timeout: Duration,
-    max_body_bytes: usize,
 }
 
 pub(super) async fn race_markdown_probes(
@@ -155,7 +156,9 @@ pub(super) async fn race_markdown_probes(
         .map(|u| (u, "alternate-link"))
         .collect();
     let skip_md = ctx
+        .options
         .host_cache
+        .as_deref()
         .is_some_and(|cache| cache.skip_md_probe(final_url));
     let mut md_probe_index = None;
     if !skip_md && let Some(md_url) = derive_md_probe_url(final_url) {
@@ -170,7 +173,8 @@ pub(super) async fn race_markdown_probes(
     }
 
     let left = ctx.deadline.checked_duration_since(Instant::now())?;
-    let probe_budget = if ctx.probe_timeout.is_zero() { left } else { left.min(ctx.probe_timeout) };
+    let probe_timeout = ctx.options.probe_timeout;
+    let probe_budget = if probe_timeout.is_zero() { left } else { left.min(probe_timeout) };
     if probe_budget.is_zero() {
         return None;
     }
@@ -179,7 +183,7 @@ pub(super) async fn race_markdown_probes(
     let report =
         run_ordered_probes(ctx, candidates, probe_deadline, md_probe_index, fallback).await;
     if report.tracked_definitive_miss
-        && let Some(cache) = ctx.host_cache
+        && let Some(cache) = ctx.options.host_cache.as_deref()
     {
         cache.record_no_md_probe(final_url);
     }
@@ -192,7 +196,9 @@ pub(super) async fn probe_llms_txt(
     fallback: &mut Option<FetchResult>,
 ) -> Option<FetchResult> {
     if ctx
+        .options
         .host_cache
+        .as_deref()
         .is_some_and(|cache| cache.skip_llms_txt(final_url))
     {
         return None;
@@ -205,10 +211,11 @@ pub(super) async fn probe_llms_txt(
         return None;
     }
     let left = ctx.deadline.checked_duration_since(Instant::now())?;
-    let cap = if ctx.probe_timeout.is_zero() {
+    let probe_timeout = ctx.options.probe_timeout;
+    let cap = if probe_timeout.is_zero() {
         LLMS_PROBE_TIMEOUT
     } else {
-        ctx.probe_timeout.max(LLMS_PROBE_TIMEOUT)
+        probe_timeout.max(LLMS_PROBE_TIMEOUT)
     };
     let probe_budget = left.min(cap);
     if probe_budget.is_zero() {
@@ -219,7 +226,7 @@ pub(super) async fn probe_llms_txt(
     let report = run_ordered_probes(ctx, candidates, probe_deadline, None, fallback).await;
     if report.winner.is_none()
         && report.all_definitive_misses
-        && let Some(cache) = ctx.host_cache
+        && let Some(cache) = ctx.options.host_cache.as_deref()
     {
         cache.record_no_llms_txt(final_url);
     }
@@ -227,15 +234,10 @@ pub(super) async fn probe_llms_txt(
 }
 
 async fn execute_single_probe(spec: SingleProbe) -> (Option<FetchResult>, bool) {
-    let req_opts = HttpRequestOptions {
-        accept: "text/markdown, text/plain;q=0.9",
-        deadline: spec.probe_deadline,
-        ttfb_timeout: spec.ttfb_timeout,
-        max_body_bytes: spec.max_body_bytes,
-        retry_429_max_wait: Duration::ZERO,
-        conditional: None,
-    };
-    match get_text_with(&spec.client, &spec.candidate_url, &req_opts).await {
+    let req_opts = HttpRequestOptions::new("text/markdown, text/plain;q=0.9", spec.probe_deadline)
+        .with_ttfb_timeout(spec.shared.ttfb_timeout)
+        .with_max_body_bytes(spec.shared.max_body_bytes);
+    match get_text_with(&spec.shared.client, &spec.candidate_url, &req_opts).await {
         Ok(HttpOutcome::Payload(payload))
             if matches!(
                 payload.media_class,
@@ -244,7 +246,7 @@ async fn execute_single_probe(spec: SingleProbe) -> (Option<FetchResult>, bool) 
         {
             (
                 Some(result_from_probe_payload(
-                    &spec.requested,
+                    &spec.shared.requested,
                     payload,
                     spec.method_name,
                     vec![],
@@ -275,16 +277,19 @@ async fn run_ordered_probes(
     let mut set = JoinSet::new();
     let mut slots: Vec<ProbeSlot> = (0..candidates.len()).map(|_| ProbeSlot::Pending).collect();
     let mut tracked_definitive_miss = false;
+    let shared = Arc::new(ProbeShared {
+        client: ctx.client.clone(),
+        requested: ctx.requested.clone(),
+        ttfb_timeout: ctx.options.ttfb_timeout,
+        max_body_bytes: ctx.options.max_body_bytes,
+    });
 
     for (index, (candidate_url, method_name)) in candidates.into_iter().enumerate() {
         let spec = SingleProbe {
-            client: ctx.client.clone(),
-            requested: ctx.requested.clone(),
+            shared: Arc::clone(&shared),
             candidate_url,
             method_name,
             probe_deadline,
-            ttfb_timeout: ctx.ttfb_timeout,
-            max_body_bytes: ctx.max_body_bytes,
         };
         set.spawn(async move {
             let (outcome, definitive_miss) = execute_single_probe(spec).await;

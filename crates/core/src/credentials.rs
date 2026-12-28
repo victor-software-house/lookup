@@ -246,10 +246,10 @@ impl SecretBroker {
     #[must_use]
     pub fn with_backend(config: &SecretsConfig, backend: Arc<dyn KeystoreBackend>) -> Self {
         let store = open_secret_store(config.limits()).map(Arc::new);
-        let negative_ttl = if config.idle.is_zero() {
+        let negative_ttl = if config.limits.idle.is_zero() {
             DEFAULT_NEGATIVE_TTL
         } else {
-            config.idle.min(DEFAULT_NEGATIVE_TTL)
+            config.limits.idle.min(DEFAULT_NEGATIVE_TTL)
         };
         Self {
             config: config.clone(),

@@ -6,35 +6,10 @@
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
-use serde::de::{Deserializer, Error as DeError};
+use serde::de::{DeserializeOwned, Deserializer, Error as DeError};
 use serde_json::{Map, Value};
 
 use super::{DecisionAnswer, DecisionQuestion, NoulCriteria, NoulVerdict};
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct NoulQuestionFields {
-    #[serde(default)]
-    instructions: Option<String>,
-    #[serde(default)]
-    criteria: Option<NoulCriteria>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ChoiceQuestionFields {
-    #[serde(default)]
-    instructions: Option<String>,
-    criteria: BTreeMap<String, Option<String>>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ScoreQuestionFields {
-    #[serde(default)]
-    instructions: Option<String>,
-    criteria: Vec<String>,
-}
 
 impl<'de> Deserialize<'de> for DecisionQuestion {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
@@ -43,30 +18,33 @@ impl<'de> Deserialize<'de> for DecisionQuestion {
     {
         let mut map = Map::<String, Value>::deserialize(deserializer)?;
         let kind = extract_type_tag(&mut map)?;
-        let rest = Value::Object(map);
         match kind.as_str() {
             "noul" => {
-                let fields: NoulQuestionFields =
-                    serde_json::from_value(rest).map_err(DeError::custom)?;
+                let instructions: Option<String> = take_optional(&mut map, "instructions")?;
+                let criteria: Option<NoulCriteria> = take_optional(&mut map, "criteria")?;
+                reject_unknown(&map, &["instructions", "criteria"])?;
                 Ok(Self::Noul {
-                    instructions: fields.instructions,
-                    criteria: fields.criteria,
+                    instructions,
+                    criteria,
                 })
             }
             "choice" => {
-                let fields: ChoiceQuestionFields =
-                    serde_json::from_value(rest).map_err(DeError::custom)?;
+                let instructions: Option<String> = take_optional(&mut map, "instructions")?;
+                let criteria: BTreeMap<String, Option<String>> =
+                    take_required(&mut map, "criteria")?;
+                reject_unknown(&map, &["instructions", "criteria"])?;
                 Ok(Self::Choice {
-                    instructions: fields.instructions,
-                    criteria: fields.criteria,
+                    instructions,
+                    criteria,
                 })
             }
             "score" => {
-                let fields: ScoreQuestionFields =
-                    serde_json::from_value(rest).map_err(DeError::custom)?;
+                let instructions: Option<String> = take_optional(&mut map, "instructions")?;
+                let criteria: Vec<String> = take_required(&mut map, "criteria")?;
+                reject_unknown(&map, &["instructions", "criteria"])?;
                 Ok(Self::Score {
-                    instructions: fields.instructions,
-                    criteria: fields.criteria,
+                    instructions,
+                    criteria,
                 })
             }
             other => Err(DeError::unknown_variant(
@@ -77,44 +55,6 @@ impl<'de> Deserialize<'de> for DecisionQuestion {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct NoulAnswerFields {
-    probability: f64,
-    verdict: NoulVerdict,
-    unsettled: bool,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ChoiceAnswerFields {
-    choice: String,
-    confidence: f64,
-    unsettled: bool,
-    #[serde(default)]
-    probabilities: BTreeMap<String, f64>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ScoreAnswerFields {
-    score: f64,
-    confidence: f64,
-    unsettled: bool,
-    #[serde(default)]
-    legend: BTreeMap<String, String>,
-    #[serde(default)]
-    probabilities: BTreeMap<String, f64>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RefusalAnswerFields {
-    #[serde(default)]
-    reason: Option<String>,
-    unsettled: bool,
-}
-
 impl<'de> Deserialize<'de> for DecisionAnswer {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
@@ -122,45 +62,66 @@ impl<'de> Deserialize<'de> for DecisionAnswer {
     {
         let mut map = Map::<String, Value>::deserialize(deserializer)?;
         let kind = extract_type_tag(&mut map)?;
-        let rest = Value::Object(map);
         match kind.as_str() {
             "noul" => {
-                let fields: NoulAnswerFields =
-                    serde_json::from_value(rest).map_err(DeError::custom)?;
+                let probability: f64 = take_required(&mut map, "probability")?;
+                let verdict: NoulVerdict = take_required(&mut map, "verdict")?;
+                let unsettled: bool = take_required(&mut map, "unsettled")?;
+                reject_unknown(&map, &["probability", "verdict", "unsettled"])?;
                 Ok(Self::Noul {
-                    probability: fields.probability,
-                    verdict: fields.verdict,
-                    unsettled: fields.unsettled,
+                    probability,
+                    verdict,
+                    unsettled,
                 })
             }
             "choice" => {
-                let fields: ChoiceAnswerFields =
-                    serde_json::from_value(rest).map_err(DeError::custom)?;
+                let choice: String = take_required(&mut map, "choice")?;
+                let confidence: f64 = take_required(&mut map, "confidence")?;
+                let unsettled: bool = take_required(&mut map, "unsettled")?;
+                let probabilities: BTreeMap<String, f64> =
+                    take_optional(&mut map, "probabilities")?.unwrap_or_default();
+                reject_unknown(
+                    &map,
+                    &["choice", "confidence", "unsettled", "probabilities"],
+                )?;
                 Ok(Self::Choice {
-                    choice: fields.choice,
-                    confidence: fields.confidence,
-                    unsettled: fields.unsettled,
-                    probabilities: fields.probabilities,
+                    choice,
+                    confidence,
+                    unsettled,
+                    probabilities,
                 })
             }
             "score" => {
-                let fields: ScoreAnswerFields =
-                    serde_json::from_value(rest).map_err(DeError::custom)?;
+                let score: f64 = take_required(&mut map, "score")?;
+                let confidence: f64 = take_required(&mut map, "confidence")?;
+                let unsettled: bool = take_required(&mut map, "unsettled")?;
+                let legend: BTreeMap<String, String> =
+                    take_optional(&mut map, "legend")?.unwrap_or_default();
+                let probabilities: BTreeMap<String, f64> =
+                    take_optional(&mut map, "probabilities")?.unwrap_or_default();
+                reject_unknown(
+                    &map,
+                    &[
+                        "score",
+                        "confidence",
+                        "unsettled",
+                        "legend",
+                        "probabilities",
+                    ],
+                )?;
                 Ok(Self::Score {
-                    score: fields.score,
-                    confidence: fields.confidence,
-                    unsettled: fields.unsettled,
-                    legend: fields.legend,
-                    probabilities: fields.probabilities,
+                    score,
+                    confidence,
+                    unsettled,
+                    legend,
+                    probabilities,
                 })
             }
             "refusal" => {
-                let fields: RefusalAnswerFields =
-                    serde_json::from_value(rest).map_err(DeError::custom)?;
-                Ok(Self::Refusal {
-                    reason: fields.reason,
-                    unsettled: fields.unsettled,
-                })
+                let reason: Option<String> = take_optional(&mut map, "reason")?;
+                let unsettled: bool = take_required(&mut map, "unsettled")?;
+                reject_unknown(&map, &["reason", "unsettled"])?;
+                Ok(Self::Refusal { reason, unsettled })
             }
             other => Err(DeError::unknown_variant(
                 other,
@@ -178,4 +139,32 @@ fn extract_type_tag<E: DeError>(map: &mut Map<String, Value>) -> Result<String, 
             Err(E::custom("`type` must be a string"))
         }
     }
+}
+
+fn take_required<T: DeserializeOwned, E: DeError>(
+    map: &mut Map<String, Value>,
+    field: &'static str,
+) -> Result<T, E> {
+    let raw = map.remove(field).ok_or_else(|| E::missing_field(field))?;
+    serde_json::from_value(raw).map_err(E::custom)
+}
+
+fn take_optional<T: DeserializeOwned, E: DeError>(
+    map: &mut Map<String, Value>,
+    field: &'static str,
+) -> Result<Option<T>, E> {
+    match map.remove(field) {
+        None | Some(Value::Null) => Ok(None),
+        Some(raw) => serde_json::from_value(raw).map(Some).map_err(E::custom),
+    }
+}
+
+fn reject_unknown<E: DeError>(
+    map: &Map<String, Value>,
+    expected: &'static [&'static str],
+) -> Result<(), E> {
+    if let Some(unknown) = map.keys().next() {
+        return Err(E::unknown_field(unknown, expected));
+    }
+    Ok(())
 }

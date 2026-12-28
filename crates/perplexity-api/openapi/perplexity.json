@@ -88,8 +88,8 @@
                   "results": [
                     {
                       "last_updated": "2026-11-19",
-                      "snippet": "# What\u2019s new in Python 3.15 \u00b6\n...\nThis article explains the new features in Python 3.15, compared to 3.14.\nPython 3.15 was released on 9 October 2026.\n...\n## Summary \u2013 Release highlights \u00b6\nPython 3.15 is the latest stable release of the Python programming\nlanguage, with a mix of changes to the language, the implementation,\nand the standard library.\nThe biggest changes include\nlazy imports, frozendict and sentinel builtins, UTF-8 as the default encoding, unpacking in comprehensions, and a stable ABI for free-threaded builds.\n...\n## New features \u00b6\n### PEP 803 : Stable ABI for free-threaded builds \u00b6\nC extensions that target the Stable ABI can now be compiled for the new *Stable ABI for Free-Threaded Builds* (also known as `abi3t`), which makes them compatible with",
-                      "title": "What\u2019s new in Python 3.15",
+                      "snippet": "# What’s new in Python 3.15 ¶\n...\nThis article explains the new features in Python 3.15, compared to 3.14.\nPython 3.15 was released on 9 October 2026.\n...\n## Summary – Release highlights ¶\nPython 3.15 is the latest stable release of the Python programming\nlanguage, with a mix of changes to the language, the implementation,\nand the standard library.\nThe biggest changes include\nlazy imports, frozendict and sentinel builtins, UTF-8 as the default encoding, unpacking in comprehensions, and a stable ABI for free-threaded builds.\n...\n## New features ¶\n### PEP 803 : Stable ABI for free-threaded builds ¶\nC extensions that target the Stable ABI can now be compiled for the new *Stable ABI for Free-Threaded Builds* (also known as `abi3t`), which makes them compatible with",
+                      "title": "What’s new in Python 3.15",
                       "url": "https://docs.python.org/3//whatsnew/3.15.html"
                     },
                     {
@@ -102,7 +102,7 @@
                     {
                       "date": "2026-11-16",
                       "last_updated": "2026-11-19",
-                      "snippet": "```\n...\nPython is a programming language that lets you work quickly and integrate systems more effectively.\n...\n## Get Started\nWhether you're new to programming or an experienced developer, it's easy to learn and use Python.\nStart with our Beginner\u2019s Guide\n## Download\nPython source code and installers are available for download for all versions!\nLatest: Python 3.15.2\n## Docs\nDocumentation for Python's standard library, along with tutorials and guides, are available online.\n...\n## Latest News",
+                      "snippet": "```\n...\nPython is a programming language that lets you work quickly and integrate systems more effectively.\n...\n## Get Started\nWhether you're new to programming or an experienced developer, it's easy to learn and use Python.\nStart with our Beginner’s Guide\n## Download\nPython source code and installers are available for download for all versions!\nLatest: Python 3.15.2\n## Docs\nDocumentation for Python's standard library, along with tutorials and guides, are available online.\n...\n## Latest News",
                       "title": "Welcome to Python.org",
                       "url": "https://www.python.org/"
                     }
@@ -159,6 +159,333 @@
         "description": "Returns ranked web results for one query, or for up to five queries in one request. The response is a list of results, not a generated answer."
       }
     },
+    "/v1/search/images": {
+      "post": {
+        "summary": "Search images",
+        "operationId": "searchImages",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "description": "Returns ranked image results for one query. The response is a list of hits, not a generated answer. A successful request is billed as one standard Search API request, also when the response has no hits; see [Search API pricing](/docs/getting-started/pricing#search-api-pricing). A request that fails is not billed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MediaSearchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageSearchResponse"
+                },
+                "example": {
+                  "total": 2,
+                  "hits": [
+                    {
+                      "title": "¿Qué significa \"giant panda\"? | Diccionario Inglés-Español Lingoland",
+                      "url": "https://lingolandedu.com/es/english-spanish-dictionary/giant-panda",
+                      "source": "lingolandedu.com",
+                      "thumbnail_url": "https://d2u1z1lopyfwlx.cloudfront.net/thumbnails/9e4e9c3c-60ed-52d5-a20b-a312804e871c/a48a4cbd-837d-5242-9ede-d8dd86bbb7e5.jpg",
+                      "width": 400,
+                      "height": 295
+                    },
+                    {
+                      "title": "Virtual Pet Game Giant Panda",
+                      "url": "https://www.jogalo.com/urso/virtual-pet-game-giant-panda.html",
+                      "source": "jogalo.com",
+                      "thumbnail_url": "https://d2u1z1lopyfwlx.cloudfront.net/thumbnails/252eb94a-27f6-5a8a-bce9-dc7fe3ed3ed7/2a4a207e-394a-5004-89e6-00940aa0031f.jpg"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, for example a missing or blank `query`, a `size` outside 1 to 100, a field the endpoint does not accept, or a body that is not one JSON object. `error.type` is `invalid_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaSearchErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "message": "expected a non-empty query and size between 1 and 100",
+                    "type": "invalid_request",
+                    "code": 400
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing or invalid (`invalid_api_key`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaSearchErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "message": "Invalid API key provided. Ensure your API key is correct and active.",
+                    "type": "invalid_api_key",
+                    "code": 401
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot use this endpoint (`forbidden`). An API key limited to specific scopes gets this error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaSearchErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "message": "This API key is not authorized for this endpoint.",
+                    "type": "forbidden",
+                    "code": 403
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (`request_rate_limit_exceeded`). The request is not billed. Wait the number of seconds in the `Retry-After` header before retrying. See [Search API rate limits](/docs/admin/rate-limits-usage-tiers#image-and-video-search).",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaSearchErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "message": "Rate limit exceeded, please try again later.",
+                    "type": "request_rate_limit_exceeded",
+                    "code": 429
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The search failed (`internal_error`). No results are returned and the request is not billed. You can retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaSearchErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "message": "images failed",
+                    "type": "internal_error",
+                    "code": 500
+                  }
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The search did not complete in time (`gateway_timeout`). No results are returned and the request is not billed. You can retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaSearchErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "message": "images timed out",
+                    "type": "gateway_timeout",
+                    "code": 504
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/search/videos": {
+      "post": {
+        "summary": "Search videos",
+        "operationId": "searchVideos",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "description": "Returns ranked video results for one query. The response is a list of hits, not a generated answer. A successful request is billed as one standard Search API request, also when the response has no hits; see [Search API pricing](/docs/getting-started/pricing#search-api-pricing). A request that fails is not billed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MediaSearchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoSearchResponse"
+                },
+                "example": {
+                  "total": 2,
+                  "hits": [
+                    {
+                      "title": "Northern Lights Forecast",
+                      "url": "https://www.youtube.com/watch?v=dJFaBccTp-0",
+                      "source": "YouTube",
+                      "snippet": "Will you be able to see the Northern Lights across Utah tonight? Let's chat",
+                      "channel": "FOX 13 News Utah",
+                      "duration": "10:00"
+                    },
+                    {
+                      "title": "Northern Lights seen across Texas: Photos & Forecast | Northern Lights 2025",
+                      "url": "https://www.youtube.com/watch?v=_3VH2Yj_jEI",
+                      "source": "YouTube",
+                      "snippet": "Northern Lights were seen across Texas on Tuesday night. Here are some of the best aurora borealis photos and what to expect on Wednesday night. This video includes videos from WFAA in Dallas, KHOU in Houston, KVUE in Austin and CBS19 in Tyler: 0:00 - Dallas 2:17 - Houston 4:24 - Austin 4:47 - Tyler 6:47 - More Dallas 8:56 - More Houston Northern Lights Forecast: https://www.wfaa.com/article/weather/northern-lights-north-texas-dfw-dallas/287-ee29453b-2c25-4315-a769-87991fb731a6",
+                      "duration": "9:53"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, for example a missing or blank `query`, a `size` outside 1 to 100, a field the endpoint does not accept, or a body that is not one JSON object. `error.type` is `invalid_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaSearchErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "message": "expected a non-empty query and size between 1 and 100",
+                    "type": "invalid_request",
+                    "code": 400
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing or invalid (`invalid_api_key`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaSearchErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "message": "Invalid API key provided. Ensure your API key is correct and active.",
+                    "type": "invalid_api_key",
+                    "code": 401
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot use this endpoint (`forbidden`). An API key limited to specific scopes gets this error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaSearchErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "message": "This API key is not authorized for this endpoint.",
+                    "type": "forbidden",
+                    "code": 403
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (`request_rate_limit_exceeded`). The request is not billed. Wait the number of seconds in the `Retry-After` header before retrying. See [Search API rate limits](/docs/admin/rate-limits-usage-tiers#image-and-video-search).",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaSearchErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "message": "Rate limit exceeded, please try again later.",
+                    "type": "request_rate_limit_exceeded",
+                    "code": 429
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The search failed (`internal_error`). No results are returned and the request is not billed. You can retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaSearchErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "message": "videos failed",
+                    "type": "internal_error",
+                    "code": 500
+                  }
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The search did not complete in time (`gateway_timeout`). No results are returned and the request is not billed. You can retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaSearchErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "message": "videos timed out",
+                    "type": "gateway_timeout",
+                    "code": 504
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/embeddings": {
       "post": {
         "summary": "Create Embeddings",
@@ -197,12 +524,32 @@
               }
             }
           },
-          "422": {
-            "description": "Validation Error",
+          "400": {
+            "description": "Invalid request, for example an `encoding_format` other than `base64_int8` or `base64_binary`, or a pre-chunked document (nested array) or an image sent with `input_type` set to `query`. See [Contextualized embeddings](/docs/embeddings/contextualized-embeddings#inputs).",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded. Embeddings rate limits depend on your usage tier. See [Rate limits](/docs/admin/rate-limits-usage-tiers#embeddings-api-rate-limits).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -442,7 +789,7 @@
     },
     "/v1/agent/{id}": {
       "get": {
-        "description": "Retrieve a response created earlier. Returns a JSON snapshot of the response. Only responses created with `store` omitted or `true` can be retrieved; `store: false` responses return a 404.",
+        "description": "Retrieve a response created earlier. Returns a JSON snapshot of the response. Only responses created with `store` omitted or `true` can be retrieved; `store: false` responses return a 404. With `stream=true` and a valid `starting_after`, the API returns an SSE stream.",
         "operationId": "retrieveAgent",
         "summary": "Retrieve Agent Response",
         "security": [
@@ -459,6 +806,26 @@
               "type": "string"
             },
             "description": "Response id (`resp_<...>`)"
+          },
+          {
+            "name": "stream",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Set `stream=true` to reconnect. This requires `starting_after`. See [Stream and reconnect](/docs/agent-api/background-mode#stream-and-reconnect)."
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "description": "Use the last `sequence_number` you received. The API skips numbered events at or below this value. It ignores this parameter unless you set `stream=true`."
           }
         ],
         "responses": {
@@ -468,9 +835,24 @@
                 "schema": {
                   "$ref": "#/components/schemas/ResponsesResponse"
                 }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseStreamEvent"
+                }
               }
             },
-            "description": "JSON snapshot of the response."
+            "description": "By default, the API returns a JSON snapshot (`application/json`). With `stream=true` and a valid `starting_after`, it returns SSE events (`text/event-stream`)."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "When you set `stream=true`, supply a non-negative integer for `starting_after`."
           },
           "404": {
             "content": {
@@ -682,12 +1064,274 @@
         }
       }
     },
+    "/v1/agent/{id}/browser/live_view": {
+      "post": {
+        "summary": "Create Browser Live View Link",
+        "description": "Returns a link to a viewer page. The viewer page shows the browser of response `{id}` while the request runs. Send your API key and no body. Each call returns a new link. The viewer page needs no API key, so a person who has the link can watch the browser. The API does not make sure that the response exists or that it has the `browser` tool. For such an `id`, the API returns a link, and the viewer page shows `Waiting for the browser…`. See [Watch the Browser](/docs/agent-api/tools/browser#watch-the-browser).",
+        "operationId": "createAgentBrowserLiveView",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Response id (`resp_<...>`)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "expires_at"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "description": "The link to the viewer page. The text after `#` is a token for this response."
+                    },
+                    "expires_at": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "The time when the link expires, in Unix seconds. This time is one hour after the request for the link."
+                    }
+                  }
+                },
+                "example": {
+                  "url": "https://api.perplexity.ai/v1/agent/live_view#lv_...",
+                  "expires_at": 1796921048
+                }
+              }
+            },
+            "description": "The link to the viewer page and the time when the link expires."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorInfo"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "The `id` has a character that is not permitted, such as `!` or `:`."
+          }
+        }
+      }
+    },
+    "/v1/agent/{id}/agents/{agent}": {
+      "get": {
+        "description": "Retrieve child agent `{agent}` of response `{id}`. Returns a JSON snapshot by default, or an SSE reconnect with `?stream=true&starting_after=<N>`. An unknown child or a child belonging to a different parent returns `404`.",
+        "operationId": "retrieveAgentChild",
+        "summary": "Retrieve Child Agent",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Parent response id (`resp_<...>`)"
+          },
+          {
+            "name": "agent",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Child agent id (`sub_<...>`) from the `response.agent.spawned` event, or the `response_id` of one follow-up assignment"
+          },
+          {
+            "name": "stream",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "If true, returns an SSE stream of the child's events with `sequence_number > starting_after`. Requires `starting_after`."
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Last `sequence_number` you received. Required with `stream=true`; ignored without it."
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsesResponse"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseStreamEvent"
+                }
+              }
+            },
+            "description": "JSON snapshot (default) or SSE event stream (`?stream=true`)."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorInfo"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Invalid query parameters, or the reconnect cursor has expired. Fall back to a plain GET for the final JSON snapshot."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorInfo"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Unknown parent or child id, or it belongs to a different account."
+          }
+        }
+      }
+    },
+    "/v1/agent/{id}/agents/{agent}/cancel": {
+      "post": {
+        "summary": "Cancel Child Agent",
+        "description": "Requests cancellation of child `{agent}` under parent `{id}`. Cancellation is asynchronous: a `200` acknowledges the request (`status: cancelling`) and the child stops shortly after - poll `GET /v1/agent/{id}/agents/{agent}` for its terminal status. Cancelling a child that is already terminal returns `400`. An unknown child or a child belonging to a different parent returns `404`.",
+        "operationId": "cancelAgentChild",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Parent response id (`resp_<...>`)"
+          },
+          {
+            "name": "agent",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Child agent id (`sub_<...>`) from the `response.agent.spawned` event, or the `response_id` of one follow-up assignment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "agent_id",
+                    "status"
+                  ],
+                  "properties": {
+                    "agent_id": {
+                      "type": "string",
+                      "description": "The child agent id (`sub_<...>`)."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "cancelling"
+                      ],
+                      "description": "Always `cancelling` - the cancel was accepted and the child stops asynchronously. An already-terminal child returns `400` instead, so no terminal status appears here."
+                    }
+                  }
+                }
+              }
+            },
+            "description": "The cancel request was accepted; the child is being cancelled."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorInfo"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "The child is already terminal, or the request is invalid."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorInfo"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Unknown parent or child id, or it belongs to a different account."
+          }
+        }
+      }
+    },
     "/v1/models": {
       "get": {
         "summary": "List Models",
         "description": "List the models available for the Agent API. Returns model identifiers that can be used with the `POST /v1/agent` endpoint. The response follows the OpenAI List Models format for compatibility with third-party tools.",
         "operationId": "listModels",
-        "security": [],
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful response with the list of available models.",
@@ -703,168 +1347,409 @@
                       "id": "anthropic/claude-opus-5",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "anthropic"
+                      "owned_by": "anthropic",
+                      "pricing": {
+                        "input": 5,
+                        "output": 25,
+                        "cache_write": 6.25,
+                        "cache_read": 0.5,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "anthropic/claude-opus-5-5",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "anthropic"
+                      "owned_by": "anthropic",
+                      "pricing": {
+                        "input": 4,
+                        "output": 20,
+                        "cache_write": 5,
+                        "cache_read": 0.2,
+                        "unit": "usd_per_1m_tokens"
+                      }
+                    },
+                    {
+                      "id": "anthropic/claude-opus-5-6",
+                      "object": "model",
+                      "created": 0,
+                      "owned_by": "anthropic",
+                      "pricing": {
+                        "input": 4,
+                        "output": 20,
+                        "cache_write": 5,
+                        "cache_read": 0.2,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "anthropic/claude-sonnet-5",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "anthropic"
+                      "owned_by": "anthropic",
+                      "pricing": {
+                        "input": 2,
+                        "output": 10,
+                        "cache_write": 2.5,
+                        "cache_read": 0.2,
+                        "unit": "usd_per_1m_tokens"
+                      }
+                    },
+                    {
+                      "id": "anthropic/claude-sonnet-5-6",
+                      "object": "model",
+                      "created": 0,
+                      "owned_by": "anthropic",
+                      "pricing": {
+                        "input": 2,
+                        "output": 10,
+                        "cache_write": 2.5,
+                        "cache_read": 0.1,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "anthropic/claude-fable-5",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "anthropic"
+                      "owned_by": "anthropic",
+                      "pricing": {
+                        "input": 10,
+                        "output": 50,
+                        "cache_write": 12.5,
+                        "cache_read": 1,
+                        "unit": "usd_per_1m_tokens"
+                      }
+                    },
+                    {
+                      "id": "openai/gpt-6.3-astra",
+                      "object": "model",
+                      "created": 0,
+                      "owned_by": "openai",
+                      "pricing": {
+                        "input": 8,
+                        "output": 40,
+                        "cache_write": 10,
+                        "cache_read": 0.4,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "openai/gpt-6.2-sol",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "openai"
+                      "owned_by": "openai",
+                      "pricing": {
+                        "input": 2,
+                        "output": 10,
+                        "cache_write": 2.5,
+                        "cache_read": 0.1,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "openai/gpt-6.2-astra",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "openai"
+                      "owned_by": "openai",
+                      "pricing": {
+                        "input": 8,
+                        "output": 40,
+                        "cache_write": 10,
+                        "cache_read": 0.4,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "openai/gpt-6-astra",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "openai"
+                      "owned_by": "openai",
+                      "pricing": {
+                        "input": 10,
+                        "output": 50,
+                        "cache_write": 12.5,
+                        "cache_read": 1,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "openai/gpt-6-sol",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "openai"
+                      "owned_by": "openai",
+                      "pricing": {
+                        "input": 2,
+                        "output": 10,
+                        "cache_write": 2.5,
+                        "cache_read": 0.2,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "openai/gpt-6-luna",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "openai"
+                      "owned_by": "openai",
+                      "pricing": {
+                        "input": 0.1,
+                        "output": 0.5,
+                        "cache_write": 0.125,
+                        "cache_read": 0.01,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "openai/gpt-5.6-sol",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "openai"
+                      "owned_by": "openai",
+                      "pricing": {
+                        "input": 5,
+                        "output": 30,
+                        "cache_write": 6.25,
+                        "cache_read": 0.5,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "openai/gpt-5.6-terra",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "openai"
+                      "owned_by": "openai",
+                      "pricing": {
+                        "input": 2,
+                        "output": 12,
+                        "cache_write": 2.5,
+                        "cache_read": 0.2,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "openai/gpt-5.6-luna",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "openai"
+                      "owned_by": "openai",
+                      "pricing": {
+                        "input": 0.2,
+                        "output": 1.2,
+                        "cache_write": 0.25,
+                        "cache_read": 0.02,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "openai/gpt-5.5",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "openai"
+                      "owned_by": "openai",
+                      "pricing": {
+                        "input": 5,
+                        "output": 30,
+                        "cache_read": 0.5,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "google/gemini-4-argon",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "google"
+                      "owned_by": "google",
+                      "pricing": {
+                        "input": 4,
+                        "output": 20,
+                        "cache_read": 0.2,
+                        "unit": "usd_per_1m_tokens"
+                      }
+                    },
+                    {
+                      "id": "google/gemini-helium",
+                      "object": "model",
+                      "created": 0,
+                      "owned_by": "google",
+                      "pricing": {
+                        "input": 1.5,
+                        "output": 7.5,
+                        "cache_read": 0.075,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "google/gemini-4-hydrogen",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "google"
+                      "owned_by": "google",
+                      "pricing": {
+                        "input": 1.5,
+                        "output": 7.5,
+                        "cache_read": 0.075,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "google/gemini-4-neon",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "google"
+                      "owned_by": "google",
+                      "pricing": {
+                        "input": 3,
+                        "output": 15,
+                        "cache_read": 0.15,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "google/gemini-3.8-flash",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "google"
+                      "owned_by": "google",
+                      "pricing": {
+                        "input": 0.75,
+                        "output": 3.75,
+                        "cache_read": 0.075,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "google/gemini-3.7-flash",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "google"
+                      "owned_by": "google",
+                      "pricing": {
+                        "input": 0.75,
+                        "output": 3.75,
+                        "cache_read": 0.075,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "google/gemini-3.6-flash",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "google"
+                      "owned_by": "google",
+                      "pricing": {
+                        "input": 1.5,
+                        "output": 7.5,
+                        "cache_read": 0.15,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "xai/grok-4.7",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "xai"
+                      "owned_by": "xai",
+                      "pricing": {
+                        "input": 2,
+                        "output": 6,
+                        "cache_write": 2,
+                        "cache_read": 0.5,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "xai/grok-4.6",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "xai"
+                      "owned_by": "xai",
+                      "pricing": {
+                        "input": 2,
+                        "output": 6,
+                        "cache_read": 0.5,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "xai/grok-4.5",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "xai"
+                      "owned_by": "xai",
+                      "pricing": {
+                        "input": 2,
+                        "output": 6,
+                        "cache_read": 0.3,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "perplexity/glm-5.3",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "perplexity"
+                      "owned_by": "perplexity",
+                      "pricing": {
+                        "input": 1.4,
+                        "output": 4.4,
+                        "cache_read": 0.26,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "perplexity/glm-5.3-flash",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "perplexity"
+                      "owned_by": "perplexity",
+                      "pricing": {
+                        "input": 0.15,
+                        "output": 0.5,
+                        "cache_read": 0.03,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "perplexity/kimi-k3",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "moonshotai"
+                      "owned_by": "perplexity",
+                      "pricing": {
+                        "input": 3,
+                        "output": 15,
+                        "cache_read": 0.3,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "perplexity/deepseek-v4-pro-0813",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "perplexity"
+                      "owned_by": "perplexity",
+                      "pricing": {
+                        "input": 1.32,
+                        "output": 3.96,
+                        "cache_read": 0.044,
+                        "unit": "usd_per_1m_tokens"
+                      }
+                    },
+                    {
+                      "id": "perplexity/hydra-1-flash",
+                      "object": "model",
+                      "created": 0,
+                      "owned_by": "perplexity",
+                      "pricing": {
+                        "input": 0.15,
+                        "output": 0.5,
+                        "cache_read": 0.03,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     },
                     {
                       "id": "perplexity/sonar",
                       "object": "model",
                       "created": 0,
-                      "owned_by": "perplexity"
+                      "owned_by": "perplexity",
+                      "pricing": {
+                        "input": 0.25,
+                        "output": 2.5,
+                        "cache_read": 0.0625,
+                        "unit": "usd_per_1m_tokens"
+                      }
                     }
                   ]
                 }
               }
             }
+          },
+          "401": {
+            "description": "The API key is missing or invalid (`invalid_api_key`)."
           }
         }
       }
@@ -872,7 +1757,7 @@
     "/v1/analytics/computer/usage": {
       "get": {
         "summary": "Usage Analytics",
-        "description": "Returns your organization's Perplexity usage analytics as a bucketed time series for a single dataset. Requires an organization analytics API key, generated by an org admin from Settings \u2192 Organization \u2192 Computer in the Perplexity web app. Only complete UTC grid buckets are returned: start_time snaps down to its bucket, and the in-progress bucket is never included. Datasets differ in what they count: credits for credit_usage, queries for query_volume, distinct active members for daily_active_users, and thread counts for the rest. Buckets of daily_active_users are not additive \u2014 a member active on several days is counted once per day, so summing them is not the window's active-member count.",
+        "description": "Returns your organization's Perplexity usage analytics as a bucketed time series for a single dataset. Requires an organization analytics API key, generated by an org admin from Settings → Organization → Computer in the Perplexity web app. Only complete UTC grid buckets are returned: start_time snaps down to its bucket, and the in-progress bucket is never included. Datasets differ in what they count: credits for credit_usage, queries for query_volume, distinct active members for daily_active_users, and thread counts for the rest. Buckets of daily_active_users are not additive — a member active on several days is counted once per day, so summing them is not the window's active-member count.",
         "operationId": "getComputerUsageAnalytics",
         "security": [
           {
@@ -1053,7 +1938,7 @@
     "/v2/analytics/computer/usage": {
       "get": {
         "summary": "Usage Analytics per Member",
-        "description": "Returns your organization's Perplexity usage broken down per member, as daily buckets. Each day lists one row per member with usage that day, keyed by email. credit_usage returns each member's total credits and a Model breakdown; query_volume carries Feature, Project and Comet. Read the available axes from categories to determine which breakdowns are available. Uses the same organization analytics API key as v1. Only complete UTC days are returned; the in-progress day is never included.",
+        "description": "Returns your organization's Perplexity usage broken down per member, as daily buckets. Each day lists one row per member with usage that day, keyed by email. credit_usage returns each member's total credits with Model and Project ID breakdowns; query_volume carries Feature, Project and Comet. Read the available axes from categories to determine which breakdowns are available. Uses the same organization analytics API key as v1. Only complete UTC days are returned; the in-progress day is never included.",
         "operationId": "getComputerUsageAnalyticsV2",
         "security": [
           {
@@ -2040,7 +2925,7 @@
             "description": "Maximum number of batches to return"
           },
           {
-            "name": "after_id",
+            "name": "after",
             "in": "query",
             "required": false,
             "schema": {
@@ -2223,7 +3108,7 @@
             "description": "Maximum number of files to return"
           },
           {
-            "name": "after_id",
+            "name": "after",
             "in": "query",
             "required": false,
             "schema": {
@@ -2521,7 +3406,7 @@
     "/v1/admin/audit-events": {
       "get": {
         "summary": "List audit events",
-        "description": "Returns the organization's audit events, newest first. Requires an **audit log API key** (scope `audit_logs:read`) created by an org admin under **Enterprise APIs \u2192 Audit API**; Sonar API keys are rejected with `403`. Without time parameters the endpoint covers the most recent 30 days; a single request can span at most 30 days. See the [Audit API guide](/docs/admin/audit-api) for key setup, pagination patterns, and event fields.",
+        "description": "Returns the organization's audit events, newest first. Requires an **audit log API key** (scope `audit_logs:read`) created by an org admin under **Enterprise APIs → Audit API**; Sonar API keys are rejected with `403`. Without time parameters the endpoint covers the most recent 30 days; a single request can span at most 30 days. See the [Audit API guide](/docs/admin/audit-api) for key setup, pagination patterns, and event fields.",
         "operationId": "list_admin_audit_events_v1_admin_audit_events_get",
         "security": [
           {
@@ -3809,7 +4694,7 @@
             }
           },
           "400": {
-            "description": "Invalid request: malformed JSON, a request body over 512 KiB, a null value, a wrong type or out-of-range value, zero URLs or more than 50 (or more than your usage tier allows), a parameter combination that is not allowed, an unknown parameter, including an unknown field in criteria (unsupported_param), or an unknown format (unsupported_format). Fix the request before you send it again.",
+            "description": "Invalid request: malformed JSON, a request body over 512 KiB, a null value, a wrong type or out-of-range value, zero URLs or more than 50 (or more than your usage tier allows), a parameter combination that is not allowed, a timeout_ms too short for the requested highlights, criteria, or snapshot_as_of, an unknown parameter, including an unknown field in criteria (unsupported_param), or an unknown format (unsupported_format). Fix the request before you send it again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3922,7 +4807,7 @@
             }
           },
           "502": {
-            "description": "The request could not be completed, for example because highlights could not be computed (bad_gateway or server_error). No results are returned. You can retry.",
+            "description": "The request could not be completed, for example because highlights or criteria could not be produced for any page (bad_gateway or server_error). No results are returned. You can retry.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3949,7 +4834,7 @@
             }
           },
           "504": {
-            "description": "The request did not complete in time (gateway_timeout or timeout_error). No results are returned. You can retry.",
+            "description": "The request did not complete in time (gateway_timeout or timeout_error). No results are returned. Retry later, send fewer URLs, or raise timeout_ms if it is below the maximum.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3957,7 +4842,7 @@
                 },
                 "example": {
                   "error": {
-                    "message": "The request did not complete within timeout_ms.",
+                    "message": "The content service did not complete the request in time. Retry later, send fewer URLs, or raise timeout_ms if it is below the maximum.",
                     "type": "gateway_timeout",
                     "code": 504
                   }
@@ -4117,7 +5002,7 @@
       "post": {
         "summary": "Create Response",
         "operationId": "gateway_create_response",
-        "description": "Generate a model response using the OpenAI Responses schema. Set `stream: true` to receive typed server-sent events followed by `data: [DONE]`.",
+        "description": "Generate a model response using the OpenAI Responses schema. Set `stream: true` to receive typed server-sent events. The stream ends after the terminal `response.completed`, `response.incomplete`, or `response.failed` event, with no `data: [DONE]` line.",
         "security": [
           {
             "OrchestratorResponsesHTTPBearer": []
@@ -4803,6 +5688,12 @@
                 "minimum": 1,
                 "type": "integer"
               },
+              "max_tokens_per_page": {
+                "description": "Maximum tokens of page text in each result's `snippet`, 1 to 1,000,000. Lower values return shorter snippets. When omitted, a default applies. Does not change the price.",
+                "maximum": 1000000,
+                "minimum": 1,
+                "type": "integer"
+              },
               "search_type": {
                 "default": "web",
                 "description": "Search type: `web` for general web search, `fast` for lower-latency web search, or `people` for people search. `max_results` above 20 is only supported for `people`.",
@@ -4818,6 +5709,20 @@
                 "maxLength": 2,
                 "minLength": 2,
                 "type": "string"
+              },
+              "latitude": {
+                "description": "Latitude of the user's location, -90 to 90, such as `37.7749`. Returns results near that point, for example for a query such as `coffee shops near me`. Send it together with `longitude`.",
+                "format": "double",
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              },
+              "longitude": {
+                "description": "Longitude of the user's location, -180 to 180, such as `-122.4194`. Send it together with `latitude`.",
+                "format": "double",
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
               },
               "search_language_filter": {
                 "description": "ISO 639-1 language codes, such as `en` or `fr`. Returns results in those languages. Up to 20 codes.",
@@ -4908,6 +5813,180 @@
               "code": {
                 "type": "integer",
                 "description": "HTTP status code."
+              }
+            },
+            "required": [
+              "message",
+              "type",
+              "code"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "MediaSearchRequest": {
+        "type": "object",
+        "title": "MediaSearchRequest",
+        "description": "Request body for `POST /v1/search/images` and `POST /v1/search/videos`.",
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ],
+        "properties": {
+          "query": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "The search query. It must have at least one character that is not whitespace."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 10,
+            "description": "The maximum number of hits to return. The API accepts values from 1 to 100. A response has no more than 10 hits, also when `size` is more than 10."
+          },
+          "country": {
+            "type": "string",
+            "default": "US",
+            "description": "The country code for the search, such as `US`. The API accepts any string and does not return an error for a value that is not a country code."
+          }
+        }
+      },
+      "ImageSearchHit": {
+        "type": "object",
+        "title": "ImageSearchHit",
+        "required": [
+          "title",
+          "url"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "The title of the result."
+          },
+          "url": {
+            "type": "string",
+            "description": "The URL of the page that contains the image."
+          },
+          "source": {
+            "type": "string",
+            "description": "The name or the domain of the site that has the image, when known."
+          },
+          "thumbnail_url": {
+            "type": "string",
+            "description": "The URL of a preview image, when one exists."
+          },
+          "width": {
+            "type": "integer",
+            "description": "The width of the image in pixels, when known. The preview at `thumbnail_url` can have a different width."
+          },
+          "height": {
+            "type": "integer",
+            "description": "The height of the image in pixels, when known. The preview at `thumbnail_url` can have a different height."
+          }
+        }
+      },
+      "ImageSearchResponse": {
+        "type": "object",
+        "title": "ImageSearchResponse",
+        "required": [
+          "total",
+          "hits"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "The number of hits in `hits`. It is not the number of matches on the web."
+          },
+          "hits": {
+            "type": "array",
+            "description": "The ranked image results. The array has no more than `size` items and no more than 10 items. It can be empty.",
+            "items": {
+              "$ref": "#/components/schemas/ImageSearchHit"
+            }
+          }
+        }
+      },
+      "VideoSearchHit": {
+        "type": "object",
+        "title": "VideoSearchHit",
+        "required": [
+          "title",
+          "url"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "The title of the result."
+          },
+          "url": {
+            "type": "string",
+            "description": "The URL of the video."
+          },
+          "source": {
+            "type": "string",
+            "description": "The platform that has the video, such as `YouTube`, when known."
+          },
+          "snippet": {
+            "type": "string",
+            "description": "Text that describes the video, when it exists. The text can be several thousand characters long."
+          },
+          "channel": {
+            "type": "string",
+            "description": "The channel that published the video, when known."
+          },
+          "duration": {
+            "type": "string",
+            "description": "The length of the video as text, such as `9:53` or `1:28:44`, when known."
+          }
+        }
+      },
+      "VideoSearchResponse": {
+        "type": "object",
+        "title": "VideoSearchResponse",
+        "required": [
+          "total",
+          "hits"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "The number of hits in `hits`. It is not the number of matches on the web."
+          },
+          "hits": {
+            "type": "array",
+            "description": "The ranked video results. The array has no more than `size` items and no more than 10 items. It can be empty.",
+            "items": {
+              "$ref": "#/components/schemas/VideoSearchHit"
+            }
+          }
+        }
+      },
+      "MediaSearchErrorResponse": {
+        "type": "object",
+        "title": "MediaSearchErrorResponse",
+        "description": "Error body returned by `POST /v1/search/images` and `POST /v1/search/videos`.",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "message": {
+                "type": "string",
+                "description": "Human-readable error message."
+              },
+              "type": {
+                "type": "string",
+                "description": "Error category, such as `invalid_request`, `invalid_api_key`, `forbidden`, `request_rate_limit_exceeded`, `internal_error`, or `gateway_timeout`."
+              },
+              "code": {
+                "type": "integer",
+                "description": "HTTP status code."
+              },
+              "request_id": {
+                "type": "string",
+                "description": "The request ID. `400` and `429` errors include it. `401` errors do not."
               }
             },
             "required": [
@@ -6183,6 +7262,13 @@
             "description": "System instructions for the model",
             "type": "string"
           },
+          "include": {
+            "description": "Extra output data to include in the response.",
+            "items": {
+              "$ref": "#/components/schemas/ResponseIncludable"
+            },
+            "type": "array"
+          },
           "language_preference": {
             "description": "ISO 639-1 language code for response language",
             "type": "string"
@@ -6286,6 +7372,50 @@
             "maximum": 1,
             "minimum": 0,
             "type": "number"
+          },
+          "metadata": {
+            "type": "object",
+            "maxProperties": 16,
+            "propertyNames": {
+              "maxLength": 64
+            },
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "description": "Key-value pairs to attach to the request. You can send a maximum of 16 pairs. A key has a maximum of 64 characters. A value is a string with a maximum of 512 characters. The response returns the same pairs in `metadata`."
+          },
+          "safety_identifier": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "A stable identifier for your end user. It has a maximum of 64 characters. The response returns the same value in `safety_identifier`."
+          },
+          "user": {
+            "type": "string",
+            "description": "An identifier for your end user. The response returns the same value in `user`."
+          },
+          "truncation": {
+            "description": "Set the truncation mode to `auto` or `disabled`. If you omit this field or send `null`, the response returns an empty string. An empty string is not a valid request value.",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "disabled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "multi_agent": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MultiAgentConfig"
+              }
+            ],
+            "description": "Server-hosted delegation. Set `enabled` to `true` and the agent gets a `spawn_agent` tool that starts child agents with their own model, tools, and budgets. Children cannot delegate. Omit to keep the effort level's behavior; `enabled: false` also turns off children that an effort level adds. Cannot be combined with `tool_choice.allowed_tools`."
           }
         },
         "required": [
@@ -6373,6 +7503,17 @@
             "description": "Unique identifier for the response",
             "type": "string"
           },
+          "incomplete_details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncompleteDetails"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Details about why the response stopped before it was complete. Set when `status` is `incomplete` or `cancelled`. `null` when `status` is `in_progress` or `completed`."
+          },
           "model": {
             "description": "Model used for generation",
             "type": "string"
@@ -6407,6 +7548,162 @@
               }
             ],
             "description": "Token usage and cost information"
+          },
+          "background": {
+            "type": "boolean",
+            "description": "The `background` value from the request. `false` when the request does not set it."
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int64"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unix timestamp. For a completed response, the value is equal to `created_at`. The value is `null` when the `status` is `queued`, `in_progress`, `incomplete`, or `cancelled`."
+          },
+          "frequency_penalty": {
+            "type": "number",
+            "description": "The API returns `0`."
+          },
+          "instructions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `instructions` value from the request, or `null`."
+          },
+          "max_output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `max_output_tokens` value from the request, or `null`."
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The `metadata` object from the request. An empty object when the request does not set it."
+          },
+          "presence_penalty": {
+            "type": "number",
+            "description": "The API returns `0`."
+          },
+          "preset": {
+            "type": "string",
+            "deprecated": true,
+            "description": "Deprecated. The earlier name of `effort`. Present only when the request used an effort level. Has the same value as `effort`."
+          },
+          "prompt_cache_options": {
+            "type": "object",
+            "description": "An object with the `mode` value from `prompt_cache_options` in the request. The response does not return `ttl`. Present only when the request sets `prompt_cache_options.mode`.",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "implicit",
+                  "explicit"
+                ],
+                "description": "The prompt cache mode from the request."
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "reasoning": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "effort": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The `reasoning.effort` value from the request, or `null`."
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Has the `effort` value from `reasoning` in the request. The value is `null` when the request does not have `reasoning`."
+          },
+          "safety_identifier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `safety_identifier` value from the request, or `null`."
+          },
+          "service_tier": {
+            "type": "string",
+            "description": "The service tier of the response. See [Service tiers](/docs/agent-api/models#service-tiers)."
+          },
+          "store": {
+            "type": "boolean",
+            "description": "The `store` setting applied to this response."
+          },
+          "temperature": {
+            "type": "number",
+            "description": "The `temperature` value from the request. `1` when the request does not set it."
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "description": "The tool type, for example `web_search`."
+                }
+              }
+            },
+            "description": "The tools that the model can use for this response."
+          },
+          "top_p": {
+            "type": "number",
+            "description": "The `top_p` value from the request. `1` when the request does not set it."
+          },
+          "truncation": {
+            "type": "string",
+            "description": "The `truncation` value from the request, or an empty string if you omitted it or sent `null`."
+          },
+          "user": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `user` value from the request, or `null`."
           }
         },
         "required": [
@@ -6704,7 +8001,8 @@
             "share_file": "#/components/schemas/ShareFileOutputItem",
             "skill_loaded": "#/components/schemas/SkillLoadedOutputItem",
             "program": "#/components/schemas/ProgramOutputItem",
-            "program_output": "#/components/schemas/ProgramResultOutputItem"
+            "program_output": "#/components/schemas/ProgramResultOutputItem",
+            "file_search_call": "#/components/schemas/FileSearchCallOutputItem"
           },
           "propertyName": "type"
         },
@@ -6762,6 +8060,9 @@
           },
           {
             "$ref": "#/components/schemas/ProgramResultOutputItem"
+          },
+          {
+            "$ref": "#/components/schemas/FileSearchCallOutputItem"
           }
         ],
         "title": "OutputItem"
@@ -6803,16 +8104,32 @@
       "SearchResultsOutputItem": {
         "properties": {
           "queries": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Search queries for this `web_search` call. The value is `null` in `response.output_item.added`."
           },
           "results": {
-            "items": {
-              "$ref": "#/components/schemas/SearchResult"
-            },
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SearchResult"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Search results for this `web_search` call. The value is `null` when the search returns no results or in `response.output_item.added`."
           },
           "type": {
             "enum": [
@@ -7114,18 +8431,32 @@
         "description": "Intermediate output item emitted when the people_search tool runs. Mirrors the shape of search_results: the agent's generated queries plus a list of per-person result entries.",
         "properties": {
           "queries": {
-            "description": "Search queries the agent generated for this people_search invocation.",
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Search queries for this `people_search` call. The value is `null` in `response.output_item.added`."
           },
           "results": {
-            "description": "Per-person result entries. Shape matches SearchResult (id, url, title, snippet, source, last_updated).",
-            "items": {
-              "$ref": "#/components/schemas/SearchResult"
-            },
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SearchResult"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Result entries for each person, using the `SearchResult` fields. The value is `null` when the search returns no results or in `response.output_item.added`."
           },
           "type": {
             "enum": [
@@ -7381,6 +8712,7 @@
           "effort": {
             "description": "How much effort the model should spend on reasoning",
             "enum": [
+              "none",
               "minimal",
               "low",
               "medium",
@@ -7422,9 +8754,9 @@
             "type": "string"
           },
           "name": {
-            "description": "Name of the schema (1-64 alphanumeric chars)",
+            "description": "Optional schema name. You can omit it or send an empty string.",
             "maxLength": 64,
-            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9_-]*$",
             "type": "string"
           },
           "schema": {
@@ -7438,7 +8770,6 @@
           }
         },
         "required": [
-          "name",
           "schema"
         ],
         "type": "object",
@@ -7657,7 +8988,8 @@
       "FunctionTool": {
         "properties": {
           "description": {
-            "description": "A description of what the function does",
+            "description": "A description of what the function does. A request that omits it, or sends an empty string or only spaces, returns HTTP 400 with the message `validation failed: tools[N]: function tool description is required`. `N` is the zero-based position of the tool in `tools`.",
+            "minLength": 1,
             "type": "string"
           },
           "name": {
@@ -7690,7 +9022,8 @@
         },
         "required": [
           "type",
-          "name"
+          "name",
+          "description"
         ],
         "type": "object",
         "title": "FunctionTool"
@@ -7707,7 +9040,9 @@
             "image_search": "#/components/schemas/ImageSearchTool",
             "mcp": "#/components/schemas/McpTool",
             "connector": "#/components/schemas/ConnectorTool",
-            "programmatic_tool_calling": "#/components/schemas/ProgrammaticToolCallingTool"
+            "programmatic_tool_calling": "#/components/schemas/ProgrammaticToolCallingTool",
+            "browser": "#/components/schemas/BrowserTool",
+            "file_search": "#/components/schemas/FileSearchTool"
           },
           "propertyName": "type"
         },
@@ -7741,6 +9076,12 @@
           },
           {
             "$ref": "#/components/schemas/ProgrammaticToolCallingTool"
+          },
+          {
+            "$ref": "#/components/schemas/BrowserTool"
+          },
+          {
+            "$ref": "#/components/schemas/FileSearchTool"
           }
         ],
         "title": "Tool"
@@ -8110,7 +9451,7 @@
             "properties": {
               "snapshot_as_of": {
                 "type": "string",
-                "description": "Search the web as of this RFC 3339 time with a time zone, such as 2026-11-01T00:00:00Z. It must not be in the future or more than 365 days ago. Cannot be combined with search_recency_filter, the publication date filters, or the last updated filters."
+                "description": "Search the web as of this RFC 3339 time with a time zone, such as 2026-11-01T00:00:00Z. It must not be in the future or more than 365 days ago. Cannot be combined with search_recency_filter, the publication date filters, or the last updated filters. Not supported when Code Mode is on."
               }
             },
             "type": "object"
@@ -8296,13 +9637,15 @@
         "title": "ToolCallTokenUsage"
       },
       "ResponseStreamEvent": {
-        "description": "SSE stream event. Discriminate by the `type` field:\n- `response.created`: Initial response object\n- `response.in_progress`: Response processing started\n- `response.completed`: Final response with output\n- `response.failed`: Error occurred\n- `response.output_item.added`: New output item started\n- `response.output_item.done`: Output item completed\n- `response.output_text.delta`: Streaming text delta\n- `response.output_text.done`: Final text content\n- `response.reasoning.started`: Reasoning phase started\n- `response.reasoning.search_queries`: Search queries issued\n- `response.reasoning.search_results`: Search results received\n- `response.reasoning.image_search_queries`: Image queries issued\n- `response.reasoning.image_search_results`: Image results received\n- `response.reasoning.fetch_url_queries`: URL fetch queries issued\n- `response.reasoning.fetch_url_results`: URL fetch results received\n- `response.reasoning.stopped`: Reasoning phase complete\n",
+        "description": "SSE stream event. Discriminate by the `type` field:\n- `response.created`: Initial response object\n- `response.in_progress`: Response processing started\n- `response.completed`: Final response with output\n- `response.failed`: Error occurred\n- `response.incomplete`: Response stopped before it was complete\n- `response.cancelled`: Response was cancelled\n- `response.output_item.added`: New output item started\n- `response.output_item.done`: Output item completed\n- `response.output_text.delta`: Streaming text delta\n- `response.output_text.done`: Final text content\n- `response.reasoning.search_queries`: Search queries issued\n- `response.reasoning.search_results`: Search results received\n- `response.reasoning.image_search_queries`: Image queries issued\n- `response.reasoning.image_search_results`: Image results received\n- `response.reasoning.fetch_url_queries`: URL fetch queries issued\n- `response.reasoning.fetch_url_results`: URL fetch results received\n- `response.sandbox.created`: Sandbox ready\n- `response.sandbox.results`: Result of a sandbox call\n",
         "discriminator": {
           "mapping": {
+            "response.cancelled": "#/components/schemas/ResponseCancelledEvent",
             "response.completed": "#/components/schemas/ResponseCompletedEvent",
             "response.created": "#/components/schemas/ResponseCreatedEvent",
             "response.failed": "#/components/schemas/ResponseFailedEvent",
             "response.in_progress": "#/components/schemas/ResponseInProgressEvent",
+            "response.incomplete": "#/components/schemas/ResponseIncompleteEvent",
             "response.output_item.added": "#/components/schemas/OutputItemAddedEvent",
             "response.output_item.done": "#/components/schemas/OutputItemDoneEvent",
             "response.output_text.delta": "#/components/schemas/TextDeltaEvent",
@@ -8313,8 +9656,9 @@
             "response.reasoning.search_results": "#/components/schemas/SearchResultsEvent",
             "response.reasoning.image_search_queries": "#/components/schemas/ImageSearchQueriesEvent",
             "response.reasoning.image_search_results": "#/components/schemas/ImageSearchResultsEvent",
-            "response.reasoning.started": "#/components/schemas/ReasoningStartedEvent",
-            "response.reasoning.stopped": "#/components/schemas/ReasoningStoppedEvent"
+            "response.sandbox.created": "#/components/schemas/ResponseSandboxCreatedEvent",
+            "response.sandbox.results": "#/components/schemas/ResponseSandboxResultsEvent",
+            "response.agent.spawned": "#/components/schemas/ResponseAgentSpawnedEvent"
           },
           "propertyName": "type"
         },
@@ -8332,6 +9676,12 @@
             "$ref": "#/components/schemas/ResponseFailedEvent"
           },
           {
+            "$ref": "#/components/schemas/ResponseIncompleteEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ResponseCancelledEvent"
+          },
+          {
             "$ref": "#/components/schemas/OutputItemAddedEvent"
           },
           {
@@ -8342,9 +9692,6 @@
           },
           {
             "$ref": "#/components/schemas/TextDoneEvent"
-          },
-          {
-            "$ref": "#/components/schemas/ReasoningStartedEvent"
           },
           {
             "$ref": "#/components/schemas/SearchQueriesEvent"
@@ -8365,7 +9712,13 @@
             "$ref": "#/components/schemas/FetchUrlResultsEvent"
           },
           {
-            "$ref": "#/components/schemas/ReasoningStoppedEvent"
+            "$ref": "#/components/schemas/ResponseSandboxCreatedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ResponseSandboxResultsEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ResponseAgentSpawnedEvent"
           }
         ],
         "title": "ResponseStreamEvent"
@@ -8377,18 +9730,21 @@
           "response.in_progress",
           "response.completed",
           "response.failed",
+          "response.incomplete",
+          "response.cancelled",
           "response.output_item.added",
           "response.output_item.done",
           "response.output_text.delta",
           "response.output_text.done",
-          "response.reasoning.started",
           "response.reasoning.search_queries",
           "response.reasoning.search_results",
           "response.reasoning.image_search_queries",
           "response.reasoning.image_search_results",
           "response.reasoning.fetch_url_queries",
           "response.reasoning.fetch_url_results",
-          "response.reasoning.stopped"
+          "response.sandbox.created",
+          "response.sandbox.results",
+          "response.agent.spawned"
         ],
         "type": "string",
         "title": "EventType"
@@ -8405,7 +9761,10 @@
             "type": "integer"
           },
           "type": {
-            "$ref": "#/components/schemas/EventType"
+            "type": "string",
+            "enum": [
+              "response.created"
+            ]
           }
         },
         "required": [
@@ -8427,7 +9786,10 @@
             "type": "integer"
           },
           "type": {
-            "$ref": "#/components/schemas/EventType"
+            "type": "string",
+            "enum": [
+              "response.in_progress"
+            ]
           }
         },
         "required": [
@@ -8449,7 +9811,10 @@
             "type": "integer"
           },
           "type": {
-            "$ref": "#/components/schemas/EventType"
+            "type": "string",
+            "enum": [
+              "response.completed"
+            ]
           }
         },
         "required": [
@@ -8482,6 +9847,69 @@
         "type": "object",
         "title": "ResponseFailedEvent"
       },
+      "ResponseIncompleteEvent": {
+        "description": "Response incomplete event (type: \"response.incomplete\").\nThe last event of the stream when the response stops before it is complete. The response has `status: \"incomplete\"`. When the response reaches `max_output_tokens`, `incomplete_details.reason` is `max_output_tokens`.\n",
+        "properties": {
+          "response": {
+            "$ref": "#/components/schemas/ResponsesResponse"
+          },
+          "sequence_number": {
+            "description": "Monotonically increasing sequence number for event ordering",
+            "format": "int64",
+            "type": "integer"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "response.incomplete"
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "sequence_number",
+          "response"
+        ],
+        "type": "object",
+        "title": "ResponseIncompleteEvent"
+      },
+      "ResponseCancelledEvent": {
+        "description": "Response cancelled event (type: \"response.cancelled\").\nThe last event of the stream when you cancel the response with `POST /v1/agent/{id}/cancel`. The `code`, `message`, and `type` of `error` are `cancelled`.\n",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorInfo"
+          },
+          "sequence_number": {
+            "description": "Monotonically increasing sequence number for event ordering",
+            "format": "int64",
+            "type": "integer"
+          },
+          "type": {
+            "$ref": "#/components/schemas/EventType"
+          }
+        },
+        "required": [
+          "type",
+          "sequence_number",
+          "error"
+        ],
+        "type": "object",
+        "title": "ResponseCancelledEvent"
+      },
+      "IncompleteDetails": {
+        "description": "Details about why a response stopped before it was complete.",
+        "properties": {
+          "reason": {
+            "description": "The reason, for example `max_output_tokens` or `cancelled`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "title": "IncompleteDetails"
+      },
       "OutputItemAddedEvent": {
         "description": "Output item added event (type: \"response.output_item.added\").\nEmitted when a new output item (message or tool call) starts.\n",
         "properties": {
@@ -8498,7 +9926,10 @@
             "type": "integer"
           },
           "type": {
-            "$ref": "#/components/schemas/EventType"
+            "type": "string",
+            "enum": [
+              "response.output_item.added"
+            ]
           }
         },
         "required": [
@@ -8526,7 +9957,10 @@
             "type": "integer"
           },
           "type": {
-            "$ref": "#/components/schemas/EventType"
+            "type": "string",
+            "enum": [
+              "response.output_item.done"
+            ]
           }
         },
         "required": [
@@ -8612,31 +10046,12 @@
         "type": "object",
         "title": "TextDoneEvent"
       },
-      "ReasoningStartedEvent": {
-        "description": "Reasoning started event (type: \"response.reasoning.started\").\nSignals the model has started reasoning/searching.\n",
-        "properties": {
-          "sequence_number": {
-            "description": "Monotonically increasing sequence number for event ordering",
-            "format": "int64",
-            "type": "integer"
-          },
-          "thought": {
-            "type": "string"
-          },
-          "type": {
-            "$ref": "#/components/schemas/EventType"
-          }
-        },
-        "required": [
-          "type",
-          "sequence_number"
-        ],
-        "type": "object",
-        "title": "ReasoningStartedEvent"
-      },
       "SearchQueriesEvent": {
         "description": "Search queries event (type: \"response.reasoning.search_queries\").\nContains search queries being executed.\n",
         "properties": {
+          "call_id": {
+            "type": "string"
+          },
           "queries": {
             "items": {
               "type": "string"
@@ -8658,6 +10073,7 @@
         "required": [
           "type",
           "sequence_number",
+          "call_id",
           "queries"
         ],
         "type": "object",
@@ -8666,11 +10082,22 @@
       "SearchResultsEvent": {
         "description": "Search results event (type: \"response.reasoning.search_results\").\nContains search results returned.\n",
         "properties": {
+          "call_id": {
+            "type": "string"
+          },
           "results": {
-            "items": {
-              "$ref": "#/components/schemas/SearchResult"
-            },
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SearchResult"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Search results for the step. The value is `null` when the search returns no results."
           },
           "sequence_number": {
             "description": "Monotonically increasing sequence number for event ordering",
@@ -8690,6 +10117,7 @@
         "required": [
           "type",
           "sequence_number",
+          "call_id",
           "results"
         ],
         "type": "object",
@@ -8763,6 +10191,9 @@
       "FetchUrlQueriesEvent": {
         "description": "URL fetch queries event (type: \"response.reasoning.fetch_url_queries\").\nContains URLs being fetched.\n",
         "properties": {
+          "call_id": {
+            "type": "string"
+          },
           "sequence_number": {
             "description": "Monotonically increasing sequence number for event ordering",
             "format": "int64",
@@ -8784,6 +10215,7 @@
         "required": [
           "type",
           "sequence_number",
+          "call_id",
           "urls"
         ],
         "type": "object",
@@ -8792,6 +10224,9 @@
       "FetchUrlResultsEvent": {
         "description": "URL fetch results event (type: \"response.reasoning.fetch_url_results\").\nContains fetched URL contents.\n",
         "properties": {
+          "call_id": {
+            "type": "string"
+          },
           "contents": {
             "items": {
               "$ref": "#/components/schemas/UrlContent"
@@ -8813,20 +10248,84 @@
         "required": [
           "type",
           "sequence_number",
+          "call_id",
           "contents"
         ],
         "type": "object",
         "title": "FetchUrlResultsEvent"
       },
-      "ReasoningStoppedEvent": {
-        "description": "Reasoning stopped event (type: \"response.reasoning.stopped\").\nSignals the model has finished reasoning/searching.\n",
+      "ResponseSandboxCreatedEvent": {
+        "description": "Sandbox created event (type: \"response.sandbox.created\").\nSent when the sandbox for the response is ready.\n",
         "properties": {
+          "container_id": {
+            "description": "Identifier of the sandbox container.",
+            "type": "string"
+          },
+          "domain": {
+            "description": "Host name of the sandbox service.",
+            "type": "string"
+          },
           "sequence_number": {
             "description": "Monotonically increasing sequence number for event ordering",
             "format": "int64",
             "type": "integer"
           },
-          "thought": {
+          "type": {
+            "$ref": "#/components/schemas/EventType"
+          }
+        },
+        "required": [
+          "type",
+          "sequence_number",
+          "container_id",
+          "domain"
+        ],
+        "type": "object",
+        "title": "ResponseSandboxCreatedEvent"
+      },
+      "ResponseSandboxResultsEvent": {
+        "description": "Sandbox results event (type: \"response.sandbox.results\").\nSent one time for each sandbox call.\n",
+        "properties": {
+          "call_id": {
+            "description": "Identifier of the tool call that ran the code.",
+            "type": "string"
+          },
+          "code": {
+            "description": "The code that the sandbox ran.",
+            "type": "string"
+          },
+          "container_id": {
+            "description": "Identifier of the sandbox container.",
+            "type": "string"
+          },
+          "language": {
+            "description": "Language of the code.",
+            "enum": [
+              "python",
+              "bash"
+            ],
+            "type": "string"
+          },
+          "results": {
+            "description": "Results of the sandbox call.",
+            "items": {
+              "$ref": "#/components/schemas/SandboxResult"
+            },
+            "type": "array"
+          },
+          "sequence_number": {
+            "description": "Monotonically increasing sequence number for event ordering",
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "description": "Status of the sandbox call.",
+            "enum": [
+              "in_progress",
+              "completed",
+              "failed",
+              "timed_out"
+            ],
             "type": "string"
           },
           "type": {
@@ -8835,10 +10334,57 @@
         },
         "required": [
           "type",
-          "sequence_number"
+          "sequence_number",
+          "call_id",
+          "language",
+          "code",
+          "results",
+          "status"
         ],
         "type": "object",
-        "title": "ReasoningStoppedEvent"
+        "title": "ResponseSandboxResultsEvent"
+      },
+      "SandboxResult": {
+        "description": "One sandbox result. `status` shows if the sandbox run completed, failed, or timed out. `exit_code` is the exit code of the program, so a result with `status: completed` can have a non-zero `exit_code`.\n",
+        "properties": {
+          "duration_ms": {
+            "description": "Duration of the run, in milliseconds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "exit_code": {
+            "description": "Exit code of the program.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "description": "Status of the sandbox run.",
+            "enum": [
+              "in_progress",
+              "completed",
+              "failed",
+              "timed_out"
+            ],
+            "type": "string"
+          },
+          "stderr": {
+            "description": "Standard error of the program.",
+            "type": "string"
+          },
+          "stdout": {
+            "description": "Standard output of the program.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stdout",
+          "stderr",
+          "exit_code",
+          "duration_ms",
+          "status"
+        ],
+        "type": "object",
+        "title": "SandboxResult"
       },
       "WebSearchStepDetails": {
         "properties": {
@@ -9269,15 +10815,62 @@
           },
           "owned_by": {
             "type": "string",
-            "description": "The provider that owns the model (e.g. `openai`, `anthropic`, `google`, `perplexity`, `xai`, `z-ai`, `moonshotai`, `nvidia`).",
+            "description": "The provider prefix of the model ID (e.g. `openai`, `anthropic`, `google`, `perplexity`, `xai`).",
             "example": "openai"
+          },
+          "pricing": {
+            "$ref": "#/components/schemas/ModelPricing"
           }
         },
         "required": [
           "id",
           "object",
           "created",
-          "owned_by"
+          "owned_by",
+          "pricing"
+        ]
+      },
+      "ModelPricing": {
+        "type": "object",
+        "description": "Base token prices for the model, in USD per 1 million tokens.",
+        "properties": {
+          "input": {
+            "type": "number",
+            "format": "double",
+            "description": "Price of input tokens.",
+            "example": 5
+          },
+          "output": {
+            "type": "number",
+            "format": "double",
+            "description": "Price of output tokens.",
+            "example": 30
+          },
+          "cache_write": {
+            "type": "number",
+            "format": "double",
+            "description": "Price of tokens written to the cache. Returned only for models that have a cache write price.",
+            "example": 6.25
+          },
+          "cache_read": {
+            "type": "number",
+            "format": "double",
+            "description": "Price of input tokens read from the cache.",
+            "example": 0.5
+          },
+          "unit": {
+            "type": "string",
+            "description": "The price unit, which is always `usd_per_1m_tokens`.",
+            "enum": [
+              "usd_per_1m_tokens"
+            ],
+            "example": "usd_per_1m_tokens"
+          }
+        },
+        "required": [
+          "input",
+          "output",
+          "unit"
         ]
       },
       "ListModelsResponse": {
@@ -9334,7 +10927,7 @@
           },
           "count": {
             "type": "integer",
-            "description": "Bucket total. For credit_usage this may exceed the sum of any single breakdown \u2014 usage without a category attribution counts toward the total but not the breakdown."
+            "description": "Bucket total. For credit_usage this may exceed the sum of any single breakdown — usage without a category attribution counts toward the total but not the breakdown."
           },
           "by_categories": {
             "type": "object",
@@ -9369,6 +10962,13 @@
             "description": "Every bucket in the page's window, in chronological order. Buckets without data carry count 0 and an empty breakdown.",
             "items": {
               "$ref": "#/components/schemas/ComputerUsageBucket"
+            }
+          },
+          "project_names": {
+            "type": "object",
+            "description": "Current names of the Projects in this page's `Project ID` breakdowns, keyed by Project ID. Returned as an empty object when the page has no `Project ID` breakdown or no names are available. `__unattributed__` never has an entry. Show a Project ID that has no entry by its ID.",
+            "additionalProperties": {
+              "type": "string"
             }
           },
           "has_more": {
@@ -9458,6 +11058,13 @@
             "description": "Daily buckets in chronological order, each with one row per member with recorded usage for the selected dataset that day. Days with no attributable usage are omitted.",
             "items": {
               "$ref": "#/components/schemas/ComputerUsageV2Bucket"
+            }
+          },
+          "project_names": {
+            "type": "object",
+            "description": "Current names of the Projects in this page's `Project ID` breakdowns across all member rows, keyed by Project ID. Returned as an empty object when the page has no `Project ID` breakdown or no names are available. `__unattributed__` never has an entry. Show a Project ID that has no entry by its ID.",
+            "additionalProperties": {
+              "type": "string"
             }
           },
           "has_more": {
@@ -9633,6 +11240,165 @@
         ],
         "type": "object",
         "title": "McpCallOutputItem"
+      },
+      "FileSearchCallOutputItem": {
+        "type": "object",
+        "description": "One file_search tool call, matching OpenAI's file_search_call\nitem. `results` and metadata `answers` are set only when the request includes\n`file_search_call.results`. `filters`, `errors`, `action`, `arguments`, `answers`\nand `error` are fields OpenAI's item does not have.",
+        "required": [
+          "type",
+          "id",
+          "status",
+          "queries"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "file_search_call"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "`in_progress`, `searching`, `completed`, `incomplete` or `failed`."
+          },
+          "queries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "results": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FileSearchCallResult"
+            }
+          },
+          "filters": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The attribute filter the model added to this search, in the same shape as `tools[].filters`. Omitted when the model added none."
+          },
+          "errors": {
+            "type": "array",
+            "description": "One entry for each namespace whose query or schema lookup failed, and for put and status one entry for each file that failed. Omitted when none failed.",
+            "items": {
+              "$ref": "#/components/schemas/FileSearchCallError"
+            }
+          },
+          "action": {
+            "type": "string",
+            "description": "`query` for a count or group-by call, `schema` for metadata discovery, `get` to read one file's chunks in order, `put` to add files to a private namespace, `status` to read their indexing status. Omitted for passage searches."
+          },
+          "arguments": {
+            "type": "string",
+            "description": "Original model arguments as JSON for a query, schema, get or status call, before normalization. Omitted for put, whose per-file results are in `answers`. Caller namespace and filter restrictions still apply."
+          },
+          "answers": {
+            "type": "array",
+            "description": "Successful query, schema, get, put or status answers by namespace. Included only with `file_search_call.results`; errors remain visible without it.",
+            "items": {
+              "$ref": "#/components/schemas/FileSearchCallAnswer"
+            }
+          },
+          "error": {
+            "type": "string",
+            "description": "Call-level failure of any action (search, query, schema, get, put or status), including invalid arguments, saying what went wrong. A get that starts past the end of the file completes with an error that says so. A put or status call where some files failed is `incomplete` and says how many failed."
+          }
+        },
+        "title": "FileSearchCallOutputItem"
+      },
+      "FileSearchCallResult": {
+        "type": "object",
+        "description": "One hit, with OpenAI's result fields plus `title`, `page_numbers` and `namespace`.\n`text` is cut at 8 KB. `score` is the scaled rank score described at\n`ranking_options.score_threshold`. `attributes` is the file's Universal Platform\nmetadata, so unlike OpenAI's it can hold lists and more than 16 keys.",
+        "required": [
+          "file_id",
+          "filename",
+          "score",
+          "text"
+        ],
+        "properties": {
+          "file_id": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "score": {
+            "type": "number",
+            "format": "double"
+          },
+          "title": {
+            "type": "string",
+            "description": "The file's title, or its filename when the file has no title."
+          },
+          "text": {
+            "type": "string"
+          },
+          "page_numbers": {
+            "type": "array",
+            "description": "Pages the passage comes from, counted from 1; absent for Markdown, plain text or a DOCX without page-break markers, and [1] for files indexed before page numbers until they are uploaded again.",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "namespace": {
+            "type": "string",
+            "description": "The id of the namespace the hit came from, as the request named it."
+          }
+        },
+        "title": "FileSearchCallResult"
+      },
+      "FileSearchCallError": {
+        "type": "object",
+        "description": "Why the query or schema lookup of one namespace failed, or for put and status why one file failed (`type` is `file_failed`), with the Files API's error names.",
+        "required": [
+          "namespace",
+          "type",
+          "message"
+        ],
+        "properties": {
+          "namespace": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "title": "FileSearchCallError"
+      },
+      "FileSearchCallAnswer": {
+        "type": "object",
+        "required": [
+          "namespace",
+          "answer"
+        ],
+        "properties": {
+          "namespace": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Files API count or group-by response, or for get one file's chunks in order (`file_id`, `filename`, `title`, `chunks` with `chunk_position`, `text`, `page_numbers` and `row`, and `next_start`, null at the end of the file). For put and status, `files` with one item for each file in the call (`index`, `file_id`, `status` of `processing`, `ready` or `failed`, and for a failed file `reason`, `error` and `retryable`); status also returns the Files API's `filename` and `warnings`. Includes truncation indicators when present."
+          }
+        },
+        "title": "FileSearchCallAnswer"
       },
       "McpTool": {
         "description": "Connects a user-supplied remote MCP server. Agent API discovers the server's tools when the request starts and calls them like native tools. `defer_loading: true` keeps discovered definitions out of the initial model context and lets the model search, inspect, and call them as needed. The `require_approval` contract pauses gated calls for an application decision.",
@@ -10617,7 +12383,7 @@
           "confidence": {
             "type": "number",
             "title": "Confidence",
-            "description": "Computed from `probabilities` as `1 - spread / baseline`, with a floor of 0. `spread` is the sum of `p_i \u00d7 |i - top|`, where `top` is the most likely level; `baseline` is the unweighted average of `|i - top|` over all levels. 1 for a single level.",
+            "description": "Computed from `probabilities` as `1 - spread / baseline`, with a floor of 0. `spread` is the sum of `p_i × |i - top|`, where `top` is the most likely level; `baseline` is the unweighted average of `|i - top|` over all levels. 1 for a single level.",
             "example": 0.7838686319784252
           },
           "legend": {
@@ -10743,7 +12509,7 @@
           "model": {
             "type": "string",
             "title": "Model",
-            "description": "The decision model: `pplx-decider-v1.3` (27B, $0.02 per million input tokens), `pplx-decider-flash-v1.3` (4B, $0.01 per million input tokens), `pplx-decider-v1.2` (27B, $0.02 per million input tokens) or `pplx-decider-flash-v1.2` (4B, $0.01 per million input tokens). The aliases `pplx-decider-latest` and `perplexity/pplx-decider-latest` select `pplx-decider-v1.3`, and `pplx-decider-flash-latest` and `perplexity/pplx-decider-flash-latest` select `pplx-decider-flash-v1.3`; an alias can move to a newer model over time. `pplx-decider-v1-27b` (27B, $0.02 per million input tokens) remains accepted, and `pplx-decider-v1.1-27b` is an alias of it. Only the v1.3 models, by name or through the `-latest` aliases, serve `locate` questions. A missing or unknown model returns `400`.",
+            "description": "The decision model: `pplx-decider-v1.3` (27B, $0.02 per million input tokens), `pplx-decider-flash-v1.3` (4B, $0.01 per million input tokens), `pplx-decider-v1.2` (27B, $0.02 per million input tokens) or `pplx-decider-flash-v1.2` (4B, $0.01 per million input tokens). The aliases `pplx-decider-latest` and `perplexity/pplx-decider-latest` select `pplx-decider-v1.3`, and `pplx-decider-flash-latest` and `perplexity/pplx-decider-flash-latest` select `pplx-decider-flash-v1.3`; an alias can move to a newer model over time. `pplx-decider-v1-27b` (27B, $0.02 per million input tokens) remains accepted, and `pplx-decider-v1.1-27b` is an alias of it. `guardian-1-decider` ($0.02 per million input tokens) is Guardian 1 Decider, a decision model for cybersecurity; the alias `guardian-decider-latest` selects it, and `perplexity/guardian-1-decider` and `perplexity/guardian-decider-latest` are also accepted. Only the v1.3 models, by name or through the `-latest` aliases, serve `locate` questions. A missing or unknown model returns `400`.",
             "example": "pplx-decider-latest"
           },
           "state": {
@@ -10761,7 +12527,7 @@
               }
             ],
             "title": "State",
-            "description": "The content every question in the request refers to: a string, an object, or an array. Images can appear anywhere in `state` as OpenAI-style `image_url` parts with base64 PNG, JPEG, or WebP data URLs and are read in place. Up to 8 images per question. With `mode: \"web_grounding\"`, a single page URL is fetched and replaced with its text before web search.",
+            "description": "The content every question in the request refers to: a string, an object, or an array. Images can appear anywhere in `state` as OpenAI-style `image_url` parts with base64 PNG, JPEG, or WebP data URLs and are read in place. `pplx-decider-v1.3`, `pplx-decider-v1.2`, and `guardian-1-decider` accept up to 8 images per request, and a request with more images returns HTTP 400. The Flash models accept more than 8 images. With `mode: \"web_grounding\"`, a single page URL is fetched and replaced with its text before web search.",
             "example": "The headphones sound great, but the battery stopped charging after two weeks."
           },
           "questions": {
@@ -10967,7 +12733,7 @@
           "input_tokens",
           "output_tokens"
         ],
-        "description": "Token counts for the request and, with `mode: \"web_grounding\"`, billable grounding operations. Input tokens are billed per million at the rate of the selected model: $0.02 for `pplx-decider-v1.3` and `pplx-decider-v1.2`, and $0.01 for `pplx-decider-flash-v1.3` and `pplx-decider-flash-v1.2`. Output tokens are free."
+        "description": "Token counts for the request and, with `mode: \"web_grounding\"`, billable grounding operations. Input tokens are billed per million at the rate of the selected model: $0.02 for `pplx-decider-v1.3`, `pplx-decider-v1.2`, and `guardian-1-decider`, and $0.01 for `pplx-decider-flash-v1.3` and `pplx-decider-flash-v1.2`. Output tokens are free."
       },
       "DecisionToolCallDetails": {
         "type": "object",
@@ -11055,7 +12821,8 @@
           "endpoint": {
             "type": "string",
             "enum": [
-              "/v1/responses"
+              "/v1/responses",
+              "/v1/decisions"
             ],
             "description": "Endpoint every line in the input file targets"
           },
@@ -11822,8 +13589,8 @@
             "type": "integer",
             "format": "int32",
             "minimum": 1,
-            "maximum": 20,
-            "description": "Maximum search results considered per query; the run can keep fewer."
+            "maximum": 100,
+            "description": "Most new results a run reports, from 1 to 100."
           },
           "filters": {
             "$ref": "#/components/schemas/MonitorSearchFilters"
@@ -12059,9 +13826,9 @@
             "type": "integer",
             "format": "int32",
             "minimum": 1,
-            "maximum": 20,
+            "maximum": 100,
             "default": 20,
-            "description": "Maximum search results considered per query; the run can keep fewer."
+            "description": "Most new results a run reports, from 1 to 100."
           },
           "filters": {
             "$ref": "#/components/schemas/MonitorSearchFiltersRequest"
@@ -12095,8 +13862,8 @@
           "effort": {
             "type": "string",
             "maxLength": 64,
-            "pattern": "^(low|medium|high)(@[A-Za-z0-9._-]+)?$",
-            "description": "Set the effort to one of these values:\n\n- `low`\n- `medium`\n- `high`\n\nYou can add `@latest` or `@<version>` to any value. If you omit `effort` and `profile`, the service uses `low`. Do not send both `effort` and `profile`."
+            "pattern": "^(low|medium|high|xhigh|ultra)(@[A-Za-z0-9._-]+)?$",
+            "description": "Set the effort to one of these values:\n\n- `low`\n- `medium`\n- `high`\n- `xhigh`\n- `ultra`\n\nYou can add `@latest` or `@<version>` to any value. If you omit `effort` and `profile`, the service uses `low`. Do not send both `effort` and `profile`."
           },
           "profile": {
             "$ref": "#/components/schemas/MonitorAgentProfileReference"
@@ -12402,6 +14169,11 @@
           },
           "metadata": {
             "$ref": "#/components/schemas/MonitorMetadata"
+          },
+          "allow_backfill": {
+            "type": "boolean",
+            "default": false,
+            "description": "Search targets only. When `true`, the first run searches without a time window and reports the best matches of any age. Later runs use the normal window."
           }
         }
       },
@@ -12551,6 +14323,10 @@
           },
           "metadata": {
             "$ref": "#/components/schemas/MonitorMetadata"
+          },
+          "allow_backfill": {
+            "type": "boolean",
+            "description": "Present and `true` when the monitor was created with `allow_backfill`."
           },
           "status": {
             "$ref": "#/components/schemas/MonitorStatus"
@@ -13739,6 +15515,9 @@
           "highlights": {
             "$ref": "#/components/schemas/ContextHighlights"
           },
+          "markdown": {
+            "$ref": "#/components/schemas/ContextMarkdownOptions"
+          },
           "if_modified_since": {
             "type": "string",
             "description": "A metadata.last_modified value from an earlier response, in IMF-fixdate form such as Thu, 03 Dec 1992 08:37:20 GMT. Requires exactly one URL and max_age_seconds 0. If the page has not changed since then, its result has status.type not_modified and no content, so keep the content you already have."
@@ -13757,14 +15536,14 @@
           },
           "snapshot_as_of": {
             "type": "string",
-            "description": "Return each URL as stored at or before this RFC 3339 time with a time zone, such as 2026-11-01T00:00:00Z. It must not be in the future or more than 365 days ago. Never fetches live: a URL with no stored copy from before that time has status.type no_content. Cannot be combined with max_age_seconds, cache_only, if_modified_since, or the html and links formats."
+            "description": "Return each URL as stored at or before this RFC 3339 time with a time zone, such as 2026-11-01T00:00:00Z. It must not be in the future or more than 365 days ago. Never fetches live. A URL with no copy stored by that time has status.type no_content, with one exception: when the page is known to be published at or before that time, its earliest stored copy is checked for content later than that time and returned when none is found. Cannot be combined with max_age_seconds, cache_only, if_modified_since, markdown.inline_links, or the html and links formats."
           },
           "timeout_ms": {
             "type": "integer",
             "minimum": 1000,
-            "maximum": 110000,
-            "default": 110000,
-            "description": "Time budget for fetching the pages. URLs are fetched in parallel, and a URL that does not finish in time has status.type crawl_timeout while the rest keep their content. The response can take slightly longer than this budget. With criteria, scoring may add up to 15 seconds."
+            "maximum": 120000,
+            "default": 120000,
+            "description": "Time budget for the whole request, including highlights and criteria. URLs are fetched in parallel, and a URL that is not fetched in time has status.type crawl_timeout while the rest keep their content. A value too short for the requested highlights, criteria, or snapshot_as_of is rejected with a 400. The response can take slightly longer than this budget."
           },
           "criteria": {
             "type": "object",
@@ -13794,9 +15573,19 @@
           "max_tokens_per_url": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 4096,
+            "maximum": 32768,
             "default": 1024,
             "description": "Maximum length of each page's highlights, in tokens."
+          },
+          "subqueries": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "description": "Up to 4 more things to find, each 1 to 1024 characters with a non-whitespace character. query still picks the parts of each page that highlights come from; subqueries only help choose the passages kept inside those parts. The query and all subqueries share max_tokens_per_url. [] is the same as omitting subqueries."
           }
         }
       },
@@ -13908,19 +15697,10 @@
           },
           "criteria": {
             "type": "object",
-            "description": "The answer to each criteria question, keyed by question ID. Only when the request has criteria and status.type is ok; omitted when the page was not scored, and then criteria_error says why if scoring failed.",
+            "description": "The answer to each criteria question, keyed by question ID. Only when the request has criteria and status.type is ok; omitted when the page was not scored. A page whose scoring failed is not ok: it has status.type transient_error.",
             "additionalProperties": {
               "$ref": "#/components/schemas/ContextDecisionNoulAnswer"
             }
-          },
-          "criteria_error": {
-            "type": "string",
-            "enum": [
-              "timeout",
-              "overloaded",
-              "error"
-            ],
-            "description": "Why scoring failed. Only when the request has criteria, status.type is ok, and criteria is omitted; absent when the page had no text to score. timeout: scoring ran out of time. overloaded: the scoring service was at capacity. error: scoring failed for another reason."
           }
         }
       },
@@ -13942,9 +15722,11 @@
               "crawl_timeout",
               "no_text",
               "no_content",
+              "transient_error",
+              "persistent_error",
               "internal_error"
             ],
-            "description": "ok: the fetch succeeded; the result has metadata and the requested formats that are available. not_modified: unchanged since if_modified_since. invalid_url: not an absolute http or https URL. blocked: the URL is blocked and was not fetched. bot_challenge: the site answered with a bot challenge. crawl_failed: the fetch failed. crawl_timeout: fetching the page timed out. no_text: the page has no text, and formats has markdown. no_content: no content was found for the URL. internal_error: the URL could not be read; retry later."
+            "description": "ok: the fetch succeeded; the result has metadata and the requested formats that are available. not_modified: unchanged since if_modified_since. invalid_url: not an absolute http or https URL. blocked: the URL is blocked and was not fetched. bot_challenge: the site answered with a bot challenge. crawl_failed: the fetch failed. crawl_timeout: fetching the page timed out. no_text: the page has no text, and the request asks for markdown, highlights, or criteria. no_content: no content was found for the URL. transient_error: the page could not be read or checked against snapshot_as_of, or its highlights or criteria could not be produced; retry later. persistent_error: the page cannot be returned; a retry gives the same result. internal_error: the page could not be returned because of an error on our side."
           },
           "status_code": {
             "type": "integer",
@@ -13962,7 +15744,7 @@
         "required": [
           "source_url"
         ],
-        "description": "Returned when status.type is ok or not_modified, whatever formats asks for. A field without a value is omitted. Other meta tags in the page's head (name, property, or itemprop) with a non-empty name and value are returned under their lowercased name, such as og:title: a string, or an array of the distinct values in page order when the page repeats the tag.",
+        "description": "Returned when status.type is ok or not_modified, whatever formats asks for. A field without a value is omitted. Other meta tags in the page's head (name, property, or itemprop) with a non-empty name and value are returned under their lowercased name, such as og:title: a string, or an array of the distinct values in page order when the page repeats the tag. title, description, and author use the page's meta tag of the same name when no other value is found. With snapshot_as_of, no other meta tags are returned, and title, description, and author have no such fallback.",
         "properties": {
           "source_url": {
             "type": "string",
@@ -14159,7 +15941,7 @@
           "input_tokens": {
             "type": "integer",
             "format": "int64",
-            "description": "The tokens the decision model read to score the pages (page text plus the questions), billed as Decisions API input tokens."
+            "description": "The tokens the decision model read to score the pages whose status.type is ok (page text plus the questions), billed as Decisions API input tokens."
           }
         }
       },
@@ -14195,6 +15977,173 @@
         ],
         "type": "object",
         "title": "ProgrammaticToolCallingTool"
+      },
+      "BrowserTool": {
+        "description": "Gives the model a web browser. The model can open pages, read them, click, type, take screenshots, and download files.",
+        "properties": {
+          "type": {
+            "description": "Tool type identifier",
+            "enum": [
+              "browser"
+            ],
+            "type": "string"
+          },
+          "allowed_callers": {
+            "$ref": "#/components/schemas/AllowedToolCallers"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "title": "BrowserTool"
+      },
+      "FileSearchTool": {
+        "type": "object",
+        "description": "Searches the Universal Platform namespaces of the org of the API key.\nThe key needs namespaces scopes. Zero data retention orgs get a 400.\nSet exactly one of `namespaces` or its OpenAI-compatible alias `vector_store_ids`.\nLimits that differ from OpenAI's file_search:\n- Namespaces per tool: we allow 1 to 4. OpenAI documents no limit for `vector_store_ids`.\n- Tools per request: we allow several file_search tools, with at most 8 namespaces\n  across all of them, each listed once, and the same `allowed_callers` on each.\n  OpenAI documents no limit.\n- `file_citation` annotations: OpenAI adds them to the answer text. We don't yet.",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "allowed_callers": {
+            "$ref": "#/components/schemas/AllowedToolCallers"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "file_search"
+            ]
+          },
+          "namespaces": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "description": "1 to 4 entries, each listed once. An entry is a namespace id, or an object that also sets its permission. A plain id is read-only; set `permission` to `read_write` to let the model add files.",
+            "items": {
+              "$ref": "#/components/schemas/FileSearchNamespace"
+            }
+          },
+          "vector_store_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "description": "OpenAI-compatible alias of `namespaces`, for OpenAI SDK clients. Prefer `namespaces`. 1 to 4 namespace ids, each read-only (`read`).",
+            "items": {
+              "type": "string"
+            }
+          },
+          "max_num_results": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Most hits returned to the model per search, 1 to 50. The model may ask for fewer on a single search, never more. When not set, the default is 10 and the model can ask for 1 to 100."
+          },
+          "filters": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "OpenAI file_search attribute filter. A comparison is\n`{\"type\": \"eq|ne|gt|gte|lt|lte|in|nin\", \"key\": \"...\", \"value\": ...}`.\nA comparison without `type` is `eq`.\nA compound is `{\"type\": \"and|or\", \"filters\": [...]}`.\nLimits OpenAI does not have: at most 4 levels and 32 nodes, keys of\n1 to 128 characters, and `in`/`nin` lists of 1 to 100 items."
+          },
+          "ranking_options": {
+            "$ref": "#/components/schemas/FileSearchRankingOptions"
+          }
+        },
+        "title": "FileSearchTool"
+      },
+      "FileSearchNamespace": {
+        "description": "A namespace id, or an object that also sets its permission.",
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "$ref": "#/components/schemas/FileSearchNamespaceObject"
+          }
+        ],
+        "title": "FileSearchNamespace"
+      },
+      "FileSearchNamespaceObject": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "namespace"
+        ],
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "A namespace id."
+          },
+          "permission": {
+            "$ref": "#/components/schemas/FileSearchPermission"
+          }
+        },
+        "title": "FileSearchNamespaceObject"
+      },
+      "FileSearchPermission": {
+        "type": "string",
+        "enum": [
+          "read",
+          "read_write"
+        ],
+        "default": "read",
+        "description": "What the model may do in the namespace. `read` allows search, schema, query and get.\n`read_write` also allows put and status; put still needs a key with namespaces:add_content.\nThe default is `read`, so set `read_write` to let the model add files.",
+        "title": "FileSearchPermission"
+      },
+      "FileSearchRankingOptions": {
+        "type": "object",
+        "properties": {
+          "ranker": {
+            "type": "string",
+            "default": "auto",
+            "description": "`auto` (rerank on) or `none` (rerank off). The default is `auto`, also when `ranking_options` is absent. `default-2024-11-15` is an OpenAI-compatible alias of `auto`. Other values are rejected."
+          },
+          "score_threshold": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Hits scoring below this, 0 to 1, are dropped. Unlike OpenAI's similarity score, the score is the Universal Platform fused rank (RRF) score scaled to 0 to 1, where a top hit for any one query scores 1."
+          },
+          "hybrid_search": {
+            "$ref": "#/components/schemas/FileSearchHybridSearch"
+          }
+        },
+        "title": "FileSearchRankingOptions"
+      },
+      "FileSearchHybridSearch": {
+        "type": "object",
+        "description": "Turns on hybrid (dense + lexical) retrieval. The weights are Universal\nPlatform weighted_rrf weights, sent as is. When this is absent the\nsearch uses Universal Platform's default retrieval. Both weights are\nrequired. Each weight takes its name or its OpenAI-compatible alias, not both.\nUnlike OpenAI, neither weight can be 0.",
+        "properties": {
+          "dense_weight": {
+            "type": "number",
+            "format": "double",
+            "description": "Weight of the dense (embedding) ranking. Above 0, at most 100."
+          },
+          "lexical_weight": {
+            "type": "number",
+            "format": "double",
+            "description": "Weight of the lexical (keyword) ranking. Above 0, at most 100."
+          },
+          "embedding_weight": {
+            "type": "number",
+            "format": "double",
+            "description": "OpenAI-compatible alias of `dense_weight`. Prefer `dense_weight`."
+          },
+          "text_weight": {
+            "type": "number",
+            "format": "double",
+            "description": "OpenAI-compatible alias of `lexical_weight`. Prefer `lexical_weight`."
+          }
+        },
+        "title": "FileSearchHybridSearch"
+      },
+      "ResponseIncludable": {
+        "description": "Extra output data to include in the response. `file_search_call.results` adds `results`, and metadata `answers`, to each `file_search_call` output item; without it those fields are left out.",
+        "enum": [
+          "file_search_call.results"
+        ],
+        "type": "string",
+        "title": "ResponseIncludable"
       },
       "ProgramOutputItem": {
         "description": "A JavaScript program that the model wrote in Code Mode.",
@@ -14290,6 +16239,186 @@
         ],
         "title": "ProgramToolCaller",
         "type": "object"
+      },
+      "ContextMarkdownOptions": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "description": "Markdown settings. Allowed only when formats includes markdown or is omitted.",
+        "properties": {
+          "inline_links": {
+            "type": "boolean",
+            "default": false,
+            "description": "When true, links in markdown are written as [text](absolute URL) instead of only their text. The option does not change highlights, criteria, or the rest of markdown. Some links stay plain text, such as links inside code, links without text, links whose text spans more than one line, and links to a #fragment of the same page. A page that is not HTML gets no inline links. A URL that contains ( or ) is written in angle brackets. A | in a URL is written as %7C, so that URL differs from its entry in links. Cannot be combined with snapshot_as_of."
+          }
+        }
+      },
+      "ChildAgentConfig": {
+        "type": "object",
+        "description": "Model, tools, instructions, and budgets for child agents.",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "Default child model. With a direct parent model, omitting this field uses the parent model. The parent can override this default in spawn_agent; use predefined_agents to prevent spawn-time model overrides."
+          },
+          "instructions": {
+            "type": "string",
+            "description": "Instructions for children."
+          },
+          "tools": {
+            "type": "array",
+            "description": "Hosted tools children may use. An empty array disables tools.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "web_search",
+                "fetch_url",
+                "sandbox",
+                "finance_search"
+              ]
+            }
+          },
+          "reasoning_effort": {
+            "type": "string",
+            "enum": [
+              "none",
+              "minimal",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "description": "Reasoning effort for children."
+          },
+          "max_steps": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Step budget per child. With a direct parent model, omitting this field inherits the parent's max_steps."
+          },
+          "max_output_tokens": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "description": "Output token budget per child. With a direct parent model, omitting this field inherits the parent's max_output_tokens."
+          }
+        },
+        "title": "ChildAgentConfig"
+      },
+      "MultiAgentConfig": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ChildAgentConfig"
+          },
+          {
+            "type": "object",
+            "required": [
+              "enabled"
+            ],
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "description": "Enable delegation. `false` also disables children inherited from the effort level."
+              },
+              "max_concurrent_agents": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 1,
+                "maximum": 64,
+                "description": "Maximum children running at once. Must not exceed max_agents."
+              },
+              "max_agents": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 1,
+                "maximum": 64,
+                "description": "Total child-agent limit."
+              },
+              "predefined_agents": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 64,
+                "description": "Named child configurations the parent selects with spawn_agent's agent_type. When this list is set, the parent cannot override a child's model or tools at spawn time. Names must be unique.",
+                "items": {
+                  "$ref": "#/components/schemas/PredefinedAgent"
+                }
+              }
+            }
+          }
+        ],
+        "title": "MultiAgentConfig"
+      },
+      "PredefinedAgent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ChildAgentConfig"
+          },
+          {
+            "type": "object",
+            "required": [
+              "name",
+              "description"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+                "description": "Name the parent selects with spawn_agent's agent_type."
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096,
+                "description": "Tells the parent when to select this agent."
+              }
+            }
+          }
+        ],
+        "title": "PredefinedAgent"
+      },
+      "ResponseAgentSpawnedEvent": {
+        "description": "Child agent spawned event (type: \"response.agent.spawned\").\nFires when `spawn_agent` starts a child, or when the parent gives a finished child a follow-up assignment. `agent_id` is the stable child identity; follow-up assignments repeat it with a new `response_id` and `turn_index`. Pass either id as `{agent}` to `GET /v1/agent/{id}/agents/{agent}`.\n",
+        "properties": {
+          "sequence_number": {
+            "description": "Monotonically increasing sequence number for event ordering",
+            "format": "int64",
+            "type": "integer"
+          },
+          "agent_id": {
+            "type": "string",
+            "description": "Child id (`sub_<...>`)."
+          },
+          "response_id": {
+            "type": "string",
+            "description": "Id of this assignment. Present on follow-up assignments."
+          },
+          "turn_index": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Zero-based assignment index within this child."
+          },
+          "agent_type": {
+            "type": "string",
+            "description": "Child type: `default`, or the `predefined_agents` entry name the parent chose."
+          },
+          "task_name": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/EventType"
+          }
+        },
+        "required": [
+          "type",
+          "sequence_number",
+          "agent_id",
+          "agent_type",
+          "task_name"
+        ],
+        "type": "object",
+        "title": "ResponseAgentSpawnedEvent"
       },
       "OrchestratorChatChatCompletionAllowedTools": {
         "type": "object",
@@ -15311,12 +17440,7 @@
             ]
           },
           "refusal": {
-            "type": "string",
-            "x-go-type": "nullable.Nullable[string]",
-            "x-go-type-skip-optional-pointer": true,
-            "x-go-type-import": {
-              "path": "github.com/oapi-codegen/nullable"
-            }
+            "type": "string"
           }
         }
       },
@@ -15511,6 +17635,14 @@
                 ],
                 "description": "A model id from the Orchestrator catalog, or `perplexity/auto` to select a model for each request. With Auto, omit `routing` to use the default policy or provide an inline routing object."
               },
+              "verbosity": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/OrchestratorChatVerbosity"
+                  }
+                ],
+                "description": "Response length guidance: `low`, `medium`, or `high`."
+              },
               "reasoning_effort": {
                 "allOf": [
                   {
@@ -15519,8 +17651,12 @@
                 ],
                 "description": "How much reasoning the model performs before answering, on models that support it. Supported values and the default vary by model, and an unsupported value returns a 400."
               },
+              "reasoning_mode": {
+                "type": "string",
+                "description": "Reasoning execution mode: `standard` or `pro`."
+              },
               "max_completion_tokens": {
-                "description": "Upper bound on generated tokens for this request, including reasoning tokens. Some Anthropic models with reasoning can report more completion tokens than this value.",
+                "description": "Upper bound on generated tokens for this request, including reasoning tokens. Some Anthropic models with reasoning can report more completion tokens than this value. When you omit this field and `max_tokens`, `perplexity/` models default to 32,000 and `anthropic/` models default to 64,000.",
                 "anyOf": [
                   {
                     "type": "integer"
@@ -15764,7 +17900,7 @@
                 "$ref": "#/components/schemas/OrchestratorChatServiceTier"
               }
             ],
-            "description": "The processing tier that served the request, or `null` when none is reported."
+            "description": "The processing tier that served the request, or `null` when none is reported. For `fast` or `priority`, the `openai/gpt-6*` models report `fast` and `openai/gpt-5.4-nano` reports `default`. All other OpenAI models report `priority`."
           },
           "system_fingerprint": {
             "type": "string",
@@ -15898,8 +18034,7 @@
             "description": "The model that served the request. With `perplexity/auto`, this is the selected model, not `perplexity/auto`. Billing uses the served model's rates."
           },
           "service_tier": {
-            "type": "string",
-            "x-go-type": "ServiceTier"
+            "type": "string"
           },
           "system_fingerprint": {
             "type": "string",
@@ -15915,11 +18050,6 @@
           },
           "usage": {
             "type": "object",
-            "x-go-type": "nullable.Nullable[CompletionUsage]",
-            "x-go-type-skip-optional-pointer": true,
-            "x-go-type-import": {
-              "path": "github.com/oapi-codegen/nullable"
-            },
             "description": "Only when the request set `stream_options.include_usage`: `null` in earlier chunks and the request's token totals in the final chunk. Omitted otherwise."
           },
           "moderation": {
@@ -16224,7 +18354,7 @@
                 "$ref": "#/components/schemas/OrchestratorChatServiceTier"
               }
             ],
-            "description": "Processing tier for the request. `flex` halves token rates on supported models; `auto` and `default` are equivalent."
+            "description": "Processing tier for the request. OpenAI models accept `fast` as an alias for `priority`. Other models return HTTP 400 for either value. `flex` halves token rates on supported OpenAI models and on Google Gemini models. A `flex` request on a Google Gemini model can take longer than a default request. `auto` and `default` are equivalent."
           }
         }
       },
@@ -16547,6 +18677,7 @@
               "auto",
               "default",
               "flex",
+              "fast",
               "priority"
             ]
           },
@@ -17796,7 +19927,14 @@
             "pattern": "^[a-zA-Z0-9_-]+$"
           },
           "description": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "parameters": {
             "description": "JSON Schema for the function parameters, kept as raw JSON and forwarded verbatim.",
@@ -17824,8 +19962,7 @@
         "type": "object",
         "required": [
           "name",
-          "type",
-          "description"
+          "type"
         ]
       },
       "OrchestratorResponsesCustomToolParam": {
@@ -17986,7 +20123,7 @@
           },
           "tools": {
             "items": {
-              "$ref": "#/components/schemas/OrchestratorResponsesSpecificToolChoiceParam"
+              "$ref": "#/components/schemas/OrchestratorResponsesSpecificFunctionParam"
             },
             "type": "array",
             "maxItems": 128,
@@ -18010,6 +20147,9 @@
           },
           {
             "$ref": "#/components/schemas/OrchestratorResponsesToolChoiceValueEnum"
+          },
+          {
+            "$ref": "#/components/schemas/OrchestratorResponsesAllowedToolsParam"
           }
         ],
         "description": "Controls which tool the model should use, if any."
@@ -18061,18 +20201,21 @@
         "type": "string",
         "enum": [
           "none",
+          "minimal",
           "low",
           "medium",
           "high",
-          "xhigh"
+          "xhigh",
+          "max"
         ],
         "x-enumDescriptions": {
           "high": "Use a higher reasoning effort to improve answer quality.",
           "medium": "Use a balanced reasoning effort.",
           "low": "Use a lower reasoning effort for faster responses.",
-          "minimal": "Use the lowest non-zero reasoning effort.",
+          "minimal": "Request minimal reasoning effort. The model may use a different effort.",
           "none": "Restrict the model from performing any reasoning before emitting a final answer.",
-          "xhigh": "Use the maximum reasoning effort available."
+          "xhigh": "Use a very high reasoning effort.",
+          "max": "Request maximum reasoning effort. The effective effort depends on the model you choose."
         }
       },
       "OrchestratorResponsesReasoningSummaryEnum": {
@@ -18115,6 +20258,7 @@
       "OrchestratorResponsesTruncationEnum": {
         "type": "string",
         "enum": [
+          "auto",
           "disabled"
         ],
         "x-enumDescriptions": {
@@ -18127,15 +20271,18 @@
         "enum": [
           "auto",
           "default",
+          "fast",
           "flex",
           "priority"
         ],
         "x-enumDescriptions": {
           "auto": "Choose a service tier automatically based on current account state.",
           "default": "Choose the default service tier.",
+          "fast": "Alias for `priority`.",
           "flex": "Choose the flex service tier.",
           "priority": "Choose the priority service tier."
-        }
+        },
+        "description": "Processing tier for the request. OpenAI models accept `fast` as an alias for `priority`. Other models return HTTP 200 for both values, but the response `service_tier` is not `fast` or `priority`."
       },
       "OrchestratorResponsesCreateResponseBody": {
         "properties": {
@@ -18224,12 +20371,27 @@
             "type": "boolean",
             "description": "Whether to stream response events as server-sent events."
           },
+          "stream_options": {
+            "$ref": "#/components/schemas/OrchestratorResponsesStreamOptionsParam"
+          },
           "max_output_tokens": {
             "description": "The maximum number of tokens the model may generate for this response.",
             "anyOf": [
               {
                 "type": "integer",
                 "minimum": 16
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max_tool_calls": {
+            "description": "The maximum number of function and custom tool call items returned in this response.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
               },
               {
                 "type": "null"
@@ -18245,6 +20407,17 @@
               {
                 "type": "string",
                 "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user": {
+            "description": "Deprecated end-user identifier. Echoed on the response.",
+            "anyOf": [
+              {
+                "type": "string"
               },
               {
                 "type": "null"
@@ -18353,9 +20526,9 @@
         ],
         "x-enumDescriptions": {
           "assistant": "Model-generated content in the conversation.",
-          "developer": "Developer-supplied guidance that shapes the assistant\u2019s behavior.",
+          "developer": "Developer-supplied guidance that shapes the assistant’s behavior.",
           "system": "System-level instructions that set global behavior.",
-          "user": "End\u2011user input in the conversation."
+          "user": "End‑user input in the conversation."
         }
       },
       "OrchestratorResponsesInputTextContent": {
@@ -19352,12 +21525,13 @@
           },
           "cache_write_tokens": {
             "type": "integer",
-            "description": "The number of input tokens written to the prompt cache. Present only when cache writes occur."
+            "description": "The number of input tokens written to the prompt cache."
           }
         },
         "type": "object",
         "required": [
-          "cached_tokens"
+          "cached_tokens",
+          "cache_write_tokens"
         ],
         "title": "Input tokens details",
         "description": "A breakdown of input token usage that was recorded."
@@ -19619,7 +21793,7 @@
           },
           "service_tier": {
             "type": "string",
-            "description": "The service tier that was used for this response."
+            "description": "The processing tier that served the request. For `fast` or `priority`, the `openai/gpt-6*` models report `fast` and `openai/gpt-5.4-nano` reports `default`. All other OpenAI models report `priority`."
           },
           "metadata": {
             "description": "Developer-defined metadata associated with the response."
@@ -19637,6 +21811,17 @@
           },
           "prompt_cache_key": {
             "description": "A key that was used to read from or write to the prompt cache.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user": {
+            "description": "A deprecated stable end-user identifier, if one was provided.",
             "anyOf": [
               {
                 "type": "string"
@@ -19679,7 +21864,8 @@
           "service_tier",
           "metadata",
           "safety_identifier",
-          "prompt_cache_key"
+          "prompt_cache_key",
+          "user"
         ],
         "title": "The response object",
         "description": "The complete response object that was returned by the Responses API."
@@ -20908,10 +23094,7 @@
             "default": true,
             "anyOf": [
               {
-                "type": "boolean",
-                "enum": [
-                  true
-                ]
+                "type": "boolean"
               },
               {
                 "type": "null"
@@ -20929,6 +23112,9 @@
         "oneOf": [
           {
             "$ref": "#/components/schemas/OrchestratorResponsesTextResponseFormat"
+          },
+          {
+            "$ref": "#/components/schemas/OrchestratorResponsesJsonObjectResponseFormat"
           },
           {
             "$ref": "#/components/schemas/OrchestratorResponsesJsonSchemaResponseFormatParam"
@@ -21029,7 +23215,7 @@
           },
           "max_tokens": {
             "type": "integer",
-            "minimum": 1,
+            "minimum": 0,
             "maximum": 2147483647,
             "description": "Maximum number of tokens to generate. Required by the Messages API."
           },
@@ -21113,20 +23299,17 @@
           "context_management": {
             "type": "object",
             "additionalProperties": true,
-            "description": "Requires the `anthropic-beta: context-management-2025-06-27` request header; without it, the request returns a 400. On `anthropic/` models, edits are applied and reported in the response's `context_management.applied_edits`. Other models accept the field without applying it.",
-            "x-go-type": "json.RawMessage"
+            "description": "Requires the `anthropic-beta: context-management-2025-06-27` request header; without it, the request returns a 400. On `anthropic/` models, edits are applied and reported in the response's `context_management.applied_edits`. Other models accept the field without applying it."
           },
           "container": {
-            "description": "Not supported. Requests that set it return a 400.",
-            "x-go-type": "json.RawMessage"
+            "description": "Not supported. Requests that set it return a 400."
           },
           "inference_geo": {
             "type": "string",
             "description": "Not supported. Requests that set it return a 400."
           },
           "mcp_servers": {
-            "description": "Not supported. Requests that set it return a 400.",
-            "x-go-type": "json.RawMessage"
+            "description": "Not supported. Requests that set it return a 400."
           },
           "speed": {
             "type": "string",
@@ -21137,8 +23320,7 @@
             "description": "\"standard\" is inert; \"fast\" is rejected (no fast-mode routing)."
           },
           "fallbacks": {
-            "description": "Not supported. Requests that set it return a 400.",
-            "x-go-type": "json.RawMessage"
+            "description": "Not supported. Requests that set it return a 400."
           },
           "fallback_credit_token": {
             "type": "string",
@@ -21209,7 +23391,6 @@
           },
           "system": {
             "description": "System prompt as plain text or an array of text blocks.",
-            "x-go-type": "CreateMessageRequest_System",
             "oneOf": [
               {
                 "type": "string",
@@ -21304,8 +23485,7 @@
             ]
           },
           "task_budget": {
-            "description": "Accepted and ignored.",
-            "x-go-type": "json.RawMessage"
+            "description": "Accepted and ignored."
           }
         }
       },
@@ -21321,8 +23501,7 @@
           "schema": {
             "type": "object",
             "additionalProperties": true,
-            "description": "JSON Schema for the response, kept as raw JSON and forwarded verbatim.",
-            "x-go-type": "json.RawMessage"
+            "description": "JSON Schema for the response, kept as raw JSON and forwarded verbatim."
           }
         },
         "required": [
@@ -21544,8 +23723,7 @@
             ]
           },
           "citations": {
-            "description": "Set `enabled: true` to receive citations for this document in the response. The citation type follows the source: `char_location` for plain text, `page_location` for PDFs, and `content_block_location` for content block lists. Requires an `anthropic/` model; other models return a 400.",
-            "x-go-type": "json.RawMessage"
+            "description": "Set `enabled: true` to receive citations for this document in the response. The citation type follows the source: `char_location` for plain text, `page_location` for PDFs, and `content_block_location` for content block lists. Requires an `anthropic/` model; other models return a 400."
           },
           "cache_control": {
             "$ref": "#/components/schemas/OrchestratorMessagesCacheControl"
@@ -21580,8 +23758,7 @@
             }
           },
           "citations": {
-            "description": "Set `enabled: true` to receive `search_result_location` citations in the response.",
-            "x-go-type": "json.RawMessage"
+            "description": "Set `enabled: true` to receive `search_result_location` citations in the response."
           },
           "cache_control": {
             "$ref": "#/components/schemas/OrchestratorMessagesCacheControl"
@@ -21720,8 +23897,7 @@
           "input": {
             "type": "object",
             "additionalProperties": true,
-            "description": "Kept as raw JSON so caller bytes (e.g. int64 ids) pass through verbatim.",
-            "x-go-type": "json.RawMessage"
+            "description": "Kept as raw JSON so caller bytes (e.g. int64 ids) pass through verbatim."
           },
           "cache_control": {
             "$ref": "#/components/schemas/OrchestratorMessagesCacheControl"
@@ -21860,8 +24036,7 @@
           "input_schema": {
             "type": "object",
             "additionalProperties": true,
-            "description": "JSON Schema for the tool input, kept as raw JSON and forwarded verbatim.",
-            "x-go-type": "json.RawMessage"
+            "description": "JSON Schema for the tool input, kept as raw JSON and forwarded verbatim."
           },
           "cache_control": {
             "$ref": "#/components/schemas/OrchestratorMessagesCacheControl"
@@ -21875,16 +24050,14 @@
             "description": "Forwarded to the provider with deferred tool loading enabled."
           },
           "input_examples": {
-            "description": "Accepted and ignored.",
-            "x-go-type": "json.RawMessage"
+            "description": "Accepted and ignored."
           },
           "eager_input_streaming": {
             "type": "boolean",
             "description": "Accepted and ignored. Fine-grained tool streaming is not enabled."
           },
           "allowed_callers": {
-            "description": "Accepted and ignored. Code-execution tools are not supported.",
-            "x-go-type": "json.RawMessage"
+            "description": "Accepted and ignored. Code-execution tools are not supported."
           }
         },
         "required": [
@@ -22065,7 +24238,8 @@
         "type": "string",
         "enum": [
           "summarized",
-          "omitted"
+          "omitted",
+          "updates"
         ]
       },
       "OrchestratorMessagesRequestMetadata": {
@@ -22141,8 +24315,26 @@
               }
             ]
           },
+          "stop_details": {
+            "$ref": "#/components/schemas/OrchestratorMessagesStopDetails"
+          },
+          "container": {
+            "$ref": "#/components/schemas/OrchestratorMessagesContainer"
+          },
           "usage": {
             "$ref": "#/components/schemas/OrchestratorMessagesUsage"
+          },
+          "diagnostics": {
+            "description": "Request diagnostics. Returned as `null`.",
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -22151,9 +24343,36 @@
           "role",
           "model",
           "content",
+          "diagnostics",
           "stop_reason",
           "stop_sequence",
+          "stop_details",
+          "container",
           "usage"
+        ]
+      },
+      "OrchestratorMessagesContainer": {
+        "description": "Code-execution container metadata. Returned as `null`.",
+        "anyOf": [
+          {
+            "type": "object",
+            "additionalProperties": true
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "OrchestratorMessagesStopDetails": {
+        "description": "Structured stop metadata. `null` when the provider reports none.",
+        "anyOf": [
+          {
+            "type": "object",
+            "additionalProperties": true
+          },
+          {
+            "type": "null"
+          }
         ]
       },
       "OrchestratorMessagesContentBlock": {
@@ -22211,6 +24430,10 @@
           },
           "service_tier": {
             "type": "string"
+          },
+          "inference_geo": {
+            "type": "string",
+            "description": "Geography the request was served in, for example `global`."
           }
         },
         "required": [
@@ -22534,11 +24757,16 @@
           },
           "error": {
             "$ref": "#/components/schemas/OrchestratorMessagesErrorObject"
+          },
+          "request_id": {
+            "type": "string",
+            "description": "Unique identifier for the API request; equal to the `request-id` response header."
           }
         },
         "required": [
           "type",
-          "error"
+          "error",
+          "request_id"
         ]
       },
       "OrchestratorMessagesErrorObject": {
@@ -22813,7 +25041,7 @@
     },
     "responses": {
       "BadRequest": {
-        "description": "The request is invalid: the body is not valid JSON, `model` is missing or unknown, a top-level field is unknown, a field has the wrong type or is `null` where not allowed, `mode` is not `web_grounding`, a request limit is exceeded (for input tokens, the `state` plus a single question is over the limit), a `locate` question gets non-text `state`, or an image is not a supported data URL. Read `error.message` for the reason and `error.type` for the category; `error.code` is a string, a number, or `null` depending on the error, so do not branch on it. Fix the request before retrying.",
+        "description": "The request is invalid: the body is not valid JSON, `model` is missing or unknown, a top-level field is unknown, a field has the wrong type or is `null` where not allowed, `mode` is not `web_grounding`, a request limit is exceeded (for input tokens, the `state` plus a single question is over the limit), a `locate` question gets non-text `state`, or an image is not a supported data URL. Read `error.message` for the reason and `error.type` for the category; `error.code` is a string, a number, or `null` depending on the error, so do not branch on it. Fix the request before retrying. The documentation link in the unknown-model message opens the Agent API models page, which does not list decision models; the accepted models are listed in [Models](/docs/decisions/decisions#models).",
         "content": {
           "application/json": {
             "schema": {

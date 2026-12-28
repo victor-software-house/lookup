@@ -1031,7 +1031,7 @@ impl serde::Serialize for ScoreQuestion {
 #[derive(Clone, Debug)]
 pub struct SystemOneRequest {
     pub assets: Option<std::collections::BTreeMap<String, Asset>>,
-    pub model: String,
+    pub model: Option<String>,
     pub questions: std::collections::BTreeMap<String, Question>,
     pub state: ScoreAnswerLegendValue,
 }
@@ -1070,8 +1070,11 @@ impl serde::Serialize for SystemOneRequest {
         S: serde::Serializer,
     {
         use serde::ser::SerializeStruct as _;
-        let mut count = 3usize;
+        let mut count = 2usize;
         if self.assets.is_some() {
+            count += 1;
+        }
+        if self.model.is_some() {
             count += 1;
         }
         let mut state = serializer.serialize_struct("SystemOneRequest", count)?;
@@ -1080,7 +1083,11 @@ impl serde::Serialize for SystemOneRequest {
         } else {
             state.skip_field("assets")?;
         }
-        state.serialize_field("model", &self.model)?;
+        if self.model.is_some() {
+            state.serialize_field("model", &self.model)?;
+        } else {
+            state.skip_field("model")?;
+        }
         state.serialize_field("questions", &self.questions)?;
         state.serialize_field("state", &self.state)?;
         state.end()

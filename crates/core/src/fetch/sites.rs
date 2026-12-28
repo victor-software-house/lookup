@@ -13,7 +13,6 @@ mod hackernews;
 mod knowledge;
 mod packages;
 
-use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use reqwest::Client;
@@ -323,20 +322,27 @@ impl SiteContext<'_> {
     }
 
     pub(super) fn build_result(&self, output: SiteOutput<'_>) -> FetchResult {
-        FetchResult {
-            url: self.requested.to_string(),
-            final_url: output.final_url.to_string(),
-            mime: output.mime.to_owned(),
-            method: output.method.to_owned(),
-            body: output.body,
-            highlights: None,
-            decisions: BTreeMap::new(),
-            truncated: output.truncated,
-            notes: Vec::new(),
-            etag: None,
-            last_modified: None,
-            telemetry: None,
-        }
+        let mut res = FetchResult::new_site(
+            self.requested.to_string(),
+            output.final_url.to_string(),
+            output.mime.to_owned(),
+            output.method.to_owned(),
+            output.body,
+        );
+        res.truncated = output.truncated;
+        res
+    }
+
+    pub(super) fn build_payload_result(&self, payload: HttpPayload, method: &str) -> FetchResult {
+        let mut res = FetchResult::new_site(
+            self.requested.to_string(),
+            payload.final_url.to_string(),
+            payload.mime,
+            method.to_owned(),
+            payload.body,
+        );
+        res.truncated = payload.truncated;
+        res
     }
 }
 

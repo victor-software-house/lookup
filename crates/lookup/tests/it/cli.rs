@@ -20,6 +20,7 @@ use lookup::output::{
 use lookup::search::{SearchHit, SearchResult};
 use rstest::rstest;
 use serde_json::Value;
+use unixd::cache::Prune as CachePruneReport;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -268,40 +269,13 @@ fn usage_spec_and_shell_completions_render_cleanly() {
     assert!(parsed.is_object());
 }
 
-#[test]
-fn command_output_present_covers_fetch_map_and_crawl_variants() {
-    let cal = DecisionCalibration::default();
-    let mut decisions = BTreeMap::new();
-    decisions.insert("ok".to_owned(), DecisionAnswer::noul(0.95, cal));
-
-    let rich_fetch = CommandOutput::Fetch(FetchOutput::from(FetchResult {
-        url: "https://docs.example.test/page".to_owned(),
-        final_url: "https://docs.example.test/page".to_owned(),
+fn sample_fetch_result(url: &str, body: &str) -> FetchResult {
+    FetchResult {
+        url: url.to_owned(),
+        final_url: url.to_owned(),
         mime: "text/markdown".to_owned(),
         method: "direct-markdown".to_owned(),
-        body: indoc! {"
-            # Page
-
-            Body text.
-        "}
-        .to_owned(),
-        truncated: true,
-        etag: None,
-        last_modified: None,
-        highlights: Some("Key passage excerpt.".to_owned()),
-        decisions,
-        notes: vec!["cached".to_owned()],
-        telemetry: None,
-    }));
-    assert_ne!(rich_fetch.present().blocks().len(), 0);
-    assert!(serde_json::to_value(&rich_fetch).unwrap().is_object());
-
-    let plain_fetch = CommandOutput::Fetch(FetchOutput::from(FetchResult {
-        url: "https://docs.example.test/plain".to_owned(),
-        final_url: "https://docs.example.test/plain".to_owned(),
-        mime: "text/markdown".to_owned(),
-        method: "direct-markdown".to_owned(),
-        body: "Plain body.".to_owned(),
+        body: body.to_owned(),
         truncated: false,
         etag: None,
         last_modified: None,
@@ -309,7 +283,35 @@ fn command_output_present_covers_fetch_map_and_crawl_variants() {
         decisions: BTreeMap::new(),
         notes: Vec::new(),
         telemetry: None,
-    }));
+    }
+}
+
+#[test]
+fn command_output_present_covers_fetch_map_and_crawl_variants() {
+    let cal = DecisionCalibration::default();
+    let mut decisions = BTreeMap::new();
+    decisions.insert("ok".to_owned(), DecisionAnswer::noul(0.95, cal));
+
+    let mut rich = sample_fetch_result(
+        "https://docs.example.test/page",
+        indoc! {"
+            # Page
+
+            Body text.
+        "},
+    );
+    rich.truncated = true;
+    rich.highlights = Some("Key passage excerpt.".to_owned());
+    rich.decisions = decisions;
+    rich.notes = vec!["cached".to_owned()];
+    let rich_fetch = CommandOutput::Fetch(FetchOutput::from(rich));
+    assert_ne!(rich_fetch.present().blocks().len(), 0);
+    assert!(serde_json::to_value(&rich_fetch).unwrap().is_object());
+
+    let plain_fetch = CommandOutput::Fetch(FetchOutput::from(sample_fetch_result(
+        "https://docs.example.test/plain",
+        "Plain body.",
+    )));
     assert_ne!(plain_fetch.present().blocks().len(), 0);
 
     let map_out = CommandOutput::Map(MapOutput::from(MapResult {
@@ -336,24 +338,14 @@ fn command_output_present_covers_fetch_map_and_crawl_variants() {
     let crawl_out = CommandOutput::Crawl(CrawlOutput::from(CrawlResult {
         seed_url: "https://docs.example.test/".to_owned(),
         pages: vec![
-            CrawledPage {
-                url: "https://docs.example.test/".to_owned(),
-                final_url: "https://docs.example.test/".to_owned(),
-                depth: 0,
-                method: "direct-markdown".to_owned(),
-                body: "# Seed".to_owned(),
-                truncated: false,
-                notes: Vec::new(),
-            },
-            CrawledPage {
-                url: "https://docs.example.test/child".to_owned(),
-                final_url: "https://docs.example.test/child".to_owned(),
-                depth: 1,
-                method: "direct-markdown".to_owned(),
-                body: "# Child".to_owned(),
-                truncated: false,
-                notes: Vec::new(),
-            },
+            CrawledPage::from_fetch(
+                0,
+                sample_fetch_result("https://docs.example.test/", "# Seed"),
+            ),
+            CrawledPage::from_fetch(
+                1,
+                sample_fetch_result("https://docs.example.test/child", "# Child"),
+            ),
         ],
         failed_pages: 1,
         notes: vec!["max_pages reached".to_owned()],
@@ -437,13 +429,16 @@ fn command_output_present_covers_search_answer_decide_auth_cache_and_status() {
 
     let cache_prune = CommandOutput::CachePrune(CachePruneOutput {
         path: "/tmp/lookup-cache".to_owned(),
-        before_entries: 3,
-        after_entries: 1,
-        before_bytes: 4096,
-        after_bytes: 1024,
-        expired_removed: 1,
-        unused_removed: 1,
-        capacity_removed: 0,
+        report: CachePruneReport {
+            before_entries: 3,
+            after_entries: 1,
+            before_bytes: 4096,
+            after_bytes: 1024,
+            expired_removed: 1,
+            unused_removed: 1,
+            capacity_removed: 0,
+            ..CachePruneReport::default()
+        },
     });
     assert_ne!(cache_prune.present().blocks().len(), 0);
 

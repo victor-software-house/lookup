@@ -60,19 +60,29 @@ use crate::ssrf::{HostPolicy, check_url_syntax};
 /// multi-claim inline decisions) and the caller did not specify `--timeout`.
 const EXA_DEEP_DEFAULT_TIMEOUT: Duration = Duration::from_secs(45);
 
-#[derive(Debug)]
-struct LookupClientInner {
+#[derive(Clone, Debug, Default)]
+struct ClientEndpoints {
+    paid: PaidEndpoints,
+    search: SearchEndpoints,
+    answer: AnswerEndpoints,
+    decide: DecideEndpoints,
+}
+
+#[derive(Clone, Debug)]
+struct ClientSettings {
     config: Config,
     explicit_keys: Option<PaidKeys>,
+    daemon_socket: Option<PathBuf>,
+    endpoints: ClientEndpoints,
+}
+
+#[derive(Debug)]
+struct LookupClientInner {
+    settings: ClientSettings,
     secrets: Arc<SecretBroker>,
     free_client: Client,
     cache: Option<Cache>,
-    daemon_socket: Option<PathBuf>,
     host_cache: Arc<HostCapabilityCache>,
-    paid_endpoints: PaidEndpoints,
-    search_endpoints: SearchEndpoints,
-    answer_endpoints: AnswerEndpoints,
-    decide_endpoints: DecideEndpoints,
 }
 
 /// Reusable, cheaply cloneable Rust SDK client for `lookup`.
@@ -107,7 +117,7 @@ impl LookupClient {
     /// Returns the active [`Config`].
     #[must_use]
     pub fn config(&self) -> &Config {
-        &self.inner.config
+        &self.inner.settings.config
     }
 
     /// Fetches `raw_url` enforcing SSRF host policy
@@ -126,14 +136,13 @@ impl LookupClient {
         let started = Instant::now();
         let uncached_status = self.uncached_cache_status(options.cache_policy);
         let url = normalize_url(raw_url)?;
-        let host_policy = HostPolicy::from_http(&self.inner.config.http);
+        let config = &self.inner.settings.config;
+        let host_policy = HostPolicy::from_http(&config.http);
         check_url_syntax(&url, host_policy)
             .map_err(|err| FetchError::InvalidUrl(err.to_string()))?;
 
-        let mut fetch_opts = FetchOptions::from_http_config(
-            &self.inner.config.http,
-            Some(Arc::clone(&self.inner.host_cache)),
-        );
+        let mut fetch_opts =
+            FetchOptions::from_http_config(&config.http, Some(Arc::clone(&self.inner.host_cache)));
         if let Some(timeout) = options.timeout {
             fetch_opts.timeout = timeout;
         }
@@ -141,7 +150,7 @@ impl LookupClient {
             .highlights_query
             .clone_from(&options.highlights_query);
         fetch_opts.highlights_max_tokens = options.highlights_max_tokens;
-        fetch_opts.parallel_max_age_seconds = self.inner.config.parallel.max_age_seconds;
+        fetch_opts.parallel_max_age_seconds = config.parallel.max_age_seconds;
         let post_decide = if options.decide.is_empty() {
             None
         } else {
@@ -157,16 +166,13 @@ impl LookupClient {
                 .await?
         };
         if let Some(questions) = post_decide {
+            let decision_opts = DecideCallOptions::new(result.body.clone(), questions)
+                .maybe_provider(options.decide_provider)
+                .maybe_timeout(options.timeout)
+                .with_paid(options.paid)
+                .with_cache_policy(options.cache_policy);
             let decision_res = self
-                .decide(DecideCallOptions {
-                    state: result.body.clone(),
-                    questions,
-                    provider: options.decide_provider,
-                    model: None,
-                    timeout: options.timeout,
-                    paid: options.paid,
-                    cache_policy: options.cache_policy,
-                })
+                .decide(decision_opts)
                 .await
                 .map_err(|err| FetchError::Decision(err.to_string()))?;
             decision_res.append_notes_into(&mut result.notes);
@@ -183,20 +189,21 @@ impl LookupClient {
         options: &FetchCallOptions,
         uncached_status: CacheStatus,
     ) -> Result<FetchResult, FetchError> {
-        let key_source = self.inner.explicit_keys.as_ref().map_or_else(
+        let settings = &self.inner.settings;
+        let key_source = settings.explicit_keys.as_ref().map_or_else(
             || LazyPaidKeys::Broker(&self.inner.secrets),
             LazyPaidKeys::Explicit,
         );
         let paid_opts = LazyPaidFetchOptions {
-            order: &self.inner.config.fetch.paid,
+            order: &settings.config.fetch.paid,
             only: options.provider,
             paid: options.paid,
             keys: key_source,
-            endpoints: &self.inner.paid_endpoints,
+            endpoints: &settings.endpoints.paid,
         };
         let ttl = Policy::new(
-            self.inner.config.cache.ttl.fetch.fresh,
-            self.inner.config.cache.ttl.fetch.stale,
+            settings.config.cache.ttl.fetch.fresh,
+            settings.config.cache.ttl.fetch.stale,
         );
 
         if options.cache_policy != CachePolicy::Bypass
@@ -249,43 +256,35 @@ impl LookupClient {
         let started = Instant::now();
         let uncached_status = self.uncached_cache_status(options.cache_policy);
         let post_decide = resolve_post_decide_questions(&options.decisions, &options.decide)?;
-        let mut query = SearchQuery {
-            query: options.query,
-            limit: options.limit,
-            include_domains: options.include_domains,
-            exclude_domains: options.exclude_domains,
-            since: options.since,
-            exa_mode: options.search_mode.unwrap_or(self.inner.config.exa.search),
-            explicit_exa_mode: options.search_mode,
-            additional_queries: options.additional_queries,
-            perplexity_mode: self.inner.config.perplexity.search,
-            parallel_mode: self.inner.config.parallel.search,
-            parallel_max_age_seconds: self.inner.config.parallel.max_age_seconds,
-            decisions: options.decisions,
-            calibration: DecisionCalibration::from_config(&self.inner.config.decide),
-            exa_dilution_limit: self.inner.config.decide.exa_dilution_limit,
-            synthesize: options.synthesize,
-            timeout: options.timeout.unwrap_or(self.inner.config.http.timeout),
-        };
+        let config = &self.inner.settings.config;
+        let mut query = SearchQuery::new(options.query)
+            .with_limit(options.limit)
+            .with_include_domains(options.include_domains)
+            .with_exclude_domains(options.exclude_domains)
+            .maybe_since(options.since)
+            .with_exa_mode(options.search_mode.unwrap_or(config.exa.search))
+            .maybe_explicit_exa_mode(options.search_mode)
+            .with_additional_queries(options.additional_queries)
+            .with_perplexity_mode(config.perplexity.search)
+            .with_parallel_mode(config.parallel.search)
+            .maybe_parallel_max_age_seconds(config.parallel.max_age_seconds)
+            .with_decisions(options.decisions)
+            .with_calibration(DecisionCalibration::from_config(&config.decide))
+            .with_exa_dilution_limit(config.decide.exa_dilution_limit)
+            .with_timeout(options.timeout.unwrap_or(config.http.timeout));
+        query.synthesize = options.synthesize;
         query.timeout = effective_search_timeout(
             options.timeout,
-            self.inner.config.http.timeout,
+            config.http.timeout,
             options.provider,
             &query,
         );
-        let ttl = Policy::new(
-            self.inner.config.cache.ttl.search.fresh,
-            self.inner.config.cache.ttl.search.stale,
-        );
+        let ttl = Policy::new(config.cache.ttl.search.fresh, config.cache.ttl.search.stale);
         let mut result = if options.cache_policy != CachePolicy::Bypass
             && let Some(cache) = &self.inner.cache
         {
-            let key = search_cache_key(
-                &query,
-                &self.inner.config.search.order,
-                options.paid,
-                options.provider,
-            );
+            let key =
+                search_cache_key(&query, &config.search.order, options.paid, options.provider);
             cached_request(
                 CacheSpec {
                     cache,
@@ -299,11 +298,11 @@ impl LookupClient {
                     let keys = self.resolve_paid_keys(options.paid).await;
                     run_search(
                         &query,
-                        &self.inner.config.search.order,
+                        &config.search.order,
                         options.provider,
                         options.paid,
                         &keys,
-                        &self.inner.search_endpoints,
+                        &self.inner.settings.endpoints.search,
                     )
                     .await
                 },
@@ -313,11 +312,11 @@ impl LookupClient {
             let keys = self.resolve_paid_keys(options.paid).await;
             let mut live = run_search(
                 &query,
-                &self.inner.config.search.order,
+                &config.search.order,
                 options.provider,
                 options.paid,
                 &keys,
-                &self.inner.search_endpoints,
+                &self.inner.settings.endpoints.search,
             )
             .await?;
             CallTelemetry::apply_cache_outcome(&mut live.telemetry, uncached_status);
@@ -325,16 +324,13 @@ impl LookupClient {
         };
         if let Some(questions) = post_decide {
             let state = format_search_evidence(&result);
+            let decision_opts = DecideCallOptions::new(state, questions)
+                .maybe_provider(options.decide_provider)
+                .maybe_timeout(options.timeout)
+                .with_paid(options.paid)
+                .with_cache_policy(options.cache_policy);
             let decision_res = self
-                .decide(DecideCallOptions {
-                    state,
-                    questions,
-                    provider: options.decide_provider,
-                    model: None,
-                    timeout: options.timeout,
-                    paid: options.paid,
-                    cache_policy: options.cache_policy,
-                })
+                .decide(decision_opts)
                 .await
                 .map_err(|err| SearchError::Failed(format!("post-search decide failed: {err}")))?;
             decision_res.append_notes_into(&mut result.notes);
@@ -357,24 +353,20 @@ impl LookupClient {
         &self,
         options: SynthesizeCallOptions,
     ) -> Result<SearchResult, SearchError> {
-        self.search(SearchCallOptions {
-            query: options.query,
-            limit: options.limit,
-            include_domains: options.include_domains,
-            exclude_domains: options.exclude_domains,
-            since: options.since,
-            search_mode: Some(options.search_mode),
-            additional_queries: options.additional_queries,
-            decisions: options.decisions,
-            decide: Vec::new(),
-            decide_provider: None,
-            synthesize: true,
-            provider: Some(SearchProvider::Exa),
-            timeout: Some(options.timeout.unwrap_or(EXA_DEEP_DEFAULT_TIMEOUT)),
-            paid: options.paid,
-            cache_policy: options.cache_policy,
-        })
-        .await
+        let search_opts = SearchCallOptions::new(options.query)
+            .with_limit(options.limit)
+            .with_include_domains(options.include_domains)
+            .with_exclude_domains(options.exclude_domains)
+            .maybe_since(options.since)
+            .with_search_mode(options.search_mode)
+            .with_additional_queries(options.additional_queries)
+            .with_decisions(options.decisions)
+            .with_synthesize()
+            .with_provider(SearchProvider::Exa)
+            .with_timeout(options.timeout.unwrap_or(EXA_DEEP_DEFAULT_TIMEOUT))
+            .with_paid(options.paid)
+            .with_cache_policy(options.cache_policy);
+        self.search(search_opts).await
     }
 
     /// Evaluates typed System-1 decision questions (`noul`, `choice`, `score`)
@@ -394,25 +386,15 @@ impl LookupClient {
                     .to_owned(),
             ));
         }
-        let query = DecideQuery {
-            state: options.state,
-            questions: options.questions,
-            model: options.model,
-            timeout: options.timeout.unwrap_or(Duration::from_secs(30)),
-        };
-        let ttl = Policy::new(
-            self.inner.config.cache.ttl.decide.fresh,
-            self.inner.config.cache.ttl.decide.stale,
-        );
+        let config = &self.inner.settings.config;
+        let query = DecideQuery::new(options.state, options.questions)
+            .maybe_model(options.model)
+            .with_timeout(options.timeout.unwrap_or(Duration::from_secs(30)));
+        let ttl = Policy::new(config.cache.ttl.decide.fresh, config.cache.ttl.decide.stale);
         let mut result = if options.cache_policy != CachePolicy::Bypass
             && let Some(cache) = &self.inner.cache
         {
-            let key = decide_cache_key(
-                &query,
-                &self.inner.config.decide,
-                options.provider,
-                options.paid,
-            );
+            let key = decide_cache_key(&query, &config.decide, options.provider, options.paid);
             cached_request(
                 CacheSpec {
                     cache,
@@ -426,11 +408,11 @@ impl LookupClient {
                     let keys = self.resolve_paid_keys(options.paid).await;
                     run_decide(
                         &query,
-                        &self.inner.config.decide,
+                        &config.decide,
                         options.provider,
                         options.paid,
                         &keys,
-                        &self.inner.decide_endpoints,
+                        &self.inner.settings.endpoints.decide,
                     )
                     .await
                 },
@@ -440,11 +422,11 @@ impl LookupClient {
             let keys = self.resolve_paid_keys(options.paid).await;
             let mut live = run_decide(
                 &query,
-                &self.inner.config.decide,
+                &config.decide,
                 options.provider,
                 options.paid,
                 &keys,
-                &self.inner.decide_endpoints,
+                &self.inner.settings.endpoints.decide,
             )
             .await?;
             CallTelemetry::apply_cache_outcome(&mut live.telemetry, uncached_status);
@@ -464,28 +446,22 @@ impl LookupClient {
     pub async fn answer(&self, options: AnswerCallOptions) -> Result<AnswerResult, AnswerError> {
         let started = Instant::now();
         let uncached_status = self.uncached_cache_status(options.cache_policy);
+        let config = &self.inner.settings.config;
         let query = AnswerQuery {
             question: options.question,
-            perplexity_target: self.inner.config.perplexity.target.clone(),
+            perplexity_target: config.perplexity.target.clone(),
             timeout: options.timeout.unwrap_or(Duration::from_secs(30)),
             retry_429: AnswerRetryPolicy {
-                max_retries: self.inner.config.answer.retry_429_max_retries,
-                max_wait: self.inner.config.answer.retry_429_max_wait,
+                max_retries: config.answer.retry_429_max_retries,
+                max_wait: config.answer.retry_429_max_wait,
             },
         };
-        let ttl = Policy::new(
-            self.inner.config.cache.ttl.answer.fresh,
-            self.inner.config.cache.ttl.answer.stale,
-        );
+        let ttl = Policy::new(config.cache.ttl.answer.fresh, config.cache.ttl.answer.stale);
         let mut result = if options.cache_policy != CachePolicy::Bypass
             && let Some(cache) = &self.inner.cache
         {
-            let key = answer_cache_key(
-                &query,
-                &self.inner.config.answer.order,
-                options.paid,
-                options.provider,
-            );
+            let key =
+                answer_cache_key(&query, &config.answer.order, options.paid, options.provider);
             cached_request(
                 CacheSpec {
                     cache,
@@ -499,11 +475,11 @@ impl LookupClient {
                     let keys = self.resolve_paid_keys(options.paid).await;
                     run_answer(
                         &query,
-                        &self.inner.config.answer.order,
+                        &config.answer.order,
                         options.provider,
                         options.paid,
                         &keys,
-                        &self.inner.answer_endpoints,
+                        &self.inner.settings.endpoints.answer,
                     )
                     .await
                 },
@@ -513,11 +489,11 @@ impl LookupClient {
             let keys = self.resolve_paid_keys(options.paid).await;
             let mut live = run_answer(
                 &query,
-                &self.inner.config.answer.order,
+                &config.answer.order,
                 options.provider,
                 options.paid,
                 &keys,
-                &self.inner.answer_endpoints,
+                &self.inner.settings.endpoints.answer,
             )
             .await?;
             CallTelemetry::apply_cache_outcome(&mut live.telemetry, uncached_status);
@@ -533,15 +509,16 @@ impl LookupClient {
         options: &FetchCallOptions,
         timeout: Duration,
     ) -> Result<Option<FetchResult>, FetchError> {
+        let settings = &self.inner.settings;
         if options.cache_policy == CachePolicy::Bypass
             || options.highlights_query.is_some()
-            || self.inner.explicit_keys.is_some()
+            || settings.explicit_keys.is_some()
             || self.inner.cache.is_none()
-            || self.inner.paid_endpoints != PaidEndpoints::default()
+            || settings.endpoints.paid != PaidEndpoints::default()
         {
             return Ok(None);
         }
-        let Some(socket) = &self.inner.daemon_socket else {
+        let Some(socket) = &settings.daemon_socket else {
             return Ok(None);
         };
         let req = DaemonRequest {
@@ -551,7 +528,7 @@ impl LookupClient {
             no_paid: options.paid == PaidMode::Disabled,
             refresh: options.cache_policy == CachePolicy::Refresh,
             provider: options.provider.map(|p| p.as_str().to_owned()),
-            paid_order: self.inner.config.fetch.paid.clone(),
+            paid_order: settings.config.fetch.paid.clone(),
         };
         match try_daemon_fetch(socket, &req).await {
             Ok(hit) => Ok(hit),
@@ -570,7 +547,7 @@ impl LookupClient {
         if paid == PaidMode::Disabled {
             return PaidKeys::default();
         }
-        if let Some(explicit) = &self.inner.explicit_keys {
+        if let Some(explicit) = &self.inner.settings.explicit_keys {
             return explicit.clone();
         }
         self.inner.secrets.resolve_paid_keys().await

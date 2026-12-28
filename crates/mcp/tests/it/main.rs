@@ -61,10 +61,10 @@ fn session_page_store_enforces_lru_page_and_byte_caps_and_utf8_pagination() {
     // UTF-8 safe pagination across multi-byte characters.
     let slice1 = SessionPageStore::slice_body("αβγδεζηθ", 0, 3);
     assert_eq!(slice1.text, "αβγ");
-    assert_eq!(slice1.next_offset, Some(3));
+    assert_eq!(slice1.window.next_offset, Some(3));
     let slice2 = SessionPageStore::slice_body("αβγδεζηθ", 3, 10);
     assert_eq!(slice2.text, "δεζηθ");
-    assert_eq!(slice2.next_offset, None);
+    assert_eq!(slice2.window.next_offset, None);
 }
 
 #[tokio::test]

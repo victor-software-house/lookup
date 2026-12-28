@@ -1,16 +1,19 @@
 //! Resource, cache, HTTP, crawl, daemon, secret, and MCP configuration tables
 //! loaded from `config.toml` (`LKP-010`).
 
+use std::fmt;
 use std::time::Duration;
 
 use bok::{Defaults, With};
 use serde::Deserialize;
+use serde::de::{Deserializer, Error as DeError, MapAccess, Visitor};
 use unixd::cache::Limits as DiskCacheLimits;
 use unixd::os::duration::deserialize as deserialize_duration;
 use unixd::protocol::{Lifecycle as DaemonLifecycle, Limits as DaemonLimits};
 use unixd::secrets::SecretLimits;
 
 use super::{ConfigError, EmptyPolicy, parse_provider_list};
+use crate::decisions::DecisionCalibration;
 use crate::providers::DecideProvider;
 
 /// Default decision-provider order for states at or under
@@ -49,13 +52,8 @@ pub struct DecideConfig {
     /// serves a long-context or `400 max_tokens_exceeded` retry (default
     /// `true`).
     pub allow_typesafe_long_context: bool,
-    /// Lower bound of the `noul` unsettled probability band (default `0.15`).
-    pub noul_unsettled_low: f64,
-    /// Upper bound of the `noul` unsettled probability band (default `0.85`).
-    pub noul_unsettled_high: f64,
-    /// Minimum confidence for settled `choice` and `score` answers (default
-    /// `0.75`).
-    pub min_confidence: f64,
+    /// Calibration thresholds for marking borderline answers `unsettled`.
+    pub calibration: DecisionCalibration,
     /// Exa search `limit` above which inline Decisions emits a dilution
     /// warning (default `5`).
     pub exa_dilution_limit: u64,
@@ -71,9 +69,7 @@ impl Default for DecideConfig {
             perplexity_short_model: "pplx-decider-flash-latest".to_owned(),
             perplexity_long_model: "pplx-decider-latest".to_owned(),
             allow_typesafe_long_context: true,
-            noul_unsettled_low: 0.15,
-            noul_unsettled_high: 0.85,
-            min_confidence: 0.75,
+            calibration: DecisionCalibration::default(),
             exa_dilution_limit: 5,
         }
     }
@@ -141,10 +137,10 @@ impl RawDecideConfig {
         )?;
         let noul_unsettled_low = self
             .noul_unsettled_low
-            .unwrap_or(defaults.noul_unsettled_low);
+            .unwrap_or(defaults.calibration.noul_unsettled_low);
         let noul_unsettled_high = self
             .noul_unsettled_high
-            .unwrap_or(defaults.noul_unsettled_high);
+            .unwrap_or(defaults.calibration.noul_unsettled_high);
         if !noul_unsettled_low.is_finite()
             || !noul_unsettled_high.is_finite()
             || !(0.0..=1.0).contains(&noul_unsettled_low)
@@ -157,7 +153,9 @@ impl RawDecideConfig {
                     .to_owned(),
             });
         }
-        let min_confidence = self.min_confidence.unwrap_or(defaults.min_confidence);
+        let min_confidence = self
+            .min_confidence
+            .unwrap_or(defaults.calibration.min_confidence);
         if !min_confidence.is_finite() || !(0.0..=1.0).contains(&min_confidence) {
             return Err(ConfigError::Invalid {
                 key: "decide.min_confidence",
@@ -183,9 +181,11 @@ impl RawDecideConfig {
             allow_typesafe_long_context: self
                 .allow_typesafe_long_context
                 .unwrap_or(defaults.allow_typesafe_long_context),
-            noul_unsettled_low,
-            noul_unsettled_high,
-            min_confidence,
+            calibration: DecisionCalibration {
+                noul_unsettled_low,
+                noul_unsettled_high,
+                min_confidence,
+            },
             exa_dilution_limit,
         })
     }
@@ -337,106 +337,129 @@ pub struct CrawlConfig {
     pub ignore_query_params: bool,
 }
 
-/// Daemon lifecycle and RPC resource limits (`[daemon]`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, With)]
-#[serde(default, deny_unknown_fields)]
-pub struct DaemonConfig {
-    /// Idle exit timeout (`0s` disables; default `10m`).
-    #[serde(deserialize_with = "deserialize_duration")]
-    pub idle_timeout: Duration,
-    /// Shutdown drain deadline (default `5s`).
-    #[serde(deserialize_with = "deserialize_duration")]
-    pub drain_timeout: Duration,
-    /// Ask allocator to reclaim pages when idle (default `true`).
-    pub reclaim_on_idle: bool,
-    /// Maximum concurrent RPC requests (default 64).
-    pub max_concurrent_rpc: usize,
-    /// Maximum wire frame size in bytes (default 16 MiB).
-    pub max_frame_bytes: usize,
-    /// Handshake timeout (default `5s`).
-    #[serde(deserialize_with = "deserialize_duration")]
-    pub handshake_timeout: Duration,
-    /// RPC read timeout (default `10s`).
-    #[serde(deserialize_with = "deserialize_duration")]
-    pub read_timeout: Duration,
-    /// RPC write timeout (default `10s`).
-    #[serde(deserialize_with = "deserialize_duration")]
-    pub write_timeout: Duration,
-}
+#[derive(Deserialize)]
+struct ParsedDuration(#[serde(deserialize_with = "deserialize_duration")] Duration);
 
-impl Default for DaemonConfig {
-    fn default() -> Self {
-        let lifecycle = DaemonLifecycle::default();
-        let limits = DaemonLimits::default();
-        Self {
-            idle_timeout: lifecycle.idle_timeout,
-            drain_timeout: lifecycle.drain_timeout,
-            reclaim_on_idle: lifecycle.reclaim_on_idle,
-            max_concurrent_rpc: limits.max_concurrent_rpc,
-            max_frame_bytes: limits.max_frame_bytes,
-            handshake_timeout: limits.handshake_timeout,
-            read_timeout: limits.read_timeout,
-            write_timeout: limits.write_timeout,
-        }
-    }
+/// Daemon lifecycle and RPC resource limits (`[daemon]`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, With)]
+pub struct DaemonConfig {
+    /// `unixd` idle exit, drain deadline, and allocator reclaim settings.
+    pub lifecycle: DaemonLifecycle,
+    /// `unixd` RPC concurrency, frame size, and I/O timeout limits.
+    pub limits: DaemonLimits,
 }
 
 impl DaemonConfig {
-    /// Converts to `unixd::protocol::Lifecycle`.
+    /// Returns the configured `unixd::protocol::Lifecycle`.
     #[must_use]
     pub const fn lifecycle(&self) -> DaemonLifecycle {
-        DaemonLifecycle {
-            idle_timeout: self.idle_timeout,
-            drain_timeout: self.drain_timeout,
-            reclaim_on_idle: self.reclaim_on_idle,
-            reclaim_on_pressure: false,
-        }
+        self.lifecycle
     }
 
-    /// Converts to `unixd::protocol::Limits`.
+    /// Returns the configured `unixd::protocol::Limits`.
     #[must_use]
-    pub fn limits(&self) -> DaemonLimits {
-        DaemonLimits {
-            max_frame_bytes: self.max_frame_bytes,
-            handshake_timeout: self.handshake_timeout,
-            read_timeout: self.read_timeout,
-            write_timeout: self.write_timeout,
-            max_concurrent_rpc: self.max_concurrent_rpc,
-            ..DaemonLimits::default()
+    pub const fn limits(&self) -> DaemonLimits {
+        self.limits
+    }
+
+    /// Sets `lifecycle.idle_timeout`.
+    #[must_use]
+    pub const fn with_idle_timeout(mut self, timeout: Duration) -> Self {
+        self.lifecycle.idle_timeout = timeout;
+        self
+    }
+
+    /// Sets `lifecycle.drain_timeout`.
+    #[must_use]
+    pub const fn with_drain_timeout(mut self, timeout: Duration) -> Self {
+        self.lifecycle.drain_timeout = timeout;
+        self
+    }
+}
+
+impl<'de> Deserialize<'de> for DaemonConfig {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        struct DaemonVisitor;
+
+        impl<'de> Visitor<'de> for DaemonVisitor {
+            type Value = DaemonConfig;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a [daemon] configuration table")
+            }
+
+            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+            where
+                A: MapAccess<'de>,
+            {
+                const FIELDS: &[&str] = &[
+                    "idle_timeout",
+                    "drain_timeout",
+                    "reclaim_on_idle",
+                    "max_concurrent_rpc",
+                    "max_frame_bytes",
+                    "handshake_timeout",
+                    "read_timeout",
+                    "write_timeout",
+                ];
+                let mut cfg = DaemonConfig::default();
+                while let Some(key) = map.next_key::<String>()? {
+                    match key.as_str() {
+                        "idle_timeout" => {
+                            cfg.lifecycle.idle_timeout = map.next_value::<ParsedDuration>()?.0;
+                        }
+                        "drain_timeout" => {
+                            cfg.lifecycle.drain_timeout = map.next_value::<ParsedDuration>()?.0;
+                        }
+                        "reclaim_on_idle" => {
+                            cfg.lifecycle.reclaim_on_idle = map.next_value()?;
+                        }
+                        "max_concurrent_rpc" => {
+                            cfg.limits.max_concurrent_rpc = map.next_value()?;
+                        }
+                        "max_frame_bytes" => {
+                            cfg.limits.max_frame_bytes = map.next_value()?;
+                        }
+                        "handshake_timeout" => {
+                            cfg.limits.handshake_timeout = map.next_value::<ParsedDuration>()?.0;
+                        }
+                        "read_timeout" => {
+                            cfg.limits.read_timeout = map.next_value::<ParsedDuration>()?.0;
+                        }
+                        "write_timeout" => {
+                            cfg.limits.write_timeout = map.next_value::<ParsedDuration>()?.0;
+                        }
+                        other => return Err(DeError::unknown_field(other, FIELDS)),
+                    }
+                }
+                Ok(cfg)
+            }
         }
+
+        deserializer.deserialize_map(DaemonVisitor)
     }
 }
 
 /// Secret broker and in-memory `unixd-secrets` lifetime configuration
 /// (`[secrets]`).
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, With)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq, With)]
 pub struct SecretsConfig {
-    /// Drop an unread in-memory secret after this idle duration (default
-    /// `10m`).
-    #[serde(deserialize_with = "deserialize_duration")]
-    pub idle: Duration,
-    /// Hard maximum age for an in-memory secret (default `2h`).
-    #[serde(deserialize_with = "deserialize_duration")]
-    pub max_age: Duration,
-    /// Background sweeper interval (`0s` disables; default `1m`).
-    #[serde(deserialize_with = "deserialize_duration")]
-    pub sweep_every: Duration,
+    /// In-memory `unixd-secrets` idle, max-age, and sweep lifetime bounds.
+    pub limits: SecretLimits,
     /// Optional command argv invoked to fetch missing provider keys (for
     /// example `["secret-helper", "get"]`).
     pub command: Option<Vec<String>>,
     /// Timeout for one secret command invocation (default `5s`).
-    #[serde(deserialize_with = "deserialize_duration")]
     pub command_timeout: Duration,
 }
 
 impl Default for SecretsConfig {
     fn default() -> Self {
-        let limits = SecretLimits::default();
         Self {
-            idle: limits.idle,
-            max_age: limits.max_age,
-            sweep_every: limits.sweep_every,
+            limits: SecretLimits::default(),
             command: None,
             command_timeout: Duration::from_secs(5),
         }
@@ -444,14 +467,65 @@ impl Default for SecretsConfig {
 }
 
 impl SecretsConfig {
-    /// Converts to `unixd::secrets::SecretLimits`.
+    /// Returns the configured `unixd::secrets::SecretLimits`.
     #[must_use]
     pub const fn limits(&self) -> SecretLimits {
-        SecretLimits {
-            idle: self.idle,
-            max_age: self.max_age,
-            sweep_every: self.sweep_every,
+        self.limits
+    }
+
+    /// Sets `limits.sweep_every`.
+    #[must_use]
+    pub const fn with_sweep_every(mut self, sweep_every: Duration) -> Self {
+        self.limits.sweep_every = sweep_every;
+        self
+    }
+}
+
+impl<'de> Deserialize<'de> for SecretsConfig {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        struct SecretsVisitor;
+
+        impl<'de> Visitor<'de> for SecretsVisitor {
+            type Value = SecretsConfig;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a [secrets] configuration table")
+            }
+
+            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+            where
+                A: MapAccess<'de>,
+            {
+                const FIELDS: &[&str] = &[
+                    "idle",
+                    "max_age",
+                    "sweep_every",
+                    "command",
+                    "command_timeout",
+                ];
+                let mut cfg = SecretsConfig::default();
+                while let Some(key) = map.next_key::<String>()? {
+                    match key.as_str() {
+                        "idle" => cfg.limits.idle = map.next_value::<ParsedDuration>()?.0,
+                        "max_age" => cfg.limits.max_age = map.next_value::<ParsedDuration>()?.0,
+                        "sweep_every" => {
+                            cfg.limits.sweep_every = map.next_value::<ParsedDuration>()?.0;
+                        }
+                        "command" => cfg.command = map.next_value()?,
+                        "command_timeout" => {
+                            cfg.command_timeout = map.next_value::<ParsedDuration>()?.0;
+                        }
+                        other => return Err(DeError::unknown_field(other, FIELDS)),
+                    }
+                }
+                Ok(cfg)
+            }
         }
+
+        deserializer.deserialize_map(SecretsVisitor)
     }
 }
 

@@ -1,0 +1,395 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: no-manual-field-projection
+language: rust
+severity: error
+message: Struct manually projects three or more fields from one source instead of composing a shared type
+note: >-
+  Eliminate twin or shadow structs first (one type with named presets, typestate,
+  a newtype wrapper, or `bok::Partial`). Copying fields one by one, even when
+  slightly renamed, hides duplicated layout. Extract a shared core sub-struct and
+  embed it (`#[serde(flatten)]`, `#[command(flatten)]`, `#[bok(nested)]`) or
+  pass a trait or borrowed view instead.
+ignores:
+  - "crates/api-auth/src/support.rs"
+  - "crates/exa-api/src/generated.rs"
+  - "crates/exa-api/src/generated/**"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated/**"
+  - "crates/firecrawl-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated/**"
+  - "crates/typesafe-api/src/generated.rs"
+  - "crates/typesafe-api/src/generated/**"
+  - "crates/parallel-api/src/generated.rs"
+  - "crates/parallel-api/src/generated/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
+  - "crates/*/tests/it/fixtures/**"
+utils:
+  direct-field:
+    kind: field_initializer
+    has:
+      field: value
+      any:
+        - kind: field_expression
+          has:
+            field: value
+            pattern: $SRC
+        - kind: call_expression
+          all:
+            - has:
+                field: arguments
+                regex: '^\(\)$'
+            - has:
+                field: function
+                kind: field_expression
+                all:
+                  - has:
+                      field: field
+                      regex: '^(?:clone|into|to_owned)$'
+                  - has:
+                      field: value
+                      kind: field_expression
+                      has:
+                        field: value
+                        pattern: $SRC
+  projected-field-1:
+    any:
+      - matches: direct-field
+      - kind: field_initializer
+        all:
+          - has:
+              field: field
+              pattern: $G1
+          - has:
+              field: value
+              kind: call_expression
+              all:
+                - has:
+                    field: arguments
+                    regex: '^\(\)$'
+                - has:
+                    field: function
+                    kind: field_expression
+                    any:
+                      - all:
+                          - has:
+                              field: value
+                              pattern: $SRC
+                          - has:
+                              field: field
+                              pattern: $G1
+                          - not:
+                              has:
+                                field: field
+                                regex: |
+                                  (?x)^(?:len|capacity|is_empty|is_some|
+                                  is_none|is_ok|is_err|count|clone|into|
+                                  to_owned|to_string|as_str|as_bytes|
+                                  as_slice|as_ref|as_deref|elapsed)$
+                      - all:
+                          - has:
+                              field: field
+                              regex: '^(?:clone|into|to_owned)$'
+                          - has:
+                              field: value
+                              kind: call_expression
+                              all:
+                                - has:
+                                    field: arguments
+                                    regex: '^\(\)$'
+                                - has:
+                                    field: function
+                                    kind: field_expression
+                                    all:
+                                      - has:
+                                          field: value
+                                          pattern: $SRC
+                                      - has:
+                                          field: field
+                                          pattern: $G1
+                                      - not:
+                                          has:
+                                            field: field
+                                            regex: |
+                                              (?x)^(?:len|capacity|is_empty|
+                                              is_some|is_none|is_ok|is_err|
+                                              count|clone|into|to_owned|
+                                              to_string|as_str|as_bytes|
+                                              as_slice|as_ref|as_deref|
+                                              elapsed)$
+  projected-field-2:
+    any:
+      - matches: direct-field
+      - kind: field_initializer
+        all:
+          - has:
+              field: field
+              pattern: $G2
+          - has:
+              field: value
+              kind: call_expression
+              all:
+                - has:
+                    field: arguments
+                    regex: '^\(\)$'
+                - has:
+                    field: function
+                    kind: field_expression
+                    any:
+                      - all:
+                          - has:
+                              field: value
+                              pattern: $SRC
+                          - has:
+                              field: field
+                              pattern: $G2
+                          - not:
+                              has:
+                                field: field
+                                regex: |
+                                  (?x)^(?:len|capacity|is_empty|is_some|
+                                  is_none|is_ok|is_err|count|clone|into|
+                                  to_owned|to_string|as_str|as_bytes|
+                                  as_slice|as_ref|as_deref|elapsed)$
+                      - all:
+                          - has:
+                              field: field
+                              regex: '^(?:clone|into|to_owned)$'
+                          - has:
+                              field: value
+                              kind: call_expression
+                              all:
+                                - has:
+                                    field: arguments
+                                    regex: '^\(\)$'
+                                - has:
+                                    field: function
+                                    kind: field_expression
+                                    all:
+                                      - has:
+                                          field: value
+                                          pattern: $SRC
+                                      - has:
+                                          field: field
+                                          pattern: $G2
+                                      - not:
+                                          has:
+                                            field: field
+                                            regex: |
+                                              (?x)^(?:len|capacity|is_empty|
+                                              is_some|is_none|is_ok|is_err|
+                                              count|clone|into|to_owned|
+                                              to_string|as_str|as_bytes|
+                                              as_slice|as_ref|as_deref|
+                                              elapsed)$
+  projected-field-3:
+    any:
+      - matches: direct-field
+      - kind: field_initializer
+        all:
+          - has:
+              field: field
+              pattern: $G3
+          - has:
+              field: value
+              kind: call_expression
+              all:
+                - has:
+                    field: arguments
+                    regex: '^\(\)$'
+                - has:
+                    field: function
+                    kind: field_expression
+                    any:
+                      - all:
+                          - has:
+                              field: value
+                              pattern: $SRC
+                          - has:
+                              field: field
+                              pattern: $G3
+                          - not:
+                              has:
+                                field: field
+                                regex: |
+                                  (?x)^(?:len|capacity|is_empty|is_some|
+                                  is_none|is_ok|is_err|count|clone|into|
+                                  to_owned|to_string|as_str|as_bytes|
+                                  as_slice|as_ref|as_deref|elapsed)$
+                      - all:
+                          - has:
+                              field: field
+                              regex: '^(?:clone|into|to_owned)$'
+                          - has:
+                              field: value
+                              kind: call_expression
+                              all:
+                                - has:
+                                    field: arguments
+                                    regex: '^\(\)$'
+                                - has:
+                                    field: function
+                                    kind: field_expression
+                                    all:
+                                      - has:
+                                          field: value
+                                          pattern: $SRC
+                                      - has:
+                                          field: field
+                                          pattern: $G3
+                                      - not:
+                                          has:
+                                            field: field
+                                            regex: |
+                                              (?x)^(?:len|capacity|is_empty|
+                                              is_some|is_none|is_ok|is_err|
+                                              count|clone|into|to_owned|
+                                              to_string|as_str|as_bytes|
+                                              as_slice|as_ref|as_deref|
+                                              elapsed)$
+rule:
+  any:
+    - kind: struct_expression
+      has:
+        kind: field_initializer_list
+        has:
+          matches: projected-field-1
+          follows:
+            stopBy: end
+            matches: projected-field-2
+            follows:
+              stopBy: end
+              matches: projected-field-3
+    - kind: function_item
+      all:
+        - has:
+            stopBy: end
+            kind: struct_pattern
+            has:
+              kind: field_pattern
+              any:
+                - all:
+                    - not:
+                        has:
+                          field: pattern
+                          regex: '.+'
+                    - has:
+                        kind: shorthand_field_identifier
+                        pattern: $V1
+                - has:
+                    field: pattern
+                    kind: identifier
+                    pattern: $V1
+              follows:
+                stopBy: end
+                kind: field_pattern
+                any:
+                  - all:
+                      - not:
+                          has:
+                            field: pattern
+                            regex: '.+'
+                      - has:
+                          kind: shorthand_field_identifier
+                          pattern: $V2
+                  - has:
+                      field: pattern
+                      kind: identifier
+                      pattern: $V2
+                follows:
+                  stopBy: end
+                  kind: field_pattern
+                  any:
+                    - all:
+                        - not:
+                            has:
+                              field: pattern
+                              regex: '.+'
+                        - has:
+                            kind: shorthand_field_identifier
+                            pattern: $V3
+                    - has:
+                        field: pattern
+                        kind: identifier
+                        pattern: $V3
+        - has:
+            stopBy: end
+            kind: struct_expression
+            has:
+              kind: field_initializer_list
+              all:
+                - has:
+                    any:
+                      - kind: shorthand_field_initializer
+                        pattern: $V1
+                      - kind: field_initializer
+                        has:
+                          field: value
+                          any:
+                            - kind: identifier
+                              pattern: $V1
+                            - kind: call_expression
+                              all:
+                                - has:
+                                    field: arguments
+                                    regex: '^\(\)$'
+                                - has:
+                                    field: function
+                                    kind: field_expression
+                                    all:
+                                      - has:
+                                          field: value
+                                          pattern: $V1
+                                      - has:
+                                          field: field
+                                          regex: '^(?:clone|into|to_owned)$'
+                - has:
+                    any:
+                      - kind: shorthand_field_initializer
+                        pattern: $V2
+                      - kind: field_initializer
+                        has:
+                          field: value
+                          any:
+                            - kind: identifier
+                              pattern: $V2
+                            - kind: call_expression
+                              all:
+                                - has:
+                                    field: arguments
+                                    regex: '^\(\)$'
+                                - has:
+                                    field: function
+                                    kind: field_expression
+                                    all:
+                                      - has:
+                                          field: value
+                                          pattern: $V2
+                                      - has:
+                                          field: field
+                                          regex: '^(?:clone|into|to_owned)$'
+                - has:
+                    any:
+                      - kind: shorthand_field_initializer
+                        pattern: $V3
+                      - kind: field_initializer
+                        has:
+                          field: value
+                          any:
+                            - kind: identifier
+                              pattern: $V3
+                            - kind: call_expression
+                              all:
+                                - has:
+                                    field: arguments
+                                    regex: '^\(\)$'
+                                - has:
+                                    field: function
+                                    kind: field_expression
+                                    all:
+                                      - has:
+                                          field: value
+                                          pattern: $V3
+                                      - has:
+                                          field: field
+                                          regex: '^(?:clone|into|to_owned)$'

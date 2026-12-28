@@ -21,6 +21,7 @@ use lookup_core::daemon::{DaemonRequest, LookupRpcHandler};
 use lookup_core::http::build_fetch_client_with;
 use lookup_core::paid_fetch::PaidEndpoints;
 use serde_json::json;
+use unixd::secrets::SecretLimits;
 use unixd::tokio::AsyncRpcHandler as _;
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -108,7 +109,10 @@ impl KeystoreBackend for MemoryKeystore {
 async fn keystore_round_trip_status_redaction_and_unixd_secrets_caching() {
     let keystore = Arc::new(MemoryKeystore::default());
     let cfg = SecretsConfig {
-        sweep_every: Duration::ZERO,
+        limits: SecretLimits {
+            sweep_every: Duration::ZERO,
+            ..SecretLimits::default()
+        },
         ..SecretsConfig::default()
     };
     let backend_clone = Arc::clone(&keystore);
@@ -200,8 +204,10 @@ async fn secrets_command_single_flights_concurrent_calls_and_precedes_credential
     let cfg = SecretsConfig {
         command: Some(vec![script_path.display().to_string()]),
         command_timeout: Duration::from_secs(5),
-        sweep_every: Duration::ZERO,
-        ..SecretsConfig::default()
+        limits: SecretLimits {
+            sweep_every: Duration::ZERO,
+            ..SecretLimits::default()
+        },
     };
     let keystore: Arc<dyn KeystoreBackend> = Arc::new(MemoryKeystore::default());
     let broker = Arc::new(

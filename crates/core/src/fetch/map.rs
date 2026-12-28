@@ -17,6 +17,7 @@ use std::error::Error;
 use std::fmt;
 use std::time::{Duration, Instant};
 
+use bok::With;
 use lookup_firecrawl_api::client::MapUrlsParams;
 use lookup_firecrawl_api::types::MapUrlsBody;
 use lookup_firecrawl_api::{ApiKey as FirecrawlKey, Client as FirecrawlClient};
@@ -45,7 +46,7 @@ const MAX_SITEMAP_DEPTH: usize = 2;
 pub const DEFAULT_MAP_LIMIT: usize = 100;
 
 /// Options controlling one `lookup map` discovery run.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, With)]
 pub struct MapOptions {
     /// Optional case-insensitive relevance filter / ranking query.
     pub search: Option<String>,
@@ -92,6 +93,7 @@ impl Default for MapOptions {
 
 /// One discovered URL returned by `lookup map`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct MapLink {
     /// Normalized absolute HTTP(S) URL.
     pub url: String,
@@ -105,6 +107,7 @@ pub struct MapLink {
 
 /// Result of one `lookup map` run.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct MapResult {
     /// Normalized seed URL.
     pub url: String,
@@ -285,26 +288,18 @@ impl MapContext<'_> {
     }
 }
 
-struct LinkCollector {
+struct LinkCollector<'a> {
     seed_host: String,
-    include_subdomains: bool,
-    ignore_query_params: bool,
-    include_paths: Vec<String>,
-    exclude_paths: Vec<String>,
-    host_policy: HostPolicy,
+    options: &'a MapOptions,
     seen: HashSet<String>,
     links: Vec<MapLink>,
 }
 
-impl LinkCollector {
-    fn new(seed: &Url, options: &MapOptions) -> Self {
+impl<'a> LinkCollector<'a> {
+    fn new(seed: &Url, options: &'a MapOptions) -> Self {
         Self {
             seed_host: seed.host_str().unwrap_or_default().to_ascii_lowercase(),
-            include_subdomains: options.include_subdomains,
-            ignore_query_params: options.ignore_query_params,
-            include_paths: options.include_paths.clone(),
-            exclude_paths: options.exclude_paths.clone(),
-            host_policy: options.host_policy,
+            options,
             seen: HashSet::new(),
             links: Vec::new(),
         }
@@ -318,13 +313,13 @@ impl LinkCollector {
             return;
         }
         parsed.set_fragment(None);
-        if self.ignore_query_params {
+        if self.options.ignore_query_params {
             parsed.set_query(None);
         }
-        if check_url_syntax(&parsed, self.host_policy).is_err() {
+        if check_url_syntax(&parsed, self.options.host_policy).is_err() {
             return;
         }
-        let scope = if self.include_subdomains {
+        let scope = if self.options.include_subdomains {
             SubdomainScope::IncludeSubdomains
         } else {
             SubdomainScope::ExactHost
@@ -337,8 +332,9 @@ impl LinkCollector {
             return;
         }
         let path = parsed.path();
-        if !self.include_paths.is_empty()
+        if !self.options.include_paths.is_empty()
             && !self
+                .options
                 .include_paths
                 .iter()
                 .any(|prefix| path_matches(path, prefix))
@@ -346,6 +342,7 @@ impl LinkCollector {
             return;
         }
         if self
+            .options
             .exclude_paths
             .iter()
             .any(|prefix| path_matches(path, prefix))
@@ -419,7 +416,7 @@ fn path_matches(path: &str, filter: &str) -> bool {
     path.starts_with(trimmed) || path.contains(trimmed)
 }
 
-async fn collect_llms_links(ctx: &MapContext<'_>, collector: &mut LinkCollector) {
+async fn collect_llms_links(ctx: &MapContext<'_>, collector: &mut LinkCollector<'_>) {
     for suffix in ["/.well-known/llms.txt", "/llms.txt", "/llms-full.txt"] {
         let mut target = ctx.seed.clone();
         target.set_path(suffix);
@@ -437,7 +434,7 @@ async fn collect_llms_links(ctx: &MapContext<'_>, collector: &mut LinkCollector)
     }
 }
 
-async fn collect_sitemap_links(ctx: &MapContext<'_>, collector: &mut LinkCollector) {
+async fn collect_sitemap_links(ctx: &MapContext<'_>, collector: &mut LinkCollector<'_>) {
     let mut root_sitemap = ctx.seed.clone();
     root_sitemap.set_path("/sitemap.xml");
     root_sitemap.set_query(None);
@@ -484,7 +481,7 @@ async fn collect_sitemap_links(ctx: &MapContext<'_>, collector: &mut LinkCollect
     }
 }
 
-async fn collect_seed_html_links(ctx: &MapContext<'_>, collector: &mut LinkCollector) {
+async fn collect_seed_html_links(ctx: &MapContext<'_>, collector: &mut LinkCollector<'_>) {
     let Some((final_url, kind, body)) = ctx
         .fetch_optional(ctx.seed, "text/html, application/xhtml+xml;q=0.9")
         .await

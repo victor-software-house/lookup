@@ -148,7 +148,7 @@ impl ServerHandler for LookupMcpServer {
                     None,
                 )));
             };
-            let contents = ResourceContents::text(artifact.json, artifact.uri)
+            let contents = ResourceContents::text(artifact.json, artifact.meta.uri)
                 .with_mime_type("application/json");
             return future::ready(Ok(ReadResourceResponse::from(ReadResourceResult::new(
                 vec![contents],

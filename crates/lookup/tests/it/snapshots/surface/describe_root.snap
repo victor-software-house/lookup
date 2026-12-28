@@ -1,6 +1,5 @@
 ---
 source: crates/lookup/tests/it/surface.rs
-assertion_line: 7
 expression: __ctl_rendered
 ---
 {
@@ -2105,7 +2104,7 @@ expression: __ctl_rendered
           "value_names": [
             "LIMIT"
           ],
-          "help": "Maximum number of supporting hits to return (1 to 20)",
+          "help": "Maximum number of hits to return (1 to 20)",
           "env": "LOOKUP_LIMIT",
           "default_values": [
             "10"
@@ -2176,7 +2175,7 @@ expression: __ctl_rendered
           "value_names": [
             "ADDITIONAL_QUERIES"
           ],
-          "help": "Extra Exa query variants (`additionalQueries`, up to 10; repeatable; `deep` only)",
+          "help": "Extra Exa query variants (`additionalQueries`, up to 10; repeatable; Exa `deep` only — auto-routes to `deep` when `--type` is omitted)",
           "env": "LOOKUP_ADDITIONAL_QUERY",
           "requirement": "optional",
           "scope": "local",
@@ -2189,7 +2188,7 @@ expression: __ctl_rendered
           "value_names": [
             "DECISIONS"
           ],
-          "help": "Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`, `score:`, or JSON; repeatable)",
+          "help": "Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`, `score:`, or JSON; repeatable; Exa only)",
           "env": "LOOKUP_DECISION",
           "requirement": "optional",
           "scope": "local",
@@ -2377,7 +2376,7 @@ expression: __ctl_rendered
         "additionalProperties": false,
         "properties": {
           "additional-query": {
-            "description": "Extra Exa query variants (`additionalQueries`, up to 10; repeatable; `deep` only)",
+            "description": "Extra Exa query variants (`additionalQueries`, up to 10; repeatable; Exa `deep` only — auto-routes to `deep` when `--type` is omitted)",
             "items": {
               "type": "string"
             },
@@ -2390,7 +2389,7 @@ expression: __ctl_rendered
             "x-ctl-flag": "--config"
           },
           "decision": {
-            "description": "Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`, `score:`, or JSON; repeatable)",
+            "description": "Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`, `score:`, or JSON; repeatable; Exa only)",
             "items": {
               "type": "string"
             },
@@ -2415,7 +2414,7 @@ expression: __ctl_rendered
           },
           "limit": {
             "default": 10,
-            "description": "Maximum number of supporting hits to return (1 to 20)",
+            "description": "Maximum number of hits to return (1 to 20)",
             "minimum": 0,
             "type": "integer",
             "x-ctl-flag": "--limit"

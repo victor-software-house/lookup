@@ -160,8 +160,8 @@ pub fn build_paid_client(timeout: Duration) -> Result<Client, reqwest::Error> {
 }
 
 /// Options controlling paid fetch fallback behavior.
-#[derive(Clone, Debug)]
-pub struct PaidFetchOptions<'a> {
+#[derive(Clone, Copy, Debug)]
+pub struct PaidFetchOptions<'a, K = &'a PaidKeys> {
     /// Ordered list of paid providers tried when free steps fail.
     pub order: &'a [PaidFetchProvider],
     /// Optional explicit `--provider` override (skips free steps and fallback).
@@ -169,7 +169,7 @@ pub struct PaidFetchOptions<'a> {
     /// Whether paid steps are permitted.
     pub paid: PaidMode,
     /// Provider API keys.
-    pub keys: &'a PaidKeys,
+    pub keys: K,
     /// Provider base URLs.
     pub endpoints: &'a PaidEndpoints,
 }
@@ -202,19 +202,29 @@ pub async fn fetch_with_paid(
 
 /// Key material resolved eagerly (caller-supplied) or lazily (via
 /// [`SecretBroker`] only if a paid provider step actually executes).
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) enum LazyPaidKeys<'a> {
     Explicit(&'a PaidKeys),
     Broker(&'a SecretBroker),
 }
 
-pub(crate) struct LazyPaidFetchOptions<'a> {
-    pub order: &'a [PaidFetchProvider],
-    pub only: Option<PaidFetchProvider>,
-    pub paid: PaidMode,
-    pub keys: LazyPaidKeys<'a>,
-    pub endpoints: &'a PaidEndpoints,
+pub(crate) trait PaidKeySource<'a>: Copy + Send + Sync {
+    fn into_lazy(self) -> LazyPaidKeys<'a>;
 }
+
+impl<'a> PaidKeySource<'a> for &'a PaidKeys {
+    fn into_lazy(self) -> LazyPaidKeys<'a> {
+        LazyPaidKeys::Explicit(self)
+    }
+}
+
+impl<'a> PaidKeySource<'a> for LazyPaidKeys<'a> {
+    fn into_lazy(self) -> Self {
+        self
+    }
+}
+
+pub(crate) type LazyPaidFetchOptions<'a> = PaidFetchOptions<'a, LazyPaidKeys<'a>>;
 
 pub(crate) async fn fetch_with_paid_conditional(
     free_client: &Client,
@@ -223,27 +233,28 @@ pub(crate) async fn fetch_with_paid_conditional(
     paid_opts: &PaidFetchOptions<'_>,
     conditional: Option<&ConditionalHeaders>,
 ) -> Result<FreeFetchOutcome, FetchError> {
-    let lazy = LazyPaidFetchOptions {
-        order: paid_opts.order,
-        only: paid_opts.only,
-        paid: paid_opts.paid,
-        keys: LazyPaidKeys::Explicit(paid_opts.keys),
-        endpoints: paid_opts.endpoints,
-    };
-    fetch_with_paid_lazy(free_client, raw_url, options, &lazy, conditional).await
+    fetch_with_paid_lazy(free_client, raw_url, options, paid_opts, conditional).await
 }
 
-pub(crate) async fn fetch_with_paid_lazy(
+pub(crate) async fn fetch_with_paid_lazy<'a, K: PaidKeySource<'a>>(
     free_client: &Client,
     raw_url: &str,
     options: &FetchOptions,
-    paid_opts: &LazyPaidFetchOptions<'_>,
+    paid_opts: &PaidFetchOptions<'a, K>,
     conditional: Option<&ConditionalHeaders>,
 ) -> Result<FreeFetchOutcome, FetchError> {
     let url = normalize_url(raw_url)?;
 
     if let Some(provider) = paid_opts.only {
-        let mut result = run_paid_walk(&url, options, paid_opts, Some(provider), None).await?;
+        let mut result = run_paid_walk(
+            &url,
+            options,
+            paid_opts,
+            paid_opts.order,
+            Some(provider),
+            None,
+        )
+        .await?;
         note_missing_highlights(options, None, &mut result);
         return Ok(FreeFetchOutcome::Fetched(result));
     }
@@ -263,12 +274,10 @@ pub(crate) async fn fetch_with_paid_lazy(
     } else {
         Vec::new()
     };
-    let fallback_paid_opts = LazyPaidFetchOptions {
-        order: if highlights_failure.is_some() { &remaining_order } else { paid_opts.order },
-        only: paid_opts.only,
-        paid: paid_opts.paid,
-        keys: paid_opts.keys,
-        endpoints: paid_opts.endpoints,
+    let fallback_order = if highlights_failure.is_some() {
+        remaining_order.as_slice()
+    } else {
+        paid_opts.order
     };
 
     match fetch_free_conditional(free_client, url.as_str(), options, conditional).await {
@@ -288,8 +297,15 @@ pub(crate) async fn fetch_with_paid_lazy(
                 note_missing_highlights(options, highlights_failure, &mut low_quality);
                 return Ok(FreeFetchOutcome::Fetched(low_quality));
             }
-            let mut result =
-                run_paid_walk(&url, options, &fallback_paid_opts, None, Some(low_quality)).await?;
+            let mut result = run_paid_walk(
+                &url,
+                options,
+                paid_opts,
+                fallback_order,
+                None,
+                Some(low_quality),
+            )
+            .await?;
             note_missing_highlights(options, highlights_failure, &mut result);
             Ok(FreeFetchOutcome::Fetched(result))
         }
@@ -297,7 +313,7 @@ pub(crate) async fn fetch_with_paid_lazy(
             if paid_opts.paid == PaidMode::Disabled {
                 return Err(free_error);
             }
-            match run_paid_walk(&url, options, &fallback_paid_opts, None, None).await {
+            match run_paid_walk(&url, options, paid_opts, fallback_order, None, None).await {
                 Ok(mut paid_result) => {
                     paid_result
                         .notes
@@ -310,7 +326,7 @@ pub(crate) async fn fetch_with_paid_lazy(
                 }
                 Err(FetchError::PaidFailed(reason)) => {
                     let detail = match highlights_failure {
-                        Some(hl_err) if fallback_paid_opts.order.is_empty() => {
+                        Some(hl_err) if fallback_order.is_empty() => {
                             format!("{free_error}; {hl_err}")
                         }
                         Some(hl_err) => format!("{free_error}; {hl_err}; {reason}"),
@@ -330,10 +346,10 @@ enum HighlightsPrewalk {
     Failed(String),
 }
 
-async fn try_perplexity_highlights(
+async fn try_perplexity_highlights<'a, K: PaidKeySource<'a>>(
     url: &Url,
     options: &FetchOptions,
-    paid_opts: &LazyPaidFetchOptions<'_>,
+    paid_opts: &PaidFetchOptions<'a, K>,
 ) -> HighlightsPrewalk {
     if !wants_highlights(options)
         || paid_opts.paid != PaidMode::Allowed
@@ -345,6 +361,7 @@ async fn try_perplexity_highlights(
         url,
         options,
         paid_opts,
+        paid_opts.order,
         Some(PaidFetchProvider::Perplexity),
         None,
     )
@@ -385,15 +402,16 @@ fn is_quality_fallback(result: &FetchResult) -> bool {
         .any(|note| note.contains("quality gate"))
 }
 
-async fn run_paid_walk(
+async fn run_paid_walk<'a, K: PaidKeySource<'a>>(
     url: &Url,
     options: &FetchOptions,
-    paid_opts: &LazyPaidFetchOptions<'_>,
+    paid_opts: &PaidFetchOptions<'a, K>,
+    order: &[PaidFetchProvider],
     only: Option<PaidFetchProvider>,
     free_fallback: Option<FetchResult>,
 ) -> Result<FetchResult, FetchError> {
     let resolved_storage;
-    let keys = match paid_opts.keys {
+    let keys = match paid_opts.keys.into_lazy() {
         LazyPaidKeys::Explicit(explicit) => explicit,
         LazyPaidKeys::Broker(broker) => {
             resolved_storage = broker.resolve_paid_keys().await;
@@ -402,7 +420,7 @@ async fn run_paid_walk(
     };
     let paid_client = build_paid_client(options.timeout).map_err(FetchError::ClientInit)?;
     let walk = walk_providers(
-        paid_opts.order,
+        order,
         only,
         paid_opts.paid,
         |var| keys.has_env_var(var),
@@ -545,6 +563,7 @@ async fn fetch_via_perplexity(
             Some(ContextHighlights {
                 query: raw_query.to_owned(),
                 max_tokens_per_url: highlights_max_tokens,
+                subqueries: None,
             })
         }
         None => None,

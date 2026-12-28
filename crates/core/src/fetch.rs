@@ -16,6 +16,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use bok::With;
 use reqwest::{Client, StatusCode};
 use serde::{Deserialize, Serialize};
 use url::Url;
@@ -42,7 +43,7 @@ use crate::ssrf::{HostPolicy, check_public_url};
 pub const DEFAULT_PROBE_TIMEOUT: Duration = Duration::from_millis(1_500);
 
 /// Options controlling one `lookup fetch` run.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, With)]
 pub struct FetchOptions {
     /// Total deadline covering the fetch pipeline.
     pub timeout: Duration,
@@ -94,23 +95,20 @@ impl FetchOptions {
         http: &HttpConfig,
         host_cache: Option<Arc<HostCapabilityCache>>,
     ) -> Self {
-        Self {
-            timeout: http.timeout,
-            ttfb_timeout: http.ttfb_timeout,
-            probe_timeout: http.probe_timeout,
-            retry_429_max_wait: http.retry_429_max_wait,
-            max_body_bytes: http.max_body_bytes,
-            host_policy: HostPolicy::from_http(http),
-            host_cache,
-            highlights_query: None,
-            highlights_max_tokens: None,
-            parallel_max_age_seconds: None,
-        }
+        Self::default()
+            .with_timeout(http.timeout)
+            .with_ttfb_timeout(http.ttfb_timeout)
+            .with_probe_timeout(http.probe_timeout)
+            .with_retry_429_max_wait(http.retry_429_max_wait)
+            .with_max_body_bytes(http.max_body_bytes)
+            .with_host_policy(HostPolicy::from_http(http))
+            .maybe_host_cache(host_cache)
     }
 }
 
 /// Structured result of `lookup fetch`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, With)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct FetchResult {
     /// Normalized URL originally requested.
     pub url: String,
@@ -149,6 +147,32 @@ pub struct FetchResult {
 }
 
 impl FetchResult {
+    /// Builds a [`FetchResult`] for a site handler or free pipeline step with
+    /// empty optional metadata fields and `truncated = false`.
+    #[must_use]
+    pub(crate) fn new_site(
+        url: String,
+        final_url: String,
+        mime: String,
+        method: String,
+        body: String,
+    ) -> Self {
+        Self {
+            url,
+            final_url,
+            mime,
+            method,
+            body,
+            highlights: None,
+            decisions: BTreeMap::new(),
+            truncated: false,
+            notes: Vec::new(),
+            etag: None,
+            last_modified: None,
+            telemetry: None,
+        }
+    }
+
     /// Returns conditional revalidation headers when this result carries a
     /// primary-URL `ETag` or `Last-Modified` validator.
     #[must_use]
@@ -362,14 +386,11 @@ pub(crate) async fn fetch_free_conditional(
         return Ok(FreeFetchOutcome::Fetched(site_hit));
     }
 
-    let req_opts = HttpRequestOptions {
-        accept: FETCH_ACCEPT_HEADER,
-        deadline,
-        ttfb_timeout: options.ttfb_timeout,
-        max_body_bytes: options.max_body_bytes,
-        retry_429_max_wait: options.retry_429_max_wait,
-        conditional,
-    };
+    let req_opts = HttpRequestOptions::new(FETCH_ACCEPT_HEADER, deadline)
+        .with_ttfb_timeout(options.ttfb_timeout)
+        .with_max_body_bytes(options.max_body_bytes)
+        .with_retry_429_max_wait(options.retry_429_max_wait)
+        .maybe_conditional(conditional);
     let primary = match get_text_with(client, &url, &req_opts)
         .await
         .map_err(FetchError::Http)?
@@ -433,8 +454,8 @@ async fn fetch_html_steps(
         && !readability_passes
     {
         return Err(FetchError::Barrier(Box::new(BarrierError {
-            vendor: barrier.vendor,
-            category: barrier.category,
+            vendor: barrier.vendor.to_owned(),
+            category: barrier.kind.as_str().to_owned(),
             url: primary.final_url,
         })));
     }
@@ -443,10 +464,7 @@ async fn fetch_html_steps(
         client,
         requested: url,
         deadline,
-        ttfb_timeout: options.ttfb_timeout,
-        probe_timeout: options.probe_timeout,
-        max_body_bytes: options.max_body_bytes,
-        host_cache: options.host_cache.as_deref(),
+        options,
     };
     let mut fallback: Option<FetchResult> = None;
 
@@ -496,20 +514,17 @@ fn primary_extracted_result(
     method: &str,
     body: String,
 ) -> FetchResult {
-    FetchResult {
-        url: requested.to_string(),
-        final_url: primary.final_url.to_string(),
-        mime: primary.mime.clone(),
-        method: method.to_owned(),
+    let mut res = FetchResult::new_site(
+        requested.to_string(),
+        primary.final_url.to_string(),
+        primary.mime.clone(),
+        method.to_owned(),
         body,
-        highlights: None,
-        decisions: BTreeMap::new(),
-        truncated: primary.truncated,
-        notes: Vec::new(),
-        etag: primary.etag.clone(),
-        last_modified: primary.last_modified.clone(),
-        telemetry: None,
-    }
+    )
+    .maybe_etag(primary.etag.clone())
+    .maybe_last_modified(primary.last_modified.clone());
+    res.truncated = primary.truncated;
+    res
 }
 
 fn result_from_primary_payload(
@@ -518,20 +533,18 @@ fn result_from_primary_payload(
     method: &str,
     notes: Vec<String>,
 ) -> FetchResult {
-    FetchResult {
-        url: requested.to_string(),
-        final_url: payload.final_url.to_string(),
-        mime: payload.mime,
-        method: method.to_owned(),
-        body: payload.body,
-        highlights: None,
-        decisions: BTreeMap::new(),
-        truncated: payload.truncated,
-        notes,
-        etag: payload.etag,
-        last_modified: payload.last_modified,
-        telemetry: None,
-    }
+    let mut res = FetchResult::new_site(
+        requested.to_string(),
+        payload.final_url.to_string(),
+        payload.mime,
+        method.to_owned(),
+        payload.body,
+    )
+    .with_notes(notes)
+    .maybe_etag(payload.etag)
+    .maybe_last_modified(payload.last_modified);
+    res.truncated = payload.truncated;
+    res
 }
 
 pub(super) fn result_from_probe_payload(
@@ -540,20 +553,16 @@ pub(super) fn result_from_probe_payload(
     method: &str,
     notes: Vec<String>,
 ) -> FetchResult {
-    FetchResult {
-        url: requested.to_string(),
-        final_url: payload.final_url.to_string(),
-        mime: payload.mime,
-        method: method.to_owned(),
-        body: payload.body,
-        highlights: None,
-        decisions: BTreeMap::new(),
-        truncated: payload.truncated,
-        notes,
-        etag: None,
-        last_modified: None,
-        telemetry: None,
-    }
+    let mut res = FetchResult::new_site(
+        requested.to_string(),
+        payload.final_url.to_string(),
+        payload.mime,
+        method.to_owned(),
+        payload.body,
+    )
+    .with_notes(notes);
+    res.truncated = payload.truncated;
+    res
 }
 
 pub(super) fn record_fallback(slot: &mut Option<FetchResult>, candidate: FetchResult) {

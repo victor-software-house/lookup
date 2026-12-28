@@ -1,6 +1,5 @@
 ---
 source: crates/lookup/tests/it/cli.rs
-assertion_line: 233
 expression: spec
 ---
 name lookup
@@ -141,7 +140,7 @@ cmd search display_order=10 args_override_self=#false help="Search the web (defa
     arg <QUERY> help="Search query text"
 }
 cmd synthesize display_order=11 args_override_self=#false help="Synthesize a grounded Markdown brief across Exa deep (or auto) search results" unknown_flags=error {
-    flag --limit help="Maximum number of supporting hits to return (1 to 20)" default="10" {
+    flag --limit help="Maximum number of hits to return (1 to 20)" default="10" {
         arg <LIMIT>
     }
     flag --include-domain help="Restrict results to one or more domains" var=#true {
@@ -156,10 +155,10 @@ cmd synthesize display_order=11 args_override_self=#false help="Synthesize a gro
     flag --type help="Exa search type (`deep` default, or `auto`; `lite` is rejected)" default=deep {
         arg <search_type>
     }
-    flag --additional-query help="Extra Exa query variants (`additionalQueries`, up to 10; repeatable; `deep` only)" var=#true {
+    flag --additional-query help="Extra Exa query variants (`additionalQueries`, up to 10; repeatable; Exa `deep` only — auto-routes to `deep` when `--type` is omitted)" var=#true {
         arg <ADDITIONAL_QUERIES>… var=#true
     }
-    flag --decision help="Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`, `score:`, or JSON; repeatable)" var=#true {
+    flag --decision help="Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`, `score:`, or JSON; repeatable; Exa only)" var=#true {
         arg <DECISIONS>… var=#true
     }
     flag --timeout help="Request timeout in seconds (1 to 60; defaults to 45 s)" {

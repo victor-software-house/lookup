@@ -16,7 +16,7 @@ use lookup_core::render::{
 use lookup_core::search::SearchResult;
 use rmcp::model::{Annotations, Resource, ResourceTemplate, Role};
 
-use crate::schema::{BatchFetchEntry, FetchToolOutput, TelemetryOutput};
+use crate::schema::{BatchFetchEntry, FetchToolOutput};
 use crate::store::{
     ARTIFACT_URI_PREFIX, ArtifactMeta, PAGE_URI_PREFIX, SessionArtifactStore, StoredPage,
 };
@@ -105,8 +105,8 @@ pub(crate) fn resource_templates(artifacts: &SessionArtifactStore) -> Vec<Resour
 
 /// Formats one honest telemetry metadata line for Markdown headers.
 #[must_use]
-pub(crate) fn format_telemetry_line(telemetry: &TelemetryOutput) -> String {
-    let mut parts = vec![format!("cache={}", telemetry.cache_status)];
+pub(crate) fn format_telemetry_line(telemetry: &CallTelemetry) -> String {
+    let mut parts = vec![format!("cache={}", telemetry.cache_status.as_str())];
     if let Some(ms) = telemetry.duration_ms {
         parts.push(format!("{ms}ms"));
     }
@@ -126,7 +126,7 @@ pub(crate) fn format_telemetry_line(telemetry: &TelemetryOutput) -> String {
 }
 
 fn format_core_telemetry(telemetry: Option<CallTelemetry>) -> Option<String> {
-    telemetry.map(|value| format_telemetry_line(&TelemetryOutput::from(value)))
+    telemetry.map(|value| format_telemetry_line(&value))
 }
 
 /// Renders one `fetch` payload into concise Markdown text (header metadata,
@@ -138,10 +138,10 @@ pub(crate) fn render_fetch_markdown(
     decisions: &BTreeMap<String, DecisionAnswer>,
 ) -> String {
     let mut lines = vec![
-        format!("url: {}", payload.final_url),
-        format!("method: {}", payload.method),
+        format!("url: {}", payload.result.final_url),
+        format!("method: {}", payload.result.method),
     ];
-    if let Some(telemetry) = &payload.telemetry {
+    if let Some(telemetry) = &payload.result.telemetry {
         lines.push(format_telemetry_line(telemetry));
     }
     if let Some(uri) = &payload.resource_uri {
@@ -150,10 +150,10 @@ pub(crate) fn render_fetch_markdown(
     if let Some(artifact_uri) = &payload.artifact_uri {
         lines.push(format!("artifact: {artifact_uri}"));
     }
-    if !payload.notes.is_empty() {
-        lines.push(format!("notes: {}", payload.notes.join("; ")));
+    if !payload.result.notes.is_empty() {
+        lines.push(format!("notes: {}", payload.result.notes.join("; ")));
     }
-    if let Some(next) = payload.next_offset {
+    if let Some(next) = payload.window.next_offset {
         if let Some(id) = &payload.page_id {
             lines.push(format!(
                 r#"continuation: call fetch with page_id="{id}" offset={next}"#
@@ -161,23 +161,23 @@ pub(crate) fn render_fetch_markdown(
         } else {
             lines.push(format!(
                 r#"continuation: call fetch with url="{}" offset={next}"#,
-                payload.final_url
+                payload.result.final_url
             ));
         }
     }
     append_decisions_section(&mut lines, decisions);
-    if let Some(highlights) = &payload.highlights {
+    if let Some(highlights) = &payload.result.highlights {
         lines.push(String::new());
         lines.push("## Highlights".to_owned());
         lines.push(String::new());
         lines.push(highlights.clone());
     }
-    if !decisions.is_empty() || payload.highlights.is_some() {
+    if !decisions.is_empty() || payload.result.highlights.is_some() {
         lines.push(String::new());
         lines.push("## Content".to_owned());
     }
     lines.push(String::new());
-    lines.push(payload.body.clone());
+    lines.push(payload.result.body.clone());
     lines.join("\n")
 }
 
@@ -205,7 +205,7 @@ pub(crate) fn render_batch_fetch_markdown(
         lines.push(String::new());
         match item {
             BatchFetchEntry::Page(page) => {
-                lines.push(format!("## {}. {}", idx + 1, page.final_url));
+                lines.push(format!("## {}. {}", idx + 1, page.result.final_url));
                 lines.push(String::new());
                 lines.push(render_fetch_markdown(
                     page,
@@ -333,11 +333,11 @@ pub(crate) fn render_crawl_markdown(result: &CrawlResult, artifact_uri: Option<&
             "## Page {} (depth {}, {}): {}",
             idx + 1,
             page.depth,
-            page.method,
-            page.final_url,
+            page.page.method,
+            page.page.final_url,
         );
         out.push('\n');
-        out.push_str(&page.body);
+        out.push_str(&page.page.body);
         out.push('\n');
     }
     out

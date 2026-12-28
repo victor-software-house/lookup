@@ -143,10 +143,10 @@ fn session_artifact_store_enforces_lru_count_byte_caps_and_disabled_mode() {
             &json!({ "k": "b".repeat(30) }),
         )
         .unwrap();
-    assert!(a1.retained && a1.uri.starts_with(ARTIFACT_URI_PREFIX));
-    assert!(a2.retained && a2.uri.starts_with(ARTIFACT_URI_PREFIX));
+    assert!(a1.retained && a1.meta.uri.starts_with(ARTIFACT_URI_PREFIX));
+    assert!(a2.retained && a2.meta.uri.starts_with(ARTIFACT_URI_PREFIX));
     // Touch a1 so a2 becomes LRU.
-    assert!(store.get(&a1.uri).is_some());
+    assert!(store.get(&a1.meta.uri).is_some());
     let a3 = store
         .insert(
             "search",
@@ -154,12 +154,12 @@ fn session_artifact_store_enforces_lru_count_byte_caps_and_disabled_mode() {
             &json!({ "k": "c".repeat(30) }),
         )
         .unwrap();
-    assert!(store.get(&a1.uri).is_some());
+    assert!(store.get(&a1.meta.uri).is_some());
     assert!(
-        store.get(&a2.uri).is_none(),
+        store.get(&a2.meta.uri).is_none(),
         "LRU artifact a2 must be evicted"
     );
-    assert!(store.get(&a3.id).is_some());
+    assert!(store.get(&a3.meta.id).is_some());
     assert!(store.total_bytes() <= 180);
 
     let huge = store
@@ -170,7 +170,7 @@ fn session_artifact_store_enforces_lru_count_byte_caps_and_disabled_mode() {
         )
         .unwrap();
     assert!(!huge.retained);
-    assert!(store.get(&huge.uri).is_none());
+    assert!(store.get(&huge.meta.uri).is_none());
 }
 
 #[tokio::test]

@@ -17,7 +17,7 @@
           "Search"
         ],
         "summary": "Web",
-        "description": "Searches the web.",
+        "description": "Searches the web.\n\nComparing Parallel with another search API? [Migrate to Parallel Search](https://docs.parallel.ai/search/migrate-to-parallel) maps each provider's settings to Parallel. Before you build an eval harness, read [How to Eval Parallel Search](https://docs.parallel.ai/search/evaluating-search), especially its [Common pitfalls](https://docs.parallel.ai/search/evaluating-search#common-pitfalls): don't send the same text as `objective` and as the only `search_queries` entry.",
         "operationId": "v1_search_v1_search_post",
         "requestBody": {
           "content": {
@@ -47,7 +47,9 @@
                       "excerpts": [
                         "Sample excerpt 1",
                         "Sample excerpt 2"
-                      ]
+                      ],
+                      "image_url": "https://www.example.com/preview.png",
+                      "favicon_url": "https://www.example.com/favicon.ico"
                     }
                   ],
                   "session_id": "session_fcb2b4f3c75e418687bccaa1a8381331"
@@ -3438,7 +3440,7 @@
           "Monitor"
         ],
         "summary": "Cancel Monitor",
-        "description": "Cancel a monitor.\n\nPermanently stops the monitor from running. Cancellation is irreversible \u2014\ncreate a new monitor to resume monitoring. Cancelling an already-cancelled\nmonitor is a no-op.",
+        "description": "Cancel a monitor.\n\nPermanently stops the monitor from running. Cancellation is irreversible —\ncreate a new monitor to resume monitoring. Cancelling an already-cancelled\nmonitor is a no-op.",
         "operationId": "cancel_monitor_v1_monitors__monitor_id__cancel_post",
         "parameters": [
           {
@@ -4304,6 +4306,17 @@
               "de",
               "jp"
             ]
+          },
+          "source_policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImageSourcePolicy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Included and excluded domains and paths, with the same rules as Search. They apply to the page each image appears on (`source_page_url`). Excluded entries also apply to the image file (`image_url`). As in Search, `site:` and `-site:` operators that cover the whole request join the policy."
           }
         },
         "additionalProperties": false,
@@ -4531,27 +4544,50 @@
             "type": "string"
           },
           "excerpts": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Excerpts from the citation supporting the output. Only certain processors provide excerpts.",
-            "title": "Excerpts"
+            "description": "Excerpts from the citation supporting the output. Empty when there are none.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Excerpts",
+            "type": "array"
           }
         },
         "required": [
-          "url"
+          "url",
+          "excerpts"
         ],
         "title": "Citation",
         "type": "object"
+      },
+      "CoordinatesLocation": {
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude",
+            "examples": [
+              37.38
+            ]
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude",
+            "examples": [
+              -122.03
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "CoordinatesLocation",
+        "description": "A known point."
       },
       "CreateMonitorRequest": {
         "properties": {
@@ -5723,6 +5759,63 @@
         "title": "FindAllSchemaUpdatedEvent",
         "description": "Event containing full snapshot of FindAll run state."
       },
+      "FlightCodeshare": {
+        "properties": {
+          "airline": {
+            "type": "string",
+            "title": "Airline",
+            "description": "The airline's name, or its IATA code when the name is not known."
+          },
+          "airline_code": {
+            "type": "string",
+            "title": "Airline Code",
+            "description": "The airline's IATA code, as `include_airlines` takes it, e.g. `S4`."
+          },
+          "flight_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flight Number",
+            "description": "The airline's flight number for this flight, e.g. `S4 8287`, when known. `codeshare_fares` lists its fares under this number."
+          }
+        },
+        "type": "object",
+        "required": [
+          "airline",
+          "airline_code"
+        ],
+        "title": "FlightCodeshare",
+        "description": "A flight as another airline sells it."
+      },
+      "FlightCodeshareFare": {
+        "properties": {
+          "flight_numbers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Flight Numbers",
+            "description": "Marketing flight numbers, one per segment, outbound then inbound, e.g. `S4 8287`."
+          },
+          "price": {
+            "type": "number",
+            "title": "Price",
+            "description": "Total for all travelers, in the request's `currency`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "flight_numbers",
+          "price"
+        ],
+        "title": "FlightCodeshareFare",
+        "description": "The itinerary's flights as other airlines sell them, at their fare."
+      },
       "FlightLayoverResult": {
         "properties": {
           "airport": {
@@ -5815,29 +5908,73 @@
       },
       "FlightSearchRequest": {
         "properties": {
+          "origin": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$",
+                "description": "IATA airport or metro code, e.g. `SFO` or `NYC`."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin",
+            "description": "Departure airport or metro code. A metro code such as `NYC` searches the city's airports; for airports with no shared metro code, run one search each. Required."
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$",
+                "description": "IATA airport or metro code, e.g. `SFO` or `NYC`."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination",
+            "description": "Arrival airport or metro code. A metro code such as `LON` searches the city's airports; for airports with no shared metro code, run one search each. Required."
+          },
           "origins": {
-            "items": {
-              "type": "string",
-              "pattern": "^[A-Z]{3}$",
-              "description": "IATA airport or metro code, e.g. `SFO` or `NYC`."
-            },
-            "type": "array",
-            "maxItems": 7,
-            "minItems": 1,
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$",
+                  "description": "IATA airport or metro code, e.g. `SFO` or `NYC`."
+                },
+                "type": "array",
+                "maxItems": 7,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Origins",
-            "description": "Departure airports; any of them may be used."
+            "description": "Deprecated: use `origin`.",
+            "deprecated": true
           },
           "destinations": {
-            "items": {
-              "type": "string",
-              "pattern": "^[A-Z]{3}$",
-              "description": "IATA airport or metro code, e.g. `SFO` or `NYC`."
-            },
-            "type": "array",
-            "maxItems": 7,
-            "minItems": 1,
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$",
+                  "description": "IATA airport or metro code, e.g. `SFO` or `NYC`."
+                },
+                "type": "array",
+                "maxItems": 7,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Destinations",
-            "description": "Arrival airports; any of them may be used."
+            "description": "Deprecated: use `destination`.",
+            "deprecated": true
           },
           "departure_date": {
             "type": "string",
@@ -6083,8 +6220,6 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "origins",
-          "destinations",
           "departure_date"
         ],
         "title": "FlightSearchRequest",
@@ -6182,6 +6317,14 @@
               }
             ],
             "description": "The return trip; set for round trips."
+          },
+          "codeshare_fares": {
+            "items": {
+              "$ref": "#/components/schemas/FlightCodeshareFare"
+            },
+            "type": "array",
+            "title": "Codeshare Fares",
+            "description": "Fares for the same flights under other airlines' flight numbers, cheapest first, when known."
           }
         },
         "type": "object",
@@ -6202,6 +6345,14 @@
             "type": "string",
             "title": "Flight Number",
             "description": "Marketing flight number, e.g. `BA 301`."
+          },
+          "also_sold_as": {
+            "items": {
+              "$ref": "#/components/schemas/FlightCodeshare"
+            },
+            "type": "array",
+            "title": "Also Sold As",
+            "description": "This flight as other airlines sell it (codeshares), when known. An empty list does not rule one out."
           },
           "departure_airport": {
             "type": "string",
@@ -6842,15 +6993,32 @@
       "HotelSearchRequest": {
         "properties": {
           "location": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 2,
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedPlaceLocation"
+              },
+              {
+                "$ref": "#/components/schemas/CoordinatesLocation"
+              },
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 2,
+                "description": "Deprecated: a place name without a country.",
+                "deprecated": true
+              }
+            ],
             "title": "Location",
-            "description": "Where to stay: a city, neighborhood, landmark or address.",
+            "description": "Where to stay: a location named in a known country, such as a city, neighborhood, landmark, address or one hotel's name, or the coordinates to stay near. Set coordinates only when they are known, never estimated. The string form, a place name without a country, is deprecated.",
             "examples": [
-              "Lisbon",
-              "Shinjuku, Tokyo",
-              "near the Eiffel Tower"
+              {
+                "country_code": "JP",
+                "near": "Shinjuku, Tokyo"
+              },
+              {
+                "latitude": 38.71,
+                "longitude": -9.13
+              }
             ]
           },
           "check_in_date": {
@@ -7438,7 +7606,7 @@
                 "type": "null"
               }
             ],
-            "description": "Advanced configuration for location and result count."
+            "description": "Advanced configuration for source policy, location, and result count."
           }
         },
         "additionalProperties": false,
@@ -7562,6 +7730,44 @@
         ],
         "title": "ImageSearchResult",
         "description": "A single image search result."
+      },
+      "ImageSourcePolicy": {
+        "properties": {
+          "include_domains": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Include Domains",
+            "description": "List of domains or domain/path prefixes to restrict results to. If specified, only matching sources will be included. Accepts plain domains (e.g., wikipedia.org), domain/path prefixes (e.g., docs.python.org/3), or bare domain extensions (e.g., .gov, .edu, .co.uk). `*.example.com` matches only subdomains of `example.com`, not `example.com` itself or `www.example.com` (which counts as `example.com`). One or more trailing `/*` match the path prefix and its descendants. A middle segment that is exactly `*` (`/docs/*/api`) matches one non-empty segment. A `*` inside a segment (`/docs/v*/api`) matches literally. The combined number of entries in include_domains and exclude_domains cannot exceed 200.",
+            "examples": [
+              [
+                "wikipedia.org",
+                "docs.python.org/3",
+                ".edu"
+              ]
+            ]
+          },
+          "exclude_domains": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Exclude Domains",
+            "description": "List of domains or domain/path prefixes to exclude from results. If specified, matching sources will be excluded, also inside include_domains. Accepts plain domains (e.g., reddit.com), domain/path prefixes (e.g., youtube.com/shorts), or bare domain extensions (e.g., .gov, .edu, .co.uk). `*.example.com` matches only subdomains of `example.com`, not `example.com` itself or `www.example.com` (which counts as `example.com`); to also exclude those, add `example.com`. One or more trailing `/*` match the path prefix and its descendants. A middle segment that is exactly `*` (`/docs/*/api`) matches one non-empty segment. A `*` inside a segment (`/docs/v*/api`) matches literally. `-site:` operators in queries follow the same rules. The combined number of entries in include_domains and exclude_domains cannot exceed 200.",
+            "examples": [
+              [
+                "reddit.com",
+                "youtube.com/shorts",
+                ".ai"
+              ]
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ImageSourcePolicy",
+        "description": "Source policy for image search results.\n\nEntries follow Search's domain and path rules. The page an image appears on\n(`source_page_url`) must match include_domains, when set, and must not match\nexclude_domains. The image file (`image_url`) must not match exclude_domains\neither; include_domains does not apply to it, since image files often sit on a\nCDN. `site:` and `-site:` operators that cover the whole request join the\npolicy. There is no `after_date`: image results carry no publication date."
       },
       "IncompleteDetails": {
         "additionalProperties": true,
@@ -8320,7 +8526,7 @@
               }
             ],
             "title": "Include Backfill",
-            "description": "If true, the first execution returns a sample of recent historical events matching the query (preview only \u2014 not exhaustive). If false or omitted, only events from the monitor's creation date onward are returned. Subsequent executions are always incremental."
+            "description": "If true, the first execution returns a sample of recent historical events matching the query (preview only — not exhaustive). If false or omitted, only events from the monitor's creation date onward are returned. Subsequent executions are always incremental."
           },
           "advanced_settings": {
             "anyOf": [
@@ -8372,7 +8578,7 @@
               }
             ],
             "title": "Include Backfill",
-            "description": "If true, the first execution returns a sample of recent historical events matching the query (preview only \u2014 not exhaustive). If false or omitted, only events from the monitor's creation date onward are returned. Subsequent executions are always incremental."
+            "description": "If true, the first execution returns a sample of recent historical events matching the query (preview only — not exhaustive). If false or omitted, only events from the monitor's creation date onward are returned. Subsequent executions are always incremental."
           },
           "advanced_settings": {
             "anyOf": [
@@ -8743,7 +8949,7 @@
               }
             ],
             "title": "Latest Snapshot",
-            "description": "Task run output from the most recent completed execution of this snapshot monitor \u2014 same structure as the output of the original task run the monitor was created from. `null` until the first run completes."
+            "description": "Task run output from the most recent completed execution of this snapshot monitor — same structure as the output of the original task run the monitor was created from. `null` until the first run completes."
           }
         },
         "type": "object",
@@ -8892,6 +9098,40 @@
         "title": "MonitorWebhook",
         "description": "Webhook configuration for a monitor."
       },
+      "NamedPlaceLocation": {
+        "properties": {
+          "country_code": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2}$",
+            "title": "Country Code",
+            "description": "ISO 3166-1 alpha-2 code of the country it is in. `UK` is read as `GB`, and `XK` (Kosovo) is accepted.",
+            "examples": [
+              "US",
+              "JP"
+            ]
+          },
+          "near": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Near",
+            "description": "A city, postal code, neighborhood, street address, intersection or landmark in that country.",
+            "examples": [
+              "94086",
+              "Shibuya, Tokyo",
+              "Times Square, New York"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "country_code",
+          "near"
+        ],
+        "title": "NamedPlaceLocation",
+        "description": "A location named in text, in a known country."
+      },
       "PaginatedMonitorEvents": {
         "properties": {
           "events": {
@@ -9001,20 +9241,33 @@
           "location": {
             "anyOf": [
               {
+                "$ref": "#/components/schemas/NamedPlaceLocation"
+              },
+              {
+                "$ref": "#/components/schemas/CoordinatesLocation"
+              },
+              {
                 "type": "string",
                 "maxLength": 200,
-                "minLength": 2
+                "minLength": 2,
+                "description": "Deprecated: a place name without a country.",
+                "deprecated": true
               },
               {
                 "type": "null"
               }
             ],
             "title": "Location",
-            "description": "Where to search: a city, neighborhood, address or postal code. Set this, `latitude` and `longitude`, or both; a request with neither is rejected.",
+            "description": "Where to search: a location named in a known country, or the search center's coordinates. Set coordinates only when they are known, never estimated. Required. The string form, a place name without a country, is deprecated.",
             "examples": [
-              "Shibuya, Tokyo",
-              "94110",
-              "Times Square, New York"
+              {
+                "country_code": "US",
+                "near": "94086"
+              },
+              {
+                "latitude": 37.38,
+                "longitude": -122.03
+              }
             ]
           },
           "latitude": {
@@ -9029,7 +9282,8 @@
               }
             ],
             "title": "Latitude",
-            "description": "Search center latitude; set with `longitude`."
+            "description": "Deprecated: use `location.latitude`.",
+            "deprecated": true
           },
           "longitude": {
             "anyOf": [
@@ -9043,7 +9297,8 @@
               }
             ],
             "title": "Longitude",
-            "description": "Search center longitude; set with `latitude`."
+            "description": "Deprecated: use `location.longitude`.",
+            "deprecated": true
           },
           "max_distance_km": {
             "anyOf": [
@@ -9363,6 +9618,21 @@
             ],
             "title": "Description",
             "description": "A short description of the place."
+          },
+          "images": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ImageSearchResult"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Images",
+            "description": "Photos of the place found on public pages, best first. Omitted when none were found."
           }
         },
         "type": "object",
@@ -9379,6 +9649,29 @@
             "title": "Url",
             "description": "The store's product page."
           },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Specifics about this offer relative to the product."
+          },
           "merchant": {
             "anyOf": [
               {
@@ -9391,6 +9684,17 @@
             "title": "Merchant",
             "description": "The store's name."
           },
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
           "price": {
             "anyOf": [
               {
@@ -9400,7 +9704,8 @@
                 "type": "null"
               }
             ],
-            "title": "Price"
+            "title": "Price",
+            "description": "Price at the store when it was retrieved."
           },
           "currency": {
             "anyOf": [
@@ -9413,6 +9718,87 @@
             ],
             "title": "Currency",
             "description": "ISO 4217 code."
+          },
+          "original_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Price",
+            "description": "Price before a discount, when the product is on sale."
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating",
+            "description": "Average rating out of 5."
+          },
+          "review_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Count",
+            "description": "Reviews behind `rating`."
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "new",
+                  "used",
+                  "refurbished"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition",
+            "description": "`new`, `used` or `refurbished`, when known."
+          },
+          "availability": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "in_stock",
+                  "out_of_stock",
+                  "preorder"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Availability",
+            "description": "`in_stock`, `out_of_stock` or `preorder`, when known."
           }
         },
         "type": "object",
@@ -9420,7 +9806,7 @@
           "url"
         ],
         "title": "ProductOffer",
-        "description": "Another store's page for the same product."
+        "description": "One product at one store, linked to the store's product page."
       },
       "ProductSearchRequest": {
         "properties": {
@@ -9458,6 +9844,7 @@
             "anyOf": [
               {
                 "type": "number",
+                "maximum": 1000000000000000.0,
                 "minimum": 0.0
               },
               {
@@ -9471,6 +9858,7 @@
             "anyOf": [
               {
                 "type": "number",
+                "maximum": 1000000000000000.0,
                 "exclusiveMinimum": 0.0
               },
               {
@@ -9793,7 +10181,7 @@
           "title"
         ],
         "title": "ProductSearchResult",
-        "description": "One product at one store, linked to the store's product page."
+        "description": "One product at one store, and alternative variations and stores for the same product."
       },
       "Response": {
         "additionalProperties": true,
@@ -10353,6 +10741,17 @@
               }
             ],
             "description": "Data partners to enable for this request, in addition to web search: `pay_per_use` partners are billed per call, `free` partners are not. Same names and shape as the Task API's `advanced_settings.data_sources`; see the Data Sources documentation. Supported at every `reasoning.effort`. Lower efforts make fewer partner calls per answer, and `auto` can stop at `low`. For a partner whose lookups take several steps, such as a search and then a detail fetch, use `medium` (the default) or `high`. A partner name must not collide with an `mcp` tool's `server_label`."
+          },
+          "fetch_policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FetchPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How fresh each extracted page must be: a page cached longer than `max_age_seconds` is fetched live. Values below 600 seconds are raised to 600. Search results are not affected. Live fetches add latency, so set it only when freshness matters. Same shape as the Task API's `advanced_settings.fetch_policy`. `as_of` is not supported."
           }
         },
         "type": "object",
@@ -10361,15 +10760,20 @@
           "input"
         ],
         "title": "ResponseCreateRequest",
-        "description": "Request body for the Responses API (`POST /v1/responses`).\n\nOpenAI-Responses-compatible: point a standard OpenAI client at\n`https://api.parallel.ai/v1` with your Parallel API key and set `model` to\n`parallel`. The fields below are the ones Parallel acts on. Web grounding\nis always on, so no tool is needed to search; a `web_search` tool only\nrestricts the searched domains through its `filters`. An `mcp` tool gives\nthe model a remote MCP server to call, and each call is executed and\nreported as an `mcp_call` output item. A tool of any other `type` is\naccepted and ignored. A tool whose `type` is missing or not a string is\nrejected. `data_sources` enables data partners in addition to web search.\nOther OpenAI request fields (`tool_choice`, `temperature`, `top_p`,\n`max_output_tokens`, `parallel_tool_calls`, `truncation`, `store`, `user`,\n`include`) are accepted for compatibility but have no effect."
+        "description": "Request body for the Responses API (`POST /v1/responses`).\n\nOpenAI-Responses-compatible: point a standard OpenAI client at\n`https://api.parallel.ai/v1` with your Parallel API key and set `model` to\n`parallel`. The fields below are the ones Parallel acts on. Web grounding\nis always on, so no tool is needed to search; a `web_search` tool only\nrestricts the searched domains through its `filters`. An `mcp` tool gives\nthe model a remote MCP server to call, and each call is executed and\nreported as an `mcp_call` output item. A tool of any other `type` is\naccepted and ignored. A tool whose `type` is missing or not a string is\nrejected. `data_sources` enables data partners in addition to web search.\n`fetch_policy` sets how fresh each extracted page must be.\nOther OpenAI request fields (`tool_choice`, `temperature`, `top_p`,\n`max_output_tokens`, `parallel_tool_calls`, `truncation`, `store`, `user`,\n`include`) are accepted for compatibility but have no effect."
       },
       "ResponseError": {
         "additionalProperties": true,
         "description": "Details of a failed response.",
         "properties": {
           "code": {
-            "const": "server_error",
-            "description": "Error code; currently always \"server_error\".",
+            "description": "Why the request failed. After `server_error`, a retry can succeed. Any other code needs a change first: after `billing_error`, add credit or raise the spend limit; after `invalid_request`, change the request. `batch_expired` applies to batch items only: the batch expired before the item ran.",
+            "enum": [
+              "server_error",
+              "billing_error",
+              "invalid_request",
+              "batch_expired"
+            ],
             "title": "Code",
             "type": "string"
           },
@@ -12559,6 +12963,15 @@
             "title": "Search Queries",
             "description": "Optional keyword search queries, as in SearchRequest. Used together with objective to focus excerpts on the most relevant content."
           },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "fast",
+              "advanced"
+            ],
+            "title": "Mode",
+            "description": "Extract mode. `fast` reads each page as loaded. `advanced` also interacts with the page, such as clicking, filling forms, or paginating, when needed to reach the content the objective asks for. Defaults to `fast`. See https://docs.parallel.ai/extract/modes. On the EU endpoint, only fast is available."
+          },
           "max_chars_total": {
             "anyOf": [
               {
@@ -12773,6 +13186,18 @@
             ],
             "title": "Links",
             "description": "Links from the page's rendered content, if requested: up to 512 unique absolute URLs in document order. Empty for pages with no links, including PDFs. Present only when advanced_settings.links was requested."
+          },
+          "final_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Url",
+            "description": "The page the content was read from. Present only in advanced mode, when that page is not `url`."
           }
         },
         "type": "object",
@@ -12821,7 +13246,7 @@
               }
             ],
             "title": "Mode",
-            "description": "Search mode preset: supported values are `turbo`, `fast`, `basic`, and `advanced`. Turbo mode is optimized for the fastest responses. Use Fast mode for high quality search within a 1-second latency budget. Basic mode offers low latency and works best with 2-3 high-quality search_queries. Advanced mode provides higher quality with more advanced retrieval and compression. Defaults to `advanced` when omitted."
+            "description": "Search mode preset: supported values are `turbo`, `fast`, `basic`, and `advanced`. Turbo mode is optimized for the fastest responses. Use Fast mode for high quality search within a 1-second latency budget. Basic mode offers low latency and works best with 2-3 high-quality search_queries. Advanced mode provides higher quality with more advanced retrieval and compression. Defaults to `advanced` when omitted. On the EU endpoint, advanced is unavailable, so set mode to turbo, fast, or basic."
           },
           "max_chars_total": {
             "anyOf": [
@@ -12864,6 +13289,18 @@
               "gpt-5.4",
               "gemini-3.1-pro"
             ]
+          },
+          "include_image_url": {
+            "type": "boolean",
+            "title": "Include Image Url",
+            "description": "Include each result's `image_url`: the preview image its page names in an `og:image` or `twitter:image` tag, as recorded when the page was crawled. Omitted on results without one.",
+            "default": false
+          },
+          "include_favicon_url": {
+            "type": "boolean",
+            "title": "Include Favicon Url",
+            "description": "Include each result's `favicon_url`: the icon its page names in a `<link rel=\"icon\">` (else `apple-touch-icon`) tag, as recorded when the page was crawled. Omitted on results without one.",
+            "default": false
           },
           "advanced_settings": {
             "anyOf": [
@@ -12986,6 +13423,30 @@
             "type": "array",
             "title": "Excerpts",
             "description": "Relevant excerpted content from the URL, formatted as markdown."
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url",
+            "description": "URL of the page's preview image, from its `og:image` tag (else `twitter:image`), as recorded when the page was crawled. Omitted unless `include_image_url` is true and one was recorded."
+          },
+          "favicon_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Favicon Url",
+            "description": "URL of the page's icon, from its `<link rel=\"icon\">` tag (else `apple-touch-icon`), as recorded when the page was crawled. Omitted unless `include_favicon_url` is true and one was recorded."
           }
         },
         "type": "object",
@@ -14307,7 +14768,7 @@
     },
     {
       "name": "Responses API",
-      "description": "An OpenAI-Responses-compatible interface for answers grounded in live web research, with URL citations. Point any Responses-API client \u2014 the OpenAI Python SDK, OpenAI TypeScript SDK, the Agents SDK, or raw HTTP \u2014 at `https://api.parallel.ai` with your Parallel API key, set `model` to `parallel`, and call `/v1/responses`.\n- `input` accepts a plain string or an array of role/content messages (canonical OpenAI shape; text content only).\n- `reasoning.effort` (`low`/`medium`/`high`/`auto`) controls how much research is performed, trading response time for answer quality.\n- Multi-turn via `previous_response_id`.\n- Structured outputs via `text.format = {\"type\": \"json_schema\", \"name\": ..., \"schema\": {...}}`.\n- Streaming (`stream=true`) emits the standard OpenAI Responses SSE lifecycle: `response.created` and `response.in_progress`, then output item / content part / text delta events with URL-citation annotations, the matching `*.done` events, and a terminal `response.completed` \u2014 or `response.failed` if the request fails mid-stream."
+      "description": "An OpenAI-Responses-compatible interface for answers grounded in live web research, with URL citations. Point any Responses-API client — the OpenAI Python SDK, OpenAI TypeScript SDK, the Agents SDK, or raw HTTP — at `https://api.parallel.ai` with your Parallel API key, set `model` to `parallel`, and call `/v1/responses`.\n- `input` accepts a plain string or an array of role/content messages (canonical OpenAI shape; text content only).\n- `reasoning.effort` (`low`/`medium`/`high`/`auto`) controls how much research is performed, trading response time for answer quality.\n- Multi-turn via `previous_response_id`.\n- Structured outputs via `text.format = {\"type\": \"json_schema\", \"name\": ..., \"schema\": {...}}`.\n- Streaming (`stream=true`) emits the standard OpenAI Responses SSE lifecycle: `response.created` and `response.in_progress`, then output item / content part / text delta events with URL-citation annotations, the matching `*.done` events, and a terminal `response.completed` — or `response.failed` if the request fails mid-stream."
     }
   ],
   "servers": [

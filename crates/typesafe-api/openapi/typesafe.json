@@ -84,6 +84,14 @@
               ]
             },
             "example": "true"
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "description": "Name or alias of the model to use. Supply it here or in the request body. If supplied in both places, the values must match exactly.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -1160,7 +1168,6 @@
         },
         "type": "object",
         "required": [
-          "model",
           "state",
           "questions"
         ],

@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use std::{fmt, str};
 
+use bok::With;
 use jiff::Timestamp;
 use jiff::fmt::rfc2822::DateTimeParser;
 pub use reqwest::Client as HttpClient;
@@ -78,7 +79,7 @@ impl ConditionalHeaders {
 }
 
 /// Parameters controlling one [`get_text_with`] HTTP GET request.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, With)]
 pub struct HttpRequestOptions<'a> {
     /// Value sent in the `Accept` request header.
     pub accept: &'a str,
@@ -94,6 +95,23 @@ pub struct HttpRequestOptions<'a> {
     pub retry_429_max_wait: Duration,
     /// Optional `ETag` / `Last-Modified` validators for conditional 304 GET.
     pub conditional: Option<&'a ConditionalHeaders>,
+}
+
+impl<'a> HttpRequestOptions<'a> {
+    /// Creates request options for `accept` and `deadline` with no split TTFB
+    /// cap, the default [`MAX_BODY_BYTES`] ceiling, no 429 retries, and no
+    /// conditional validators.
+    #[must_use]
+    pub const fn new(accept: &'a str, deadline: Instant) -> Self {
+        Self {
+            accept,
+            deadline,
+            ttfb_timeout: Duration::ZERO,
+            max_body_bytes: MAX_BODY_BYTES,
+            retry_429_max_wait: Duration::ZERO,
+            conditional: None,
+        }
+    }
 }
 
 /// Outcome of a conditional-capable HTTP GET request.

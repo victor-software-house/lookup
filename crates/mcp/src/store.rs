@@ -12,6 +12,8 @@ use std::sync::{Mutex, PoisonError};
 
 use lookup_core::fetch::FetchResult;
 use rmcp::model::Annotations;
+use rmcp::schemars::JsonSchema;
+use serde::Serialize;
 use serde_json::Value;
 
 /// Canonical RFC 3986 URI prefix for retained session pages.
@@ -47,17 +49,27 @@ pub struct StoredPage {
     pub retained: bool,
 }
 
-/// One paginated slice returned from [`SessionPageStore::slice_body`].
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PageSlice {
-    /// Sliced UTF-8 text segment.
-    pub text: String,
+/// Character pagination window shared between [`PageSlice`] and
+/// [`crate::schema::FetchToolOutput`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct PageWindow {
     /// Starting character offset of this slice.
     pub offset: usize,
     /// Total character length of the full stored body.
     pub total_chars: usize,
     /// Next character offset when more content remains, or `None` at the end.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub next_offset: Option<usize>,
+}
+
+/// One paginated slice returned from [`SessionPageStore::slice_body`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PageSlice {
+    /// Sliced UTF-8 text segment.
+    pub text: String,
+    /// Character offset window of this slice.
+    pub window: PageWindow,
 }
 
 /// Thread-safe bounded LRU page store for one `lookup-mcp` server session.
@@ -180,9 +192,11 @@ impl SessionPageStore {
         let next_offset = (end < total_chars).then_some(end);
         PageSlice {
             text,
-            offset: clamped_offset,
-            total_chars,
-            next_offset,
+            window: PageWindow {
+                offset: clamped_offset,
+                total_chars,
+                next_offset,
+            },
         }
     }
 
@@ -238,20 +252,10 @@ pub struct ArtifactMeta {
 /// `lookup://artifacts/<id>`.
 #[derive(Clone, Debug)]
 pub struct StoredArtifact {
-    /// Stable session-scoped artifact identifier (`a1`, `a2`, ...).
-    pub id: String,
-    /// Canonical RFC 3986 resource URI (`lookup://artifacts/<id>`).
-    pub uri: String,
-    /// MCP tool name that produced this artifact.
-    pub tool: String,
-    /// Short human-readable title describing the call.
-    pub title: String,
-    /// RFC 3339 UTC timestamp recorded when this artifact was stored.
-    pub created_at: String,
+    /// Resource metadata for listing and URI lookup.
+    pub meta: ArtifactMeta,
     /// Serialized JSON payload (always free of credentials or headers).
     pub json: String,
-    /// UTF-8 byte footprint of `json`.
-    pub bytes: usize,
     /// Whether the artifact fit within `max_bytes` and was retained.
     pub retained: bool,
 }
@@ -260,14 +264,7 @@ impl StoredArtifact {
     /// Clones only the resource metadata fields without copying `json`.
     #[must_use]
     pub fn meta(&self) -> ArtifactMeta {
-        ArtifactMeta {
-            id: self.id.clone(),
-            uri: self.uri.clone(),
-            tool: self.tool.clone(),
-            title: self.title.clone(),
-            created_at: self.created_at.clone(),
-            bytes: self.bytes,
-        }
+        self.meta.clone()
     }
 }
 
@@ -338,13 +335,15 @@ impl SessionArtifactStore {
         let id = format!("a{}", state.next_id);
         let uri = format!("{ARTIFACT_URI_PREFIX}{id}");
         let entry = StoredArtifact {
-            id: id.clone(),
-            uri,
-            tool: tool.to_owned(),
-            title: title.into(),
-            created_at: now_rfc3339(),
+            meta: ArtifactMeta {
+                id: id.clone(),
+                uri,
+                tool: tool.to_owned(),
+                title: title.into(),
+                created_at: now_rfc3339(),
+                bytes,
+            },
             json,
-            bytes,
             retained,
         };
         if !retained {
@@ -357,7 +356,7 @@ impl SessionArtifactStore {
                 break;
             };
             if let Some(removed) = state.artifacts.remove(&oldest) {
-                state.total_bytes = state.total_bytes.saturating_sub(removed.bytes);
+                state.total_bytes = state.total_bytes.saturating_sub(removed.meta.bytes);
             }
         }
         state.total_bytes = state.total_bytes.saturating_add(bytes);

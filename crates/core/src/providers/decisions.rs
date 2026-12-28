@@ -12,6 +12,7 @@ use std::error::Error;
 use std::fmt;
 use std::time::Duration;
 
+use bok::With;
 use serde::{Deserialize, Serialize};
 use unixd::cache::{Cache, Error as CacheError, Key, Policy};
 
@@ -92,8 +93,11 @@ pub struct DecisionCalibration {
 
 impl Default for DecisionCalibration {
     fn default() -> Self {
-        let cfg = DecideConfig::default();
-        Self::from_config(&cfg)
+        Self {
+            noul_unsettled_low: 0.15,
+            noul_unsettled_high: 0.85,
+            min_confidence: 0.75,
+        }
     }
 }
 
@@ -101,11 +105,7 @@ impl DecisionCalibration {
     /// Extracts calibration thresholds from `[decide]` configuration.
     #[must_use]
     pub const fn from_config(config: &DecideConfig) -> Self {
-        Self {
-            noul_unsettled_low: config.noul_unsettled_low,
-            noul_unsettled_high: config.noul_unsettled_high,
-            min_confidence: config.min_confidence,
-        }
+        config.calibration
     }
 
     /// Maps a `noul` probability into [`NoulVerdict`].
@@ -143,6 +143,7 @@ impl DecisionCalibration {
 /// Discrete verdict derived from a `noul` probability and
 /// [`DecisionCalibration`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum NoulVerdict {
     /// Probability is at or above `noul_unsettled_high`.
@@ -166,6 +167,7 @@ impl fmt::Display for NoulVerdict {
 
 /// Typed calibrated answer for one [`DecisionQuestion`].
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum DecisionAnswer {
     /// Calibrated yes/no probability answer.
@@ -335,6 +337,7 @@ impl DecisionAnswer {
 /// Structured warning emitted alongside decision answers (for example
 /// `long_context_danger_zone` or `exa_decision_dilution`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct DecisionWarning {
     /// Machine-readable warning code.
     pub code: String,
@@ -344,6 +347,7 @@ pub struct DecisionWarning {
 
 /// Routing tier selected for a [`DecideQuery`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum DecideRoute {
     /// Input fit within `long_context_bytes` (default `<= 96 KiB`).
@@ -364,6 +368,7 @@ impl fmt::Display for DecideRoute {
 
 /// Token usage reported by the decider provider.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct DecideUsage {
     /// Billable input tokens evaluated.
     pub input_tokens: u64,
@@ -390,7 +395,7 @@ impl Default for DecideEndpoints {
 }
 
 /// Parameters for one batched `lookup decide` evaluation.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, With)]
 pub struct DecideQuery {
     /// Document or state text evaluated by every question in one batched call.
     pub state: String,
@@ -403,8 +408,22 @@ pub struct DecideQuery {
     pub timeout: Duration,
 }
 
+impl DecideQuery {
+    /// Creates default decision query parameters for `state` and `questions`.
+    #[must_use]
+    pub fn new(state: impl Into<String>, questions: BTreeMap<String, DecisionQuestion>) -> Self {
+        Self {
+            state: state.into(),
+            questions,
+            model: None,
+            timeout: Duration::from_secs(30),
+        }
+    }
+}
+
 /// Structured result of `lookup decide`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct DecideResult {
     /// Provider that answered (`typesafe` or `perplexity`).
     pub provider: String,

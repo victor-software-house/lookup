@@ -52,6 +52,9 @@ pub(crate) async fn search_perplexity(
                 display_server_time: None,
                 last_updated_after_filter: None,
                 last_updated_before_filter: None,
+                latitude: None,
+                longitude: None,
+                max_tokens_per_page: None,
                 search_before_date_filter: None,
                 search_language_filter: None,
                 search_recency_filter: None,
@@ -69,12 +72,7 @@ pub(crate) async fn search_perplexity(
     let hits = response
         .results
         .into_iter()
-        .map(|item| SearchHit {
-            title: item.title,
-            url: item.url,
-            snippet: item.snippet,
-            published_date: item.date,
-        })
+        .map(|item| SearchHit::new(item.title, item.url, item.snippet, item.date))
         .collect();
     Ok(SearchResult {
         query: request.query.clone(),

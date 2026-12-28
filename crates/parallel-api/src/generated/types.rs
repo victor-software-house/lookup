@@ -731,6 +731,7 @@ pub struct V1ExtractRequest {
     pub advanced_settings: Option<AdvancedExtractSettings>,
     pub client_model: Option<String>,
     pub max_chars_total: Option<i64>,
+    pub mode: Option<V1ExtractRequestMode>,
     pub objective: Option<String>,
     pub search_queries: Option<Vec<String>>,
     pub session_id: Option<String>,
@@ -742,6 +743,7 @@ impl<'de> super::support::Assemble<'de> for V1ExtractRequest {
         "advanced_settings",
         "client_model",
         "max_chars_total",
+        "mode",
         "objective",
         "search_queries",
         "session_id",
@@ -755,6 +757,7 @@ impl<'de> super::support::Assemble<'de> for V1ExtractRequest {
             advanced_settings: buffer.take("advanced_settings")?,
             client_model: buffer.take("client_model")?,
             max_chars_total: buffer.take("max_chars_total")?,
+            mode: buffer.take("mode")?,
             objective: buffer.take("objective")?,
             search_queries: buffer.take("search_queries")?,
             session_id: buffer.take("session_id")?,
@@ -792,6 +795,9 @@ impl serde::Serialize for V1ExtractRequest {
         if self.max_chars_total.is_some() {
             count += 1;
         }
+        if self.mode.is_some() {
+            count += 1;
+        }
         if self.objective.is_some() {
             count += 1;
         }
@@ -817,6 +823,11 @@ impl serde::Serialize for V1ExtractRequest {
         } else {
             state.skip_field("max_chars_total")?;
         }
+        if self.mode.is_some() {
+            state.serialize_field("mode", &self.mode)?;
+        } else {
+            state.skip_field("mode")?;
+        }
         if self.objective.is_some() {
             state.serialize_field("objective", &self.objective)?;
         } else {
@@ -834,6 +845,57 @@ impl serde::Serialize for V1ExtractRequest {
         }
         state.serialize_field("urls", &self.urls)?;
         state.end()
+    }
+}
+/// Generated from `/components/schemas/V1ExtractRequest/properties/mode`.
+#[derive(Clone, Debug)]
+pub enum V1ExtractRequestMode {
+    Fast,
+    Advanced,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl V1ExtractRequestMode {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Fast => "fast",
+            Self::Advanced => "advanced",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for V1ExtractRequestMode {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "V1ExtractRequestMode",
+                |name| match name {
+                    "fast" => Some(Self::Fast),
+                    "advanced" => Some(Self::Advanced),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for V1ExtractRequestMode {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
     }
 }
 /// Generated from `/components/schemas/V1ExtractResponse`.
@@ -920,6 +982,7 @@ impl serde::Serialize for V1ExtractResponse {
 pub struct V1ExtractResult {
     pub acquired_at: Option<String>,
     pub excerpts: Vec<String>,
+    pub final_url: Option<String>,
     pub full_content: Option<String>,
     pub links: Option<Vec<String>>,
     pub publish_date: Option<String>,
@@ -931,6 +994,7 @@ impl<'de> super::support::Assemble<'de> for V1ExtractResult {
     const FIELDS: &'static [&'static str] = &[
         "acquired_at",
         "excerpts",
+        "final_url",
         "full_content",
         "links",
         "publish_date",
@@ -944,6 +1008,7 @@ impl<'de> super::support::Assemble<'de> for V1ExtractResult {
         Ok(Self {
             acquired_at: buffer.take("acquired_at")?,
             excerpts: buffer.take("excerpts")?,
+            final_url: buffer.take("final_url")?,
             full_content: buffer.take("full_content")?,
             links: buffer.take("links")?,
             publish_date: buffer.take("publish_date")?,
@@ -976,6 +1041,9 @@ impl serde::Serialize for V1ExtractResult {
         if self.acquired_at.is_some() {
             count += 1;
         }
+        if self.final_url.is_some() {
+            count += 1;
+        }
         if self.full_content.is_some() {
             count += 1;
         }
@@ -995,6 +1063,11 @@ impl serde::Serialize for V1ExtractResult {
             state.skip_field("acquired_at")?;
         }
         state.serialize_field("excerpts", &self.excerpts)?;
+        if self.final_url.is_some() {
+            state.serialize_field("final_url", &self.final_url)?;
+        } else {
+            state.skip_field("final_url")?;
+        }
         if self.full_content.is_some() {
             state.serialize_field("full_content", &self.full_content)?;
         } else {
@@ -1137,6 +1210,12 @@ impl serde::Serialize for WarningType {
 pub struct V1SearchRequest {
     pub advanced_settings: Option<AdvancedSearchSettings>,
     pub client_model: Option<String>,
+    ///
+    /// The server assumes `false` when this member is absent.
+    pub include_favicon_url: Option<bool>,
+    ///
+    /// The server assumes `false` when this member is absent.
+    pub include_image_url: Option<bool>,
     pub max_chars_total: Option<i64>,
     pub mode: Option<V1SearchRequestMode0>,
     pub objective: Option<String>,
@@ -1148,6 +1227,8 @@ impl<'de> super::support::Assemble<'de> for V1SearchRequest {
     const FIELDS: &'static [&'static str] = &[
         "advanced_settings",
         "client_model",
+        "include_favicon_url",
+        "include_image_url",
         "max_chars_total",
         "mode",
         "objective",
@@ -1161,6 +1242,8 @@ impl<'de> super::support::Assemble<'de> for V1SearchRequest {
         Ok(Self {
             advanced_settings: buffer.take("advanced_settings")?,
             client_model: buffer.take("client_model")?,
+            include_favicon_url: buffer.take("include_favicon_url")?,
+            include_image_url: buffer.take("include_image_url")?,
             max_chars_total: buffer.take("max_chars_total")?,
             mode: buffer.take("mode")?,
             objective: buffer.take("objective")?,
@@ -1196,6 +1279,12 @@ impl serde::Serialize for V1SearchRequest {
         if self.client_model.is_some() {
             count += 1;
         }
+        if self.include_favicon_url.is_some() {
+            count += 1;
+        }
+        if self.include_image_url.is_some() {
+            count += 1;
+        }
         if self.max_chars_total.is_some() {
             count += 1;
         }
@@ -1218,6 +1307,16 @@ impl serde::Serialize for V1SearchRequest {
             state.serialize_field("client_model", &self.client_model)?;
         } else {
             state.skip_field("client_model")?;
+        }
+        if self.include_favicon_url.is_some() {
+            state.serialize_field("include_favicon_url", &self.include_favicon_url)?;
+        } else {
+            state.skip_field("include_favicon_url")?;
+        }
+        if self.include_image_url.is_some() {
+            state.serialize_field("include_image_url", &self.include_image_url)?;
+        } else {
+            state.skip_field("include_image_url")?;
         }
         if self.max_chars_total.is_some() {
             state.serialize_field("max_chars_total", &self.max_chars_total)?;
@@ -1379,6 +1478,8 @@ impl serde::Serialize for V1SearchResponse {
 #[derive(Clone, Debug, Default)]
 pub struct V1WebSearchResult {
     pub excerpts: Vec<String>,
+    pub favicon_url: Option<String>,
+    pub image_url: Option<String>,
     pub publish_date: Option<String>,
     pub title: Option<String>,
     pub url: String,
@@ -1387,6 +1488,8 @@ impl<'de> super::support::Assemble<'de> for V1WebSearchResult {
     const NAME: &'static str = "V1WebSearchResult";
     const FIELDS: &'static [&'static str] = &[
         "excerpts",
+        "favicon_url",
+        "image_url",
         "publish_date",
         "title",
         "url",
@@ -1397,6 +1500,8 @@ impl<'de> super::support::Assemble<'de> for V1WebSearchResult {
     {
         Ok(Self {
             excerpts: buffer.take("excerpts")?,
+            favicon_url: buffer.take("favicon_url")?,
+            image_url: buffer.take("image_url")?,
             publish_date: buffer.take("publish_date")?,
             title: buffer.take("title")?,
             url: buffer.take("url")?,
@@ -1424,6 +1529,12 @@ impl serde::Serialize for V1WebSearchResult {
     {
         use serde::ser::SerializeStruct as _;
         let mut count = 2usize;
+        if self.favicon_url.is_some() {
+            count += 1;
+        }
+        if self.image_url.is_some() {
+            count += 1;
+        }
         if self.publish_date.is_some() {
             count += 1;
         }
@@ -1432,6 +1543,16 @@ impl serde::Serialize for V1WebSearchResult {
         }
         let mut state = serializer.serialize_struct("V1WebSearchResult", count)?;
         state.serialize_field("excerpts", &self.excerpts)?;
+        if self.favicon_url.is_some() {
+            state.serialize_field("favicon_url", &self.favicon_url)?;
+        } else {
+            state.skip_field("favicon_url")?;
+        }
+        if self.image_url.is_some() {
+            state.serialize_field("image_url", &self.image_url)?;
+        } else {
+            state.skip_field("image_url")?;
+        }
         if self.publish_date.is_some() {
             state.serialize_field("publish_date", &self.publish_date)?;
         } else {

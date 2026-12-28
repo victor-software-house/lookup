@@ -11,6 +11,7 @@ use std::error::Error;
 use std::fmt;
 use std::time::Duration;
 
+use bok::With;
 use jiff::civil::Date as CivilDate;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
@@ -68,7 +69,7 @@ impl Default for SearchEndpoints {
 }
 
 /// Parameters for one `lookup search` call.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, With)]
 pub struct SearchQuery {
     /// Query text.
     pub query: String,
@@ -108,8 +109,34 @@ pub struct SearchQuery {
     pub timeout: Duration,
 }
 
+impl SearchQuery {
+    /// Creates default search query parameters for `query`.
+    #[must_use]
+    pub fn new(query: impl Into<String>) -> Self {
+        Self {
+            query: query.into(),
+            limit: 10,
+            include_domains: Vec::new(),
+            exclude_domains: Vec::new(),
+            since: None,
+            exa_mode: ExaSearchMode::default(),
+            explicit_exa_mode: None,
+            additional_queries: Vec::new(),
+            perplexity_mode: PerplexitySearchMode::default(),
+            parallel_mode: ParallelSearchMode::default(),
+            parallel_max_age_seconds: None,
+            decisions: Vec::new(),
+            calibration: DecisionCalibration::default(),
+            exa_dilution_limit: 5,
+            synthesize: false,
+            timeout: Duration::from_secs(20),
+        }
+    }
+}
+
 /// One search result hit.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct SearchHit {
     /// Page title.
     pub title: String,
@@ -122,8 +149,28 @@ pub struct SearchHit {
     pub published_date: Option<String>,
 }
 
+impl SearchHit {
+    /// Builds one ranked search hit from its title, URL, snippet, and optional
+    /// publication date.
+    #[must_use]
+    pub const fn new(
+        title: String,
+        url: String,
+        snippet: String,
+        published_date: Option<String>,
+    ) -> Self {
+        Self {
+            title,
+            url,
+            snippet,
+            published_date,
+        }
+    }
+}
+
 /// One supporting citation inside Exa synthesis field-level grounding.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct SynthesisCitation {
     /// Source page title.
     pub title: String,
@@ -133,6 +180,7 @@ pub struct SynthesisCitation {
 
 /// Field-level grounding item returned by Exa deep/schema synthesis.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct SynthesisGrounding {
     /// Field path inside synthesized output (for example `content`).
     pub field: String,
@@ -145,6 +193,7 @@ pub struct SynthesisGrounding {
 
 /// Structured synthesis payload decoded from Exa `SearchSynthesisResponse`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct SearchSynthesis {
     /// Synthesized Markdown prose (or formatted JSON when an object schema was
     /// returned).
@@ -156,6 +205,7 @@ pub struct SearchSynthesis {
 
 /// Structured result of `lookup search` and `lookup synthesize`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct SearchResult {
     /// Query string submitted.
     pub query: String,
