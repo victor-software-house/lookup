@@ -1,0 +1,19 @@
+---
+source: crates/lookup/tests/it/surface.rs
+expression: __ctl_rendered
+---
+# lookup skill: code
+
+Multi-engine public code search across grep-app, GitHub, Sourcegraph, GitLab, and Firecrawl
+
+## Default fallback order
+
+`lookup code <query>` walks `grep-app`, `github`, `sourcegraph`, `gitlab`, `firecrawl` in order, skipping rate-limited, unconfigured, or unsupported engines and continuing when an earlier engine returns zero hits.
+
+## Flags and engine capabilities
+
+- **Scopes**: pass `--kind code|repos|issues|commits` alongside `--lang`, `--repo`, `--org`, `--path`.
+- **Regex**: pass `--regex` to route to regex-capable engines (`grep-app`, `sourcegraph`, `gitlab`); GitHub REST skips automatically in walk mode.
+- **Free vs paid**: `grep-app` uses the official public MCP endpoint, `github` reuses `lookup auth login github` or `GITHUB_TOKEN`, and paid `firecrawl` developer search is skipped when `--no-paid` is passed.
+
+[lookup:skill:code] end of topic v<VERSION>

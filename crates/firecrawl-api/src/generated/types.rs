@@ -423,6 +423,560 @@ impl serde::Serialize for AuditMetadata {
         state.end()
     }
 }
+/// Generated from `/components/schemas/DeveloperSearchResponse`.
+#[derive(Clone, Debug, Default)]
+pub struct DeveloperSearchResponse {
+    pub partial: Option<bool>,
+    pub repos: Option<Vec<DeveloperSearchResponseReposItem>>,
+    pub results: Option<Vec<DeveloperSearchResult>>,
+    pub sources: Option<Vec<DeveloperSearchResponseSourcesItem>>,
+    pub success: Option<bool>,
+}
+impl<'de> super::support::Assemble<'de> for DeveloperSearchResponse {
+    const NAME: &'static str = "DeveloperSearchResponse";
+    const FIELDS: &'static [&'static str] = &[
+        "partial",
+        "repos",
+        "results",
+        "sources",
+        "success",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            partial: buffer.take("partial")?,
+            repos: buffer.take("repos")?,
+            results: buffer.take("results")?,
+            sources: buffer.take("sources")?,
+            success: buffer.take("success")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for DeveloperSearchResponse {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for DeveloperSearchResponse {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.partial.is_some() {
+            count += 1;
+        }
+        if self.repos.is_some() {
+            count += 1;
+        }
+        if self.results.is_some() {
+            count += 1;
+        }
+        if self.sources.is_some() {
+            count += 1;
+        }
+        if self.success.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("DeveloperSearchResponse", count)?;
+        if self.partial.is_some() {
+            state.serialize_field("partial", &self.partial)?;
+        } else {
+            state.skip_field("partial")?;
+        }
+        if self.repos.is_some() {
+            state.serialize_field("repos", &self.repos)?;
+        } else {
+            state.skip_field("repos")?;
+        }
+        if self.results.is_some() {
+            state.serialize_field("results", &self.results)?;
+        } else {
+            state.skip_field("results")?;
+        }
+        if self.sources.is_some() {
+            state.serialize_field("sources", &self.sources)?;
+        } else {
+            state.skip_field("sources")?;
+        }
+        if self.success.is_some() {
+            state.serialize_field("success", &self.success)?;
+        } else {
+            state.skip_field("success")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/DeveloperSearchResponse/properties/repos/items`.
+#[derive(Clone, Debug, Default)]
+pub struct DeveloperSearchResponseReposItem {
+    pub canonical_repo: Option<String>,
+    pub indexed: Option<bool>,
+    pub repo: Option<String>,
+    pub types: Option<DeveloperSearchResponseReposItemTypes>,
+}
+impl<'de> super::support::Assemble<'de> for DeveloperSearchResponseReposItem {
+    const NAME: &'static str = "DeveloperSearchResponseReposItem";
+    const FIELDS: &'static [&'static str] = &[
+        "canonicalRepo",
+        "indexed",
+        "repo",
+        "types",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            canonical_repo: buffer.take("canonicalRepo")?,
+            indexed: buffer.take("indexed")?,
+            repo: buffer.take("repo")?,
+            types: buffer.take("types")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for DeveloperSearchResponseReposItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for DeveloperSearchResponseReposItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.canonical_repo.is_some() {
+            count += 1;
+        }
+        if self.indexed.is_some() {
+            count += 1;
+        }
+        if self.repo.is_some() {
+            count += 1;
+        }
+        if self.types.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("DeveloperSearchResponseReposItem", count)?;
+        if self.canonical_repo.is_some() {
+            state.serialize_field("canonicalRepo", &self.canonical_repo)?;
+        } else {
+            state.skip_field("canonicalRepo")?;
+        }
+        if self.indexed.is_some() {
+            state.serialize_field("indexed", &self.indexed)?;
+        } else {
+            state.skip_field("indexed")?;
+        }
+        if self.repo.is_some() {
+            state.serialize_field("repo", &self.repo)?;
+        } else {
+            state.skip_field("repo")?;
+        }
+        if self.types.is_some() {
+            state.serialize_field("types", &self.types)?;
+        } else {
+            state.skip_field("types")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/DeveloperSearchResponse/properties/repos/items/properties/types`.
+#[derive(Clone, Debug, Default)]
+pub struct DeveloperSearchResponseReposItemTypes {
+    pub issue: Option<bool>,
+    pub pull_request: Option<bool>,
+    pub readme: Option<bool>,
+}
+impl<'de> super::support::Assemble<'de> for DeveloperSearchResponseReposItemTypes {
+    const NAME: &'static str = "DeveloperSearchResponseReposItemTypes";
+    const FIELDS: &'static [&'static str] = &["issue", "pullRequest", "readme"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            issue: buffer.take("issue")?,
+            pull_request: buffer.take("pullRequest")?,
+            readme: buffer.take("readme")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for DeveloperSearchResponseReposItemTypes {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for DeveloperSearchResponseReposItemTypes {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.issue.is_some() {
+            count += 1;
+        }
+        if self.pull_request.is_some() {
+            count += 1;
+        }
+        if self.readme.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("DeveloperSearchResponseReposItemTypes", count)?;
+        if self.issue.is_some() {
+            state.serialize_field("issue", &self.issue)?;
+        } else {
+            state.skip_field("issue")?;
+        }
+        if self.pull_request.is_some() {
+            state.serialize_field("pullRequest", &self.pull_request)?;
+        } else {
+            state.skip_field("pullRequest")?;
+        }
+        if self.readme.is_some() {
+            state.serialize_field("readme", &self.readme)?;
+        } else {
+            state.skip_field("readme")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/DeveloperSearchResult`.
+#[derive(Clone, Debug, Default)]
+pub struct DeveloperSearchResult {
+    pub id: Option<String>,
+    pub license: Option<String>,
+    pub passages: Option<Vec<DeveloperSearchResultPassagesItem>>,
+    pub title: Option<String>,
+    pub url: Option<String>,
+}
+impl<'de> super::support::Assemble<'de> for DeveloperSearchResult {
+    const NAME: &'static str = "DeveloperSearchResult";
+    const FIELDS: &'static [&'static str] = &[
+        "id",
+        "license",
+        "passages",
+        "title",
+        "url",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            id: buffer.take("id")?,
+            license: buffer.take("license")?,
+            passages: buffer.take("passages")?,
+            title: buffer.take("title")?,
+            url: buffer.take("url")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for DeveloperSearchResult {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for DeveloperSearchResult {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.id.is_some() {
+            count += 1;
+        }
+        if self.license.is_some() {
+            count += 1;
+        }
+        if self.passages.is_some() {
+            count += 1;
+        }
+        if self.title.is_some() {
+            count += 1;
+        }
+        if self.url.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("DeveloperSearchResult", count)?;
+        if self.id.is_some() {
+            state.serialize_field("id", &self.id)?;
+        } else {
+            state.skip_field("id")?;
+        }
+        if self.license.is_some() {
+            state.serialize_field("license", &self.license)?;
+        } else {
+            state.skip_field("license")?;
+        }
+        if self.passages.is_some() {
+            state.serialize_field("passages", &self.passages)?;
+        } else {
+            state.skip_field("passages")?;
+        }
+        if self.title.is_some() {
+            state.serialize_field("title", &self.title)?;
+        } else {
+            state.skip_field("title")?;
+        }
+        if self.url.is_some() {
+            state.serialize_field("url", &self.url)?;
+        } else {
+            state.skip_field("url")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/DeveloperSearchResult/properties/passages/items`.
+#[derive(Clone, Debug, Default)]
+pub struct DeveloperSearchResultPassagesItem {
+    pub citation_url: Option<String>,
+    pub full_tokens_est: Option<u64>,
+    pub served_span: Option<DeveloperSearchResultPassagesItemServedSpan>,
+    pub text: Option<String>,
+    pub truncated: Option<bool>,
+}
+impl<'de> super::support::Assemble<'de> for DeveloperSearchResultPassagesItem {
+    const NAME: &'static str = "DeveloperSearchResultPassagesItem";
+    const FIELDS: &'static [&'static str] = &[
+        "citation_url",
+        "full_tokens_est",
+        "served_span",
+        "text",
+        "truncated",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            citation_url: buffer.take("citation_url")?,
+            full_tokens_est: buffer.take("full_tokens_est")?,
+            served_span: buffer.take("served_span")?,
+            text: buffer.take("text")?,
+            truncated: buffer.take("truncated")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for DeveloperSearchResultPassagesItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for DeveloperSearchResultPassagesItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.citation_url.is_some() {
+            count += 1;
+        }
+        if self.full_tokens_est.is_some() {
+            count += 1;
+        }
+        if self.served_span.is_some() {
+            count += 1;
+        }
+        if self.text.is_some() {
+            count += 1;
+        }
+        if self.truncated.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("DeveloperSearchResultPassagesItem", count)?;
+        if self.citation_url.is_some() {
+            state.serialize_field("citation_url", &self.citation_url)?;
+        } else {
+            state.skip_field("citation_url")?;
+        }
+        if self.full_tokens_est.is_some() {
+            state.serialize_field("full_tokens_est", &self.full_tokens_est)?;
+        } else {
+            state.skip_field("full_tokens_est")?;
+        }
+        if self.served_span.is_some() {
+            state.serialize_field("served_span", &self.served_span)?;
+        } else {
+            state.skip_field("served_span")?;
+        }
+        if self.text.is_some() {
+            state.serialize_field("text", &self.text)?;
+        } else {
+            state.skip_field("text")?;
+        }
+        if self.truncated.is_some() {
+            state.serialize_field("truncated", &self.truncated)?;
+        } else {
+            state.skip_field("truncated")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/DeveloperSearchResult/properties/passages/items/properties/served_span`.
+#[derive(Clone, Debug, Default)]
+pub struct DeveloperSearchResultPassagesItemServedSpan {
+    pub end: u64,
+    pub start: u64,
+}
+impl<'de> super::support::Assemble<'de> for DeveloperSearchResultPassagesItemServedSpan {
+    const NAME: &'static str = "DeveloperSearchResultPassagesItemServedSpan";
+    const FIELDS: &'static [&'static str] = &["end", "start"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            end: buffer.take("end")?,
+            start: buffer.take("start")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for DeveloperSearchResultPassagesItemServedSpan {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for DeveloperSearchResultPassagesItemServedSpan {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 2usize;
+        let mut state = serializer
+            .serialize_struct("DeveloperSearchResultPassagesItemServedSpan", count)?;
+        state.serialize_field("end", &self.end)?;
+        state.serialize_field("start", &self.start)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/DeveloperSearchResponse/properties/sources/items`.
+#[derive(Clone, Debug, Default)]
+pub struct DeveloperSearchResponseSourcesItem {
+    pub indexed: Option<bool>,
+    pub source: Option<String>,
+}
+impl<'de> super::support::Assemble<'de> for DeveloperSearchResponseSourcesItem {
+    const NAME: &'static str = "DeveloperSearchResponseSourcesItem";
+    const FIELDS: &'static [&'static str] = &["indexed", "source"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            indexed: buffer.take("indexed")?,
+            source: buffer.take("source")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for DeveloperSearchResponseSourcesItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for DeveloperSearchResponseSourcesItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.indexed.is_some() {
+            count += 1;
+        }
+        if self.source.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("DeveloperSearchResponseSourcesItem", count)?;
+        if self.indexed.is_some() {
+            state.serialize_field("indexed", &self.indexed)?;
+        } else {
+            state.skip_field("indexed")?;
+        }
+        if self.source.is_some() {
+            state.serialize_field("source", &self.source)?;
+        } else {
+            state.skip_field("source")?;
+        }
+        state.end()
+    }
+}
 /// Generated from `/components/schemas/DiscoveredTool`.
 #[derive(Clone, Debug, Default)]
 pub struct DiscoveredTool {
@@ -10864,5 +11418,302 @@ impl serde::Serialize for ScrapeAndExtractFromUrlResponse403RequiresActionType {
         S: serde::Serializer,
     {
         serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/paths/~1search~1developer/get/parameters/2/schema/items`.
+#[derive(Clone, Debug)]
+pub enum DeveloperSearchTypesItem {
+    Doc,
+    Issue,
+    PullRequest,
+    Readme,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl DeveloperSearchTypesItem {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Doc => "doc",
+            Self::Issue => "issue",
+            Self::PullRequest => "pull_request",
+            Self::Readme => "readme",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for DeveloperSearchTypesItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "DeveloperSearchTypesItem",
+                |name| match name {
+                    "doc" => Some(Self::Doc),
+                    "issue" => Some(Self::Issue),
+                    "pull_request" => Some(Self::PullRequest),
+                    "readme" => Some(Self::Readme),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for DeveloperSearchTypesItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/paths/~1search~1developer/get/parameters/5/schema`.
+#[derive(Clone, Debug)]
+pub enum DeveloperSearchSkills {
+    Only,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl DeveloperSearchSkills {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Only => "only",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for DeveloperSearchSkills {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "DeveloperSearchSkills",
+                |name| match name {
+                    "only" => Some(Self::Only),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for DeveloperSearchSkills {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/paths/~1search~1developer/post/requestBody/content/application~1json/schema`.
+#[derive(Clone, Debug, Default)]
+pub struct DeveloperSearchPostBody {
+    pub archived: Option<bool>,
+    pub fork: Option<bool>,
+    ///
+    /// The server assumes `10` when this member is absent.
+    pub k: Option<u64>,
+    pub language: Option<String>,
+    pub license: Option<String>,
+    pub max_stars: Option<u64>,
+    pub min_stars: Option<u64>,
+    ///
+    /// The server assumes `1` when this member is absent.
+    pub passages: Option<u64>,
+    pub query: String,
+    pub repos: Option<Vec<String>>,
+    pub skills: Option<DeveloperSearchSkills>,
+    pub sources: Option<Vec<String>>,
+    pub topic: Option<String>,
+    pub types: Option<Vec<DeveloperSearchTypesItem>>,
+}
+impl<'de> super::support::Assemble<'de> for DeveloperSearchPostBody {
+    const NAME: &'static str = "DeveloperSearchPostBody";
+    const FIELDS: &'static [&'static str] = &[
+        "archived",
+        "fork",
+        "k",
+        "language",
+        "license",
+        "max_stars",
+        "min_stars",
+        "passages",
+        "query",
+        "repos",
+        "skills",
+        "sources",
+        "topic",
+        "types",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            archived: buffer.take("archived")?,
+            fork: buffer.take("fork")?,
+            k: buffer.take("k")?,
+            language: buffer.take("language")?,
+            license: buffer.take("license")?,
+            max_stars: buffer.take("max_stars")?,
+            min_stars: buffer.take("min_stars")?,
+            passages: buffer.take("passages")?,
+            query: buffer.take("query")?,
+            repos: buffer.take("repos")?,
+            skills: buffer.take("skills")?,
+            sources: buffer.take("sources")?,
+            topic: buffer.take("topic")?,
+            types: buffer.take("types")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for DeveloperSearchPostBody {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for DeveloperSearchPostBody {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 1usize;
+        if self.archived.is_some() {
+            count += 1;
+        }
+        if self.fork.is_some() {
+            count += 1;
+        }
+        if self.k.is_some() {
+            count += 1;
+        }
+        if self.language.is_some() {
+            count += 1;
+        }
+        if self.license.is_some() {
+            count += 1;
+        }
+        if self.max_stars.is_some() {
+            count += 1;
+        }
+        if self.min_stars.is_some() {
+            count += 1;
+        }
+        if self.passages.is_some() {
+            count += 1;
+        }
+        if self.repos.is_some() {
+            count += 1;
+        }
+        if self.skills.is_some() {
+            count += 1;
+        }
+        if self.sources.is_some() {
+            count += 1;
+        }
+        if self.topic.is_some() {
+            count += 1;
+        }
+        if self.types.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("DeveloperSearchPostBody", count)?;
+        if self.archived.is_some() {
+            state.serialize_field("archived", &self.archived)?;
+        } else {
+            state.skip_field("archived")?;
+        }
+        if self.fork.is_some() {
+            state.serialize_field("fork", &self.fork)?;
+        } else {
+            state.skip_field("fork")?;
+        }
+        if self.k.is_some() {
+            state.serialize_field("k", &self.k)?;
+        } else {
+            state.skip_field("k")?;
+        }
+        if self.language.is_some() {
+            state.serialize_field("language", &self.language)?;
+        } else {
+            state.skip_field("language")?;
+        }
+        if self.license.is_some() {
+            state.serialize_field("license", &self.license)?;
+        } else {
+            state.skip_field("license")?;
+        }
+        if self.max_stars.is_some() {
+            state.serialize_field("max_stars", &self.max_stars)?;
+        } else {
+            state.skip_field("max_stars")?;
+        }
+        if self.min_stars.is_some() {
+            state.serialize_field("min_stars", &self.min_stars)?;
+        } else {
+            state.skip_field("min_stars")?;
+        }
+        if self.passages.is_some() {
+            state.serialize_field("passages", &self.passages)?;
+        } else {
+            state.skip_field("passages")?;
+        }
+        state.serialize_field("query", &self.query)?;
+        if self.repos.is_some() {
+            state.serialize_field("repos", &self.repos)?;
+        } else {
+            state.skip_field("repos")?;
+        }
+        if self.skills.is_some() {
+            state.serialize_field("skills", &self.skills)?;
+        } else {
+            state.skip_field("skills")?;
+        }
+        if self.sources.is_some() {
+            state.serialize_field("sources", &self.sources)?;
+        } else {
+            state.skip_field("sources")?;
+        }
+        if self.topic.is_some() {
+            state.serialize_field("topic", &self.topic)?;
+        } else {
+            state.skip_field("topic")?;
+        }
+        if self.types.is_some() {
+            state.serialize_field("types", &self.types)?;
+        } else {
+            state.skip_field("types")?;
+        }
+        state.end()
     }
 }

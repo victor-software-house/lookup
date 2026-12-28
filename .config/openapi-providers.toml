@@ -35,7 +35,7 @@ format = "json"
 spec_path = "crates/firecrawl-api/openapi/firecrawl.json"
 generated_path = "crates/firecrawl-api/src/generated.rs"
 auth_method = "with_bearer_auth"
-required_paths = ["/scrape", "/map"]
+required_paths = ["/scrape", "/map", "/search/developer"]
 
 [[providers]]
 name = "typesafe"

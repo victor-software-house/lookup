@@ -2330,6 +2330,473 @@ expression: __ctl_rendered
     },
     {
       "path": [
+        "code"
+      ],
+      "about": "Search public source code, repositories, issues, and commits across `grep-app`, GitHub, Sourcegraph, GitLab, and Firecrawl developer index",
+      "hidden": false,
+      "aliases": [],
+      "arguments": [
+        {
+          "id": "query",
+          "index": 1,
+          "value_names": [
+            "QUERY"
+          ],
+          "help": "Code pattern or query text",
+          "requirement": "required",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "scope",
+          "long": "kind",
+          "value_names": [
+            "SCOPE"
+          ],
+          "help": "Search target scope (`code`, `repos`, `issues`, `commits`)",
+          "env": "LOOKUP_KIND",
+          "default_values": [
+            "code"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "lang",
+          "long": "lang",
+          "value_names": [
+            "LANG"
+          ],
+          "help": "Restrict results by language (for example `Rust`, `TypeScript`)",
+          "env": "LOOKUP_LANG",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "repo",
+          "long": "repo",
+          "value_names": [
+            "REPO"
+          ],
+          "help": "Restrict results to one repository (`owner/repo`)",
+          "env": "LOOKUP_REPO",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "org",
+          "long": "org",
+          "value_names": [
+            "ORG"
+          ],
+          "help": "Restrict results to one organization or group",
+          "env": "LOOKUP_ORG",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "path",
+          "long": "path",
+          "value_names": [
+            "PATH"
+          ],
+          "help": "Restrict results by file path pattern",
+          "env": "LOOKUP_PATH",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "regex",
+          "long": "regex",
+          "value_names": [
+            "REGEX"
+          ],
+          "help": "Interpret query as a regular expression (`grep-app`, `sourcegraph`, `gitlab`)",
+          "env": "LOOKUP_REGEX",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "case_sensitive",
+          "long": "case-sensitive",
+          "value_names": [
+            "CASE_SENSITIVE"
+          ],
+          "help": "Enforce case-sensitive matching where supported",
+          "env": "LOOKUP_CASE_SENSITIVE",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "whole_word",
+          "long": "whole-word",
+          "value_names": [
+            "WHOLE_WORD"
+          ],
+          "help": "Match whole words only where supported",
+          "env": "LOOKUP_WHOLE_WORD",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "limit",
+          "long": "limit",
+          "value_names": [
+            "LIMIT"
+          ],
+          "help": "Maximum hits to return (1 to 30; defaults to `[code].default_limit`)",
+          "env": "LOOKUP_LIMIT",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "provider",
+          "long": "provider",
+          "value_names": [
+            "PROVIDER"
+          ],
+          "help": "Run one explicit code search provider (`grep-app`, `github`, `sourcegraph`, `gitlab`, `firecrawl`) with no fallback",
+          "env": "LOOKUP_PROVIDER",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "timeout",
+          "long": "timeout",
+          "value_names": [
+            "TIMEOUT"
+          ],
+          "help": "Request timeout in seconds (1 to 45; defaults to `[http].timeout`)",
+          "env": "LOOKUP_TIMEOUT",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_paid",
+          "long": "no-paid",
+          "value_names": [
+            "NO_PAID"
+          ],
+          "help": "Disable paid provider steps",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "no_cache",
+          "long": "no-cache",
+          "value_names": [
+            "NO_CACHE"
+          ],
+          "help": "Skip reading and writing the local cache",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "refresh",
+          "long": "refresh",
+          "value_names": [
+            "REFRESH"
+          ],
+          "help": "Bypass fresh cached entries and write the refreshed result",
+          "env": "LOOKUP_REFRESH",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        }
+      ],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "case-sensitive": {
+            "default": false,
+            "description": "Enforce case-sensitive matching where supported",
+            "type": "boolean",
+            "x-ctl-flag": "--case-sensitive"
+          },
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "kind": {
+            "default": "code",
+            "description": "Search target scope (`code`, `repos`, `issues`, `commits`)",
+            "type": "string",
+            "x-ctl-flag": "--kind"
+          },
+          "lang": {
+            "description": "Restrict results by language (for example `Rust`, `TypeScript`)",
+            "type": "string",
+            "x-ctl-flag": "--lang"
+          },
+          "limit": {
+            "description": "Maximum hits to return (1 to 30; defaults to `[code].default_limit`)",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--limit"
+          },
+          "no-cache": {
+            "default": false,
+            "description": "Skip reading and writing the local cache",
+            "type": "boolean",
+            "x-ctl-flag": "--no-cache"
+          },
+          "no-paid": {
+            "default": false,
+            "description": "Disable paid provider steps",
+            "type": "boolean",
+            "x-ctl-flag": "--no-paid"
+          },
+          "org": {
+            "description": "Restrict results to one organization or group",
+            "type": "string",
+            "x-ctl-flag": "--org"
+          },
+          "path": {
+            "description": "Restrict results by file path pattern",
+            "type": "string",
+            "x-ctl-flag": "--path"
+          },
+          "provider": {
+            "description": "Run one explicit code search provider (`grep-app`, `github`, `sourcegraph`, `gitlab`, `firecrawl`) with no fallback",
+            "type": "string",
+            "x-ctl-flag": "--provider"
+          },
+          "query": {
+            "description": "Code pattern or query text",
+            "type": "string",
+            "x-ctl-positional": 0
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          },
+          "refresh": {
+            "default": false,
+            "description": "Bypass fresh cached entries and write the refreshed result",
+            "type": "boolean",
+            "x-ctl-flag": "--refresh"
+          },
+          "regex": {
+            "default": false,
+            "description": "Interpret query as a regular expression (`grep-app`, `sourcegraph`, `gitlab`)",
+            "type": "boolean",
+            "x-ctl-flag": "--regex"
+          },
+          "repo": {
+            "description": "Restrict results to one repository (`owner/repo`)",
+            "type": "string",
+            "x-ctl-flag": "--repo"
+          },
+          "timeout": {
+            "description": "Request timeout in seconds (1 to 45; defaults to `[http].timeout`)",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--timeout"
+          },
+          "whole-word": {
+            "default": false,
+            "description": "Match whole words only where supported",
+            "type": "boolean",
+            "x-ctl-flag": "--whole-word"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": true
+      },
+      "errors": [
+        {
+          "kind": "invalid_config",
+          "exit_code": 1,
+          "description": "TOML config failed to load or validate"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "code",
+      "as_resource": false
+    },
+    {
+      "path": [
         "synthesize"
       ],
       "about": "Synthesize a grounded Markdown brief across Exa deep (or auto) search results",

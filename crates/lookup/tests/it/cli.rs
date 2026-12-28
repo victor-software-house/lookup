@@ -180,10 +180,12 @@ fn auth_status_json_has_no_ansi_and_never_leaks_secret_values() {
     );
     let parsed: Value = serde_json::from_str(&stdout).unwrap();
     let providers = parsed["providers"].as_array().unwrap();
-    assert_eq!(providers.len(), 6);
+    assert_eq!(providers.len(), 8);
     assert!(providers.iter().any(|row| row["provider"] == "typesafe"));
     assert!(providers.iter().any(|row| row["provider"] == "parallel"));
     assert!(providers.iter().any(|row| row["provider"] == "github"));
+    assert!(providers.iter().any(|row| row["provider"] == "sourcegraph"));
+    assert!(providers.iter().any(|row| row["provider"] == "gitlab"));
     let exa = providers
         .iter()
         .find(|row| row["provider"] == "exa")

@@ -126,6 +126,20 @@ impl Client {
     ) -> ScrapeAndExtractFromUrlRequest<'_> {
         ScrapeAndExtractFromUrlRequest::new(self, params)
     }
+    #[must_use]
+    pub fn developer_search(
+        &self,
+        params: DeveloperSearchParams,
+    ) -> DeveloperSearchRequest<'_> {
+        DeveloperSearchRequest::new(self, params)
+    }
+    #[must_use]
+    pub fn developer_search_post(
+        &self,
+        params: DeveloperSearchPostParams,
+    ) -> DeveloperSearchPostRequest<'_> {
+        DeveloperSearchPostRequest::new(self, params)
+    }
 }
 /// The `reqwest` method for a declared one, for a caller that builds its own request or
 /// keys middleware by operation.
@@ -507,6 +521,541 @@ impl<'a> ScrapeAndExtractFromUrlRequest<'a> {
                                 .await?
                                 .map(::std::boxed::Box::new)
                                 .map(ScrapeAndExtractFromUrlError::Status503),
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
+    }
+}
+/// The failures [`Client::developer_search`] declares.
+#[derive(Debug, Clone)]
+pub enum DeveloperSearchError {
+    BadRequest(Box<::std::vec::Vec<u8>>),
+    Unauthorized(Box<::std::vec::Vec<u8>>),
+    TooManyRequests(Box<::std::vec::Vec<u8>>),
+    InternalServerError(Box<::std::vec::Vec<u8>>),
+}
+///
+/// The parameters of [`Client::developer_search`]: `GET /search/developer`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct DeveloperSearchParams {
+    ///
+    /// Sent as the `archived` query parameter.
+    pub archived: ::std::option::Option<bool>,
+    ///
+    /// Sent as the `fork` query parameter.
+    pub fork: ::std::option::Option<bool>,
+    ///
+    /// Sent as the `k` query parameter.
+    pub k: ::std::option::Option<u64>,
+    ///
+    /// Sent as the `language` query parameter.
+    pub language: ::std::option::Option<String>,
+    ///
+    /// Sent as the `license` query parameter.
+    pub license: ::std::option::Option<String>,
+    ///
+    /// Sent as the `max_stars` query parameter.
+    pub max_stars: ::std::option::Option<u64>,
+    ///
+    /// Sent as the `min_stars` query parameter.
+    pub min_stars: ::std::option::Option<u64>,
+    ///
+    /// Sent as the `passages` query parameter.
+    pub passages: ::std::option::Option<u64>,
+    ///
+    /// Required. Sent as the `query` query parameter.
+    pub query: String,
+    ///
+    /// Sent as the `repos` query parameter.
+    pub repos: ::std::option::Option<Vec<String>>,
+    ///
+    /// Sent as the `skills` query parameter.
+    pub skills: ::std::option::Option<super::types::DeveloperSearchSkills>,
+    ///
+    /// Sent as the `sources` query parameter.
+    pub sources: ::std::option::Option<Vec<String>>,
+    ///
+    /// Sent as the `topic` query parameter.
+    pub topic: ::std::option::Option<String>,
+    ///
+    /// Sent as the `types` query parameter.
+    pub types: ::std::option::Option<Vec<super::types::DeveloperSearchTypesItem>>,
+}
+///
+/// The prepared request for [`Client::developer_search`]: `GET /search/developer`.
+///
+/// Holds the client and the operation's [`DeveloperSearchParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct DeveloperSearchRequest<'a> {
+    client: &'a Client,
+    params: DeveloperSearchParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+impl<'a> DeveloperSearchRequest<'a> {
+    fn new(client: &'a Client, params: DeveloperSearchParams) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::DeveloperSearchResponse>,
+        Error<DeveloperSearchError>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("search");
+            url.push('/');
+            url.push_str("developer");
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::GET, url);
+        let mut query: ::std::vec::Vec<(::std::string::String, ::std::string::String)> = ::std::vec::Vec::new();
+        if let ::std::option::Option::Some(value) = &self.params.archived {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "archived",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.fork {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "fork",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.k {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "k",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.language {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "language",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.license {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "license",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.max_stars {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "max_stars",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.min_stars {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "min_stars",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.passages {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "passages",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        {
+            let value = &self.params.query;
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "query",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.repos {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "repos",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.skills {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "skills",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.sources {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "sources",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.topic {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "topic",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.types {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "types",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if !query.is_empty() {
+            request = request.query(&query);
+        }
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self.client.credentials.send(request, &[&[0usize]]).await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            400u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_bytes(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(DeveloperSearchError::BadRequest),
+                        ),
+                    ),
+                )
+            }
+            401u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_bytes(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(DeveloperSearchError::Unauthorized),
+                        ),
+                    ),
+                )
+            }
+            429u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_bytes(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(DeveloperSearchError::TooManyRequests),
+                        ),
+                    ),
+                )
+            }
+            500u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_bytes(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(DeveloperSearchError::InternalServerError),
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
+    }
+}
+/// The failures [`Client::developer_search_post`] declares.
+#[derive(Debug, Clone)]
+pub enum DeveloperSearchPostError {
+    BadRequest(Box<::std::vec::Vec<u8>>),
+    Unauthorized(Box<::std::vec::Vec<u8>>),
+    TooManyRequests(Box<::std::vec::Vec<u8>>),
+    InternalServerError(Box<::std::vec::Vec<u8>>),
+}
+///
+/// The parameters of [`Client::developer_search_post`]: `POST /search/developer`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct DeveloperSearchPostParams {
+    /// The request body. Required.
+    pub body: super::types::DeveloperSearchPostBody,
+}
+///
+/// The prepared request for [`Client::developer_search_post`]: `POST /search/developer`.
+///
+/// Holds the client and the operation's [`DeveloperSearchPostParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct DeveloperSearchPostRequest<'a> {
+    client: &'a Client,
+    params: DeveloperSearchPostParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+impl<'a> DeveloperSearchPostRequest<'a> {
+    fn new(client: &'a Client, params: DeveloperSearchPostParams) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::DeveloperSearchResponse>,
+        Error<DeveloperSearchPostError>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("search");
+            url.push('/');
+            url.push_str("developer");
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::POST, url);
+        {
+            let body = &self.params.body;
+            request = request.json(body);
+        }
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self.client.credentials.send(request, &[&[0usize]]).await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            400u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_bytes(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(DeveloperSearchPostError::BadRequest),
+                        ),
+                    ),
+                )
+            }
+            401u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_bytes(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(DeveloperSearchPostError::Unauthorized),
+                        ),
+                    ),
+                )
+            }
+            429u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_bytes(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(DeveloperSearchPostError::TooManyRequests),
+                        ),
+                    ),
+                )
+            }
+            500u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_bytes(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(DeveloperSearchPostError::InternalServerError),
                         ),
                     ),
                 )

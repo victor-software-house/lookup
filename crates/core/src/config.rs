@@ -22,6 +22,7 @@
 //! # Ok::<(), lookup_core::config::ConfigError>(())
 //! ```
 
+mod code;
 mod github;
 mod limits;
 
@@ -38,6 +39,11 @@ use bok::{EnumStr, With};
 use serde::Deserialize;
 use unixd::os::duration::deserialize as deserialize_duration;
 
+use self::code::RawCodeConfig;
+pub use self::code::{
+    CodeConfig, DEFAULT_CODE_LIMIT, DEFAULT_GITLAB_BASE_URL, DEFAULT_GREP_APP_MCP_URL,
+    DEFAULT_SOURCEGRAPH_ENDPOINT, MAX_CODE_LIMIT, default_code_order,
+};
 pub use self::github::{GitHubConfig, default_api_base_for_host, normalize_github_host};
 use self::limits::RawDecideConfig;
 pub use self::limits::{
@@ -46,8 +52,8 @@ pub use self::limits::{
     default_decide_short_order,
 };
 pub use crate::providers::{
-    AnswerProvider, DecideProvider, PaidFetchProvider, ParseProviderError, ProviderSpec,
-    SearchProvider, WalkError, WalkSuccess, env_key_present, walk_providers,
+    AnswerProvider, CodeProvider, DecideProvider, PaidFetchProvider, ParseProviderError,
+    ProviderSpec, SearchProvider, WalkError, WalkSuccess, env_key_present, walk_providers,
 };
 
 /// Exa `/search` mode.
@@ -294,6 +300,8 @@ pub struct Config {
     pub mcp: McpConfig,
     /// GitHub host, Device Flow OAuth, and `gh` CLI fallback settings.
     pub github: GitHubConfig,
+    /// Multi-engine public code search settings.
+    pub code: CodeConfig,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -313,6 +321,7 @@ struct RawConfig {
     secrets: SecretsConfig,
     mcp: McpConfig,
     github: GitHubConfig,
+    code: RawCodeConfig,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -498,6 +507,7 @@ pub fn parse_config(toml_text: &str) -> Result<Config, ConfigError> {
         config.answer.retry_429_max_wait = wait;
     }
     config.decide = raw.decide.resolve()?;
+    config.code = raw.code.resolve()?;
     let perplexity_search = raw.perplexity.search.unwrap_or_default();
     let target = resolve_perplexity_target(raw.perplexity)?;
     config.perplexity = PerplexityConfig {
@@ -599,12 +609,12 @@ fn validate_limits(config: &Config) -> Result<(), ConfigError> {
     for tool in &config.mcp.tools {
         if !matches!(
             tool.as_str(),
-            "fetch" | "search" | "synthesize" | "answer" | "decide" | "map" | "crawl"
+            "fetch" | "search" | "synthesize" | "answer" | "decide" | "map" | "crawl" | "code"
         ) {
             return Err(ConfigError::Invalid {
                 key: "mcp.tools",
                 message: format!(
-                    "unknown MCP tool `{tool}`; expected fetch, search, synthesize, answer, decide, map, or crawl"
+                    "unknown MCP tool `{tool}`; expected fetch, search, synthesize, answer, decide, map, crawl, or code"
                 ),
             });
         }

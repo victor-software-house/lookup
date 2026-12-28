@@ -10,6 +10,7 @@ use unixd::cache::Error as CacheError;
 use super::{ClientEndpoints, ClientSettings, LookupClient, LookupClientInner};
 use crate::answer::AnswerEndpoints;
 use crate::cache::{open_cache_with_limits, resolve_cache_root};
+use crate::code::CodeEndpoints;
 use crate::config::Config;
 use crate::credentials::SecretBroker;
 use crate::credentials::github::{GitHubAuth, GitHubAuthError};
@@ -164,6 +165,13 @@ impl LookupClientBuilder {
     #[must_use]
     pub fn decide_endpoints(mut self, endpoints: DecideEndpoints) -> Self {
         self.settings.endpoints.decide = endpoints;
+        self
+    }
+
+    /// Overrides code search engine base URLs (for tests).
+    #[must_use]
+    pub fn code_endpoints(mut self, endpoints: CodeEndpoints) -> Self {
+        self.settings.endpoints.code = Some(endpoints);
         self
     }
 

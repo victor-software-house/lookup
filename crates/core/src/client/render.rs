@@ -2,10 +2,12 @@
 //! `lookup`, and `lookup-mcp`.
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 
 use url::Url;
 
 use crate::answer::AnswerSource;
+use crate::code::CodeHit;
 use crate::decisions::{DecideResult, DecisionAnswer};
 use crate::search::{SearchHit, SearchResult, SearchSynthesis};
 
@@ -160,6 +162,40 @@ pub fn render_decide_body_markdown(result: &DecideResult) -> String {
         lines.push("## Warnings".to_owned());
         for warn in &result.warnings {
             lines.push(format!("- `{}`: {}", warn.code, warn.message));
+        }
+    }
+    lines.join("\n")
+}
+
+/// Renders ranked [`CodeHit`] matches into clean Markdown shared by `lookup
+/// code` and MCP `code`.
+#[must_use]
+pub fn render_code_body_markdown(results: &[CodeHit]) -> String {
+    if results.is_empty() {
+        return String::new();
+    }
+    let mut lines = Vec::new();
+    for (idx, hit) in results.iter().enumerate() {
+        if idx > 0 {
+            lines.push(String::new());
+        }
+        let link = format_markdown_link(&hit.title, &hit.url);
+        let mut header = format!("{}. {link}", idx + 1);
+        if let Some(line) = hit.line {
+            let _ = write!(header, " (L{line})");
+        }
+        if let Some(lang) = hit.language.as_deref().filter(|s| !s.is_empty()) {
+            let _ = write!(header, " [{lang}]");
+        }
+        lines.push(header);
+        if !hit.snippet.trim().is_empty() {
+            let fence_lang = hit
+                .language
+                .as_deref()
+                .map_or_else(String::new, |lang| lang.trim().to_ascii_lowercase());
+            lines.push(format!("```{fence_lang}"));
+            lines.push(hit.snippet.trim().to_owned());
+            lines.push("```".to_owned());
         }
     }
     lines.join("\n")

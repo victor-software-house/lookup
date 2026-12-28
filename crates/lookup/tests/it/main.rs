@@ -8,6 +8,7 @@
 mod answer_retry;
 mod cache_daemon;
 mod cli;
+mod code_search;
 mod common;
 mod config;
 mod decisions;

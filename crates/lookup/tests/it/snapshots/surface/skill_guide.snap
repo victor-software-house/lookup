@@ -17,41 +17,43 @@ Search, fetch, scrape, crawl, map, answer, and evaluate web content from the ter
 
 ## Commands
 
-| Command                     | Summary                                                                                                                                 | Hints                             |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| `lookup fetch`              | Fetch a URL through the free source order, then optional paid fallbacks                                                                 | read-only, idempotent, open-world |
-| `lookup map`                | Discover candidate URLs on a host (`llms.txt`, `sitemap.xml`, 1-hop HTML links, and optional Firecrawl `/v2/map` fallback)              | read-only, idempotent, open-world |
-| `lookup crawl`              | Fetch a seed URL and bounded child pages through the free-first fetch pipeline and cache                                                | read-only, idempotent, open-world |
-| `lookup search`             | Search the web (default order: Exa `lite`, Perplexity `fast`, `DuckDuckGo` HTML)                                                        | read-only, idempotent, open-world |
-| `lookup synthesize`         | Synthesize a grounded Markdown brief across Exa deep (or auto) search results                                                           | read-only, idempotent, open-world |
-| `lookup answer`             | Synthesize a cited web answer (default order: Perplexity Agent, Exa `/answer`)                                                          | read-only, idempotent, open-world |
-| `lookup decide`             | Evaluate typed System-1 decision questions (`noul`, `choice`, `score`) over text, a file, stdin, or a fetched URL                       | read-only, idempotent, open-world |
-| `lookup mcp`                | Serve the Model Context Protocol (MCP) server over stdin/stdout                                                                         | none                              |
-| `lookup auth set`           | Store a provider API key or GitHub PAT in the native OS keystore (reads the key from stdin so secrets never appear on the command line) | idempotent                        |
-| `lookup auth status`        | Show configured status and credential source for every provider and GitHub without revealing any secret values                          | read-only, idempotent             |
-| `lookup auth delete`        | Remove a stored provider API key or GitHub PAT from the native OS keystore                                                              | destructive, idempotent           |
-| `lookup auth login github`  | Sign in to GitHub via GitHub App OAuth Device Flow (`RFC 8628`)                                                                         | open-world                        |
-| `lookup auth logout github` | Remove the stored GitHub App OAuth session from the OS keystore                                                                         | destructive, idempotent           |
-| `lookup cache path`         | Print the cache root path and current entry count and size                                                                              | read-only, idempotent             |
-| `lookup cache prune`        | Remove expired, unused, and over-cap cache entries                                                                                      | destructive, idempotent           |
-| `lookup cache clear`        | Remove every entry from the local cache                                                                                                 | destructive, idempotent           |
-| `lookup daemon serve`       | Serve `lookup` RPC requests over a per-user Unix socket                                                                                 | none                              |
-| `lookup daemon install`     | Install the user service unit (`launchd` or `systemd --user`)                                                                           | none                              |
-| `lookup daemon uninstall`   | Remove the user service unit                                                                                                            | none                              |
-| `lookup completion`         | Print the script that loads shell completion for this command                                                                           | none                              |
+| Command                     | Summary                                                                                                                                    | Hints                             |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
+| `lookup fetch`              | Fetch a URL through the free source order, then optional paid fallbacks                                                                    | read-only, idempotent, open-world |
+| `lookup map`                | Discover candidate URLs on a host (`llms.txt`, `sitemap.xml`, 1-hop HTML links, and optional Firecrawl `/v2/map` fallback)                 | read-only, idempotent, open-world |
+| `lookup crawl`              | Fetch a seed URL and bounded child pages through the free-first fetch pipeline and cache                                                   | read-only, idempotent, open-world |
+| `lookup search`             | Search the web (default order: Exa `lite`, Perplexity `fast`, `DuckDuckGo` HTML)                                                           | read-only, idempotent, open-world |
+| `lookup code`               | Search public source code, repositories, issues, and commits across `grep-app`, GitHub, Sourcegraph, GitLab, and Firecrawl developer index | read-only, idempotent, open-world |
+| `lookup synthesize`         | Synthesize a grounded Markdown brief across Exa deep (or auto) search results                                                              | read-only, idempotent, open-world |
+| `lookup answer`             | Synthesize a cited web answer (default order: Perplexity Agent, Exa `/answer`)                                                             | read-only, idempotent, open-world |
+| `lookup decide`             | Evaluate typed System-1 decision questions (`noul`, `choice`, `score`) over text, a file, stdin, or a fetched URL                          | read-only, idempotent, open-world |
+| `lookup mcp`                | Serve the Model Context Protocol (MCP) server over stdin/stdout                                                                            | none                              |
+| `lookup auth set`           | Store a provider API key or GitHub PAT in the native OS keystore (reads the key from stdin so secrets never appear on the command line)    | idempotent                        |
+| `lookup auth status`        | Show configured status and credential source for every provider and GitHub without revealing any secret values                             | read-only, idempotent             |
+| `lookup auth delete`        | Remove a stored provider API key or GitHub PAT from the native OS keystore                                                                 | destructive, idempotent           |
+| `lookup auth login github`  | Sign in to GitHub via GitHub App OAuth Device Flow (`RFC 8628`)                                                                            | open-world                        |
+| `lookup auth logout github` | Remove the stored GitHub App OAuth session from the OS keystore                                                                            | destructive, idempotent           |
+| `lookup cache path`         | Print the cache root path and current entry count and size                                                                                 | read-only, idempotent             |
+| `lookup cache prune`        | Remove expired, unused, and over-cap cache entries                                                                                         | destructive, idempotent           |
+| `lookup cache clear`        | Remove every entry from the local cache                                                                                                    | destructive, idempotent           |
+| `lookup daemon serve`       | Serve `lookup` RPC requests over a per-user Unix socket                                                                                    | none                              |
+| `lookup daemon install`     | Install the user service unit (`launchd` or `systemd --user`)                                                                              | none                              |
+| `lookup daemon uninstall`   | Remove the user service unit                                                                                                               | none                              |
+| `lookup completion`         | Print the script that loads shell completion for this command                                                                              | none                              |
 
 Run `lookup describe <command> --json` or `lookup <command> --help` for exact flags, defaults, and input schemas.
 
 ## Examples
 
-| Task                                                  | Command                                                      |
-| ----------------------------------------------------- | ------------------------------------------------------------ |
-| Fetch a page as clean Markdown (free sources first)   | `lookup fetch https://docs.rs/clap --format markdown`        |
-| Search the web and emit structured JSON               | `lookup search "rust clap subcommand examples" --json`       |
-| Get a cited web answer                                | `lookup answer "How does cargo workspace inheritance work?"` |
-| Synthesize a deep research brief with Exa             | `lookup synthesize "Rust async runtime comparison"`          |
-| Discover site URLs via `llms.txt` and sitemap         | `lookup map https://docs.rs/clap --no-paid --json`           |
-| Check configured paid providers without printing keys | `lookup auth status --json`                                  |
+| Task                                                                                | Command                                                      |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Fetch a page as clean Markdown (free sources first)                                 | `lookup fetch https://docs.rs/clap --format markdown`        |
+| Search the web and emit structured JSON                                             | `lookup search "rust clap subcommand examples" --json`       |
+| Search public source code (free grep.app MCP first, then GitHub/Sourcegraph/GitLab) | `lookup code "AsyncSingleFlight" --lang Rust --json`         |
+| Get a cited web answer                                                              | `lookup answer "How does cargo workspace inheritance work?"` |
+| Synthesize a deep research brief with Exa                                           | `lookup synthesize "Rust async runtime comparison"`          |
+| Discover site URLs via `llms.txt` and sitemap                                       | `lookup map https://docs.rs/clap --no-paid --json`           |
+| Check configured paid providers without printing keys                               | `lookup auth status --json`                                  |
 
 ## Output, input, and environment
 
@@ -68,11 +70,12 @@ Run `lookup describe <command> --json` or `lookup <command> --help` for exact fl
 
 ## Topics
 
-| Topic       | Command                  | Summary                                                               |
-| ----------- | ------------------------ | --------------------------------------------------------------------- |
-| `providers` | `lookup skill providers` | Free-first fetch order, paid fallbacks, search modes, and highlights  |
-| `auth`      | `lookup skill auth`      | Storing and checking paid provider API keys in the OS keystore or env |
-| `decisions` | `lookup skill decisions` | Typed System-1 decisions (noul, choice, score) and short/long routes  |
-| `config`    | `lookup skill config`    | TOML configuration, disk cache, and background daemon                 |
+| Topic       | Command                  | Summary                                                                                     |
+| ----------- | ------------------------ | ------------------------------------------------------------------------------------------- |
+| `providers` | `lookup skill providers` | Free-first fetch order, paid fallbacks, search modes, and highlights                        |
+| `code`      | `lookup skill code`      | Multi-engine public code search across grep-app, GitHub, Sourcegraph, GitLab, and Firecrawl |
+| `auth`      | `lookup skill auth`      | Storing and checking paid provider API keys in the OS keystore or env                       |
+| `decisions` | `lookup skill decisions` | Typed System-1 decisions (noul, choice, score) and short/long routes                        |
+| `config`    | `lookup skill config`    | TOML configuration, disk cache, and background daemon                                       |
 
 [lookup:skill] end of guide v<VERSION>

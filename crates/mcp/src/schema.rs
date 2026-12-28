@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 
 use lookup_core::answer::AnswerResult;
 use lookup_core::cache::CallTelemetry;
+use lookup_core::code::CodeResult;
 use lookup_core::crawl::CrawlResult;
 use lookup_core::decisions::{DecideResult, DecisionAnswer};
 use lookup_core::fetch::FetchResult;
@@ -255,6 +256,27 @@ pub struct DecideToolOutput {
 
 impl From<DecideResult> for DecideToolOutput {
     fn from(result: DecideResult) -> Self {
+        Self {
+            result,
+            artifact_uri: None,
+        }
+    }
+}
+
+/// Structured output for the MCP `code` tool.
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct CodeToolOutput {
+    /// Core multi-engine code search payload.
+    #[serde(flatten)]
+    pub result: CodeResult,
+    /// Canonical session artifact resource URI (`lookup://artifacts/<id>`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub artifact_uri: Option<String>,
+}
+
+impl From<CodeResult> for CodeToolOutput {
+    fn from(result: CodeResult) -> Self {
         Self {
             result,
             artifact_uri: None,

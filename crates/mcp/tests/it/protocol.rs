@@ -194,7 +194,7 @@ async fn mcp_metadata_annotations_output_schemas_and_templates() {
 
     let (tools_resp, _) = rpc.request("tools/list", json!({})).await.unwrap();
     let tools = tools_resp["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 7);
+    assert_eq!(tools.len(), 8);
     for tool in tools {
         let name = tool["name"].as_str().unwrap();
         assert!(
@@ -204,7 +204,7 @@ async fn mcp_metadata_annotations_output_schemas_and_templates() {
         let ann = &tool["annotations"];
         assert_eq!(ann["readOnlyHint"], true, "tool {name} readOnlyHint");
         assert_eq!(ann["destructiveHint"], false, "tool {name} destructiveHint");
-        let expected_idempotent = matches!(name, "fetch" | "search" | "map" | "crawl");
+        let expected_idempotent = matches!(name, "fetch" | "search" | "code" | "map" | "crawl");
         assert_eq!(
             ann["idempotentHint"], expected_idempotent,
             "tool {name} idempotentHint"

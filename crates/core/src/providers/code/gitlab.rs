@@ -1,0 +1,250 @@
+//! GitLab v4 search API adapter (`/api/v4/search`, project-scoped, and
+//! group-scoped search with `zoekt` regex support).
+
+use std::time::Instant;
+
+use reqwest::header::{ACCEPT, HeaderValue};
+use serde::Deserialize;
+use url::Url;
+use url::form_urlencoded::byte_serialize;
+
+use super::{CodeHit, CodeQuery, CodeSearchScope};
+use crate::http::read_bounded_utf8;
+use crate::paid_fetch::build_paid_client;
+
+/// Maximum GitLab search JSON payload read (4 MiB).
+const MAX_GITLAB_SEARCH_BYTES: usize = 4 * 1024 * 1024;
+
+#[derive(Deserialize)]
+struct GitLabBlobEntry {
+    basename: Option<String>,
+    #[serde(rename = "data")]
+    snippet: Option<String>,
+    path: Option<String>,
+    #[serde(rename = "ref")]
+    git_ref: Option<String>,
+    startline: Option<u64>,
+    project_id: Option<u64>,
+}
+
+#[derive(Deserialize)]
+struct GitLabProjectEntry {
+    path_with_namespace: String,
+    web_url: String,
+    description: Option<String>,
+    default_branch: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct GitLabIssueEntry {
+    iid: u64,
+    title: String,
+    web_url: String,
+    state: Option<String>,
+    description: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct GitLabCommitEntry {
+    id: String,
+    title: String,
+    message: Option<String>,
+    web_url: Option<String>,
+}
+
+pub(super) async fn search_gitlab(
+    base_url: &str,
+    token: Option<&str>,
+    query: &CodeQuery,
+) -> Result<Vec<CodeHit>, String> {
+    let Some(secret) = token.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Err(
+            "gitlab search requires authentication (set `GITLAB_TOKEN` or run `lookup auth set gitlab`)"
+                .to_owned(),
+        );
+    };
+    let trimmed_base = base_url.trim().trim_end_matches('/');
+    let api_path = query
+        .repo
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map_or_else(
+            || {
+                query
+                    .org
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map_or_else(
+                        || "/api/v4/search".to_owned(),
+                        |org| {
+                            let encoded: String = byte_serialize(org.as_bytes()).collect();
+                            format!("/api/v4/groups/{encoded}/search")
+                        },
+                    )
+            },
+            |repo| {
+                let encoded: String = byte_serialize(repo.as_bytes()).collect();
+                format!("/api/v4/projects/{encoded}/search")
+            },
+        );
+
+    let scope_param = match query.scope {
+        CodeSearchScope::Code => "blobs",
+        CodeSearchScope::Repos => "projects",
+        CodeSearchScope::Issues => "issues",
+        CodeSearchScope::Commits => "commits",
+    };
+    let mut url = Url::parse(&format!("{trimmed_base}{api_path}"))
+        .map_err(|err| format!("invalid GitLab API URL: {err}"))?;
+    {
+        let mut pairs = url.query_pairs_mut();
+        pairs.append_pair("scope", scope_param);
+        pairs.append_pair("search", query.query.trim());
+        pairs.append_pair("per_page", &query.limit.to_string());
+        if query.scope == CodeSearchScope::Code && query.regex {
+            pairs.append_pair("search_type", "zoekt");
+        }
+    }
+
+    let client = build_paid_client(query.timeout).map_err(|err| err.to_string())?;
+    let token_header =
+        HeaderValue::from_str(secret).map_err(|err| format!("invalid GitLab token: {err}"))?;
+    let deadline = Instant::now() + query.timeout;
+    let response = client
+        .get(url)
+        .timeout(query.timeout)
+        .header(ACCEPT, "application/json")
+        .header("private-token", token_header)
+        .send()
+        .await
+        .map_err(|err| format!("request failed: {err}"))?;
+    let status = response.status();
+    let (body, _) = read_bounded_utf8(response, deadline, MAX_GITLAB_SEARCH_BYTES)
+        .await
+        .map_err(|err| format!("response read failed: {err}"))?;
+    if !status.is_success() {
+        return Err(format!("HTTP {}", status.as_u16()));
+    }
+
+    match query.scope {
+        CodeSearchScope::Code => parse_blob_hits(trimmed_base, query.repo.as_deref(), &body),
+        CodeSearchScope::Repos => parse_project_hits(&body),
+        CodeSearchScope::Issues => parse_issue_hits(&body),
+        CodeSearchScope::Commits => parse_commit_hits(trimmed_base, &body),
+    }
+}
+
+fn parse_blob_hits(
+    base_url: &str,
+    repo_hint: Option<&str>,
+    body: &str,
+) -> Result<Vec<CodeHit>, String> {
+    let entries: Vec<GitLabBlobEntry> =
+        serde_json::from_str(body).map_err(|err| format!("invalid GitLab JSON: {err}"))?;
+    Ok(entries
+        .into_iter()
+        .map(|entry| {
+            let path = entry.path.clone().or(entry.basename);
+            let repo = repo_hint
+                .map(str::to_owned)
+                .or_else(|| entry.project_id.map(|id| format!("project/{id}")));
+            let git_ref = entry.git_ref.clone().unwrap_or_else(|| "HEAD".to_owned());
+            let url = match (repo_hint, path.as_deref()) {
+                (Some(r), Some(p)) => format!("{base_url}/{r}/-/blob/{git_ref}/{p}"),
+                _ => match (entry.project_id, path.as_deref()) {
+                    (Some(id), Some(p)) => {
+                        format!("{base_url}/projects/{id}/repository/files/{p}")
+                    }
+                    _ => base_url.to_owned(),
+                },
+            };
+            let title = match (repo.as_deref(), path.as_deref()) {
+                (Some(r), Some(p)) => format!("{r}:{p}"),
+                (None, Some(p)) => p.to_owned(),
+                (Some(r), None) => r.to_owned(),
+                (None, None) => url.clone(),
+            };
+            CodeHit::new(
+                "gitlab",
+                CodeSearchScope::Code,
+                title,
+                url,
+                entry.snippet.unwrap_or_default().trim(),
+            )
+            .maybe_repo(repo)
+            .maybe_path(path)
+            .maybe_ref_name(entry.git_ref)
+            .maybe_line(entry.startline)
+        })
+        .collect())
+}
+
+fn parse_project_hits(body: &str) -> Result<Vec<CodeHit>, String> {
+    let entries: Vec<GitLabProjectEntry> =
+        serde_json::from_str(body).map_err(|err| format!("invalid GitLab JSON: {err}"))?;
+    Ok(entries
+        .into_iter()
+        .map(|entry| {
+            let repo_name = entry.path_with_namespace.clone();
+            CodeHit::new(
+                "gitlab",
+                CodeSearchScope::Repos,
+                entry.path_with_namespace,
+                entry.web_url,
+                entry.description.unwrap_or_default().trim(),
+            )
+            .with_repo(repo_name)
+            .maybe_ref_name(entry.default_branch)
+        })
+        .collect())
+}
+
+fn parse_issue_hits(body: &str) -> Result<Vec<CodeHit>, String> {
+    let entries: Vec<GitLabIssueEntry> =
+        serde_json::from_str(body).map_err(|err| format!("invalid GitLab JSON: {err}"))?;
+    Ok(entries
+        .into_iter()
+        .map(|entry| {
+            let state = entry.state.unwrap_or_else(|| "opened".to_owned());
+            CodeHit {
+                provider: "gitlab".to_owned(),
+                scope: CodeSearchScope::Issues,
+                repo: None,
+                path: None,
+                title: format!("#{} [{}]: {}", entry.iid, state, entry.title),
+                url: entry.web_url,
+                snippet: entry.description.unwrap_or_default().trim().to_owned(),
+                language: None,
+                ref_name: None,
+                line: None,
+            }
+        })
+        .collect())
+}
+
+fn parse_commit_hits(base_url: &str, body: &str) -> Result<Vec<CodeHit>, String> {
+    let entries: Vec<GitLabCommitEntry> =
+        serde_json::from_str(body).map_err(|err| format!("invalid GitLab JSON: {err}"))?;
+    Ok(entries
+        .into_iter()
+        .map(|entry| {
+            let short_sha: String = entry.id.chars().take(8).collect();
+            CodeHit {
+                provider: "gitlab".to_owned(),
+                scope: CodeSearchScope::Commits,
+                repo: None,
+                path: None,
+                title: format!("({short_sha}) {}", entry.title),
+                url: entry
+                    .web_url
+                    .unwrap_or_else(|| format!("{base_url}/commit/{}", entry.id)),
+                snippet: entry.message.unwrap_or(entry.title).trim().to_owned(),
+                language: None,
+                ref_name: Some(entry.id),
+                line: None,
+            }
+        })
+        .collect())
+}

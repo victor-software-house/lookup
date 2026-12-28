@@ -161,7 +161,7 @@ max_age = "2h"
 # command_timeout = "5s"
 
 [mcp]
-tools = ["fetch", "search", "synthesize", "answer", "map", "crawl", "decide"]
+tools = ["fetch", "search", "code", "synthesize", "answer", "map", "crawl", "decide"]
 default_read_chars = 20000
 max_read_chars = 40000
 max_session_pages = 64
@@ -169,6 +169,13 @@ max_session_bytes = 33554432       # 32 MiB LRU session store
 retain_artifacts = true
 max_session_artifacts = 64
 max_session_artifact_bytes = 16777216 # 16 MiB LRU session artifact store
+
+[code]
+order = ["grep-app", "github", "sourcegraph", "gitlab", "firecrawl"]
+default_limit = 10
+grep_app_mcp_url = "https://mcp.grep.app"
+sourcegraph_endpoint = "https://sourcegraph.com"
+gitlab_base_url = "https://gitlab.com"
 
 [github]
 host = "github.com"
@@ -308,7 +315,7 @@ It shares `lookup-core`, `config.toml`, the daemon/cache tiers, and `unixd-secre
 - `lookup-api-auth` provides the shared `SensitiveHeader`, `define_api_auth!`, and `progeny` runtime support for all API crates.
 - `lookup-exa-api` covers `/search`, `/contents`, and `/answer`.
 - `lookup-perplexity-api` covers `/search`, `/v1/context`, `/v1/agent`, and `/v1/decisions`.
-- `lookup-firecrawl-api` covers `/scrape` and `/map`.
+- `lookup-firecrawl-api` covers `/scrape`, `/map`, and `/search/developer`.
 - `lookup-typesafe-api` covers `/v1/models` and `/v1/systemone`.
 - `lookup-parallel-api` covers `/v1/search` and `/v1/extract`.
 - Each client is generated directly from its vendored OpenAPI 3.0/3.1 JSON or YAML spec by the excluded `codegen/` workspace using [`progeny`](https://crates.io/crates/progeny) `0.3.0` and `askama` `.rs.j2` templates over `reqwest 0.13` with `jiff` timestamps/dates and `redirect::Policy::none()`, verified by `mise run generate:check` on every PR.

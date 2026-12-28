@@ -6,12 +6,13 @@ use std::fmt::Write as _;
 
 use lookup_core::answer::AnswerResult;
 use lookup_core::cache::CallTelemetry;
+use lookup_core::code::CodeResult;
 use lookup_core::crawl::CrawlResult;
 use lookup_core::decisions::{DecideResult, DecisionAnswer};
 use lookup_core::map::MapResult;
 use lookup_core::render::{
-    append_decisions_section, render_answer_body_markdown, render_decide_body_markdown,
-    render_search_body_markdown,
+    append_decisions_section, render_answer_body_markdown, render_code_body_markdown,
+    render_decide_body_markdown, render_search_body_markdown,
 };
 use lookup_core::search::SearchResult;
 use rmcp::model::{Annotations, Resource, ResourceTemplate, Role};
@@ -367,6 +368,33 @@ pub(crate) fn render_decide_markdown(result: &DecideResult, artifact_uri: Option
         lines.push(format!("notes: {}", result.notes.join("; ")));
     }
     let body = render_decide_body_markdown(result);
+    if !body.is_empty() {
+        lines.push(String::new());
+        lines.push(body);
+    }
+    lines.join("\n")
+}
+
+/// Renders a `code` result into clean Markdown with engine metadata,
+/// telemetry, notes, and fenced code hit snippets.
+#[must_use]
+pub(crate) fn render_code_markdown(result: &CodeResult, artifact_uri: Option<&str>) -> String {
+    let mut lines = vec![format!(
+        "method: {} ({}, {} results)",
+        result.method,
+        result.scope.as_str(),
+        result.results.len()
+    )];
+    if let Some(line) = format_core_telemetry(result.telemetry) {
+        lines.push(line);
+    }
+    if let Some(uri) = artifact_uri {
+        lines.push(format!("artifact: {uri}"));
+    }
+    if !result.notes.is_empty() {
+        lines.push(format!("notes: {}", result.notes.join("; ")));
+    }
+    let body = render_code_body_markdown(&result.results);
     if !body.is_empty() {
         lines.push(String::new());
         lines.push(body);

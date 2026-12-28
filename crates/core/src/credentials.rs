@@ -77,17 +77,23 @@ pub enum ProviderKey {
     Parallel,
     /// GitHub personal access token (`GITHUB_TOKEN`).
     GitHub,
+    /// Sourcegraph access token (`SRC_ACCESS_TOKEN`).
+    Sourcegraph,
+    /// GitLab personal access token (`GITLAB_TOKEN`).
+    GitLab,
 }
 
 impl ProviderKey {
     /// All supported providers in canonical display order.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 8] = [
         Self::Exa,
         Self::Perplexity,
         Self::Firecrawl,
         Self::Typesafe,
         Self::Parallel,
         Self::GitHub,
+        Self::Sourcegraph,
+        Self::GitLab,
     ];
 
     /// Environment variable and keystore account name for this provider.
@@ -100,6 +106,8 @@ impl ProviderKey {
             Self::Typesafe => "TYPESAFE_API_KEY",
             Self::Parallel => "PARALLEL_API_KEY",
             Self::GitHub => "GITHUB_TOKEN",
+            Self::Sourcegraph => "SRC_ACCESS_TOKEN",
+            Self::GitLab => "GITLAB_TOKEN",
         }
     }
 }
@@ -111,7 +119,7 @@ impl FromStr for ProviderKey {
         Self::parse_str(raw).ok_or_else(|| {
             let other = raw.trim().to_ascii_lowercase();
             format!(
-                "unknown provider `{other}` (expected one of: exa, perplexity, firecrawl, typesafe, parallel, github)"
+                "unknown provider `{other}` (expected one of: exa, perplexity, firecrawl, typesafe, parallel, github, sourcegraph, gitlab)"
             )
         })
     }
