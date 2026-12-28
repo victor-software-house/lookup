@@ -1,16 +1,15 @@
 ---
 source: crates/lookup/tests/it/surface.rs
-assertion_line: 7
 expression: __ctl_rendered
 ---
 Usage: lookup auth delete [OPTIONS] <PROVIDER>
 
-Remove a stored provider API key from the native OS keystore
+Remove a stored provider API key or GitHub PAT from the native OS keystore
 
 Arguments
 ┌──┬──────────┬──┬──────────────────────────────────────────────────┐
 │  ┆ PROVIDER ┆  ┆ Provider name (`exa`, `perplexity`, `firecrawl`, │
-│  ┆          ┆  ┆ `parallel`, or `typesafe`)                       │
+│  ┆          ┆  ┆ `parallel`, `typesafe`, or `github`)             │
 └──┴──────────┴──┴──────────────────────────────────────────────────┘
 
 Output

@@ -2,25 +2,22 @@
 //! requests).
 //!
 //! Uses `raw.githubusercontent.com` for file blobs and the GitHub REST API for
-//! repos, trees, issues, and pull requests. When `GITHUB_TOKEN` is set in the
-//! environment, REST API calls use a dedicated `RedirectPolicy::none()` client
-//! so credentials can never leak across redirects.
+//! repos, trees, issues, and pull requests. Authenticated REST calls route
+//! through [`GitHubAuth`] using a dedicated `RedirectPolicy::none()` client
+//! bound strictly to the configured API origin so credentials never leak across
+//! redirects or unrelated hosts.
 
-use std::env;
 use std::fmt::Write as _;
-use std::sync::OnceLock;
-use std::time::{Duration, Instant};
+use std::sync::{Arc, OnceLock};
 
-use reqwest::Client;
-use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderValue};
 use serde::Deserialize;
-use tokio::time;
 use url::Url;
 
 use super::{GitHubTarget, SiteContext, SiteOutput, is_safe_segment, join_base, push_paragraph};
+use crate::config::{GitHubConfig, SecretsConfig};
+use crate::credentials::SecretBroker;
+use crate::credentials::github::{GitHubAuth, GitHubGetRequest};
 use crate::fetch::FetchResult;
-use crate::http::read_bounded_utf8;
-use crate::paid_fetch::build_paid_client;
 
 const RESERVED_TOP_LEVEL: &[&str] = &[
     "about",
@@ -372,50 +369,36 @@ async fn fetch_issue_or_pull(
     }))
 }
 
-fn shared_github_auth_client() -> Option<&'static Client> {
-    static AUTH_CLIENT: OnceLock<Option<Client>> = OnceLock::new();
-    AUTH_CLIENT
-        .get_or_init(|| build_paid_client(Duration::from_secs(60)).ok())
+fn default_github_auth<'a>() -> Option<&'a GitHubAuth> {
+    static DEFAULT_AUTH: OnceLock<Option<GitHubAuth>> = OnceLock::new();
+    DEFAULT_AUTH
+        .get_or_init(|| {
+            let broker = Arc::new(SecretBroker::new(&SecretsConfig::default()));
+            GitHubAuth::new(GitHubConfig::default(), broker).ok()
+        })
         .as_ref()
 }
 
 async fn github_api_get(ctx: &SiteContext<'_>, url: &Url, accept: &str) -> Option<(String, bool)> {
-    let token = env::var("GITHUB_TOKEN")
-        .ok()
-        .filter(|val| !val.trim().is_empty());
-    let send_token = url.scheme() == "https" && url.host_str() == Some("api.github.com");
-    let Some(token) = token.filter(|_| send_token) else {
-        let payload = ctx.fetch_text(url, accept).await?;
-        return Some((payload.body, payload.truncated));
-    };
-
-    // Reuse one non-redirecting client so GITHUB_TOKEN never leaks across
-    // redirects and chained GitHub API calls share the TLS pool and deadline.
-    let auth_client = shared_github_auth_client()?;
-    let left = ctx.deadline.checked_duration_since(Instant::now())?;
-    let header_budget = if ctx.options.ttfb_timeout.is_zero() {
-        left
-    } else {
-        left.min(ctx.options.ttfb_timeout)
-    };
-    let auth_header = HeaderValue::from_str(&format!("Bearer {}", token.trim())).ok()?;
-    let response = time::timeout(
-        header_budget,
-        auth_client
-            .get(url.clone())
-            .timeout(left)
-            .header(ACCEPT, accept)
-            .header(AUTHORIZATION, auth_header)
-            .header("x-github-api-version", "2022-11-28")
-            .send(),
-    )
-    .await
-    .ok()?
-    .ok()?;
-    if !response.status().is_success() {
-        return None;
+    let auth = ctx
+        .options
+        .github_auth
+        .as_deref()
+        .or_else(default_github_auth);
+    if let Some(auth) = auth {
+        let request = GitHubGetRequest {
+            accept,
+            deadline: ctx.deadline,
+            ttfb_timeout: ctx.options.ttfb_timeout,
+            max_body_bytes: ctx.options.max_body_bytes,
+        };
+        if let Ok(Some(result)) = auth
+            .get_authenticated_text("github.com", url, &request)
+            .await
+        {
+            return Some(result);
+        }
     }
-    read_bounded_utf8(response, ctx.deadline, ctx.options.max_body_bytes)
-        .await
-        .ok()
+    let payload = ctx.fetch_text(url, accept).await?;
+    Some((payload.body, payload.truncated))
 }

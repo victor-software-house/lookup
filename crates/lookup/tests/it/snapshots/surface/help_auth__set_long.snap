@@ -1,17 +1,16 @@
 ---
 source: crates/lookup/tests/it/surface.rs
-assertion_line: 7
 expression: __ctl_rendered
 ---
 Usage: lookup auth set [OPTIONS] <PROVIDER>
 
-Store a provider API key in the native OS keystore (reads the key from stdin so
-secrets never appear on the command line)
+Store a provider API key or GitHub PAT in the native OS keystore (reads the key
+from stdin so secrets never appear on the command line)
 
 Arguments
 ┌──┬──────────┬──┬──────────────────────────────────────────────────┐
 │  ┆ PROVIDER ┆  ┆ Provider name (`exa`, `perplexity`, `firecrawl`, │
-│  ┆          ┆  ┆ `parallel`, or `typesafe`)                       │
+│  ┆          ┆  ┆ `parallel`, `typesafe`, or `github`)             │
 └──┴──────────┴──┴──────────────────────────────────────────────────┘
 
 Output

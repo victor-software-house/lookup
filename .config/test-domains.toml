@@ -66,3 +66,13 @@ paths = [
 ]
 hosts = ["docs.rs"]
 reason = "CLI surface snapshots capture lookup's built-in skill and root help example URLs."
+
+[[allow]]
+paths = ["crates/core/tests/it/github_auth.rs"]
+hosts = ["github.com", "api.github.com"]
+reason = "GitHub auth and site:github tests verify default github.com host normalization and api.github.com origin binding."
+
+[[allow]]
+paths = ["crates/lookup/tests/it/github_auth.rs"]
+hosts = ["api.github.com"]
+reason = "CLI auth status test asserts the default api.github.com API base URL."

@@ -12,6 +12,7 @@ use crate::answer::AnswerEndpoints;
 use crate::cache::{open_cache_with_limits, resolve_cache_root};
 use crate::config::Config;
 use crate::credentials::SecretBroker;
+use crate::credentials::github::{GitHubAuth, GitHubAuthError};
 use crate::decisions::DecideEndpoints;
 use crate::fetch::HostCapabilityCache;
 use crate::http::build_fetch_client_with;
@@ -25,6 +26,8 @@ pub enum ClientBuildError {
     Http(reqwest::Error),
     /// Opening an explicit cache directory failed.
     Cache(CacheError),
+    /// Initializing the GitHub authentication client failed.
+    GitHubAuth(GitHubAuthError),
 }
 
 impl fmt::Display for ClientBuildError {
@@ -32,6 +35,7 @@ impl fmt::Display for ClientBuildError {
         match self {
             Self::Http(err) => write!(f, "failed to initialize HTTP client: {err}"),
             Self::Cache(err) => write!(f, "failed to open cache directory: {err}"),
+            Self::GitHubAuth(err) => write!(f, "failed to initialize GitHub auth client: {err}"),
         }
     }
 }
@@ -41,6 +45,7 @@ impl Error for ClientBuildError {
         match self {
             Self::Http(err) => Some(err),
             Self::Cache(err) => Some(err),
+            Self::GitHubAuth(err) => Some(err),
         }
     }
 }
@@ -50,6 +55,7 @@ impl Error for ClientBuildError {
 pub struct LookupClientBuilder {
     settings: ClientSettings,
     secrets: Option<Arc<SecretBroker>>,
+    github_auth: Option<Arc<GitHubAuth>>,
     cache_root: Option<PathBuf>,
     use_default_cache: bool,
 }
@@ -64,6 +70,7 @@ impl Default for LookupClientBuilder {
                 endpoints: ClientEndpoints::default(),
             },
             secrets: None,
+            github_auth: None,
             cache_root: None,
             use_default_cache: true,
         }
@@ -89,6 +96,14 @@ impl LookupClientBuilder {
     #[must_use]
     pub fn secret_broker(mut self, broker: Arc<SecretBroker>) -> Self {
         self.secrets = Some(broker);
+        self
+    }
+
+    /// Injects a custom host-scoped [`GitHubAuth`] instance (for tests or
+    /// custom OAuth endpoints).
+    #[must_use]
+    pub fn github_auth(mut self, auth: Arc<GitHubAuth>) -> Self {
+        self.github_auth = Some(auth);
         self
     }
 
@@ -176,6 +191,13 @@ impl LookupClientBuilder {
         let secrets = self
             .secrets
             .unwrap_or_else(|| Arc::new(SecretBroker::new(&self.settings.config.secrets)));
+        let github_auth = match self.github_auth {
+            Some(auth) => auth,
+            None => Arc::new(
+                GitHubAuth::new(self.settings.config.github.clone(), Arc::clone(&secrets))
+                    .map_err(ClientBuildError::GitHubAuth)?,
+            ),
+        };
         let host_cache = Arc::new(HostCapabilityCache::new(
             self.settings.config.http.host_cache_ttl,
         ));
@@ -183,6 +205,7 @@ impl LookupClientBuilder {
             inner: Arc::new(LookupClientInner {
                 settings: self.settings,
                 secrets,
+                github_auth,
                 free_client,
                 cache,
                 host_cache,

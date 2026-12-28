@@ -31,3 +31,10 @@ max_session_bytes = 33_554_432
 retain_artifacts = true
 max_session_artifacts = 64
 max_session_artifact_bytes = 16_777_216
+
+[github]
+host = "github.com"
+oauth_client_id = ""
+oauth_client_id_url = "https://raw.githubusercontent.com/victor-software-house/lookup/main/config/github-app.json"
+gh_cli_fallback = true
+gh_cli_timeout = "2s"

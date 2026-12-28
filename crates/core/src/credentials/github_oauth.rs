@@ -1,0 +1,529 @@
+//! GitHub App OAuth Device Flow ([RFC 8628](https://datatracker.ietf.org/doc/html/rfc8628))
+//! and rotating refresh-token exchange backed by [`super::SecretBroker`].
+
+use std::fmt;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use reqwest::Client;
+use reqwest::header::{ACCEPT, CONTENT_TYPE};
+use serde::{Deserialize, Serialize};
+use tokio::time::{self, Instant};
+use unixd::secrets::Zeroize as _;
+use url::Url;
+use url::form_urlencoded::Serializer;
+
+use super::github::GitHubAuthError;
+use super::non_empty_env;
+use crate::config::{GitHubConfig, normalize_github_host};
+
+/// Default lead time before token expiry that triggers a single-flight
+/// `refresh_token` exchange (120 seconds).
+pub const REFRESH_LEAD_SECS: i64 = 120;
+
+/// Timeout applied when fetching the static public App manifest from
+/// `[github].oauth_client_id_url`.
+const MANIFEST_FETCH_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// Maximum response body accepted from OAuth or manifest endpoints (64 KiB).
+const MAX_OAUTH_BODY_BYTES: usize = 64 * 1024;
+
+/// RFC 8628 grant type required by GitHub's Device Flow token endpoint.
+const DEVICE_CODE_GRANT_TYPE: &str = "urn:ietf:params:oauth:grant-type:device_code";
+
+/// Persisted GitHub App user-to-server OAuth session stored as JSON inside
+/// [`super::SecretBroker`]'s native OS keystore.
+///
+/// `Debug` redacts access and refresh token material.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GitHubOAuthSession {
+    /// Normalized GitHub hostname (`github.com` or GHE host).
+    pub host: String,
+    /// Public GitHub App `client_id` that minted this token.
+    pub client_id: String,
+    /// Active `ghu_` access token.
+    pub access_token: String,
+    /// Authorization scheme reported by GitHub (typically `bearer`).
+    #[serde(rename = "token_type")]
+    pub scheme: String,
+    /// Optional Unix timestamp (seconds) when [`Self::access_token`] expires.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<i64>,
+    /// Optional rotating `ghr_` refresh token.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refresh_token: Option<String>,
+    /// Optional Unix timestamp (seconds) when [`Self::refresh_token`] expires.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refresh_token_expires_at: Option<i64>,
+}
+
+impl fmt::Debug for GitHubOAuthSession {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("GitHubOAuthSession")
+            .field("host", &self.host)
+            .field("client_id", &self.client_id)
+            .field("access_token", &"<redacted>")
+            .field("scheme", &self.scheme)
+            .field("expires_at", &self.expires_at)
+            .field(
+                "refresh_token",
+                &self.refresh_token.as_ref().map(|_| "<redacted>"),
+            )
+            .field("refresh_token_expires_at", &self.refresh_token_expires_at)
+            .finish()
+    }
+}
+
+impl Drop for GitHubOAuthSession {
+    fn drop(&mut self) {
+        self.access_token.zeroize();
+        if let Some(refresh) = &mut self.refresh_token {
+            refresh.zeroize();
+        }
+    }
+}
+
+impl GitHubOAuthSession {
+    /// Returns `true` when [`Self::access_token`] expires within
+    /// [`REFRESH_LEAD_SECS`] of `now_epoch` and a non-empty refresh token is
+    /// present.
+    #[must_use]
+    pub fn needs_refresh(&self, now_epoch: i64) -> bool {
+        let has_refresh = self
+            .refresh_token
+            .as_deref()
+            .is_some_and(|token| !token.trim().is_empty());
+        if !has_refresh {
+            return false;
+        }
+        self.expires_at
+            .is_some_and(|exp| now_epoch.saturating_add(REFRESH_LEAD_SECS) >= exp)
+    }
+
+    /// Returns `true` when [`Self::access_token`] is already expired at
+    /// `now_epoch`.
+    #[must_use]
+    pub fn is_expired(&self, now_epoch: i64) -> bool {
+        self.expires_at.is_some_and(|exp| now_epoch >= exp)
+    }
+}
+
+/// Interactive verification prompt displayed to the user during
+/// `lookup auth login github`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GitHubDevicePrompt {
+    /// Browser verification page URL (for example
+    /// `https://github.com/login/device`).
+    pub verification_uri: String,
+    /// One-time user code entered in the browser.
+    pub user_code: String,
+    /// Lifetime of the device code in seconds.
+    pub expires_in: u64,
+    /// Minimum polling interval in seconds.
+    #[serde(default = "default_poll_interval")]
+    pub interval: u64,
+}
+
+/// Static JSON manifest hosted at `[github].oauth_client_id_url`.
+#[derive(Clone, Debug, Deserialize)]
+struct GitHubAppManifest {
+    client_id: String,
+}
+
+#[derive(Deserialize)]
+struct DeviceCodeGrant {
+    device_code: String,
+}
+
+const fn default_poll_interval() -> u64 {
+    5
+}
+
+#[derive(Deserialize)]
+struct TokenExchangeResponse {
+    access_token: Option<String>,
+    #[serde(rename = "token_type")]
+    scheme: Option<String>,
+    expires_in: Option<i64>,
+    refresh_token: Option<String>,
+    refresh_token_expires_in: Option<i64>,
+    error: Option<String>,
+    error_description: Option<String>,
+    interval: Option<u64>,
+}
+
+/// Returns the deterministic OS keystore account name storing the OAuth
+/// session for `host` (for example `GITHUB_OAUTH_TOKEN_GITHUB_COM`).
+#[must_use]
+pub fn oauth_account_name(host: &str) -> String {
+    let normalized = normalize_github_host(host);
+    let mut suffix = String::with_capacity(normalized.len());
+    for ch in normalized.chars() {
+        if ch.is_ascii_alphanumeric() {
+            suffix.push(ch.to_ascii_uppercase());
+        } else {
+            suffix.push('_');
+        }
+    }
+    format!("GITHUB_OAUTH_TOKEN_{suffix}")
+}
+
+/// Whether process environment variables may be read during lookup.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum EnvReadPolicy {
+    /// Read process environment variables.
+    Enabled,
+    /// Ignore process environment variables.
+    Disabled,
+}
+
+/// Transport scheme policy for GitHub API and manifest origins.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum OriginSecurity {
+    /// Require `https://` origins (production default).
+    HttpsOnly,
+    /// Allow `http://` origins for local wiremock test servers.
+    AllowInsecureTest,
+}
+
+/// Resolves the GitHub App `client_id` in strict precedence: explicit override,
+/// `LOOKUP_GITHUB_CLIENT_ID` environment variable, `[github].oauth_client_id`,
+/// and finally `[github].oauth_client_id_url`.
+///
+/// # Errors
+///
+/// Returns [`GitHubAuthError::MissingClientId`] if no source supplies a
+/// non-empty client ID, or [`GitHubAuthError::ManifestFetch`] if remote
+/// manifest retrieval fails.
+pub(crate) async fn resolve_oauth_client_id(
+    client: &Client,
+    config: &GitHubConfig,
+    explicit: Option<&str>,
+    env_policy: EnvReadPolicy,
+    origin_security: OriginSecurity,
+) -> Result<String, GitHubAuthError> {
+    if let Some(id) = explicit.map(str::trim).filter(|val| !val.is_empty()) {
+        return Ok(id.to_owned());
+    }
+    if env_policy == EnvReadPolicy::Enabled
+        && let Some(id) = non_empty_env("LOOKUP_GITHUB_CLIENT_ID")
+    {
+        return Ok(id.trim().to_owned());
+    }
+    let configured = config.oauth_client_id.trim();
+    if !configured.is_empty() {
+        return Ok(configured.to_owned());
+    }
+    let manifest_url = config.oauth_client_id_url.trim();
+    if manifest_url.is_empty() {
+        return Err(GitHubAuthError::MissingClientId);
+    }
+    fetch_client_id_manifest(client, manifest_url, origin_security).await
+}
+
+async fn fetch_client_id_manifest(
+    client: &Client,
+    manifest_url: &str,
+    origin_security: OriginSecurity,
+) -> Result<String, GitHubAuthError> {
+    let parsed = Url::parse(manifest_url).map_err(|err| GitHubAuthError::InvalidEndpoint {
+        url: manifest_url.to_owned(),
+        detail: err.to_string(),
+    })?;
+    if parsed.scheme() != "https" && origin_security == OriginSecurity::HttpsOnly {
+        return Err(GitHubAuthError::InvalidEndpoint {
+            url: manifest_url.to_owned(),
+            detail: "manifest URL must use https".to_owned(),
+        });
+    }
+    let response = client
+        .get(parsed)
+        .timeout(MANIFEST_FETCH_TIMEOUT)
+        .header(ACCEPT, "application/json")
+        .send()
+        .await
+        .map_err(|err| GitHubAuthError::ManifestFetch {
+            url: manifest_url.to_owned(),
+            detail: err.to_string(),
+        })?;
+    let status = response.status();
+    if !status.is_success() {
+        return Err(GitHubAuthError::ManifestFetch {
+            url: manifest_url.to_owned(),
+            detail: format!("HTTP {}", status.as_u16()),
+        });
+    }
+    let body = read_small_text(response).await?;
+    let manifest: GitHubAppManifest =
+        serde_json::from_str(&body).map_err(|err| GitHubAuthError::ManifestFetch {
+            url: manifest_url.to_owned(),
+            detail: err.to_string(),
+        })?;
+    let trimmed = manifest.client_id.trim();
+    if trimmed.is_empty() {
+        return Err(GitHubAuthError::MissingClientId);
+    }
+    Ok(trimmed.to_owned())
+}
+
+/// Runs the full RFC 8628 Device Flow against `oauth_base` (typically
+/// `https://github.com`), invoking `on_prompt` once the one-time user code is
+/// ready and polling until authorization completes, expires, or is denied.
+///
+/// # Errors
+///
+/// Returns [`GitHubAuthError`] on endpoint errors, rejection, denial, or
+/// expiry.
+pub(crate) async fn run_device_flow<F>(
+    client: &Client,
+    oauth_base: &str,
+    host: &str,
+    client_id: &str,
+    on_prompt: F,
+) -> Result<GitHubOAuthSession, GitHubAuthError>
+where
+    F: FnOnce(&GitHubDevicePrompt),
+{
+    let code_url = join_oauth_endpoint(oauth_base, "/login/device/code")?;
+    let form_body = Serializer::new(String::new())
+        .append_pair("client_id", client_id)
+        .finish();
+    let code_res = client
+        .post(code_url)
+        .timeout(Duration::from_secs(15))
+        .header(ACCEPT, "application/json")
+        .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body(form_body)
+        .send()
+        .await
+        .map_err(|source| GitHubAuthError::Http { source })?;
+    let status = code_res.status();
+    let raw = read_small_text(code_res).await?;
+    if !status.is_success() {
+        return Err(GitHubAuthError::HttpStatus {
+            status: status.as_u16(),
+            detail: raw,
+        });
+    }
+    let grant: DeviceCodeGrant =
+        serde_json::from_str(&raw).map_err(|err| GitHubAuthError::InvalidResponse {
+            detail: err.to_string(),
+        })?;
+    let mut prompt: GitHubDevicePrompt =
+        serde_json::from_str(&raw).map_err(|err| GitHubAuthError::InvalidResponse {
+            detail: err.to_string(),
+        })?;
+    prompt.interval = prompt.interval.max(1);
+    on_prompt(&prompt);
+
+    poll_device_token(
+        client,
+        oauth_base,
+        host,
+        client_id,
+        &grant.device_code,
+        prompt.interval,
+        prompt.expires_in,
+    )
+    .await
+}
+
+async fn poll_device_token(
+    client: &Client,
+    oauth_base: &str,
+    host: &str,
+    client_id: &str,
+    device_code: &str,
+    initial_interval: u64,
+    expires_in: u64,
+) -> Result<GitHubOAuthSession, GitHubAuthError> {
+    let token_url = join_oauth_endpoint(oauth_base, "/login/oauth/access_token")?;
+    let deadline = Instant::now() + Duration::from_secs(expires_in.max(1));
+    let mut interval = Duration::from_secs(initial_interval.max(1));
+
+    loop {
+        let now = Instant::now();
+        if now >= deadline {
+            return Err(GitHubAuthError::DeviceFlowExpired);
+        }
+        let sleep_for = interval.min(deadline.saturating_duration_since(now));
+        time::sleep(sleep_for).await;
+
+        let form_body = Serializer::new(String::new())
+            .append_pair("client_id", client_id)
+            .append_pair("device_code", device_code)
+            .append_pair("grant_type", DEVICE_CODE_GRANT_TYPE)
+            .finish();
+        let response = client
+            .post(token_url.clone())
+            .timeout(Duration::from_secs(15))
+            .header(ACCEPT, "application/json")
+            .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .body(form_body)
+            .send()
+            .await
+            .map_err(|source| GitHubAuthError::Http { source })?;
+        let status = response.status();
+        let raw = read_small_text(response).await?;
+        if !status.is_success() {
+            return Err(GitHubAuthError::HttpStatus {
+                status: status.as_u16(),
+                detail: raw,
+            });
+        }
+        let parsed: TokenExchangeResponse =
+            serde_json::from_str(&raw).map_err(|err| GitHubAuthError::InvalidResponse {
+                detail: err.to_string(),
+            })?;
+
+        if let Some(session) = session_from_exchange(host, client_id, &parsed) {
+            return Ok(session);
+        }
+
+        match parsed.error.as_deref() {
+            Some("authorization_pending") => {}
+            Some("slow_down") => {
+                interval = parsed
+                    .interval
+                    .map_or_else(|| interval + Duration::from_secs(5), Duration::from_secs);
+            }
+            Some("expired_token") => return Err(GitHubAuthError::DeviceFlowExpired),
+            Some("access_denied") => return Err(GitHubAuthError::DeviceFlowDenied),
+            Some(code) => {
+                return Err(GitHubAuthError::DeviceFlowRejected {
+                    code: code.to_owned(),
+                    description: parsed.error_description.unwrap_or_default(),
+                });
+            }
+            None => {
+                return Err(GitHubAuthError::InvalidResponse {
+                    detail: "token response contained neither access_token nor error".to_owned(),
+                });
+            }
+        }
+    }
+}
+
+/// Exchanges a rotating GitHub App `refresh_token` for a fresh access and
+/// refresh token pair.
+///
+/// # Errors
+///
+/// Returns [`GitHubAuthError::RefreshFailed`] or transport errors when the
+/// refresh exchange is rejected or malformed.
+pub(crate) async fn refresh_oauth_session(
+    client: &Client,
+    oauth_base: &str,
+    current: &GitHubOAuthSession,
+) -> Result<GitHubOAuthSession, GitHubAuthError> {
+    let Some(refresh_token) = current
+        .refresh_token
+        .as_deref()
+        .map(str::trim)
+        .filter(|val| !val.is_empty())
+    else {
+        return Err(GitHubAuthError::RefreshFailed {
+            detail: "stored session has no refresh_token".to_owned(),
+        });
+    };
+    let token_url = join_oauth_endpoint(oauth_base, "/login/oauth/access_token")?;
+    let form_body = Serializer::new(String::new())
+        .append_pair("client_id", &current.client_id)
+        .append_pair("grant_type", "refresh_token")
+        .append_pair("refresh_token", refresh_token)
+        .finish();
+    let response = client
+        .post(token_url)
+        .timeout(Duration::from_secs(15))
+        .header(ACCEPT, "application/json")
+        .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body(form_body)
+        .send()
+        .await
+        .map_err(|source| GitHubAuthError::Http { source })?;
+    let status = response.status();
+    let raw = read_small_text(response).await?;
+    if !status.is_success() {
+        return Err(GitHubAuthError::RefreshFailed {
+            detail: format!("HTTP {}: {raw}", status.as_u16()),
+        });
+    }
+    let parsed: TokenExchangeResponse =
+        serde_json::from_str(&raw).map_err(|err| GitHubAuthError::InvalidResponse {
+            detail: err.to_string(),
+        })?;
+    if let Some(session) = session_from_exchange(&current.host, &current.client_id, &parsed) {
+        return Ok(session);
+    }
+    let code = parsed.error.unwrap_or_else(|| "unknown_error".to_owned());
+    let desc = parsed.error_description.unwrap_or_default();
+    let detail = if desc.is_empty() { code } else { format!("{code}: {desc}") };
+    Err(GitHubAuthError::RefreshFailed { detail })
+}
+
+fn session_from_exchange(
+    host: &str,
+    client_id: &str,
+    parsed: &TokenExchangeResponse,
+) -> Option<GitHubOAuthSession> {
+    let access_token = parsed
+        .access_token
+        .as_deref()
+        .map(str::trim)
+        .filter(|val| !val.is_empty())?;
+    let now = current_unix_epoch();
+    let expires_at = parsed
+        .expires_in
+        .filter(|secs| *secs > 0)
+        .map(|secs| now.saturating_add(secs));
+    let refresh_token = parsed
+        .refresh_token
+        .as_deref()
+        .map(str::trim)
+        .filter(|val| !val.is_empty())
+        .map(str::to_owned);
+    let refresh_token_expires_at = parsed
+        .refresh_token_expires_in
+        .filter(|secs| *secs > 0)
+        .map(|secs| now.saturating_add(secs));
+    Some(GitHubOAuthSession {
+        host: normalize_github_host(host),
+        client_id: client_id.to_owned(),
+        access_token: access_token.to_owned(),
+        scheme: parsed.scheme.clone().unwrap_or_else(|| "bearer".to_owned()),
+        expires_at,
+        refresh_token,
+        refresh_token_expires_at,
+    })
+}
+
+fn join_oauth_endpoint(base: &str, path: &str) -> Result<Url, GitHubAuthError> {
+    let trimmed = base.trim().trim_end_matches('/');
+    Url::parse(&format!("{trimmed}{path}")).map_err(|err| GitHubAuthError::InvalidEndpoint {
+        url: format!("{trimmed}{path}"),
+        detail: err.to_string(),
+    })
+}
+
+async fn read_small_text(response: reqwest::Response) -> Result<String, GitHubAuthError> {
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|source| GitHubAuthError::Http { source })?;
+    if bytes.len() > MAX_OAUTH_BODY_BYTES {
+        return Err(GitHubAuthError::InvalidResponse {
+            detail: "response exceeded 64 KiB cap".to_owned(),
+        });
+    }
+    String::from_utf8(bytes.to_vec()).map_err(|err| GitHubAuthError::InvalidResponse {
+        detail: err.to_string(),
+    })
+}
+
+/// Returns the current Unix timestamp in seconds.
+#[must_use]
+pub(crate) fn current_unix_epoch() -> i64 {
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |dur| dur.as_secs());
+    i64::try_from(secs).unwrap_or(i64::MAX)
+}
