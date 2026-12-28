@@ -586,19 +586,21 @@ impl GitHubAuth {
             .run(flight_key, move || async move {
                 // Re-read inside the single-flight closure so a concurrent
                 // rotation does not exchange an already-invalidated refresh
-                // token a second time.
+                // token a second time, while still refreshing a rotated
+                // session that has since expired.
+                let mut base_session = session_for_refresh;
                 if let Some(latest) =
                     load_latest_oauth_session(&in_memory_oauth, &broker, &host_key, &account).await
                 {
                     let check_now = current_unix_epoch();
-                    let rotated = latest.refresh_token != session_for_refresh.refresh_token;
-                    if (!latest.needs_refresh(check_now) && !latest.is_expired(check_now))
-                        || rotated
-                    {
+                    if !latest.needs_refresh(check_now) && !latest.is_expired(check_now) {
                         return Ok(latest);
                     }
+                    if latest.refresh_token != base_session.refresh_token {
+                        base_session = latest;
+                    }
                 }
-                let updated = refresh_oauth_session(&client, &oauth_base, &session_for_refresh)
+                let updated = refresh_oauth_session(&client, &oauth_base, &base_session)
                     .await
                     .map_err(|err| err.to_string())?;
                 persist_or_retain_oauth_session(

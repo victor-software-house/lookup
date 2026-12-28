@@ -2,11 +2,14 @@
 //! group-scoped search with `zoekt` regex support).
 
 use std::collections::{BTreeSet, HashMap};
+use std::sync::Arc;
 use std::time::Instant;
 
 use reqwest::Client;
 use reqwest::header::{ACCEPT, HeaderValue};
 use serde::Deserialize;
+use tokio::sync::Semaphore;
+use tokio::task::JoinSet;
 use url::Url;
 use url::form_urlencoded::byte_serialize;
 
@@ -16,6 +19,9 @@ use crate::paid_fetch::build_paid_client;
 
 /// Maximum GitLab search JSON payload read (4 MiB).
 const MAX_GITLAB_SEARCH_BYTES: usize = 4 * 1024 * 1024;
+
+/// Maximum concurrent `/api/v4/projects/{id}` slug lookups per global search.
+const MAX_GITLAB_SLUG_CONCURRENCY: usize = 6;
 
 #[derive(Deserialize)]
 struct GitLabBlobEntry {
@@ -166,11 +172,33 @@ async fn parse_blob_hits(
     let mut project_paths: HashMap<u64, String> = HashMap::new();
     if repo_hint.is_none() {
         let unique_ids: BTreeSet<u64> = entries.iter().filter_map(|e| e.project_id).collect();
-        for id in unique_ids {
-            if let Some(slug) =
-                resolve_gitlab_project_slug(client, token_header, deadline, base_url, id).await
-            {
-                project_paths.insert(id, slug);
+        if !unique_ids.is_empty() {
+            let sem = Arc::new(Semaphore::new(MAX_GITLAB_SLUG_CONCURRENCY));
+            let mut set = JoinSet::new();
+            for id in unique_ids {
+                let sem = Arc::clone(&sem);
+                let client = client.clone();
+                let token_header = token_header.clone();
+                let base_url = base_url.to_owned();
+                set.spawn(async move {
+                    let Ok(_permit) = sem.acquire_owned().await else {
+                        return (id, None);
+                    };
+                    let slug = resolve_gitlab_project_slug(
+                        &client,
+                        &token_header,
+                        deadline,
+                        &base_url,
+                        id,
+                    )
+                    .await;
+                    (id, slug)
+                });
+            }
+            while let Some(joined) = set.join_next().await {
+                if let Ok((id, Some(slug))) = joined {
+                    project_paths.insert(id, slug);
+                }
             }
         }
     }

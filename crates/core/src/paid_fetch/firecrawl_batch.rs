@@ -347,10 +347,9 @@ async fn follow_batch_pagination(
             notes.push("skipped cross-origin Firecrawl batch pagination link".to_owned());
             break;
         }
-        let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
-            break;
-        };
+        let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
+            notes.push("stopped Firecrawl batch pagination: deadline reached".to_owned());
             break;
         }
         let mut req = http
