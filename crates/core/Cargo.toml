@@ -33,7 +33,7 @@ lookup-firecrawl-api.workspace = true
 lookup-parallel-api.workspace = true
 lookup-perplexity-api.workspace = true
 lookup-typesafe-api.workspace = true
-quick_cache = "0.7.0"
+quick_cache = "0.8.0"
 reqwest = { workspace = true, features = [
   "charset",
   "http2",
