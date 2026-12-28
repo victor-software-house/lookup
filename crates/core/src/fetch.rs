@@ -37,6 +37,7 @@ use crate::http::{
     HttpOutcome, HttpPayload, HttpRequestOptions, MAX_BODY_BYTES, MAX_RETRY_AFTER, MediaClass,
     build_fetch_client_with, get_text_with,
 };
+use crate::providers::firecrawl_search::KeylessPolicy;
 use crate::quality::{has_minimum_length, passes_quality_gate};
 use crate::ssrf::{HostPolicy, check_public_url};
 
@@ -71,6 +72,9 @@ pub struct FetchOptions {
     pub parallel_max_age_seconds: Option<u64>,
     /// Optional shared host-scoped GitHub authenticator used by `site:github`.
     pub github_auth: Option<Arc<GitHubAuth>>,
+    /// Policy governing unauthenticated Firecrawl keyless fallback when
+    /// `FIRECRAWL_API_KEY` is absent.
+    pub firecrawl_keyless: KeylessPolicy,
 }
 
 impl Default for FetchOptions {
@@ -87,6 +91,7 @@ impl Default for FetchOptions {
             highlights_max_tokens: None,
             parallel_max_age_seconds: None,
             github_auth: None,
+            firecrawl_keyless: KeylessPolicy::FallbackWhenUnset,
         }
     }
 }

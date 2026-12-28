@@ -1973,6 +1973,113 @@ expression: __ctl_rendered
           "takes_values": true
         },
         {
+          "id": "sources",
+          "long": "source",
+          "value_names": [
+            "SOURCES"
+          ],
+          "help": "Firecrawl search sources (`web`, `news`, `images`, `papers`, `alexandria`; repeatable; Firecrawl only)",
+          "env": "LOOKUP_SOURCE",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "categories",
+          "long": "category",
+          "value_names": [
+            "CATEGORIES"
+          ],
+          "help": "Firecrawl category filters (`developer`, `gov`, `research`, `pdf`; repeatable; Firecrawl only)",
+          "env": "LOOKUP_CATEGORY",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "lane",
+          "long": "lane",
+          "value_names": [
+            "LANE"
+          ],
+          "help": "Firecrawl search lane (`instant` or `ultra`; Firecrawl only)",
+          "env": "LOOKUP_LANE",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "domain_tools",
+          "long": "domain-tools",
+          "value_names": [
+            "DOMAIN_TOOLS"
+          ],
+          "help": "Include 0-credit Alexandria tool contracts matched by returned web result domains (Firecrawl only)",
+          "env": "LOOKUP_DOMAIN_TOOLS",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "gov_jurisdiction",
+          "long": "gov-jurisdiction",
+          "value_names": [
+            "GOV_JURISDICTION"
+          ],
+          "help": "Restrict Firecrawl `/search/gov` to one jurisdiction (for example `us` or `us-ca`; Firecrawl only)",
+          "env": "LOOKUP_GOV_JURISDICTION",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "gov_court",
+          "long": "gov-court",
+          "value_names": [
+            "GOV_COURT"
+          ],
+          "help": "Restrict Firecrawl `/search/gov` to one `CourtListener` court ID (for example `scotus`; Firecrawl only)",
+          "env": "LOOKUP_GOV_COURT",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "paper_authors",
+          "long": "paper-author",
+          "value_names": [
+            "PAPER_AUTHORS"
+          ],
+          "help": "Filter Firecrawl `/search/research/papers` by author substring (repeatable; Firecrawl only)",
+          "env": "LOOKUP_PAPER_AUTHOR",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "paper_categories",
+          "long": "paper-category",
+          "value_names": [
+            "PAPER_CATEGORIES"
+          ],
+          "help": "Filter Firecrawl `/search/research/papers` by arXiv category (for example `cs.LG`; repeatable; Firecrawl only)",
+          "env": "LOOKUP_PAPER_CATEGORY",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
           "id": "decide",
           "long": "decide",
           "value_names": [
@@ -2004,7 +2111,7 @@ expression: __ctl_rendered
           "value_names": [
             "PROVIDER"
           ],
-          "help": "Run one explicit search provider (`exa`, `perplexity`, `parallel`, `duckduckgo`) with no fallback",
+          "help": "Run one explicit search provider (`exa`, `perplexity`, `parallel`, `firecrawl`, `duckduckgo`) with no fallback",
           "env": "LOOKUP_PROVIDER",
           "requirement": "optional",
           "scope": "local",
@@ -2199,6 +2306,14 @@ expression: __ctl_rendered
             "type": "array",
             "x-ctl-flag": "--additional-query"
           },
+          "category": {
+            "description": "Firecrawl category filters (`developer`, `gov`, `research`, `pdf`; repeatable; Firecrawl only)",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-flag": "--category"
+          },
           "config": {
             "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
             "type": "string",
@@ -2225,6 +2340,12 @@ expression: __ctl_rendered
             "type": "array",
             "x-ctl-flag": "--decision"
           },
+          "domain-tools": {
+            "default": false,
+            "description": "Include 0-credit Alexandria tool contracts matched by returned web result domains (Firecrawl only)",
+            "type": "boolean",
+            "x-ctl-flag": "--domain-tools"
+          },
           "exclude-domain": {
             "description": "Exclude results from one or more domains",
             "items": {
@@ -2233,6 +2354,16 @@ expression: __ctl_rendered
             "type": "array",
             "x-ctl-flag": "--exclude-domain"
           },
+          "gov-court": {
+            "description": "Restrict Firecrawl `/search/gov` to one `CourtListener` court ID (for example `scotus`; Firecrawl only)",
+            "type": "string",
+            "x-ctl-flag": "--gov-court"
+          },
+          "gov-jurisdiction": {
+            "description": "Restrict Firecrawl `/search/gov` to one jurisdiction (for example `us` or `us-ca`; Firecrawl only)",
+            "type": "string",
+            "x-ctl-flag": "--gov-jurisdiction"
+          },
           "include-domain": {
             "description": "Restrict results to one or more domains",
             "items": {
@@ -2240,6 +2371,11 @@ expression: __ctl_rendered
             },
             "type": "array",
             "x-ctl-flag": "--include-domain"
+          },
+          "lane": {
+            "description": "Firecrawl search lane (`instant` or `ultra`; Firecrawl only)",
+            "type": "string",
+            "x-ctl-flag": "--lane"
           },
           "limit": {
             "default": 10,
@@ -2260,8 +2396,24 @@ expression: __ctl_rendered
             "type": "boolean",
             "x-ctl-flag": "--no-paid"
           },
+          "paper-author": {
+            "description": "Filter Firecrawl `/search/research/papers` by author substring (repeatable; Firecrawl only)",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-flag": "--paper-author"
+          },
+          "paper-category": {
+            "description": "Filter Firecrawl `/search/research/papers` by arXiv category (for example `cs.LG`; repeatable; Firecrawl only)",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-flag": "--paper-category"
+          },
           "provider": {
-            "description": "Run one explicit search provider (`exa`, `perplexity`, `parallel`, `duckduckgo`) with no fallback",
+            "description": "Run one explicit search provider (`exa`, `perplexity`, `parallel`, `firecrawl`, `duckduckgo`) with no fallback",
             "type": "string",
             "x-ctl-flag": "--provider"
           },
@@ -2286,6 +2438,14 @@ expression: __ctl_rendered
             "description": "Inclusive lower bound on publication date (`YYYY-MM-DD`)",
             "type": "string",
             "x-ctl-flag": "--since"
+          },
+          "source": {
+            "description": "Firecrawl search sources (`web`, `news`, `images`, `papers`, `alexandria`; repeatable; Firecrawl only)",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-flag": "--source"
           },
           "timeout": {
             "description": "Request timeout in seconds (1 to 45; defaults to `[http].timeout`)",

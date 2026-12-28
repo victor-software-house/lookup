@@ -1,6 +1,5 @@
 ---
 source: crates/lookup/tests/it/surface.rs
-assertion_line: 7
 expression: __ctl_rendered
 ---
 Usage: lookup search [OPTIONS] <QUERY>
@@ -41,6 +40,46 @@ Options
 │  ┆                    ┆                    ┆ `noul:`, `choice:`, `score:`,   │
 │  ┆                    ┆                    ┆ or JSON; repeatable; Exa only)  │
 │  ┆                    ┆                    ┆ [env: LOOKUP_DECISION]          │
+│  ┆ --source           ┆ SOURCES            ┆ Firecrawl search sources        │
+│  ┆                    ┆                    ┆ (`web`, `news`, `images`,       │
+│  ┆                    ┆                    ┆ `papers`, `alexandria`;         │
+│  ┆                    ┆                    ┆ repeatable; Firecrawl only)     │
+│  ┆                    ┆                    ┆ [env: LOOKUP_SOURCE]            │
+│  ┆ --category         ┆ CATEGORIES         ┆ Firecrawl category filters      │
+│  ┆                    ┆                    ┆ (`developer`, `gov`,            │
+│  ┆                    ┆                    ┆ `research`, `pdf`; repeatable;  │
+│  ┆                    ┆                    ┆ Firecrawl only) [env:           │
+│  ┆                    ┆                    ┆ LOOKUP_CATEGORY]                │
+│  ┆ --lane             ┆ LANE               ┆ Firecrawl search lane           │
+│  ┆                    ┆                    ┆ (`instant` or `ultra`;          │
+│  ┆                    ┆                    ┆ Firecrawl only) [env:           │
+│  ┆                    ┆                    ┆ LOOKUP_LANE]                    │
+│  ┆ --domain-tools     ┆                    ┆ Include 0-credit Alexandria     │
+│  ┆                    ┆                    ┆ tool contracts matched by       │
+│  ┆                    ┆                    ┆ returned web result domains     │
+│  ┆                    ┆                    ┆ (Firecrawl only) [env:          │
+│  ┆                    ┆                    ┆ LOOKUP_DOMAIN_TOOLS]            │
+│  ┆ --gov-jurisdiction ┆ GOV_JURISDICTION   ┆ Restrict Firecrawl              │
+│  ┆                    ┆                    ┆ `/search/gov` to one            │
+│  ┆                    ┆                    ┆ jurisdiction (for example `us`  │
+│  ┆                    ┆                    ┆ or `us-ca`; Firecrawl only)     │
+│  ┆                    ┆                    ┆ [env: LOOKUP_GOV_JURISDICTION]  │
+│  ┆ --gov-court        ┆ GOV_COURT          ┆ Restrict Firecrawl              │
+│  ┆                    ┆                    ┆ `/search/gov` to one            │
+│  ┆                    ┆                    ┆ `CourtListener` court ID (for   │
+│  ┆                    ┆                    ┆ example `scotus`; Firecrawl     │
+│  ┆                    ┆                    ┆ only) [env: LOOKUP_GOV_COURT]   │
+│  ┆ --paper-author     ┆ PAPER_AUTHORS      ┆ Filter Firecrawl                │
+│  ┆                    ┆                    ┆ `/search/research/papers` by    │
+│  ┆                    ┆                    ┆ author substring (repeatable;   │
+│  ┆                    ┆                    ┆ Firecrawl only) [env:           │
+│  ┆                    ┆                    ┆ LOOKUP_PAPER_AUTHOR]            │
+│  ┆ --paper-category   ┆ PAPER_CATEGORIES   ┆ Filter Firecrawl                │
+│  ┆                    ┆                    ┆ `/search/research/papers` by    │
+│  ┆                    ┆                    ┆ arXiv category (for example     │
+│  ┆                    ┆                    ┆ `cs.LG`; repeatable; Firecrawl  │
+│  ┆                    ┆                    ┆ only) [env:                     │
+│  ┆                    ┆                    ┆ LOOKUP_PAPER_CATEGORY]          │
 │  ┆ --decide           ┆ DECIDE             ┆ Evaluate one or more typed      │
 │  ┆                    ┆                    ┆ decision specs against the      │
 │  ┆                    ┆                    ┆ returned search hits via        │
@@ -53,9 +92,9 @@ Options
 │  ┆                    ┆                    ┆ LOOKUP_DECIDE_PROVIDER]         │
 │  ┆ --provider         ┆ PROVIDER           ┆ Run one explicit search         │
 │  ┆                    ┆                    ┆ provider (`exa`, `perplexity`,  │
-│  ┆                    ┆                    ┆ `parallel`, `duckduckgo`) with  │
-│  ┆                    ┆                    ┆ no fallback [env:               │
-│  ┆                    ┆                    ┆ LOOKUP_PROVIDER]                │
+│  ┆                    ┆                    ┆ `parallel`, `firecrawl`,        │
+│  ┆                    ┆                    ┆ `duckduckgo`) with no fallback  │
+│  ┆                    ┆                    ┆ [env: LOOKUP_PROVIDER]          │
 │  ┆ --timeout          ┆ TIMEOUT            ┆ Request timeout in seconds (1   │
 │  ┆                    ┆                    ┆ to 45; defaults to              │
 │  ┆                    ┆                    ┆ `[http].timeout`) [env:         │

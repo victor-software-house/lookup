@@ -116,6 +116,48 @@ impl Client {
         &self.inner
     }
     #[must_use]
+    pub fn scrape_and_extract_from_urls(
+        &self,
+        params: ScrapeAndExtractFromUrlsParams,
+    ) -> ScrapeAndExtractFromUrlsRequest<'_> {
+        ScrapeAndExtractFromUrlsRequest::new(self, params)
+    }
+    #[must_use]
+    pub fn get_batch_scrape_status(
+        &self,
+        params: GetBatchScrapeStatusParams,
+    ) -> GetBatchScrapeStatusRequest<'_> {
+        GetBatchScrapeStatusRequest::new(self, params)
+    }
+    #[must_use]
+    pub fn cancel_batch_scrape(
+        &self,
+        params: CancelBatchScrapeParams,
+    ) -> CancelBatchScrapeRequest<'_> {
+        CancelBatchScrapeRequest::new(self, params)
+    }
+    #[deprecated]
+    #[expect(
+        deprecated,
+        reason = "the generated accessor deliberately returns a deprecated operation"
+    )]
+    #[must_use]
+    pub fn extract_data(&self, params: ExtractDataParams) -> ExtractDataRequest<'_> {
+        ExtractDataRequest::new(self, params)
+    }
+    #[deprecated]
+    #[expect(
+        deprecated,
+        reason = "the generated accessor deliberately returns a deprecated operation"
+    )]
+    #[must_use]
+    pub fn get_extract_status(
+        &self,
+        params: GetExtractStatusParams,
+    ) -> GetExtractStatusRequest<'_> {
+        GetExtractStatusRequest::new(self, params)
+    }
+    #[must_use]
     pub fn map_urls(&self, params: MapUrlsParams) -> MapUrlsRequest<'_> {
         MapUrlsRequest::new(self, params)
     }
@@ -125,6 +167,13 @@ impl Client {
         params: ScrapeAndExtractFromUrlParams,
     ) -> ScrapeAndExtractFromUrlRequest<'_> {
         ScrapeAndExtractFromUrlRequest::new(self, params)
+    }
+    #[must_use]
+    pub fn search_and_scrape(
+        &self,
+        params: SearchAndScrapeParams,
+    ) -> SearchAndScrapeRequest<'_> {
+        SearchAndScrapeRequest::new(self, params)
     }
     #[must_use]
     pub fn developer_search(
@@ -139,6 +188,24 @@ impl Client {
         params: DeveloperSearchPostParams,
     ) -> DeveloperSearchPostRequest<'_> {
         DeveloperSearchPostRequest::new(self, params)
+    }
+    #[must_use]
+    pub fn gov_search(&self, params: GovSearchParams) -> GovSearchRequest<'_> {
+        GovSearchRequest::new(self, params)
+    }
+    #[must_use]
+    pub fn gov_search_post(
+        &self,
+        params: GovSearchPostParams,
+    ) -> GovSearchPostRequest<'_> {
+        GovSearchPostRequest::new(self, params)
+    }
+    #[must_use]
+    pub fn research_search_papers(
+        &self,
+        params: ResearchSearchPapersParams,
+    ) -> ResearchSearchPapersRequest<'_> {
+        ResearchSearchPapersRequest::new(self, params)
     }
 }
 /// The `reqwest` method for a declared one, for a caller that builds its own request or
@@ -160,12 +227,737 @@ pub fn http_method(method: operations::Method) -> ::reqwest::Method {
         operations::Method::Trace => ::reqwest::Method::TRACE,
     }
 }
+/// The failures [`Client::scrape_and_extract_from_urls`] declares.
+#[derive(Debug, Clone)]
+pub enum ScrapeAndExtractFromUrlsError {
+    Status402(Box<super::types::ScrapeAndExtractFromUrlsResponse402>),
+    TooManyRequests(Box<super::types::ScrapeAndExtractFromUrlsResponse402>),
+    InternalServerError(Box<super::types::ScrapeAndExtractFromUrlsResponse402>),
+}
+///
+/// The parameters of [`Client::scrape_and_extract_from_urls`]: `POST /batch/scrape`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct ScrapeAndExtractFromUrlsParams {
+    /// The request body. Required.
+    pub body: super::types::ScrapeAndExtractFromUrlsBody,
+}
+///
+/// The prepared request for [`Client::scrape_and_extract_from_urls`]: `POST /batch/scrape`.
+///
+/// Holds the client and the operation's [`ScrapeAndExtractFromUrlsParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct ScrapeAndExtractFromUrlsRequest<'a> {
+    client: &'a Client,
+    params: ScrapeAndExtractFromUrlsParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+impl<'a> ScrapeAndExtractFromUrlsRequest<'a> {
+    fn new(client: &'a Client, params: ScrapeAndExtractFromUrlsParams) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::BatchScrapeResponseObj>,
+        Error<ScrapeAndExtractFromUrlsError>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("batch");
+            url.push('/');
+            url.push_str("scrape");
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::POST, url);
+        {
+            let body = &self.params.body;
+            request = request.json(body);
+        }
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self.client.credentials.send(request, &[&[0usize]]).await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            402u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(ScrapeAndExtractFromUrlsError::Status402),
+                        ),
+                    ),
+                )
+            }
+            429u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(ScrapeAndExtractFromUrlsError::TooManyRequests),
+                        ),
+                    ),
+                )
+            }
+            500u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(ScrapeAndExtractFromUrlsError::InternalServerError),
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
+    }
+}
+/// The failures [`Client::get_batch_scrape_status`] declares.
+#[derive(Debug, Clone)]
+pub enum GetBatchScrapeStatusError {
+    Status402(Box<super::types::ScrapeAndExtractFromUrlsResponse402>),
+    TooManyRequests(Box<super::types::ScrapeAndExtractFromUrlsResponse402>),
+    InternalServerError(Box<super::types::ScrapeAndExtractFromUrlsResponse402>),
+}
+///
+/// The parameters of [`Client::get_batch_scrape_status`]: `GET /batch/scrape/{id}`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct GetBatchScrapeStatusParams {
+    ///
+    /// Required. Sent as the `id` path parameter.
+    pub id: String,
+}
+///
+/// The prepared request for [`Client::get_batch_scrape_status`]: `GET /batch/scrape/{id}`.
+///
+/// Holds the client and the operation's [`GetBatchScrapeStatusParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct GetBatchScrapeStatusRequest<'a> {
+    client: &'a Client,
+    params: GetBatchScrapeStatusParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+impl<'a> GetBatchScrapeStatusRequest<'a> {
+    fn new(client: &'a Client, params: GetBatchScrapeStatusParams) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::BatchScrapeStatusResponseObj>,
+        Error<GetBatchScrapeStatusError>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("batch");
+            url.push('/');
+            url.push_str("scrape");
+            {
+                let mut segment = ::std::string::String::new();
+                {
+                    let value = &self.params.id;
+                    let value = ::serde_json::to_value(value)
+                        .unwrap_or(::serde_json::Value::Null);
+                    segment
+                        .push_str(
+                            &support::style::path_segment(
+                                &value,
+                                support::style::Style::Simple,
+                                false,
+                            ),
+                        );
+                }
+                if matches!(segment.as_str(), "" | "." | "..") {
+                    return ::std::result::Result::Err(Error::UnsendablePath {
+                        parameter: "id",
+                        rendered: segment,
+                    });
+                }
+                url.push('/');
+                url.push_str(&segment);
+            }
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::GET, url);
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self.client.credentials.send(request, &[&[0usize]]).await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            402u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(GetBatchScrapeStatusError::Status402),
+                        ),
+                    ),
+                )
+            }
+            429u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(GetBatchScrapeStatusError::TooManyRequests),
+                        ),
+                    ),
+                )
+            }
+            500u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(GetBatchScrapeStatusError::InternalServerError),
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
+    }
+}
+/// The failures [`Client::cancel_batch_scrape`] declares.
+#[derive(Debug, Clone)]
+pub enum CancelBatchScrapeError {
+    NotFound(Box<super::types::ScrapeAndExtractFromUrlsResponse402>),
+    InternalServerError(Box<super::types::ScrapeAndExtractFromUrlsResponse402>),
+}
+///
+/// The parameters of [`Client::cancel_batch_scrape`]: `DELETE /batch/scrape/{id}`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct CancelBatchScrapeParams {
+    ///
+    /// Required. Sent as the `id` path parameter.
+    pub id: String,
+}
+///
+/// The prepared request for [`Client::cancel_batch_scrape`]: `DELETE /batch/scrape/{id}`.
+///
+/// Holds the client and the operation's [`CancelBatchScrapeParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct CancelBatchScrapeRequest<'a> {
+    client: &'a Client,
+    params: CancelBatchScrapeParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+impl<'a> CancelBatchScrapeRequest<'a> {
+    fn new(client: &'a Client, params: CancelBatchScrapeParams) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::CancelBatchScrapeResponse200>,
+        Error<CancelBatchScrapeError>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("batch");
+            url.push('/');
+            url.push_str("scrape");
+            {
+                let mut segment = ::std::string::String::new();
+                {
+                    let value = &self.params.id;
+                    let value = ::serde_json::to_value(value)
+                        .unwrap_or(::serde_json::Value::Null);
+                    segment
+                        .push_str(
+                            &support::style::path_segment(
+                                &value,
+                                support::style::Style::Simple,
+                                false,
+                            ),
+                        );
+                }
+                if matches!(segment.as_str(), "" | "." | "..") {
+                    return ::std::result::Result::Err(Error::UnsendablePath {
+                        parameter: "id",
+                        rendered: segment,
+                    });
+                }
+                url.push('/');
+                url.push_str(&segment);
+            }
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::DELETE, url);
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self.client.credentials.send(request, &[&[0usize]]).await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            404u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(CancelBatchScrapeError::NotFound),
+                        ),
+                    ),
+                )
+            }
+            500u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(CancelBatchScrapeError::InternalServerError),
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
+    }
+}
+/// The failures [`Client::extract_data`] declares.
+#[derive(Debug, Clone)]
+pub enum ExtractDataError {
+    BadRequest(Box<super::types::ScrapeAndExtractFromUrlsResponse402>),
+    InternalServerError(Box<super::types::ScrapeAndExtractFromUrlsResponse402>),
+}
+#[deprecated]
+///
+/// The parameters of [`Client::extract_data`]: `POST /extract`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct ExtractDataParams {
+    /// The request body. Required.
+    pub body: super::types::ExtractDataBody,
+}
+#[deprecated]
+///
+/// The prepared request for [`Client::extract_data`]: `POST /extract`.
+///
+/// Holds the client and the operation's [`ExtractDataParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct ExtractDataRequest<'a> {
+    client: &'a Client,
+    #[expect(
+        deprecated,
+        reason = "the generated request deliberately exposes deprecated API"
+    )]
+    params: ExtractDataParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+#[expect(
+    deprecated,
+    reason = "the generated request deliberately exposes deprecated API"
+)]
+impl<'a> ExtractDataRequest<'a> {
+    fn new(client: &'a Client, params: ExtractDataParams) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::ExtractResponse>,
+        Error<ExtractDataError>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("extract");
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::POST, url);
+        {
+            let body = &self.params.body;
+            request = request.json(body);
+        }
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self.client.credentials.send(request, &[&[0usize]]).await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            400u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(ExtractDataError::BadRequest),
+                        ),
+                    ),
+                )
+            }
+            500u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(ExtractDataError::InternalServerError),
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
+    }
+}
+#[deprecated]
+///
+/// The parameters of [`Client::get_extract_status`]: `GET /extract/{id}`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct GetExtractStatusParams {
+    ///
+    /// Required. Sent as the `id` path parameter.
+    pub id: String,
+}
+#[deprecated]
+///
+/// The prepared request for [`Client::get_extract_status`]: `GET /extract/{id}`.
+///
+/// Holds the client and the operation's [`GetExtractStatusParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct GetExtractStatusRequest<'a> {
+    client: &'a Client,
+    #[expect(
+        deprecated,
+        reason = "the generated request deliberately exposes deprecated API"
+    )]
+    params: GetExtractStatusParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+#[expect(
+    deprecated,
+    reason = "the generated request deliberately exposes deprecated API"
+)]
+impl<'a> GetExtractStatusRequest<'a> {
+    fn new(client: &'a Client, params: GetExtractStatusParams) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::ExtractStatusResponse>,
+        Error<()>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("extract");
+            {
+                let mut segment = ::std::string::String::new();
+                {
+                    let value = &self.params.id;
+                    let value = ::serde_json::to_value(value)
+                        .unwrap_or(::serde_json::Value::Null);
+                    segment
+                        .push_str(
+                            &support::style::path_segment(
+                                &value,
+                                support::style::Style::Simple,
+                                false,
+                            ),
+                        );
+                }
+                if matches!(segment.as_str(), "" | "." | "..") {
+                    return ::std::result::Result::Err(Error::UnsendablePath {
+                        parameter: "id",
+                        rendered: segment,
+                    });
+                }
+                url.push('/');
+                url.push_str(&segment);
+            }
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::GET, url);
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self.client.credentials.send(request, &[&[0usize]]).await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
+    }
+}
 /// The failures [`Client::map_urls`] declares.
 #[derive(Debug, Clone)]
 pub enum MapUrlsError {
-    Status402(Box<super::types::MapUrlsResponse402>),
+    Status402(Box<super::types::ScrapeAndExtractFromUrlsResponse402>),
     Status408(Box<super::types::MapUrlsResponse408>),
-    TooManyRequests(Box<super::types::MapUrlsResponse402>),
+    TooManyRequests(Box<super::types::ScrapeAndExtractFromUrlsResponse402>),
     InternalServerError(Box<super::types::MapUrlsResponse408>),
 }
 ///
@@ -323,7 +1115,7 @@ pub enum ScrapeAndExtractFromUrlError {
     NotFound(Box<super::types::ScrapeAndExtractFromUrlResponse400>),
     Status408(Box<super::types::MapUrlsResponse408>),
     Conflict(Box<super::types::ScrapeAndExtractFromUrlResponse400>),
-    TooManyRequests(Box<super::types::MapUrlsResponse402>),
+    TooManyRequests(Box<super::types::ScrapeAndExtractFromUrlsResponse402>),
     InternalServerError(Box<super::types::MapUrlsResponse408>),
     Status503(Box<super::types::ScrapeAndExtractFromUrlResponse400>),
 }
@@ -521,6 +1313,134 @@ impl<'a> ScrapeAndExtractFromUrlRequest<'a> {
                                 .await?
                                 .map(::std::boxed::Box::new)
                                 .map(ScrapeAndExtractFromUrlError::Status503),
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
+    }
+}
+/// The failures [`Client::search_and_scrape`] declares.
+#[derive(Debug, Clone)]
+pub enum SearchAndScrapeError {
+    Status408(Box<super::types::SearchAndScrapeResponse408>),
+    InternalServerError(Box<super::types::MapUrlsResponse408>),
+}
+///
+/// The parameters of [`Client::search_and_scrape`]: `POST /search`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct SearchAndScrapeParams {
+    /// The request body. Required.
+    pub body: super::types::SearchAndScrapeBody,
+}
+///
+/// The prepared request for [`Client::search_and_scrape`]: `POST /search`.
+///
+/// Holds the client and the operation's [`SearchAndScrapeParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct SearchAndScrapeRequest<'a> {
+    client: &'a Client,
+    params: SearchAndScrapeParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+impl<'a> SearchAndScrapeRequest<'a> {
+    fn new(client: &'a Client, params: SearchAndScrapeParams) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::SearchAndScrapeResponse200>,
+        Error<SearchAndScrapeError>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("search");
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::POST, url);
+        {
+            let body = &self.params.body;
+            request = request.json(body);
+        }
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self.client.credentials.send(request, &[&[0usize]]).await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            408u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(SearchAndScrapeError::Status408),
+                        ),
+                    ),
+                )
+            }
+            500u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(SearchAndScrapeError::InternalServerError),
                         ),
                     ),
                 )
@@ -1068,6 +1988,740 @@ impl<'a> DeveloperSearchPostRequest<'a> {
         }
     }
 }
+/// The failures [`Client::gov_search`] declares.
+#[derive(Debug, Clone)]
+pub enum GovSearchError {
+    BadRequest(Box<::std::vec::Vec<u8>>),
+    Unauthorized(Box<::std::vec::Vec<u8>>),
+    TooManyRequests(Box<::std::vec::Vec<u8>>),
+    Status502(Box<::std::vec::Vec<u8>>),
+    Status504(Box<::std::vec::Vec<u8>>),
+}
+///
+/// The parameters of [`Client::gov_search`]: `GET /search/gov`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct GovSearchParams {
+    ///
+    /// Sent as the `cites` query parameter.
+    pub cites: ::std::option::Option<Vec<String>>,
+    ///
+    /// Sent as the `court` query parameter.
+    pub court: ::std::option::Option<String>,
+    ///
+    /// Sent as the `courtType` query parameter.
+    pub court_type: ::std::option::Option<super::types::GovSearchCourtType>,
+    ///
+    /// Sent as the `domain` query parameter.
+    pub domain: ::std::option::Option<String>,
+    ///
+    /// Sent as the `jurisdiction` query parameter.
+    pub jurisdiction: ::std::option::Option<String>,
+    ///
+    /// Sent as the `k` query parameter.
+    pub k: ::std::option::Option<u64>,
+    ///
+    /// Required. Sent as the `query` query parameter.
+    pub query: String,
+    ///
+    /// Sent as the `sources` query parameter.
+    pub sources: ::std::option::Option<Vec<super::types::GovSearchSourcesItem>>,
+}
+///
+/// The prepared request for [`Client::gov_search`]: `GET /search/gov`.
+///
+/// Holds the client and the operation's [`GovSearchParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct GovSearchRequest<'a> {
+    client: &'a Client,
+    params: GovSearchParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+impl<'a> GovSearchRequest<'a> {
+    fn new(client: &'a Client, params: GovSearchParams) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::GovSearchResponse>,
+        Error<GovSearchError>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("search");
+            url.push('/');
+            url.push_str("gov");
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::GET, url);
+        let mut query: ::std::vec::Vec<(::std::string::String, ::std::string::String)> = ::std::vec::Vec::new();
+        if let ::std::option::Option::Some(value) = &self.params.cites {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "cites",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.court {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "court",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.court_type {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "courtType",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.domain {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "domain",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.jurisdiction {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "jurisdiction",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.k {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "k",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        {
+            let value = &self.params.query;
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "query",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.sources {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "sources",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if !query.is_empty() {
+            request = request.query(&query);
+        }
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self.client.credentials.send(request, &[&[0usize]]).await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            400u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_bytes(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(GovSearchError::BadRequest),
+                        ),
+                    ),
+                )
+            }
+            401u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_bytes(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(GovSearchError::Unauthorized),
+                        ),
+                    ),
+                )
+            }
+            429u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_bytes(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(GovSearchError::TooManyRequests),
+                        ),
+                    ),
+                )
+            }
+            502u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_bytes(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(GovSearchError::Status502),
+                        ),
+                    ),
+                )
+            }
+            504u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_bytes(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(GovSearchError::Status504),
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
+    }
+}
+/// The failures [`Client::gov_search_post`] declares.
+#[derive(Debug, Clone)]
+pub enum GovSearchPostError {
+    BadRequest(Box<::std::vec::Vec<u8>>),
+    Unauthorized(Box<::std::vec::Vec<u8>>),
+    TooManyRequests(Box<::std::vec::Vec<u8>>),
+    Status502(Box<::std::vec::Vec<u8>>),
+    Status504(Box<::std::vec::Vec<u8>>),
+}
+///
+/// The parameters of [`Client::gov_search_post`]: `POST /search/gov`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct GovSearchPostParams {
+    /// The request body. Required.
+    pub body: super::types::GovSearchPostBody,
+}
+///
+/// The prepared request for [`Client::gov_search_post`]: `POST /search/gov`.
+///
+/// Holds the client and the operation's [`GovSearchPostParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct GovSearchPostRequest<'a> {
+    client: &'a Client,
+    params: GovSearchPostParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+impl<'a> GovSearchPostRequest<'a> {
+    fn new(client: &'a Client, params: GovSearchPostParams) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::GovSearchResponse>,
+        Error<GovSearchPostError>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("search");
+            url.push('/');
+            url.push_str("gov");
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::POST, url);
+        {
+            let body = &self.params.body;
+            request = request.json(body);
+        }
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self.client.credentials.send(request, &[&[0usize]]).await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            400u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_bytes(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(GovSearchPostError::BadRequest),
+                        ),
+                    ),
+                )
+            }
+            401u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_bytes(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(GovSearchPostError::Unauthorized),
+                        ),
+                    ),
+                )
+            }
+            429u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_bytes(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(GovSearchPostError::TooManyRequests),
+                        ),
+                    ),
+                )
+            }
+            502u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_bytes(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(GovSearchPostError::Status502),
+                        ),
+                    ),
+                )
+            }
+            504u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_bytes(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(GovSearchPostError::Status504),
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
+    }
+}
+/// The failures [`Client::research_search_papers`] declares.
+#[derive(Debug, Clone)]
+pub enum ResearchSearchPapersError {
+    BadRequest(Box<::std::vec::Vec<u8>>),
+    Unauthorized(Box<::std::vec::Vec<u8>>),
+    TooManyRequests(Box<::std::vec::Vec<u8>>),
+    InternalServerError(Box<::std::vec::Vec<u8>>),
+}
+///
+/// The parameters of [`Client::research_search_papers`]: `GET /search/research/papers`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct ResearchSearchPapersParams {
+    ///
+    /// Sent as the `authors` query parameter.
+    pub authors: ::std::option::Option<String>,
+    ///
+    /// Sent as the `categories` query parameter.
+    pub categories: ::std::option::Option<String>,
+    ///
+    /// Sent as the `from` query parameter.
+    pub from: ::std::option::Option<jiff::civil::Date>,
+    ///
+    /// Sent as the `k` query parameter.
+    pub k: ::std::option::Option<u64>,
+    ///
+    /// Required. Sent as the `query` query parameter.
+    pub query: String,
+    ///
+    /// Sent as the `sort` query parameter.
+    pub sort: ::std::option::Option<super::types::SearchAndScrapeBodySourcesItem4Sort>,
+    ///
+    /// Sent as the `to` query parameter.
+    pub to: ::std::option::Option<jiff::civil::Date>,
+}
+///
+/// The prepared request for [`Client::research_search_papers`]: `GET /search/research/papers`.
+///
+/// Holds the client and the operation's [`ResearchSearchPapersParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct ResearchSearchPapersRequest<'a> {
+    client: &'a Client,
+    params: ResearchSearchPapersParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+impl<'a> ResearchSearchPapersRequest<'a> {
+    fn new(client: &'a Client, params: ResearchSearchPapersParams) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::ResearchSearchPapersResponse>,
+        Error<ResearchSearchPapersError>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("search");
+            url.push('/');
+            url.push_str("research");
+            url.push('/');
+            url.push_str("papers");
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::GET, url);
+        let mut query: ::std::vec::Vec<(::std::string::String, ::std::string::String)> = ::std::vec::Vec::new();
+        if let ::std::option::Option::Some(value) = &self.params.authors {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "authors",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.categories {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "categories",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.from {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "from",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.k {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "k",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        {
+            let value = &self.params.query;
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "query",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.sort {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "sort",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.to {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "to",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if !query.is_empty() {
+            request = request.query(&query);
+        }
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self.client.credentials.send(request, &[&[0usize]]).await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            400u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_bytes(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(ResearchSearchPapersError::BadRequest),
+                        ),
+                    ),
+                )
+            }
+            401u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_bytes(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(ResearchSearchPapersError::Unauthorized),
+                        ),
+                    ),
+                )
+            }
+            429u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_bytes(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(ResearchSearchPapersError::TooManyRequests),
+                        ),
+                    ),
+                )
+            }
+            500u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_bytes(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(ResearchSearchPapersError::InternalServerError),
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
+    }
+}
 
 impl Client {
     /// Creates an authenticated client against `base_url` using a
@@ -1082,5 +2736,15 @@ impl Client {
         api_key: crate::ApiKey,
     ) -> Self {
         Self::with_client(base_url, inner).with_bearer_auth(api_key.into_header())
+    }
+
+    /// Creates an unauthenticated client against `base_url` for explicit
+    /// keyless fallback when no API key is configured.
+    #[must_use]
+    pub fn new_keyless_with_client(
+        base_url: impl Into<String>,
+        inner: ::reqwest::Client,
+    ) -> Self {
+        Self::with_client(base_url, inner)
     }
 }

@@ -154,7 +154,7 @@ fn custom_toml_overrides_providers_caches_http_crawl_daemon_secrets_and_mcp() {
           |
         1 | mystery = 1
           | ^^^^^^^
-        unknown field `mystery`, expected one of `fetch`, `search`, `answer`, `decide`, `exa`, `parallel`, `perplexity`, `http`, `cache`, `crawl`, `daemon`, `secrets`, `mcp`, `github`, `code`
+        unknown field `mystery`, expected one of `fetch`, `search`, `answer`, `decide`, `exa`, `firecrawl`, `parallel`, `perplexity`, `http`, `cache`, `crawl`, `daemon`, `secrets`, `mcp`, `github`, `code`
     "},
 )]
 #[case::bad_duration(
@@ -274,7 +274,9 @@ async fn walk_skips_missing_keys_and_failures_and_honors_provider_and_no_paid() 
             match provider {
                 SearchProvider::Perplexity => Err("HTTP 503"),
                 SearchProvider::DuckDuckGo => Ok("ddg-results"),
-                SearchProvider::Exa | SearchProvider::Parallel => Err("should have been skipped"),
+                SearchProvider::Exa | SearchProvider::Parallel | SearchProvider::Firecrawl => {
+                    Err("should have been skipped")
+                }
             }
         },
     )

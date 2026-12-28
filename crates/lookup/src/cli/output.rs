@@ -11,8 +11,9 @@ use lookup_core::credentials::github::GitHubAuthStatus;
 use lookup_core::decisions::DecideResult;
 use lookup_core::map::MapResult;
 use lookup_core::render::{
-    append_decisions_section, format_markdown_link, render_answer_body_markdown,
-    render_code_body_markdown, render_decide_body_markdown, render_search_body_markdown,
+    append_decisions_section, format_markdown_link, join_paragraphs,
+    render_alexandria_tools_markdown, render_answer_body_markdown, render_code_body_markdown,
+    render_decide_body_markdown, render_search_body_markdown,
 };
 use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};
@@ -142,11 +143,21 @@ impl Present for SearchOutput {
             .row("query", res.query.as_str())
             .row("method", res.method.as_str())
             .row("results", res.results.len().to_string());
+        if !res.tools.is_empty() {
+            fields = fields.row("tools", res.tools.len().to_string());
+        }
         if !res.notes.is_empty() {
             fields = fields.row("notes", res.notes.join("; "));
         }
-        let body =
+        let hits_md =
             render_search_body_markdown(&res.results, &res.decisions, res.synthesis.as_ref());
+        let tools_md = render_alexandria_tools_markdown(&res.tools);
+        let body = match (hits_md.is_empty(), tools_md.is_empty()) {
+            (false, false) => join_paragraphs(&[hits_md, tools_md]),
+            (false, true) => hits_md,
+            (true, false) => tools_md,
+            (true, true) => String::new(),
+        };
         Document::new().fields(fields).verbatim(body)
     }
 }

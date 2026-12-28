@@ -13,6 +13,7 @@ mod daemon;
 mod decisions;
 mod decisions_serde;
 mod fast_fallback;
+mod firecrawl_search;
 mod github_auth;
 mod map_crawl;
 mod sites;
@@ -321,7 +322,7 @@ fn enum_from_str_trims_case_insensitively_and_formats_errors() {
     .join("\n");
     assert_snapshot!(errors, @"
     unknown fetch provider `bogus` (expected one of: exa, perplexity, firecrawl, parallel)
-    unknown search provider `bogus` (expected one of: exa, perplexity, parallel, duckduckgo)
+    unknown search provider `bogus` (expected one of: exa, perplexity, parallel, firecrawl, duckduckgo)
     unknown answer provider `bogus` (expected one of: perplexity, exa)
     unknown decide provider `bogus` (expected one of: typesafe, perplexity)
     unknown exa.search provider `bogus` (expected one of: lite, auto, deep)

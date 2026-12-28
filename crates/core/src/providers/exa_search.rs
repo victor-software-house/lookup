@@ -183,6 +183,7 @@ fn decode_exa_search_response(
         query: request.query.clone(),
         method,
         results: hits,
+        tools: Vec::new(),
         decisions,
         synthesis,
         notes,

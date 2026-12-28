@@ -100,20 +100,28 @@ Run `lookup describe <command> --json` or `lookup <command> --help` for exact fl
 | Key                | Type      | Required | Details                                                                                                                                |
 | ------------------ | --------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `additional-query` | `array`   | no       | Extra Exa query variants (`additionalQueries`, up to 10; repeatable; Exa `deep` only — auto-routes to `deep` when `--type` is omitted) |
+| `category`         | `array`   | no       | Firecrawl category filters (`developer`, `gov`, `research`, `pdf`; repeatable; Firecrawl only)                                         |
 | `config`           | `string`  | no       | Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)                                                                      |
 | `decide`           | `array`   | no       | Evaluate one or more typed decision specs against the returned search hits via standalone decider providers (`typesafe`, `perplexity`) |
 | `decide-provider`  | `string`  | no       | Explicit decider provider (`typesafe`, `perplexity`) used with `--decide`                                                              |
 | `decision`         | `array`   | no       | Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`, `score:`, or JSON; repeatable; Exa only)                      |
+| `domain-tools`     | `boolean` | no       | Include 0-credit Alexandria tool contracts matched by returned web result domains (Firecrawl only); default: false                     |
 | `exclude-domain`   | `array`   | no       | Exclude results from one or more domains                                                                                               |
+| `gov-court`        | `string`  | no       | Restrict Firecrawl `/search/gov` to one `CourtListener` court ID (for example `scotus`; Firecrawl only)                                |
+| `gov-jurisdiction` | `string`  | no       | Restrict Firecrawl `/search/gov` to one jurisdiction (for example `us` or `us-ca`; Firecrawl only)                                     |
 | `include-domain`   | `array`   | no       | Restrict results to one or more domains                                                                                                |
+| `lane`             | `string`  | no       | Firecrawl search lane (`instant` or `ultra`; Firecrawl only)                                                                           |
 | `limit`            | `integer` | no       | Maximum number of hits to return (1 to 20); default: 10                                                                                |
 | `no-cache`         | `boolean` | no       | Skip reading and writing the local cache; default: false                                                                               |
 | `no-paid`          | `boolean` | no       | Disable paid provider steps; default: false                                                                                            |
-| `provider`         | `string`  | no       | Run one explicit search provider (`exa`, `perplexity`, `parallel`, `duckduckgo`) with no fallback                                      |
+| `paper-author`     | `array`   | no       | Filter Firecrawl `/search/research/papers` by author substring (repeatable; Firecrawl only)                                            |
+| `paper-category`   | `array`   | no       | Filter Firecrawl `/search/research/papers` by arXiv category (for example `cs.LG`; repeatable; Firecrawl only)                         |
+| `provider`         | `string`  | no       | Run one explicit search provider (`exa`, `perplexity`, `parallel`, `firecrawl`, `duckduckgo`) with no fallback                         |
 | `query`            | `string`  | yes      | Search query text                                                                                                                      |
 | `quiet`            | `boolean` | no       | Suppress successful pretty output; default: false                                                                                      |
 | `refresh`          | `boolean` | no       | Bypass fresh cached entries and write the refreshed result; default: false                                                             |
 | `since`            | `string`  | no       | Inclusive lower bound on publication date (`YYYY-MM-DD`)                                                                               |
+| `source`           | `array`   | no       | Firecrawl search sources (`web`, `news`, `images`, `papers`, `alexandria`; repeatable; Firecrawl only)                                 |
 | `timeout`          | `integer` | no       | Request timeout in seconds (1 to 45; defaults to `[http].timeout`)                                                                     |
 | `type`             | `string`  | no       | Exa search type (`lite`, `auto`, `deep`), overriding `[exa].search`                                                                    |
 
@@ -338,7 +346,8 @@ Free-first fetch order, paid fallbacks, search modes, and highlights
 ### Paid fallbacks and explicit providers
 
 - **Fetch fallbacks** (default order `exa`, `perplexity`; optional `firecrawl`, `parallel`): override once with `--provider <name>` or skip all with `--no-paid`.
-- **Search** (`lookup search <query>`): default order is `exa` (`lite`), `perplexity` (`fast`), then free `duckduckgo` HTML. Optional `parallel` is supported via `--provider parallel` or config.
+- **Search** (`lookup search <query>`): default order is `exa` (`lite`), `perplexity` (`fast`), then free `duckduckgo` HTML. Optional `parallel`, `firecrawl` are supported via `--provider <name>` or config.
+- **Firecrawl search and Alexandria**: pass `--provider firecrawl` with `--source`, `--category`, `--lane`, `--domain-tools`, `--gov-jurisdiction`, `--gov-court`, or `--paper-author`, `--paper-category`. Keyless fallback runs only when `FIRECRAWL_API_KEY` is unset and `[firecrawl].keyless_fallback` is enabled.
 - **Deep synthesis** (`lookup synthesize <query>`): defaults to Exa `deep` (or `--type auto`); passing `--additional-query` (up to 10 variants) automatically routes to Exa `deep`, and inline `--decision` evaluates structured checks.
 - **Cited answers** (`lookup answer <question>`): default order is `perplexity` Agent, then `exa` `/answer`.
 - **Subpages and highlights**: use `lookup fetch <url> --subpages <n>` for depth-1 child fetches, or `--highlights-query <prompt>` (mutually exclusive with `--subpages`) for focused passages.

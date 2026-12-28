@@ -19,6 +19,7 @@ use unixd::cache::{Cache, Error as CacheError, Key, Policy};
 use super::duckduckgo::search_duckduckgo;
 pub use super::duckduckgo::{DUCKDUCKGO_URL, parse_duckduckgo_html};
 use super::exa_search::{search_exa, validate_decisions};
+use super::firecrawl_search::{AlexandriaToolContract, FirecrawlSearchOptions, search_firecrawl};
 use super::parallel_search::search_parallel;
 use super::perplexity_search::search_perplexity;
 use super::provider_cache_part;
@@ -52,6 +53,9 @@ pub struct SearchEndpoints {
     pub perplexity: String,
     /// Base URL for Parallel `/v1/search`.
     pub parallel: String,
+    /// Base URL for Firecrawl v2 `/search`, `/search/gov`, and
+    /// `/search/research/papers`.
+    pub firecrawl: String,
     /// Endpoint URL for `DuckDuckGo` HTML search.
     pub duckduckgo: String,
 }
@@ -62,6 +66,7 @@ impl Default for SearchEndpoints {
             exa: lookup_exa_api::BASE_URL.to_owned(),
             perplexity: lookup_perplexity_api::BASE_URL.to_owned(),
             parallel: lookup_parallel_api::BASE_URL.to_owned(),
+            firecrawl: lookup_firecrawl_api::BASE_URL.to_owned(),
             duckduckgo: DUCKDUCKGO_URL.to_owned(),
         }
     }
@@ -94,6 +99,8 @@ pub struct SearchQuery {
     pub parallel_mode: ParallelSearchMode,
     /// Optional Parallel `fetch_policy.max_age_seconds` freshness ceiling.
     pub parallel_max_age_seconds: Option<u64>,
+    /// Firecrawl v2 search, Alexandria discovery, and vertical options.
+    pub firecrawl: FirecrawlSearchOptions,
     /// Optional Exa Decisions specs (`noul`, `choice`, `score`, or JSON).
     pub decisions: Vec<String>,
     /// Calibration thresholds for Exa inline Decisions answers.
@@ -124,6 +131,7 @@ impl SearchQuery {
             perplexity_mode: PerplexitySearchMode::default(),
             parallel_mode: ParallelSearchMode::default(),
             parallel_max_age_seconds: None,
+            firecrawl: FirecrawlSearchOptions::default(),
             decisions: Vec::new(),
             calibration: DecisionCalibration::default(),
             exa_dilution_limit: 5,
@@ -212,6 +220,10 @@ pub struct SearchResult {
     pub method: String,
     /// Ranked hits.
     pub results: Vec<SearchHit>,
+    /// Discovered 0-credit Alexandria tool contracts when requested via
+    /// Firecrawl search.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tools: Vec<AlexandriaToolContract>,
     /// Typed calibrated decision answers keyed by question name, when
     /// `--decision` (Exa inline) or `--decide` (post-search decider) was set.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -390,6 +402,12 @@ pub fn search_cache_key(
             builder = builder.part("parallel_max_age", max_age.to_string())?;
         }
     }
+    let uses_firecrawl = only == Some(SearchProvider::Firecrawl)
+        || (only.is_none() && order.contains(&SearchProvider::Firecrawl))
+        || request.firecrawl.first_exclusive_flag().is_some();
+    if uses_firecrawl {
+        builder = builder.part("firecrawl", request.firecrawl.cache_part())?;
+    }
     Ok(builder.build())
 }
 
@@ -515,11 +533,12 @@ pub async fn run_search(
             detail: err.to_string(),
         })?;
 
+    let firecrawl_keyless = request.firecrawl.keyless_fallback;
     let walk = walk_providers(
         order,
         only,
         paid,
-        |var| keys.has(var),
+        |var| keys.has(var) || (var == "FIRECRAWL_API_KEY" && firecrawl_keyless),
         |provider| {
             call_search_provider(
                 &paid_client,
@@ -639,6 +658,12 @@ pub(crate) fn validate_provider_flags(
 ) -> Result<(), SearchError> {
     match provider {
         SearchProvider::Exa => {
+            if let Some(flag) = request.firecrawl.first_exclusive_flag() {
+                return Err(SearchError::ProviderUnsupportedFlag {
+                    provider: "exa",
+                    flag,
+                });
+            }
             validate_additional_queries(&request.additional_queries)?;
             if !request.additional_queries.is_empty()
                 && let Some(explicit) = request.explicit_exa_mode
@@ -654,9 +679,32 @@ pub(crate) fn validate_provider_flags(
             }
             validate_decisions(&request.decisions).map_err(SearchError::UnsupportedFlag)
         }
-        SearchProvider::Perplexity => validate_non_exa_flags("perplexity", request),
-        SearchProvider::Parallel => validate_non_exa_flags("parallel", request),
+        SearchProvider::Perplexity => {
+            if let Some(flag) = request.firecrawl.first_exclusive_flag() {
+                return Err(SearchError::ProviderUnsupportedFlag {
+                    provider: "perplexity",
+                    flag,
+                });
+            }
+            validate_non_exa_flags("perplexity", request)
+        }
+        SearchProvider::Parallel => {
+            if let Some(flag) = request.firecrawl.first_exclusive_flag() {
+                return Err(SearchError::ProviderUnsupportedFlag {
+                    provider: "parallel",
+                    flag,
+                });
+            }
+            validate_non_exa_flags("parallel", request)
+        }
+        SearchProvider::Firecrawl => validate_non_exa_flags("firecrawl", request),
         SearchProvider::DuckDuckGo => {
+            if let Some(flag) = request.firecrawl.first_exclusive_flag() {
+                return Err(SearchError::ProviderUnsupportedFlag {
+                    provider: "duckduckgo",
+                    flag,
+                });
+            }
             if request.synthesize {
                 return Err(SearchError::UnsupportedFlag(
                     "provider `duckduckgo` does not support synthesis".to_owned(),
@@ -705,6 +753,16 @@ async fn call_search_provider(
         SearchProvider::Parallel => {
             let key = keys.require("PARALLEL_API_KEY")?;
             search_parallel(paid_client, &endpoints.parallel, key, request, since_date).await
+        }
+        SearchProvider::Firecrawl => {
+            search_firecrawl(
+                paid_client,
+                &endpoints.firecrawl,
+                keys.firecrawl.as_deref(),
+                request,
+                since_date,
+            )
+            .await
         }
         SearchProvider::DuckDuckGo => {
             search_duckduckgo(free_client, &endpoints.duckduckgo, request).await

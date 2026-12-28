@@ -78,6 +78,7 @@ pub(crate) async fn search_perplexity(
         query: request.query.clone(),
         method: format!("perplexity-{}", request.perplexity_mode),
         results: hits,
+        tools: Vec::new(),
         decisions: BTreeMap::new(),
         synthesis: None,
         notes: Vec::new(),

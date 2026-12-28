@@ -12,6 +12,7 @@ use crate::config::{
 };
 use crate::decisions::DecisionQuestion;
 use crate::fetch::map::DEFAULT_MAP_LIMIT;
+use crate::providers::firecrawl_search::FirecrawlSearchOptions;
 
 /// Per-call options for [`super::LookupClient::fetch`].
 #[derive(Clone, Debug, Default, With)]
@@ -63,6 +64,9 @@ pub struct SearchCallOptions {
     pub decide: Vec<String>,
     /// Optional decider provider override for [`Self::decide`].
     pub decide_provider: Option<DecideProvider>,
+    /// Firecrawl v2 search, Alexandria discovery, and vertical options.
+    #[bok(nested)]
+    pub firecrawl: FirecrawlSearchOptions,
     /// Request Exa synthesized output (`outputSchema: { type: "text" }`)
     /// alongside ranked hits.
     pub synthesize: bool,
@@ -91,6 +95,7 @@ impl SearchCallOptions {
             decisions: Vec::new(),
             decide: Vec::new(),
             decide_provider: None,
+            firecrawl: FirecrawlSearchOptions::default(),
             synthesize: false,
             provider: None,
             timeout: None,

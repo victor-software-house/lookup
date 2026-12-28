@@ -16,4 +16,16 @@ impl Client {
     ) -> Self {
         Self::with_client(base_url, inner).{{ auth_method }}(api_key.into_header())
     }
+{%- if allow_keyless %}
+
+    /// Creates an unauthenticated client against `base_url` for explicit
+    /// keyless fallback when no API key is configured.
+    #[must_use]
+    pub fn new_keyless_with_client(
+        base_url: impl Into<String>,
+        inner: ::reqwest::Client,
+    ) -> Self {
+        Self::with_client(base_url, inner)
+    }
+{%- endif %}
 }

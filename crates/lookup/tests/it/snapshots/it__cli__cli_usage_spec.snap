@@ -122,13 +122,35 @@ cmd search display_order=10 args_override_self=#false help="Search the web (defa
     flag --decision help="Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`, `score:`, or JSON; repeatable; Exa only)" var=#true {
         arg <DECISIONS>… var=#true
     }
+    flag --source help="Firecrawl search sources (`web`, `news`, `images`, `papers`, `alexandria`; repeatable; Firecrawl only)" var=#true {
+        arg <SOURCES>… var=#true
+    }
+    flag --category help="Firecrawl category filters (`developer`, `gov`, `research`, `pdf`; repeatable; Firecrawl only)" var=#true {
+        arg <CATEGORIES>… var=#true
+    }
+    flag --lane help="Firecrawl search lane (`instant` or `ultra`; Firecrawl only)" {
+        arg <LANE>
+    }
+    flag --domain-tools help="Include 0-credit Alexandria tool contracts matched by returned web result domains (Firecrawl only)"
+    flag --gov-jurisdiction help="Restrict Firecrawl `/search/gov` to one jurisdiction (for example `us` or `us-ca`; Firecrawl only)" {
+        arg <GOV_JURISDICTION>
+    }
+    flag --gov-court help="Restrict Firecrawl `/search/gov` to one `CourtListener` court ID (for example `scotus`; Firecrawl only)" {
+        arg <GOV_COURT>
+    }
+    flag --paper-author help="Filter Firecrawl `/search/research/papers` by author substring (repeatable; Firecrawl only)" var=#true {
+        arg <PAPER_AUTHORS>… var=#true
+    }
+    flag --paper-category help="Filter Firecrawl `/search/research/papers` by arXiv category (for example `cs.LG`; repeatable; Firecrawl only)" var=#true {
+        arg <PAPER_CATEGORIES>… var=#true
+    }
     flag --decide help="Evaluate one or more typed decision specs against the returned search hits via standalone decider providers (`typesafe`, `perplexity`)" var=#true {
         arg <DECIDE>… var=#true
     }
     flag --decide-provider help="Explicit decider provider (`typesafe`, `perplexity`) used with `--decide`" {
         arg <DECIDE_PROVIDER>
     }
-    flag --provider help="Run one explicit search provider (`exa`, `perplexity`, `parallel`, `duckduckgo`) with no fallback" {
+    flag --provider help="Run one explicit search provider (`exa`, `perplexity`, `parallel`, `firecrawl`, `duckduckgo`) with no fallback" {
         arg <PROVIDER>
     }
     flag --timeout help="Request timeout in seconds (1 to 45; defaults to `[http].timeout`)" {

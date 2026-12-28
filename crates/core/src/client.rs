@@ -50,9 +50,14 @@ use crate::fetch::{
     FetchError, FetchOptions, FetchResult, FreeFetchOutcome, HostCapabilityCache, normalize_url,
 };
 use crate::http::HttpError;
+use crate::paid_fetch::firecrawl_batch::{
+    FirecrawlBatchError, FirecrawlBatchScrapeRequest, FirecrawlBatchScrapeResult,
+    FirecrawlExtractRequest, FirecrawlExtractResult, batch_scrape_firecrawl, extract_firecrawl,
+};
 use crate::paid_fetch::{
     LazyPaidFetchOptions, LazyPaidKeys, PaidEndpoints, PaidKeys, fetch_with_paid_lazy,
 };
+use crate::providers::firecrawl_search::KeylessPolicy;
 use crate::render::format_search_evidence;
 use crate::search::{
     SearchEndpoints, SearchError, SearchQuery, SearchResult, resolved_exa_search_mode, run_search,
@@ -166,6 +171,7 @@ impl LookupClient {
         fetch_opts.highlights_max_tokens = options.highlights_max_tokens;
         fetch_opts.parallel_max_age_seconds = config.parallel.max_age_seconds;
         fetch_opts.github_auth = Some(Arc::clone(&self.inner.github_auth));
+        fetch_opts.firecrawl_keyless = KeylessPolicy::from_config(&config.firecrawl);
         let post_decide = if options.decide.is_empty() {
             None
         } else {
@@ -260,6 +266,62 @@ impl LookupClient {
         }
     }
 
+    /// Submits and polls a Firecrawl v2 `/batch/scrape` job across multiple
+    /// URLs using the client's configured `[firecrawl]` polling bounds and
+    /// strict no-key-only keyless fallback policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FirecrawlBatchError`] when `--no-paid` is set, inputs are
+    /// invalid, credentials are unavailable, or polling fails or times out.
+    pub async fn firecrawl_batch_scrape(
+        &self,
+        request: FirecrawlBatchScrapeRequest,
+        paid: PaidMode,
+    ) -> Result<FirecrawlBatchScrapeResult, FirecrawlBatchError> {
+        if paid == PaidMode::Disabled {
+            return Err(FirecrawlBatchError::Client(
+                "Firecrawl batch scrape requires paid access and `--no-paid` is set".to_owned(),
+            ));
+        }
+        let keys = self.resolve_paid_keys(paid).await;
+        batch_scrape_firecrawl(
+            &self.inner.settings.endpoints.paid.firecrawl,
+            keys.firecrawl.as_deref(),
+            &request,
+            &self.inner.settings.config.firecrawl,
+        )
+        .await
+    }
+
+    /// Submits and polls a Firecrawl v2 `/extract` job using the client's
+    /// configured `[firecrawl]` polling bounds and strict no-key-only keyless
+    /// fallback policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FirecrawlBatchError`] when `--no-paid` is set, inputs are
+    /// invalid, credentials are unavailable, or polling fails or times out.
+    pub async fn firecrawl_extract(
+        &self,
+        request: FirecrawlExtractRequest,
+        paid: PaidMode,
+    ) -> Result<FirecrawlExtractResult, FirecrawlBatchError> {
+        if paid == PaidMode::Disabled {
+            return Err(FirecrawlBatchError::Client(
+                "Firecrawl extract requires paid access and `--no-paid` is set".to_owned(),
+            ));
+        }
+        let keys = self.resolve_paid_keys(paid).await;
+        extract_firecrawl(
+            &self.inner.settings.endpoints.paid.firecrawl,
+            keys.firecrawl.as_deref(),
+            &request,
+            &self.inner.settings.config.firecrawl,
+        )
+        .await
+    }
+
     /// Executes a web search walking `config.search.order` (or
     /// `options.provider` alone) with configured TTL caching.
     ///
@@ -272,6 +334,9 @@ impl LookupClient {
         let uncached_status = self.uncached_cache_status(options.cache_policy);
         let post_decide = resolve_post_decide_questions(&options.decisions, &options.decide)?;
         let config = &self.inner.settings.config;
+        let mut firecrawl_opts = options.firecrawl;
+        firecrawl_opts.lane = config.firecrawl.lane;
+        firecrawl_opts.keyless_fallback = config.firecrawl.keyless_fallback;
         let mut query = SearchQuery::new(options.query)
             .with_limit(options.limit)
             .with_include_domains(options.include_domains)
@@ -283,6 +348,7 @@ impl LookupClient {
             .with_perplexity_mode(config.perplexity.search)
             .with_parallel_mode(config.parallel.search)
             .maybe_parallel_max_age_seconds(config.parallel.max_age_seconds)
+            .with_firecrawl(firecrawl_opts)
             .with_decisions(options.decisions)
             .with_calibration(DecisionCalibration::from_config(&config.decide))
             .with_exa_dilution_limit(config.decide.exa_dilution_limit)
@@ -656,7 +722,10 @@ fn effective_search_timeout(
         let may_use_exa = match provider {
             None | Some(SearchProvider::Exa) => true,
             Some(
-                SearchProvider::Perplexity | SearchProvider::Parallel | SearchProvider::DuckDuckGo,
+                SearchProvider::Perplexity
+                | SearchProvider::Parallel
+                | SearchProvider::Firecrawl
+                | SearchProvider::DuckDuckGo,
             ) => false,
         };
         if may_use_exa && resolved_exa_search_mode(query).0 == ExaSearchMode::Deep {

@@ -22,11 +22,14 @@ use lookup_core::client::{
     SearchCallOptions, SynthesizeCallOptions,
 };
 use lookup_core::config::{
-    AnswerProvider, Config, DecideProvider, ExaSearchMode, PaidFetchProvider, SearchProvider,
-    load_config,
+    AnswerProvider, Config, DecideProvider, ExaSearchMode, FirecrawlSearchLane, PaidFetchProvider,
+    SearchProvider, load_config,
 };
 use lookup_core::daemon::{DaemonFetchError, default_socket_path};
 use lookup_core::fetch::FetchError;
+use lookup_core::firecrawl_search::{
+    FirecrawlSearchCategory, FirecrawlSearchOptions, FirecrawlSearchSource,
+};
 use tokio::runtime::Builder;
 
 use self::auth::run_auth;
@@ -272,6 +275,43 @@ pub struct ExaExpansionArgs {
     pub decisions: Vec<String>,
 }
 
+/// Firecrawl-specific search, Alexandria discovery, and vertical flags
+/// flattened into `lookup search`.
+#[derive(Debug, Args)]
+pub struct FirecrawlSearchArgs {
+    /// Firecrawl search sources (`web`, `news`, `images`, `papers`,
+    /// `alexandria`; repeatable; Firecrawl only).
+    #[arg(long = "source")]
+    pub sources: Vec<FirecrawlSearchSource>,
+    /// Firecrawl category filters (`developer`, `gov`, `research`, `pdf`;
+    /// repeatable; Firecrawl only).
+    #[arg(long = "category")]
+    pub categories: Vec<FirecrawlSearchCategory>,
+    /// Firecrawl search lane (`instant` or `ultra`; Firecrawl only).
+    #[arg(long = "lane")]
+    pub lane: Option<FirecrawlSearchLane>,
+    /// Include 0-credit Alexandria tool contracts matched by returned web
+    /// result domains (Firecrawl only).
+    #[arg(long = "domain-tools")]
+    pub domain_tools: bool,
+    /// Restrict Firecrawl `/search/gov` to one jurisdiction (for example `us`
+    /// or `us-ca`; Firecrawl only).
+    #[arg(long = "gov-jurisdiction")]
+    pub gov_jurisdiction: Option<String>,
+    /// Restrict Firecrawl `/search/gov` to one `CourtListener` court ID (for
+    /// example `scotus`; Firecrawl only).
+    #[arg(long = "gov-court")]
+    pub gov_court: Option<String>,
+    /// Filter Firecrawl `/search/research/papers` by author substring
+    /// (repeatable; Firecrawl only).
+    #[arg(long = "paper-author")]
+    pub paper_authors: Vec<String>,
+    /// Filter Firecrawl `/search/research/papers` by arXiv category (for
+    /// example `cs.LG`; repeatable; Firecrawl only).
+    #[arg(long = "paper-category")]
+    pub paper_categories: Vec<String>,
+}
+
 /// Arguments for `lookup search`.
 #[derive(Debug, Args)]
 pub struct SearchArgs {
@@ -286,6 +326,9 @@ pub struct SearchArgs {
     /// Shared Exa query-expansion and inline decision flags.
     #[command(flatten)]
     pub exa: ExaExpansionArgs,
+    /// Firecrawl search, Alexandria discovery, and vertical flags.
+    #[command(flatten)]
+    pub firecrawl: FirecrawlSearchArgs,
     /// Evaluate one or more typed decision specs against the returned search
     /// hits via standalone decider providers (`typesafe`, `perplexity`).
     #[arg(long = "decide")]
@@ -295,7 +338,7 @@ pub struct SearchArgs {
     #[arg(long = "decide-provider")]
     pub decide_provider: Option<DecideProvider>,
     /// Run one explicit search provider (`exa`, `perplexity`, `parallel`,
-    /// `duckduckgo`) with no fallback.
+    /// `firecrawl`, `duckduckgo`) with no fallback.
     #[arg(long)]
     pub provider: Option<SearchProvider>,
     /// Request timeout in seconds (1 to 45; defaults to `[http].timeout`).
@@ -560,6 +603,15 @@ fn run_crawl_cmd(args: &CrawlArgs, config: &Config, daemon: DaemonRouting) -> Re
 
 fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
     let client = build_sdk_client(config, DaemonRouting::Direct)?;
+    let mut fc = FirecrawlSearchOptions::default()
+        .with_sources(args.firecrawl.sources.clone())
+        .with_categories(args.firecrawl.categories.clone())
+        .maybe_explicit_lane(args.firecrawl.lane)
+        .maybe_gov_jurisdiction(args.firecrawl.gov_jurisdiction.clone())
+        .maybe_gov_court(args.firecrawl.gov_court.clone())
+        .with_paper_authors(args.firecrawl.paper_authors.clone())
+        .with_paper_categories(args.firecrawl.paper_categories.clone());
+    fc.domain_tools = args.firecrawl.domain_tools;
     let opts = SearchCallOptions::new(args.query.clone())
         .with_limit(args.filters.limit)
         .with_include_domains(args.filters.include_domains.clone())
@@ -570,6 +622,7 @@ fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
         .with_decisions(args.exa.decisions.clone())
         .with_decide(args.decide.clone())
         .maybe_decide_provider(args.decide_provider)
+        .with_firecrawl(|_| fc)
         .maybe_provider(args.provider)
         .maybe_timeout(args.timeout.map(Duration::from_secs))
         .with_paid(args.exec.paid_mode())

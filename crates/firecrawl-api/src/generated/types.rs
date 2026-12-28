@@ -423,6 +423,1461 @@ impl serde::Serialize for AuditMetadata {
         state.end()
     }
 }
+/// Generated from `/components/schemas/BatchScrapeResponseObj`.
+#[derive(Clone, Debug, Default)]
+pub struct BatchScrapeResponseObj {
+    pub id: Option<String>,
+    pub invalid_ur_ls: Option<Vec<String>>,
+    pub success: Option<bool>,
+    pub url: Option<String>,
+}
+impl<'de> super::support::Assemble<'de> for BatchScrapeResponseObj {
+    const NAME: &'static str = "BatchScrapeResponseObj";
+    const FIELDS: &'static [&'static str] = &["id", "invalidURLs", "success", "url"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            id: buffer.take("id")?,
+            invalid_ur_ls: buffer.take("invalidURLs")?,
+            success: buffer.take("success")?,
+            url: buffer.take("url")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for BatchScrapeResponseObj {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for BatchScrapeResponseObj {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.id.is_some() {
+            count += 1;
+        }
+        if self.invalid_ur_ls.is_some() {
+            count += 1;
+        }
+        if self.success.is_some() {
+            count += 1;
+        }
+        if self.url.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("BatchScrapeResponseObj", count)?;
+        if self.id.is_some() {
+            state.serialize_field("id", &self.id)?;
+        } else {
+            state.skip_field("id")?;
+        }
+        if self.invalid_ur_ls.is_some() {
+            state.serialize_field("invalidURLs", &self.invalid_ur_ls)?;
+        } else {
+            state.skip_field("invalidURLs")?;
+        }
+        if self.success.is_some() {
+            state.serialize_field("success", &self.success)?;
+        } else {
+            state.skip_field("success")?;
+        }
+        if self.url.is_some() {
+            state.serialize_field("url", &self.url)?;
+        } else {
+            state.skip_field("url")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/BatchScrapeStatusResponseObj`.
+#[derive(Clone, Debug, Default)]
+pub struct BatchScrapeStatusResponseObj {
+    pub completed: Option<i64>,
+    pub completed_at: Option<jiff::Timestamp>,
+    pub created_at: Option<jiff::Timestamp>,
+    pub credits_used: Option<i64>,
+    pub data: Option<Vec<BatchScrapeStatusResponseObjDataItem>>,
+    pub duration: Option<f64>,
+    pub expires_at: Option<jiff::Timestamp>,
+    pub next: Option<String>,
+    pub status: Option<String>,
+    pub total: Option<i64>,
+}
+impl<'de> super::support::Assemble<'de> for BatchScrapeStatusResponseObj {
+    const NAME: &'static str = "BatchScrapeStatusResponseObj";
+    const FIELDS: &'static [&'static str] = &[
+        "completed",
+        "completedAt",
+        "createdAt",
+        "creditsUsed",
+        "data",
+        "duration",
+        "expiresAt",
+        "next",
+        "status",
+        "total",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            completed: buffer.take("completed")?,
+            completed_at: buffer.take("completedAt")?,
+            created_at: buffer.take("createdAt")?,
+            credits_used: buffer.take("creditsUsed")?,
+            data: buffer.take("data")?,
+            duration: buffer.take("duration")?,
+            expires_at: buffer.take("expiresAt")?,
+            next: buffer.take("next")?,
+            status: buffer.take("status")?,
+            total: buffer.take("total")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for BatchScrapeStatusResponseObj {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for BatchScrapeStatusResponseObj {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.completed.is_some() {
+            count += 1;
+        }
+        if self.completed_at.is_some() {
+            count += 1;
+        }
+        if self.created_at.is_some() {
+            count += 1;
+        }
+        if self.credits_used.is_some() {
+            count += 1;
+        }
+        if self.data.is_some() {
+            count += 1;
+        }
+        if self.duration.is_some() {
+            count += 1;
+        }
+        if self.expires_at.is_some() {
+            count += 1;
+        }
+        if self.next.is_some() {
+            count += 1;
+        }
+        if self.status.is_some() {
+            count += 1;
+        }
+        if self.total.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("BatchScrapeStatusResponseObj", count)?;
+        if self.completed.is_some() {
+            state.serialize_field("completed", &self.completed)?;
+        } else {
+            state.skip_field("completed")?;
+        }
+        if self.completed_at.is_some() {
+            state.serialize_field("completedAt", &self.completed_at)?;
+        } else {
+            state.skip_field("completedAt")?;
+        }
+        if self.created_at.is_some() {
+            state.serialize_field("createdAt", &self.created_at)?;
+        } else {
+            state.skip_field("createdAt")?;
+        }
+        if self.credits_used.is_some() {
+            state.serialize_field("creditsUsed", &self.credits_used)?;
+        } else {
+            state.skip_field("creditsUsed")?;
+        }
+        if self.data.is_some() {
+            state.serialize_field("data", &self.data)?;
+        } else {
+            state.skip_field("data")?;
+        }
+        if self.duration.is_some() {
+            state.serialize_field("duration", &self.duration)?;
+        } else {
+            state.skip_field("duration")?;
+        }
+        if self.expires_at.is_some() {
+            state.serialize_field("expiresAt", &self.expires_at)?;
+        } else {
+            state.skip_field("expiresAt")?;
+        }
+        if self.next.is_some() {
+            state.serialize_field("next", &self.next)?;
+        } else {
+            state.skip_field("next")?;
+        }
+        if self.status.is_some() {
+            state.serialize_field("status", &self.status)?;
+        } else {
+            state.skip_field("status")?;
+        }
+        if self.total.is_some() {
+            state.serialize_field("total", &self.total)?;
+        } else {
+            state.skip_field("total")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/BatchScrapeStatusResponseObj/properties/data/items`.
+#[derive(Clone, Debug, Default)]
+pub struct BatchScrapeStatusResponseObjDataItem {
+    pub blocks: Option<Vec<BatchScrapeStatusResponseObjDataItemBlocksItem>>,
+    pub emails: Option<Vec<String>>,
+    pub html: Option<String>,
+    pub links: Option<Vec<String>>,
+    pub links_with_text: Option<
+        Vec<BatchScrapeStatusResponseObjDataItemLinksWithTextItem>,
+    >,
+    pub markdown: Option<String>,
+    pub metadata: Option<BatchScrapeStatusResponseObjDataItemMetadata>,
+    pub network: Option<Vec<BatchScrapeStatusResponseObjDataItemNetworkItem>>,
+    pub pages: Option<Vec<BatchScrapeStatusResponseObjDataItemPagesItem>>,
+    pub parsed: Option<std::collections::BTreeMap<String, serde_json::Value>>,
+    pub phone_numbers: Option<Vec<String>>,
+    pub raw_base64: Option<String>,
+    pub raw_html: Option<String>,
+    pub screenshot: Option<String>,
+}
+impl<'de> super::support::Assemble<'de> for BatchScrapeStatusResponseObjDataItem {
+    const NAME: &'static str = "BatchScrapeStatusResponseObjDataItem";
+    const FIELDS: &'static [&'static str] = &[
+        "blocks",
+        "emails",
+        "html",
+        "links",
+        "linksWithText",
+        "markdown",
+        "metadata",
+        "network",
+        "pages",
+        "parsed",
+        "phoneNumbers",
+        "rawBase64",
+        "rawHtml",
+        "screenshot",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            blocks: buffer.take("blocks")?,
+            emails: buffer.take("emails")?,
+            html: buffer.take("html")?,
+            links: buffer.take("links")?,
+            links_with_text: buffer.take("linksWithText")?,
+            markdown: buffer.take("markdown")?,
+            metadata: buffer.take("metadata")?,
+            network: buffer.take("network")?,
+            pages: buffer.take("pages")?,
+            parsed: buffer.take("parsed")?,
+            phone_numbers: buffer.take("phoneNumbers")?,
+            raw_base64: buffer.take("rawBase64")?,
+            raw_html: buffer.take("rawHtml")?,
+            screenshot: buffer.take("screenshot")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for BatchScrapeStatusResponseObjDataItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for BatchScrapeStatusResponseObjDataItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.blocks.is_some() {
+            count += 1;
+        }
+        if self.emails.is_some() {
+            count += 1;
+        }
+        if self.html.is_some() {
+            count += 1;
+        }
+        if self.links.is_some() {
+            count += 1;
+        }
+        if self.links_with_text.is_some() {
+            count += 1;
+        }
+        if self.markdown.is_some() {
+            count += 1;
+        }
+        if self.metadata.is_some() {
+            count += 1;
+        }
+        if self.network.is_some() {
+            count += 1;
+        }
+        if self.pages.is_some() {
+            count += 1;
+        }
+        if self.parsed.is_some() {
+            count += 1;
+        }
+        if self.phone_numbers.is_some() {
+            count += 1;
+        }
+        if self.raw_base64.is_some() {
+            count += 1;
+        }
+        if self.raw_html.is_some() {
+            count += 1;
+        }
+        if self.screenshot.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("BatchScrapeStatusResponseObjDataItem", count)?;
+        if self.blocks.is_some() {
+            state.serialize_field("blocks", &self.blocks)?;
+        } else {
+            state.skip_field("blocks")?;
+        }
+        if self.emails.is_some() {
+            state.serialize_field("emails", &self.emails)?;
+        } else {
+            state.skip_field("emails")?;
+        }
+        if self.html.is_some() {
+            state.serialize_field("html", &self.html)?;
+        } else {
+            state.skip_field("html")?;
+        }
+        if self.links.is_some() {
+            state.serialize_field("links", &self.links)?;
+        } else {
+            state.skip_field("links")?;
+        }
+        if self.links_with_text.is_some() {
+            state.serialize_field("linksWithText", &self.links_with_text)?;
+        } else {
+            state.skip_field("linksWithText")?;
+        }
+        if self.markdown.is_some() {
+            state.serialize_field("markdown", &self.markdown)?;
+        } else {
+            state.skip_field("markdown")?;
+        }
+        if self.metadata.is_some() {
+            state.serialize_field("metadata", &self.metadata)?;
+        } else {
+            state.skip_field("metadata")?;
+        }
+        if self.network.is_some() {
+            state.serialize_field("network", &self.network)?;
+        } else {
+            state.skip_field("network")?;
+        }
+        if self.pages.is_some() {
+            state.serialize_field("pages", &self.pages)?;
+        } else {
+            state.skip_field("pages")?;
+        }
+        if self.parsed.is_some() {
+            state.serialize_field("parsed", &self.parsed)?;
+        } else {
+            state.skip_field("parsed")?;
+        }
+        if self.phone_numbers.is_some() {
+            state.serialize_field("phoneNumbers", &self.phone_numbers)?;
+        } else {
+            state.skip_field("phoneNumbers")?;
+        }
+        if self.raw_base64.is_some() {
+            state.serialize_field("rawBase64", &self.raw_base64)?;
+        } else {
+            state.skip_field("rawBase64")?;
+        }
+        if self.raw_html.is_some() {
+            state.serialize_field("rawHtml", &self.raw_html)?;
+        } else {
+            state.skip_field("rawHtml")?;
+        }
+        if self.screenshot.is_some() {
+            state.serialize_field("screenshot", &self.screenshot)?;
+        } else {
+            state.skip_field("screenshot")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/BatchScrapeStatusResponseObj/properties/data/items/properties/blocks/items`.
+#[derive(Clone, Debug, Default)]
+pub struct BatchScrapeStatusResponseObjDataItemBlocksItem {
+    pub height: Option<f64>,
+    pub items: Option<Vec<BatchScrapeStatusResponseObjDataItemBlocksItemItemsItem>>,
+    pub page_number: Option<i64>,
+    pub status: Option<String>,
+    pub width: Option<f64>,
+}
+impl<'de> super::support::Assemble<'de>
+for BatchScrapeStatusResponseObjDataItemBlocksItem {
+    const NAME: &'static str = "BatchScrapeStatusResponseObjDataItemBlocksItem";
+    const FIELDS: &'static [&'static str] = &[
+        "height",
+        "items",
+        "pageNumber",
+        "status",
+        "width",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            height: buffer.take("height")?,
+            items: buffer.take("items")?,
+            page_number: buffer.take("pageNumber")?,
+            status: buffer.take("status")?,
+            width: buffer.take("width")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for BatchScrapeStatusResponseObjDataItemBlocksItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for BatchScrapeStatusResponseObjDataItemBlocksItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.height.is_some() {
+            count += 1;
+        }
+        if self.items.is_some() {
+            count += 1;
+        }
+        if self.page_number.is_some() {
+            count += 1;
+        }
+        if self.status.is_some() {
+            count += 1;
+        }
+        if self.width.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("BatchScrapeStatusResponseObjDataItemBlocksItem", count)?;
+        if self.height.is_some() {
+            state.serialize_field("height", &self.height)?;
+        } else {
+            state.skip_field("height")?;
+        }
+        if self.items.is_some() {
+            state.serialize_field("items", &self.items)?;
+        } else {
+            state.skip_field("items")?;
+        }
+        if self.page_number.is_some() {
+            state.serialize_field("pageNumber", &self.page_number)?;
+        } else {
+            state.skip_field("pageNumber")?;
+        }
+        if self.status.is_some() {
+            state.serialize_field("status", &self.status)?;
+        } else {
+            state.skip_field("status")?;
+        }
+        if self.width.is_some() {
+            state.serialize_field("width", &self.width)?;
+        } else {
+            state.skip_field("width")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/BatchScrapeStatusResponseObj/properties/data/items/properties/blocks/items/properties/items/items`.
+#[derive(Clone, Debug, Default)]
+pub struct BatchScrapeStatusResponseObjDataItemBlocksItemItemsItem {
+    pub bbox: Option<[f64; 4usize]>,
+    pub confidence: Option<
+        BatchScrapeStatusResponseObjDataItemBlocksItemItemsItemConfidence,
+    >,
+    pub content: Option<String>,
+    pub id: Option<String>,
+    pub label: Option<String>,
+    pub markdown_span: Option<[i64; 2usize]>,
+    pub reading_order: Option<i64>,
+    pub source: Option<String>,
+    pub type_: Option<String>,
+}
+impl<'de> super::support::Assemble<'de>
+for BatchScrapeStatusResponseObjDataItemBlocksItemItemsItem {
+    const NAME: &'static str = "BatchScrapeStatusResponseObjDataItemBlocksItemItemsItem";
+    const FIELDS: &'static [&'static str] = &[
+        "bbox",
+        "confidence",
+        "content",
+        "id",
+        "label",
+        "markdownSpan",
+        "readingOrder",
+        "source",
+        "type",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            bbox: buffer.take("bbox")?,
+            confidence: buffer.take("confidence")?,
+            content: buffer.take("content")?,
+            id: buffer.take("id")?,
+            label: buffer.take("label")?,
+            markdown_span: buffer.take("markdownSpan")?,
+            reading_order: buffer.take("readingOrder")?,
+            source: buffer.take("source")?,
+            type_: buffer.take("type")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de>
+for BatchScrapeStatusResponseObjDataItemBlocksItemItemsItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for BatchScrapeStatusResponseObjDataItemBlocksItemItemsItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.bbox.is_some() {
+            count += 1;
+        }
+        if self.confidence.is_some() {
+            count += 1;
+        }
+        if self.content.is_some() {
+            count += 1;
+        }
+        if self.id.is_some() {
+            count += 1;
+        }
+        if self.label.is_some() {
+            count += 1;
+        }
+        if self.markdown_span.is_some() {
+            count += 1;
+        }
+        if self.reading_order.is_some() {
+            count += 1;
+        }
+        if self.source.is_some() {
+            count += 1;
+        }
+        if self.type_.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct(
+                "BatchScrapeStatusResponseObjDataItemBlocksItemItemsItem",
+                count,
+            )?;
+        if self.bbox.is_some() {
+            state.serialize_field("bbox", &self.bbox)?;
+        } else {
+            state.skip_field("bbox")?;
+        }
+        if self.confidence.is_some() {
+            state.serialize_field("confidence", &self.confidence)?;
+        } else {
+            state.skip_field("confidence")?;
+        }
+        if self.content.is_some() {
+            state.serialize_field("content", &self.content)?;
+        } else {
+            state.skip_field("content")?;
+        }
+        if self.id.is_some() {
+            state.serialize_field("id", &self.id)?;
+        } else {
+            state.skip_field("id")?;
+        }
+        if self.label.is_some() {
+            state.serialize_field("label", &self.label)?;
+        } else {
+            state.skip_field("label")?;
+        }
+        if self.markdown_span.is_some() {
+            state.serialize_field("markdownSpan", &self.markdown_span)?;
+        } else {
+            state.skip_field("markdownSpan")?;
+        }
+        if self.reading_order.is_some() {
+            state.serialize_field("readingOrder", &self.reading_order)?;
+        } else {
+            state.skip_field("readingOrder")?;
+        }
+        if self.source.is_some() {
+            state.serialize_field("source", &self.source)?;
+        } else {
+            state.skip_field("source")?;
+        }
+        if self.type_.is_some() {
+            state.serialize_field("type", &self.type_)?;
+        } else {
+            state.skip_field("type")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/BatchScrapeStatusResponseObj/properties/data/items/properties/blocks/items/properties/items/items/properties/confidence`.
+#[derive(Clone, Debug, Default)]
+pub struct BatchScrapeStatusResponseObjDataItemBlocksItemItemsItemConfidence {
+    pub layout: Option<f64>,
+    pub ocr: Option<f64>,
+}
+impl<'de> super::support::Assemble<'de>
+for BatchScrapeStatusResponseObjDataItemBlocksItemItemsItemConfidence {
+    const NAME: &'static str = "BatchScrapeStatusResponseObjDataItemBlocksItemItemsItemConfidence";
+    const FIELDS: &'static [&'static str] = &["layout", "ocr"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            layout: buffer.take("layout")?,
+            ocr: buffer.take("ocr")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de>
+for BatchScrapeStatusResponseObjDataItemBlocksItemItemsItemConfidence {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize
+for BatchScrapeStatusResponseObjDataItemBlocksItemItemsItemConfidence {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.layout.is_some() {
+            count += 1;
+        }
+        if self.ocr.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct(
+                "BatchScrapeStatusResponseObjDataItemBlocksItemItemsItemConfidence",
+                count,
+            )?;
+        if self.layout.is_some() {
+            state.serialize_field("layout", &self.layout)?;
+        } else {
+            state.skip_field("layout")?;
+        }
+        if self.ocr.is_some() {
+            state.serialize_field("ocr", &self.ocr)?;
+        } else {
+            state.skip_field("ocr")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/BatchScrapeStatusResponseObj/properties/data/items/properties/linksWithText/items`.
+#[derive(Clone, Debug, Default)]
+pub struct BatchScrapeStatusResponseObjDataItemLinksWithTextItem {
+    pub text: String,
+    pub url: String,
+}
+impl<'de> super::support::Assemble<'de>
+for BatchScrapeStatusResponseObjDataItemLinksWithTextItem {
+    const NAME: &'static str = "BatchScrapeStatusResponseObjDataItemLinksWithTextItem";
+    const FIELDS: &'static [&'static str] = &["text", "url"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            text: buffer.take("text")?,
+            url: buffer.take("url")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de>
+for BatchScrapeStatusResponseObjDataItemLinksWithTextItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for BatchScrapeStatusResponseObjDataItemLinksWithTextItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 2usize;
+        let mut state = serializer
+            .serialize_struct(
+                "BatchScrapeStatusResponseObjDataItemLinksWithTextItem",
+                count,
+            )?;
+        state.serialize_field("text", &self.text)?;
+        state.serialize_field("url", &self.url)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/BatchScrapeStatusResponseObj/properties/data/items/properties/metadata`.
+#[derive(Clone, Debug, Default)]
+pub struct BatchScrapeStatusResponseObjDataItemMetadata {
+    pub any_other_metadata: Option<String>,
+    pub alternates: Option<
+        Vec<BatchScrapeStatusResponseObjDataItemMetadataAlternatesItem>,
+    >,
+    pub author: Option<String>,
+    pub canonical_url: Option<String>,
+    pub concurrency_limited: Option<bool>,
+    pub concurrency_queue_duration_ms: Option<f64>,
+    pub description: Option<BatchScrapeStatusResponseObjDataItemMetadataDescription>,
+    pub error: Option<String>,
+    pub headings: Option<Vec<BatchScrapeStatusResponseObjDataItemMetadataHeadingsItem>>,
+    pub json_ld: Option<Vec<std::collections::BTreeMap<String, serde_json::Value>>>,
+    pub keywords: Option<BatchScrapeStatusResponseObjDataItemMetadataDescription>,
+    pub language: Option<BatchScrapeStatusResponseObjDataItemMetadataLanguage>,
+    pub markdown_source: Option<
+        BatchScrapeStatusResponseObjDataItemMetadataMarkdownSource,
+    >,
+    pub num_pages: Option<i64>,
+    pub og_locale_alternate: Option<Vec<String>>,
+    pub source_url: Option<String>,
+    pub status_code: Option<i64>,
+    pub title: Option<BatchScrapeStatusResponseObjDataItemMetadataDescription>,
+    pub total_pages: Option<i64>,
+    pub url: Option<String>,
+}
+impl<'de> super::support::Assemble<'de>
+for BatchScrapeStatusResponseObjDataItemMetadata {
+    const NAME: &'static str = "BatchScrapeStatusResponseObjDataItemMetadata";
+    const FIELDS: &'static [&'static str] = &[
+        "<any other metadata> ",
+        "alternates",
+        "author",
+        "canonicalUrl",
+        "concurrencyLimited",
+        "concurrencyQueueDurationMs",
+        "description",
+        "error",
+        "headings",
+        "jsonLd",
+        "keywords",
+        "language",
+        "markdownSource",
+        "numPages",
+        "ogLocaleAlternate",
+        "sourceURL",
+        "statusCode",
+        "title",
+        "totalPages",
+        "url",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            any_other_metadata: buffer.take("<any other metadata> ")?,
+            alternates: buffer.take("alternates")?,
+            author: buffer.take("author")?,
+            canonical_url: buffer.take("canonicalUrl")?,
+            concurrency_limited: buffer.take("concurrencyLimited")?,
+            concurrency_queue_duration_ms: buffer.take("concurrencyQueueDurationMs")?,
+            description: buffer.take("description")?,
+            error: buffer.take("error")?,
+            headings: buffer.take("headings")?,
+            json_ld: buffer.take("jsonLd")?,
+            keywords: buffer.take("keywords")?,
+            language: buffer.take("language")?,
+            markdown_source: buffer.take("markdownSource")?,
+            num_pages: buffer.take("numPages")?,
+            og_locale_alternate: buffer.take("ogLocaleAlternate")?,
+            source_url: buffer.take("sourceURL")?,
+            status_code: buffer.take("statusCode")?,
+            title: buffer.take("title")?,
+            total_pages: buffer.take("totalPages")?,
+            url: buffer.take("url")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for BatchScrapeStatusResponseObjDataItemMetadata {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for BatchScrapeStatusResponseObjDataItemMetadata {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.any_other_metadata.is_some() {
+            count += 1;
+        }
+        if self.alternates.is_some() {
+            count += 1;
+        }
+        if self.author.is_some() {
+            count += 1;
+        }
+        if self.canonical_url.is_some() {
+            count += 1;
+        }
+        if self.concurrency_limited.is_some() {
+            count += 1;
+        }
+        if self.concurrency_queue_duration_ms.is_some() {
+            count += 1;
+        }
+        if self.description.is_some() {
+            count += 1;
+        }
+        if self.error.is_some() {
+            count += 1;
+        }
+        if self.headings.is_some() {
+            count += 1;
+        }
+        if self.json_ld.is_some() {
+            count += 1;
+        }
+        if self.keywords.is_some() {
+            count += 1;
+        }
+        if self.language.is_some() {
+            count += 1;
+        }
+        if self.markdown_source.is_some() {
+            count += 1;
+        }
+        if self.num_pages.is_some() {
+            count += 1;
+        }
+        if self.og_locale_alternate.is_some() {
+            count += 1;
+        }
+        if self.source_url.is_some() {
+            count += 1;
+        }
+        if self.status_code.is_some() {
+            count += 1;
+        }
+        if self.title.is_some() {
+            count += 1;
+        }
+        if self.total_pages.is_some() {
+            count += 1;
+        }
+        if self.url.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("BatchScrapeStatusResponseObjDataItemMetadata", count)?;
+        if self.any_other_metadata.is_some() {
+            state.serialize_field("<any other metadata> ", &self.any_other_metadata)?;
+        } else {
+            state.skip_field("<any other metadata> ")?;
+        }
+        if self.alternates.is_some() {
+            state.serialize_field("alternates", &self.alternates)?;
+        } else {
+            state.skip_field("alternates")?;
+        }
+        if self.author.is_some() {
+            state.serialize_field("author", &self.author)?;
+        } else {
+            state.skip_field("author")?;
+        }
+        if self.canonical_url.is_some() {
+            state.serialize_field("canonicalUrl", &self.canonical_url)?;
+        } else {
+            state.skip_field("canonicalUrl")?;
+        }
+        if self.concurrency_limited.is_some() {
+            state.serialize_field("concurrencyLimited", &self.concurrency_limited)?;
+        } else {
+            state.skip_field("concurrencyLimited")?;
+        }
+        if self.concurrency_queue_duration_ms.is_some() {
+            state
+                .serialize_field(
+                    "concurrencyQueueDurationMs",
+                    &self.concurrency_queue_duration_ms,
+                )?;
+        } else {
+            state.skip_field("concurrencyQueueDurationMs")?;
+        }
+        if self.description.is_some() {
+            state.serialize_field("description", &self.description)?;
+        } else {
+            state.skip_field("description")?;
+        }
+        if self.error.is_some() {
+            state.serialize_field("error", &self.error)?;
+        } else {
+            state.skip_field("error")?;
+        }
+        if self.headings.is_some() {
+            state.serialize_field("headings", &self.headings)?;
+        } else {
+            state.skip_field("headings")?;
+        }
+        if self.json_ld.is_some() {
+            state.serialize_field("jsonLd", &self.json_ld)?;
+        } else {
+            state.skip_field("jsonLd")?;
+        }
+        if self.keywords.is_some() {
+            state.serialize_field("keywords", &self.keywords)?;
+        } else {
+            state.skip_field("keywords")?;
+        }
+        if self.language.is_some() {
+            state.serialize_field("language", &self.language)?;
+        } else {
+            state.skip_field("language")?;
+        }
+        if self.markdown_source.is_some() {
+            state.serialize_field("markdownSource", &self.markdown_source)?;
+        } else {
+            state.skip_field("markdownSource")?;
+        }
+        if self.num_pages.is_some() {
+            state.serialize_field("numPages", &self.num_pages)?;
+        } else {
+            state.skip_field("numPages")?;
+        }
+        if self.og_locale_alternate.is_some() {
+            state.serialize_field("ogLocaleAlternate", &self.og_locale_alternate)?;
+        } else {
+            state.skip_field("ogLocaleAlternate")?;
+        }
+        if self.source_url.is_some() {
+            state.serialize_field("sourceURL", &self.source_url)?;
+        } else {
+            state.skip_field("sourceURL")?;
+        }
+        if self.status_code.is_some() {
+            state.serialize_field("statusCode", &self.status_code)?;
+        } else {
+            state.skip_field("statusCode")?;
+        }
+        if self.title.is_some() {
+            state.serialize_field("title", &self.title)?;
+        } else {
+            state.skip_field("title")?;
+        }
+        if self.total_pages.is_some() {
+            state.serialize_field("totalPages", &self.total_pages)?;
+        } else {
+            state.skip_field("totalPages")?;
+        }
+        if self.url.is_some() {
+            state.serialize_field("url", &self.url)?;
+        } else {
+            state.skip_field("url")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/BatchScrapeStatusResponseObj/properties/data/items/properties/metadata/properties/alternates/items`.
+#[derive(Clone, Debug, Default)]
+pub struct BatchScrapeStatusResponseObjDataItemMetadataAlternatesItem {
+    pub href: String,
+    pub hreflang: Option<String>,
+    pub title: Option<String>,
+    pub type_: Option<String>,
+}
+impl<'de> super::support::Assemble<'de>
+for BatchScrapeStatusResponseObjDataItemMetadataAlternatesItem {
+    const NAME: &'static str = "BatchScrapeStatusResponseObjDataItemMetadataAlternatesItem";
+    const FIELDS: &'static [&'static str] = &["href", "hreflang", "title", "type"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            href: buffer.take("href")?,
+            hreflang: buffer.take("hreflang")?,
+            title: buffer.take("title")?,
+            type_: buffer.take("type")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de>
+for BatchScrapeStatusResponseObjDataItemMetadataAlternatesItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for BatchScrapeStatusResponseObjDataItemMetadataAlternatesItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 1usize;
+        if self.hreflang.is_some() {
+            count += 1;
+        }
+        if self.title.is_some() {
+            count += 1;
+        }
+        if self.type_.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct(
+                "BatchScrapeStatusResponseObjDataItemMetadataAlternatesItem",
+                count,
+            )?;
+        state.serialize_field("href", &self.href)?;
+        if self.hreflang.is_some() {
+            state.serialize_field("hreflang", &self.hreflang)?;
+        } else {
+            state.skip_field("hreflang")?;
+        }
+        if self.title.is_some() {
+            state.serialize_field("title", &self.title)?;
+        } else {
+            state.skip_field("title")?;
+        }
+        if self.type_.is_some() {
+            state.serialize_field("type", &self.type_)?;
+        } else {
+            state.skip_field("type")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/BatchScrapeStatusResponseObj/properties/data/items/properties/metadata/properties/description`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum BatchScrapeStatusResponseObjDataItemMetadataDescription {
+    Text(Box<String>),
+    TextList(Box<Vec<String>>),
+    /// A payload that fits no variant's shape, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
+    Unknown(Box<serde_json::Value>),
+}
+/// Generated from `/components/schemas/BatchScrapeStatusResponseObj/properties/data/items/properties/metadata/properties/headings/items`.
+#[derive(Clone, Debug, Default)]
+pub struct BatchScrapeStatusResponseObjDataItemMetadataHeadingsItem {
+    pub level: u64,
+    pub text: String,
+}
+impl<'de> super::support::Assemble<'de>
+for BatchScrapeStatusResponseObjDataItemMetadataHeadingsItem {
+    const NAME: &'static str = "BatchScrapeStatusResponseObjDataItemMetadataHeadingsItem";
+    const FIELDS: &'static [&'static str] = &["level", "text"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            level: buffer.take("level")?,
+            text: buffer.take("text")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de>
+for BatchScrapeStatusResponseObjDataItemMetadataHeadingsItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for BatchScrapeStatusResponseObjDataItemMetadataHeadingsItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 2usize;
+        let mut state = serializer
+            .serialize_struct(
+                "BatchScrapeStatusResponseObjDataItemMetadataHeadingsItem",
+                count,
+            )?;
+        state.serialize_field("level", &self.level)?;
+        state.serialize_field("text", &self.text)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/BatchScrapeStatusResponseObj/properties/data/items/properties/metadata/properties/language`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum BatchScrapeStatusResponseObjDataItemMetadataLanguage {
+    Text(Box<Option<String>>),
+    TextList(Box<Option<Vec<String>>>),
+    /// A payload that fits no variant's shape, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
+    Unknown(Box<serde_json::Value>),
+}
+/// Generated from `/components/schemas/BatchScrapeStatusResponseObj/properties/data/items/properties/metadata/properties/markdownSource`.
+#[derive(Clone, Debug)]
+pub enum BatchScrapeStatusResponseObjDataItemMetadataMarkdownSource {
+    MarkdownDirect,
+    HtmlConversion,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl BatchScrapeStatusResponseObjDataItemMetadataMarkdownSource {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::MarkdownDirect => "markdown-direct",
+            Self::HtmlConversion => "html-conversion",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de>
+for BatchScrapeStatusResponseObjDataItemMetadataMarkdownSource {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "BatchScrapeStatusResponseObjDataItemMetadataMarkdownSource",
+                |name| match name {
+                    "markdown-direct" => Some(Self::MarkdownDirect),
+                    "html-conversion" => Some(Self::HtmlConversion),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for BatchScrapeStatusResponseObjDataItemMetadataMarkdownSource {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/BatchScrapeStatusResponseObj/properties/data/items/properties/network/items`.
+#[derive(Clone, Debug)]
+pub struct BatchScrapeStatusResponseObjDataItemNetworkItem {
+    pub body: String,
+    pub content_type: Option<String>,
+    pub encoding: BatchScrapeStatusResponseObjDataItemNetworkItemEncoding,
+    pub status: i64,
+    pub url: String,
+}
+impl<'de> super::support::Assemble<'de>
+for BatchScrapeStatusResponseObjDataItemNetworkItem {
+    const NAME: &'static str = "BatchScrapeStatusResponseObjDataItemNetworkItem";
+    const FIELDS: &'static [&'static str] = &[
+        "body",
+        "contentType",
+        "encoding",
+        "status",
+        "url",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            body: buffer.take("body")?,
+            content_type: buffer.take("contentType")?,
+            encoding: buffer.take("encoding")?,
+            status: buffer.take("status")?,
+            url: buffer.take("url")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for BatchScrapeStatusResponseObjDataItemNetworkItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for BatchScrapeStatusResponseObjDataItemNetworkItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 4usize;
+        if self.content_type.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("BatchScrapeStatusResponseObjDataItemNetworkItem", count)?;
+        state.serialize_field("body", &self.body)?;
+        if self.content_type.is_some() {
+            state.serialize_field("contentType", &self.content_type)?;
+        } else {
+            state.skip_field("contentType")?;
+        }
+        state.serialize_field("encoding", &self.encoding)?;
+        state.serialize_field("status", &self.status)?;
+        state.serialize_field("url", &self.url)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/BatchScrapeStatusResponseObj/properties/data/items/properties/network/items/properties/encoding`.
+#[derive(Clone, Debug)]
+pub enum BatchScrapeStatusResponseObjDataItemNetworkItemEncoding {
+    Utf8,
+    Base64,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl BatchScrapeStatusResponseObjDataItemNetworkItemEncoding {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Utf8 => "utf8",
+            Self::Base64 => "base64",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de>
+for BatchScrapeStatusResponseObjDataItemNetworkItemEncoding {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "BatchScrapeStatusResponseObjDataItemNetworkItemEncoding",
+                |name| match name {
+                    "utf8" => Some(Self::Utf8),
+                    "base64" => Some(Self::Base64),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for BatchScrapeStatusResponseObjDataItemNetworkItemEncoding {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/BatchScrapeStatusResponseObj/properties/data/items/properties/pages/items`.
+#[derive(Clone, Debug, Default)]
+pub struct BatchScrapeStatusResponseObjDataItemPagesItem {
+    pub markdown: Option<String>,
+    pub page_number: Option<i64>,
+}
+impl<'de> super::support::Assemble<'de>
+for BatchScrapeStatusResponseObjDataItemPagesItem {
+    const NAME: &'static str = "BatchScrapeStatusResponseObjDataItemPagesItem";
+    const FIELDS: &'static [&'static str] = &["markdown", "pageNumber"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            markdown: buffer.take("markdown")?,
+            page_number: buffer.take("pageNumber")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for BatchScrapeStatusResponseObjDataItemPagesItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for BatchScrapeStatusResponseObjDataItemPagesItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.markdown.is_some() {
+            count += 1;
+        }
+        if self.page_number.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("BatchScrapeStatusResponseObjDataItemPagesItem", count)?;
+        if self.markdown.is_some() {
+            state.serialize_field("markdown", &self.markdown)?;
+        } else {
+            state.skip_field("markdown")?;
+        }
+        if self.page_number.is_some() {
+            state.serialize_field("pageNumber", &self.page_number)?;
+        } else {
+            state.skip_field("pageNumber")?;
+        }
+        state.end()
+    }
+}
 /// Generated from `/components/schemas/DeveloperSearchResponse`.
 #[derive(Clone, Debug, Default)]
 pub struct DeveloperSearchResponse {
@@ -1299,6 +2754,229 @@ impl serde::Serialize for DiscoveredToolResponse {
         state.end()
     }
 }
+/// Generated from `/components/schemas/ExtractResponse`.
+#[derive(Clone, Debug, Default)]
+pub struct ExtractResponse {
+    pub id: Option<String>,
+    pub invalid_ur_ls: Option<Vec<String>>,
+    pub success: Option<bool>,
+}
+impl<'de> super::support::Assemble<'de> for ExtractResponse {
+    const NAME: &'static str = "ExtractResponse";
+    const FIELDS: &'static [&'static str] = &["id", "invalidURLs", "success"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            id: buffer.take("id")?,
+            invalid_ur_ls: buffer.take("invalidURLs")?,
+            success: buffer.take("success")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ExtractResponse {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ExtractResponse {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.id.is_some() {
+            count += 1;
+        }
+        if self.invalid_ur_ls.is_some() {
+            count += 1;
+        }
+        if self.success.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("ExtractResponse", count)?;
+        if self.id.is_some() {
+            state.serialize_field("id", &self.id)?;
+        } else {
+            state.skip_field("id")?;
+        }
+        if self.invalid_ur_ls.is_some() {
+            state.serialize_field("invalidURLs", &self.invalid_ur_ls)?;
+        } else {
+            state.skip_field("invalidURLs")?;
+        }
+        if self.success.is_some() {
+            state.serialize_field("success", &self.success)?;
+        } else {
+            state.skip_field("success")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ExtractStatusResponse`.
+#[derive(Clone, Debug, Default)]
+pub struct ExtractStatusResponse {
+    pub data: Option<std::collections::BTreeMap<String, serde_json::Value>>,
+    pub expires_at: Option<jiff::Timestamp>,
+    pub status: Option<ExtractStatusResponseStatus>,
+    pub success: Option<bool>,
+    pub tokens_used: Option<i64>,
+}
+impl<'de> super::support::Assemble<'de> for ExtractStatusResponse {
+    const NAME: &'static str = "ExtractStatusResponse";
+    const FIELDS: &'static [&'static str] = &[
+        "data",
+        "expiresAt",
+        "status",
+        "success",
+        "tokensUsed",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            data: buffer.take("data")?,
+            expires_at: buffer.take("expiresAt")?,
+            status: buffer.take("status")?,
+            success: buffer.take("success")?,
+            tokens_used: buffer.take("tokensUsed")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ExtractStatusResponse {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ExtractStatusResponse {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.data.is_some() {
+            count += 1;
+        }
+        if self.expires_at.is_some() {
+            count += 1;
+        }
+        if self.status.is_some() {
+            count += 1;
+        }
+        if self.success.is_some() {
+            count += 1;
+        }
+        if self.tokens_used.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("ExtractStatusResponse", count)?;
+        if self.data.is_some() {
+            state.serialize_field("data", &self.data)?;
+        } else {
+            state.skip_field("data")?;
+        }
+        if self.expires_at.is_some() {
+            state.serialize_field("expiresAt", &self.expires_at)?;
+        } else {
+            state.skip_field("expiresAt")?;
+        }
+        if self.status.is_some() {
+            state.serialize_field("status", &self.status)?;
+        } else {
+            state.skip_field("status")?;
+        }
+        if self.success.is_some() {
+            state.serialize_field("success", &self.success)?;
+        } else {
+            state.skip_field("success")?;
+        }
+        if self.tokens_used.is_some() {
+            state.serialize_field("tokensUsed", &self.tokens_used)?;
+        } else {
+            state.skip_field("tokensUsed")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ExtractStatusResponse/properties/status`.
+#[derive(Clone, Debug)]
+pub enum ExtractStatusResponseStatus {
+    Completed,
+    Processing,
+    Failed,
+    Cancelled,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl ExtractStatusResponseStatus {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Completed => "completed",
+            Self::Processing => "processing",
+            Self::Failed => "failed",
+            Self::Cancelled => "cancelled",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for ExtractStatusResponseStatus {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "ExtractStatusResponseStatus",
+                |name| match name {
+                    "completed" => Some(Self::Completed),
+                    "processing" => Some(Self::Processing),
+                    "failed" => Some(Self::Failed),
+                    "cancelled" => Some(Self::Cancelled),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for ExtractStatusResponseStatus {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
 /// Generated from `/components/schemas/FindToolsData`.
 #[derive(Clone, Debug)]
 pub struct FindToolsData {
@@ -1807,7 +3485,7 @@ pub enum FormatsItem {
     #[serde(rename = "links")]
     Links(Box<Links>),
     #[serde(rename = "images")]
-    Images(Box<Images>),
+    Images(Box<FormatsItem6>),
     #[serde(rename = "emails")]
     Emails,
     #[serde(rename = "phoneNumbers")]
@@ -2027,13 +3705,13 @@ impl serde::Serialize for Links {
 }
 /// Generated from `/components/schemas/Formats/items/oneOf/6`.
 #[derive(Clone, Debug, Default)]
-pub struct Images {
+pub struct FormatsItem6 {
     pub dedupe: Option<FormatsItem6Dedupe>,
     pub detailed: Option<bool>,
     pub enrich: Option<Vec<FormatsItem6EnrichItem>>,
 }
-impl<'de> super::support::Assemble<'de> for Images {
-    const NAME: &'static str = "Images";
+impl<'de> super::support::Assemble<'de> for FormatsItem6 {
+    const NAME: &'static str = "FormatsItem6";
     const FIELDS: &'static [&'static str] = &["dedupe", "detailed", "enrich"];
     fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
     where
@@ -2046,7 +3724,7 @@ impl<'de> super::support::Assemble<'de> for Images {
         })
     }
 }
-impl<'de> serde::Deserialize<'de> for Images {
+impl<'de> serde::Deserialize<'de> for FormatsItem6 {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
@@ -2060,7 +3738,7 @@ impl<'de> serde::Deserialize<'de> for Images {
         )
     }
 }
-impl serde::Serialize for Images {
+impl serde::Serialize for FormatsItem6 {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: serde::Serializer,
@@ -2076,7 +3754,7 @@ impl serde::Serialize for Images {
         if self.enrich.is_some() {
             count += 1;
         }
-        let mut state = serializer.serialize_struct("Images", count)?;
+        let mut state = serializer.serialize_struct("FormatsItem6", count)?;
         if self.dedupe.is_some() {
             state.serialize_field("dedupe", &self.dedupe)?;
         } else {
@@ -3208,6 +4886,352 @@ impl serde::Serialize for Highlights {
         state.end()
     }
 }
+/// Generated from `/components/schemas/GovSearchResponse`.
+#[derive(Clone, Debug, Default)]
+pub struct GovSearchResponse {
+    pub data: Option<GovSearchResponseData>,
+    pub success: Option<bool>,
+    pub warning: Option<String>,
+}
+impl<'de> super::support::Assemble<'de> for GovSearchResponse {
+    const NAME: &'static str = "GovSearchResponse";
+    const FIELDS: &'static [&'static str] = &["data", "success", "warning"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            data: buffer.take("data")?,
+            success: buffer.take("success")?,
+            warning: buffer.take("warning")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for GovSearchResponse {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for GovSearchResponse {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.data.is_some() {
+            count += 1;
+        }
+        if self.success.is_some() {
+            count += 1;
+        }
+        if self.warning.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("GovSearchResponse", count)?;
+        if self.data.is_some() {
+            state.serialize_field("data", &self.data)?;
+        } else {
+            state.skip_field("data")?;
+        }
+        if self.success.is_some() {
+            state.serialize_field("success", &self.success)?;
+        } else {
+            state.skip_field("success")?;
+        }
+        if self.warning.is_some() {
+            state.serialize_field("warning", &self.warning)?;
+        } else {
+            state.skip_field("warning")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/GovSearchResponse/properties/data`.
+#[derive(Clone, Debug, Default)]
+pub struct GovSearchResponseData {
+    pub gov: Option<Vec<GovSearchResponseDataGovItem>>,
+    pub web: Option<Vec<GovSearchResponseDataWebItem>>,
+}
+impl<'de> super::support::Assemble<'de> for GovSearchResponseData {
+    const NAME: &'static str = "GovSearchResponseData";
+    const FIELDS: &'static [&'static str] = &["gov", "web"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            gov: buffer.take("gov")?,
+            web: buffer.take("web")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for GovSearchResponseData {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for GovSearchResponseData {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.gov.is_some() {
+            count += 1;
+        }
+        if self.web.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("GovSearchResponseData", count)?;
+        if self.gov.is_some() {
+            state.serialize_field("gov", &self.gov)?;
+        } else {
+            state.skip_field("gov")?;
+        }
+        if self.web.is_some() {
+            state.serialize_field("web", &self.web)?;
+        } else {
+            state.skip_field("web")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/GovSearchResponse/properties/data/properties/gov/items`.
+#[derive(Clone, Debug, Default)]
+pub struct GovSearchResponseDataGovItem {
+    pub cited_as: Option<Vec<String>>,
+    pub cites: Option<Vec<String>>,
+    pub court: Option<String>,
+    pub court_type: Option<String>,
+    pub description: String,
+    pub jurisdiction: Option<String>,
+    pub lang: Option<String>,
+    pub position: i64,
+    pub title: String,
+    pub updated_at: Option<i64>,
+    pub url: String,
+}
+impl<'de> super::support::Assemble<'de> for GovSearchResponseDataGovItem {
+    const NAME: &'static str = "GovSearchResponseDataGovItem";
+    const FIELDS: &'static [&'static str] = &[
+        "citedAs",
+        "cites",
+        "court",
+        "courtType",
+        "description",
+        "jurisdiction",
+        "lang",
+        "position",
+        "title",
+        "updatedAt",
+        "url",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            cited_as: buffer.take("citedAs")?,
+            cites: buffer.take("cites")?,
+            court: buffer.take("court")?,
+            court_type: buffer.take("courtType")?,
+            description: buffer.take("description")?,
+            jurisdiction: buffer.take("jurisdiction")?,
+            lang: buffer.take("lang")?,
+            position: buffer.take("position")?,
+            title: buffer.take("title")?,
+            updated_at: buffer.take("updatedAt")?,
+            url: buffer.take("url")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for GovSearchResponseDataGovItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for GovSearchResponseDataGovItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 4usize;
+        if self.cited_as.is_some() {
+            count += 1;
+        }
+        if self.cites.is_some() {
+            count += 1;
+        }
+        if self.court.is_some() {
+            count += 1;
+        }
+        if self.court_type.is_some() {
+            count += 1;
+        }
+        if self.jurisdiction.is_some() {
+            count += 1;
+        }
+        if self.lang.is_some() {
+            count += 1;
+        }
+        if self.updated_at.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("GovSearchResponseDataGovItem", count)?;
+        if self.cited_as.is_some() {
+            state.serialize_field("citedAs", &self.cited_as)?;
+        } else {
+            state.skip_field("citedAs")?;
+        }
+        if self.cites.is_some() {
+            state.serialize_field("cites", &self.cites)?;
+        } else {
+            state.skip_field("cites")?;
+        }
+        if self.court.is_some() {
+            state.serialize_field("court", &self.court)?;
+        } else {
+            state.skip_field("court")?;
+        }
+        if self.court_type.is_some() {
+            state.serialize_field("courtType", &self.court_type)?;
+        } else {
+            state.skip_field("courtType")?;
+        }
+        state.serialize_field("description", &self.description)?;
+        if self.jurisdiction.is_some() {
+            state.serialize_field("jurisdiction", &self.jurisdiction)?;
+        } else {
+            state.skip_field("jurisdiction")?;
+        }
+        if self.lang.is_some() {
+            state.serialize_field("lang", &self.lang)?;
+        } else {
+            state.skip_field("lang")?;
+        }
+        state.serialize_field("position", &self.position)?;
+        state.serialize_field("title", &self.title)?;
+        if self.updated_at.is_some() {
+            state.serialize_field("updatedAt", &self.updated_at)?;
+        } else {
+            state.skip_field("updatedAt")?;
+        }
+        state.serialize_field("url", &self.url)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/GovSearchResponse/properties/data/properties/web/items`.
+#[derive(Clone, Debug, Default)]
+pub struct GovSearchResponseDataWebItem {
+    pub description: Option<String>,
+    pub position: Option<i64>,
+    pub title: Option<String>,
+    pub url: Option<String>,
+}
+impl<'de> super::support::Assemble<'de> for GovSearchResponseDataWebItem {
+    const NAME: &'static str = "GovSearchResponseDataWebItem";
+    const FIELDS: &'static [&'static str] = &["description", "position", "title", "url"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            description: buffer.take("description")?,
+            position: buffer.take("position")?,
+            title: buffer.take("title")?,
+            url: buffer.take("url")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for GovSearchResponseDataWebItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for GovSearchResponseDataWebItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.description.is_some() {
+            count += 1;
+        }
+        if self.position.is_some() {
+            count += 1;
+        }
+        if self.title.is_some() {
+            count += 1;
+        }
+        if self.url.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("GovSearchResponseDataWebItem", count)?;
+        if self.description.is_some() {
+            state.serialize_field("description", &self.description)?;
+        } else {
+            state.skip_field("description")?;
+        }
+        if self.position.is_some() {
+            state.serialize_field("position", &self.position)?;
+        } else {
+            state.skip_field("position")?;
+        }
+        if self.title.is_some() {
+            state.serialize_field("title", &self.title)?;
+        } else {
+            state.skip_field("title")?;
+        }
+        if self.url.is_some() {
+            state.serialize_field("url", &self.url)?;
+        } else {
+            state.skip_field("url")?;
+        }
+        state.end()
+    }
+}
 /// Generated from `/components/schemas/MapResponse`.
 #[derive(Clone, Debug, Default)]
 pub struct MapResponse {
@@ -3584,6 +5608,228 @@ impl serde::Serialize for RedactPiiOptionsReplaceStyle {
         S: serde::Serializer,
     {
         serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/ResearchIdMap`.
+pub type ResearchIdMap = std::collections::BTreeMap<String, Vec<String>>;
+/// Generated from `/components/schemas/ResearchPaperResult`.
+#[derive(Clone, Debug, Default)]
+pub struct ResearchPaperResult {
+    pub abstract_: String,
+    pub authors: Option<Vec<String>>,
+    pub created_date: Option<jiff::civil::Date>,
+    pub ids: Option<ResearchIdMap>,
+    pub paper_id: String,
+    pub primary_id: String,
+    pub score: f64,
+    pub signals: Option<ResearchPaperSignals>,
+    pub title: String,
+    pub update_date: Option<jiff::civil::Date>,
+}
+impl<'de> super::support::Assemble<'de> for ResearchPaperResult {
+    const NAME: &'static str = "ResearchPaperResult";
+    const FIELDS: &'static [&'static str] = &[
+        "abstract",
+        "authors",
+        "createdDate",
+        "ids",
+        "paperId",
+        "primaryId",
+        "score",
+        "signals",
+        "title",
+        "updateDate",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            abstract_: buffer.take("abstract")?,
+            authors: buffer.take("authors")?,
+            created_date: buffer.take("createdDate")?,
+            ids: buffer.take("ids")?,
+            paper_id: buffer.take("paperId")?,
+            primary_id: buffer.take("primaryId")?,
+            score: buffer.take("score")?,
+            signals: buffer.take("signals")?,
+            title: buffer.take("title")?,
+            update_date: buffer.take("updateDate")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ResearchPaperResult {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ResearchPaperResult {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 5usize;
+        if self.authors.is_some() {
+            count += 1;
+        }
+        if self.created_date.is_some() {
+            count += 1;
+        }
+        if self.ids.is_some() {
+            count += 1;
+        }
+        if self.signals.is_some() {
+            count += 1;
+        }
+        if self.update_date.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("ResearchPaperResult", count)?;
+        state.serialize_field("abstract", &self.abstract_)?;
+        if self.authors.is_some() {
+            state.serialize_field("authors", &self.authors)?;
+        } else {
+            state.skip_field("authors")?;
+        }
+        if self.created_date.is_some() {
+            state.serialize_field("createdDate", &self.created_date)?;
+        } else {
+            state.skip_field("createdDate")?;
+        }
+        if self.ids.is_some() {
+            state.serialize_field("ids", &self.ids)?;
+        } else {
+            state.skip_field("ids")?;
+        }
+        state.serialize_field("paperId", &self.paper_id)?;
+        state.serialize_field("primaryId", &self.primary_id)?;
+        state.serialize_field("score", &self.score)?;
+        if self.signals.is_some() {
+            state.serialize_field("signals", &self.signals)?;
+        } else {
+            state.skip_field("signals")?;
+        }
+        state.serialize_field("title", &self.title)?;
+        if self.update_date.is_some() {
+            state.serialize_field("updateDate", &self.update_date)?;
+        } else {
+            state.skip_field("updateDate")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ResearchPaperSignals`.
+#[derive(Clone, Debug, Default)]
+pub struct ResearchPaperSignals {
+    pub article_rank: f64,
+    pub seed_overlap: u64,
+    pub semantic: f64,
+    pub structural: f64,
+}
+impl<'de> super::support::Assemble<'de> for ResearchPaperSignals {
+    const NAME: &'static str = "ResearchPaperSignals";
+    const FIELDS: &'static [&'static str] = &[
+        "articleRank",
+        "seedOverlap",
+        "semantic",
+        "structural",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            article_rank: buffer.take("articleRank")?,
+            seed_overlap: buffer.take("seedOverlap")?,
+            semantic: buffer.take("semantic")?,
+            structural: buffer.take("structural")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ResearchPaperSignals {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ResearchPaperSignals {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 4usize;
+        let mut state = serializer.serialize_struct("ResearchPaperSignals", count)?;
+        state.serialize_field("articleRank", &self.article_rank)?;
+        state.serialize_field("seedOverlap", &self.seed_overlap)?;
+        state.serialize_field("semantic", &self.semantic)?;
+        state.serialize_field("structural", &self.structural)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ResearchSearchPapersResponse`.
+#[derive(Clone, Debug, Default)]
+pub struct ResearchSearchPapersResponse {
+    pub results: Vec<ResearchPaperResult>,
+    pub success: bool,
+}
+impl<'de> super::support::Assemble<'de> for ResearchSearchPapersResponse {
+    const NAME: &'static str = "ResearchSearchPapersResponse";
+    const FIELDS: &'static [&'static str] = &["results", "success"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            results: buffer.take("results")?,
+            success: buffer.take("success")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ResearchSearchPapersResponse {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ResearchSearchPapersResponse {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 2usize;
+        let mut state = serializer
+            .serialize_struct("ResearchSearchPapersResponse", count)?;
+        state.serialize_field("results", &self.results)?;
+        state.serialize_field("success", &self.success)?;
+        state.end()
     }
 }
 /// Generated from `/components/schemas/ScrapeOptions`.
@@ -4689,7 +6935,7 @@ pub struct ScrapeResponseData {
     pub answer: Option<String>,
     pub attributes: Option<Vec<ScrapeResponseDataAttributesItem>>,
     pub audio: Option<String>,
-    pub blocks: Option<Vec<ScrapeResponseDataBlocksItem>>,
+    pub blocks: Option<Vec<BatchScrapeStatusResponseObjDataItemBlocksItem>>,
     pub branding: Option<ScrapeResponseDataBranding>,
     pub change_tracking: Option<ScrapeResponseDataChangeTracking>,
     pub emails: Option<Vec<String>>,
@@ -4698,12 +6944,14 @@ pub struct ScrapeResponseData {
     pub image_details: Option<Vec<ScrapeResponseDataImageDetailsItem>>,
     pub images: Option<Vec<String>>,
     pub links: Option<Vec<String>>,
-    pub links_with_text: Option<Vec<ScrapeResponseDataLinksWithTextItem>>,
+    pub links_with_text: Option<
+        Vec<BatchScrapeStatusResponseObjDataItemLinksWithTextItem>,
+    >,
     pub markdown: Option<String>,
     pub menu: Option<ScrapeResponseDataMenu>,
     pub metadata: Option<ScrapeResponseDataMetadata>,
-    pub network: Option<Vec<ScrapeResponseDataNetworkItem>>,
-    pub pages: Option<Vec<ScrapeResponseDataPagesItem>>,
+    pub network: Option<Vec<BatchScrapeStatusResponseObjDataItemNetworkItem>>,
+    pub pages: Option<Vec<BatchScrapeStatusResponseObjDataItemPagesItem>>,
     pub parsed: Option<std::collections::BTreeMap<String, serde_json::Value>>,
     pub phone_numbers: Option<Vec<String>>,
     pub product: Option<ScrapeResponseDataProduct>,
@@ -5451,306 +7699,6 @@ impl serde::Serialize for ScrapeResponseDataAttributesItem {
             state.serialize_field("values", &self.values)?;
         } else {
             state.skip_field("values")?;
-        }
-        state.end()
-    }
-}
-/// Generated from `/components/schemas/ScrapeResponse/properties/data/properties/blocks/items`.
-#[derive(Clone, Debug, Default)]
-pub struct ScrapeResponseDataBlocksItem {
-    pub height: Option<f64>,
-    pub items: Option<Vec<ScrapeResponseDataBlocksItemItemsItem>>,
-    pub page_number: Option<i64>,
-    pub status: Option<String>,
-    pub width: Option<f64>,
-}
-impl<'de> super::support::Assemble<'de> for ScrapeResponseDataBlocksItem {
-    const NAME: &'static str = "ScrapeResponseDataBlocksItem";
-    const FIELDS: &'static [&'static str] = &[
-        "height",
-        "items",
-        "pageNumber",
-        "status",
-        "width",
-    ];
-    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
-    where
-        E: serde::de::Error,
-    {
-        Ok(Self {
-            height: buffer.take("height")?,
-            items: buffer.take("items")?,
-            page_number: buffer.take("pageNumber")?,
-            status: buffer.take("status")?,
-            width: buffer.take("width")?,
-        })
-    }
-}
-impl<'de> serde::Deserialize<'de> for ScrapeResponseDataBlocksItem {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        use super::support::Assemble as _;
-        serde::Deserializer::deserialize_struct(
-            deserializer,
-            Self::NAME,
-            Self::FIELDS,
-            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
-        )
-    }
-}
-impl serde::Serialize for ScrapeResponseDataBlocksItem {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        use serde::ser::SerializeStruct as _;
-        let mut count = 0usize;
-        if self.height.is_some() {
-            count += 1;
-        }
-        if self.items.is_some() {
-            count += 1;
-        }
-        if self.page_number.is_some() {
-            count += 1;
-        }
-        if self.status.is_some() {
-            count += 1;
-        }
-        if self.width.is_some() {
-            count += 1;
-        }
-        let mut state = serializer
-            .serialize_struct("ScrapeResponseDataBlocksItem", count)?;
-        if self.height.is_some() {
-            state.serialize_field("height", &self.height)?;
-        } else {
-            state.skip_field("height")?;
-        }
-        if self.items.is_some() {
-            state.serialize_field("items", &self.items)?;
-        } else {
-            state.skip_field("items")?;
-        }
-        if self.page_number.is_some() {
-            state.serialize_field("pageNumber", &self.page_number)?;
-        } else {
-            state.skip_field("pageNumber")?;
-        }
-        if self.status.is_some() {
-            state.serialize_field("status", &self.status)?;
-        } else {
-            state.skip_field("status")?;
-        }
-        if self.width.is_some() {
-            state.serialize_field("width", &self.width)?;
-        } else {
-            state.skip_field("width")?;
-        }
-        state.end()
-    }
-}
-/// Generated from `/components/schemas/ScrapeResponse/properties/data/properties/blocks/items/properties/items/items`.
-#[derive(Clone, Debug, Default)]
-pub struct ScrapeResponseDataBlocksItemItemsItem {
-    pub bbox: Option<[f64; 4usize]>,
-    pub confidence: Option<ScrapeResponseDataBlocksItemItemsItemConfidence>,
-    pub content: Option<String>,
-    pub id: Option<String>,
-    pub label: Option<String>,
-    pub markdown_span: Option<[i64; 2usize]>,
-    pub reading_order: Option<i64>,
-    pub source: Option<String>,
-    pub type_: Option<String>,
-}
-impl<'de> super::support::Assemble<'de> for ScrapeResponseDataBlocksItemItemsItem {
-    const NAME: &'static str = "ScrapeResponseDataBlocksItemItemsItem";
-    const FIELDS: &'static [&'static str] = &[
-        "bbox",
-        "confidence",
-        "content",
-        "id",
-        "label",
-        "markdownSpan",
-        "readingOrder",
-        "source",
-        "type",
-    ];
-    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
-    where
-        E: serde::de::Error,
-    {
-        Ok(Self {
-            bbox: buffer.take("bbox")?,
-            confidence: buffer.take("confidence")?,
-            content: buffer.take("content")?,
-            id: buffer.take("id")?,
-            label: buffer.take("label")?,
-            markdown_span: buffer.take("markdownSpan")?,
-            reading_order: buffer.take("readingOrder")?,
-            source: buffer.take("source")?,
-            type_: buffer.take("type")?,
-        })
-    }
-}
-impl<'de> serde::Deserialize<'de> for ScrapeResponseDataBlocksItemItemsItem {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        use super::support::Assemble as _;
-        serde::Deserializer::deserialize_struct(
-            deserializer,
-            Self::NAME,
-            Self::FIELDS,
-            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
-        )
-    }
-}
-impl serde::Serialize for ScrapeResponseDataBlocksItemItemsItem {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        use serde::ser::SerializeStruct as _;
-        let mut count = 0usize;
-        if self.bbox.is_some() {
-            count += 1;
-        }
-        if self.confidence.is_some() {
-            count += 1;
-        }
-        if self.content.is_some() {
-            count += 1;
-        }
-        if self.id.is_some() {
-            count += 1;
-        }
-        if self.label.is_some() {
-            count += 1;
-        }
-        if self.markdown_span.is_some() {
-            count += 1;
-        }
-        if self.reading_order.is_some() {
-            count += 1;
-        }
-        if self.source.is_some() {
-            count += 1;
-        }
-        if self.type_.is_some() {
-            count += 1;
-        }
-        let mut state = serializer
-            .serialize_struct("ScrapeResponseDataBlocksItemItemsItem", count)?;
-        if self.bbox.is_some() {
-            state.serialize_field("bbox", &self.bbox)?;
-        } else {
-            state.skip_field("bbox")?;
-        }
-        if self.confidence.is_some() {
-            state.serialize_field("confidence", &self.confidence)?;
-        } else {
-            state.skip_field("confidence")?;
-        }
-        if self.content.is_some() {
-            state.serialize_field("content", &self.content)?;
-        } else {
-            state.skip_field("content")?;
-        }
-        if self.id.is_some() {
-            state.serialize_field("id", &self.id)?;
-        } else {
-            state.skip_field("id")?;
-        }
-        if self.label.is_some() {
-            state.serialize_field("label", &self.label)?;
-        } else {
-            state.skip_field("label")?;
-        }
-        if self.markdown_span.is_some() {
-            state.serialize_field("markdownSpan", &self.markdown_span)?;
-        } else {
-            state.skip_field("markdownSpan")?;
-        }
-        if self.reading_order.is_some() {
-            state.serialize_field("readingOrder", &self.reading_order)?;
-        } else {
-            state.skip_field("readingOrder")?;
-        }
-        if self.source.is_some() {
-            state.serialize_field("source", &self.source)?;
-        } else {
-            state.skip_field("source")?;
-        }
-        if self.type_.is_some() {
-            state.serialize_field("type", &self.type_)?;
-        } else {
-            state.skip_field("type")?;
-        }
-        state.end()
-    }
-}
-/// Generated from `/components/schemas/ScrapeResponse/properties/data/properties/blocks/items/properties/items/items/properties/confidence`.
-#[derive(Clone, Debug, Default)]
-pub struct ScrapeResponseDataBlocksItemItemsItemConfidence {
-    pub layout: Option<f64>,
-    pub ocr: Option<f64>,
-}
-impl<'de> super::support::Assemble<'de>
-for ScrapeResponseDataBlocksItemItemsItemConfidence {
-    const NAME: &'static str = "ScrapeResponseDataBlocksItemItemsItemConfidence";
-    const FIELDS: &'static [&'static str] = &["layout", "ocr"];
-    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
-    where
-        E: serde::de::Error,
-    {
-        Ok(Self {
-            layout: buffer.take("layout")?,
-            ocr: buffer.take("ocr")?,
-        })
-    }
-}
-impl<'de> serde::Deserialize<'de> for ScrapeResponseDataBlocksItemItemsItemConfidence {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        use super::support::Assemble as _;
-        serde::Deserializer::deserialize_struct(
-            deserializer,
-            Self::NAME,
-            Self::FIELDS,
-            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
-        )
-    }
-}
-impl serde::Serialize for ScrapeResponseDataBlocksItemItemsItemConfidence {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        use serde::ser::SerializeStruct as _;
-        let mut count = 0usize;
-        if self.layout.is_some() {
-            count += 1;
-        }
-        if self.ocr.is_some() {
-            count += 1;
-        }
-        let mut state = serializer
-            .serialize_struct("ScrapeResponseDataBlocksItemItemsItemConfidence", count)?;
-        if self.layout.is_some() {
-            state.serialize_field("layout", &self.layout)?;
-        } else {
-            state.skip_field("layout")?;
-        }
-        if self.ocr.is_some() {
-            state.serialize_field("ocr", &self.ocr)?;
-        } else {
-            state.skip_field("ocr")?;
         }
         state.end()
     }
@@ -8185,53 +10133,6 @@ impl serde::Serialize for ScrapeResponseDataImageDetailsItemClassification {
         serializer.serialize_str(self.as_str())
     }
 }
-/// Generated from `/components/schemas/ScrapeResponse/properties/data/properties/linksWithText/items`.
-#[derive(Clone, Debug, Default)]
-pub struct ScrapeResponseDataLinksWithTextItem {
-    pub text: String,
-    pub url: String,
-}
-impl<'de> super::support::Assemble<'de> for ScrapeResponseDataLinksWithTextItem {
-    const NAME: &'static str = "ScrapeResponseDataLinksWithTextItem";
-    const FIELDS: &'static [&'static str] = &["text", "url"];
-    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
-    where
-        E: serde::de::Error,
-    {
-        Ok(Self {
-            text: buffer.take("text")?,
-            url: buffer.take("url")?,
-        })
-    }
-}
-impl<'de> serde::Deserialize<'de> for ScrapeResponseDataLinksWithTextItem {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        use super::support::Assemble as _;
-        serde::Deserializer::deserialize_struct(
-            deserializer,
-            Self::NAME,
-            Self::FIELDS,
-            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
-        )
-    }
-}
-impl serde::Serialize for ScrapeResponseDataLinksWithTextItem {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        use serde::ser::SerializeStruct as _;
-        let count = 2usize;
-        let mut state = serializer
-            .serialize_struct("ScrapeResponseDataLinksWithTextItem", count)?;
-        state.serialize_field("text", &self.text)?;
-        state.serialize_field("url", &self.url)?;
-        state.end()
-    }
-}
 /// Generated from `/components/schemas/ScrapeResponse/properties/data/properties/menu`.
 #[derive(Clone, Debug, Default)]
 pub struct ScrapeResponseDataMenu {
@@ -8860,21 +10761,27 @@ impl serde::Serialize for ScrapeResponseDataMenuSectionsItemItemsItemPrice {
 /// Generated from `/components/schemas/ScrapeResponse/properties/data/properties/metadata`.
 #[derive(Clone, Debug, Default)]
 pub struct ScrapeResponseDataMetadata {
-    pub any_other_metadata: Option<ScrapeResponseDataMetadataAnyOtherMetadata>,
-    pub alternates: Option<Vec<ScrapeResponseDataMetadataAlternatesItem>>,
+    pub any_other_metadata: Option<
+        BatchScrapeStatusResponseObjDataItemMetadataDescription,
+    >,
+    pub alternates: Option<
+        Vec<BatchScrapeStatusResponseObjDataItemMetadataAlternatesItem>,
+    >,
     pub author: Option<String>,
     pub canonical_url: Option<String>,
     pub concurrency_limited: Option<bool>,
     pub concurrency_queue_duration_ms: Option<f64>,
     pub content_type: Option<String>,
-    pub description: Option<ScrapeResponseDataMetadataAnyOtherMetadata>,
+    pub description: Option<BatchScrapeStatusResponseObjDataItemMetadataDescription>,
     pub error: Option<String>,
     pub etag: Option<String>,
-    pub headings: Option<Vec<ScrapeResponseDataMetadataHeadingsItem>>,
+    pub headings: Option<Vec<BatchScrapeStatusResponseObjDataItemMetadataHeadingsItem>>,
     pub json_ld: Option<Vec<std::collections::BTreeMap<String, serde_json::Value>>>,
-    pub keywords: Option<ScrapeResponseDataMetadataAnyOtherMetadata>,
-    pub language: Option<ScrapeResponseDataMetadataLanguage>,
-    pub markdown_source: Option<ScrapeResponseDataMetadataMarkdownSource>,
+    pub keywords: Option<BatchScrapeStatusResponseObjDataItemMetadataDescription>,
+    pub language: Option<BatchScrapeStatusResponseObjDataItemMetadataLanguage>,
+    pub markdown_source: Option<
+        BatchScrapeStatusResponseObjDataItemMetadataMarkdownSource,
+    >,
     pub num_pages: Option<i64>,
     pub og_locale_alternate: Option<Vec<String>>,
     pub partial: Option<bool>,
@@ -8882,7 +10789,7 @@ pub struct ScrapeResponseDataMetadata {
     pub source_url: Option<String>,
     pub status_code: Option<i64>,
     pub timed_out_formats: Option<Vec<String>>,
-    pub title: Option<ScrapeResponseDataMetadataAnyOtherMetadata>,
+    pub title: Option<BatchScrapeStatusResponseObjDataItemMetadataDescription>,
     pub total_pages: Option<i64>,
     pub url: Option<String>,
 }
@@ -9178,200 +11085,6 @@ impl serde::Serialize for ScrapeResponseDataMetadata {
         state.end()
     }
 }
-/// Generated from `/components/schemas/ScrapeResponse/properties/data/properties/metadata/properties/<any other metadata> `.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-#[serde(untagged)]
-pub enum ScrapeResponseDataMetadataAnyOtherMetadata {
-    Text(Box<String>),
-    TextList(Box<Vec<String>>),
-    /// A payload that fits no variant's shape, kept exactly as it arrived.
-    ///
-    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
-    Unknown(Box<serde_json::Value>),
-}
-/// Generated from `/components/schemas/ScrapeResponse/properties/data/properties/metadata/properties/alternates/items`.
-#[derive(Clone, Debug, Default)]
-pub struct ScrapeResponseDataMetadataAlternatesItem {
-    pub href: String,
-    pub hreflang: Option<String>,
-    pub title: Option<String>,
-    pub type_: Option<String>,
-}
-impl<'de> super::support::Assemble<'de> for ScrapeResponseDataMetadataAlternatesItem {
-    const NAME: &'static str = "ScrapeResponseDataMetadataAlternatesItem";
-    const FIELDS: &'static [&'static str] = &["href", "hreflang", "title", "type"];
-    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
-    where
-        E: serde::de::Error,
-    {
-        Ok(Self {
-            href: buffer.take("href")?,
-            hreflang: buffer.take("hreflang")?,
-            title: buffer.take("title")?,
-            type_: buffer.take("type")?,
-        })
-    }
-}
-impl<'de> serde::Deserialize<'de> for ScrapeResponseDataMetadataAlternatesItem {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        use super::support::Assemble as _;
-        serde::Deserializer::deserialize_struct(
-            deserializer,
-            Self::NAME,
-            Self::FIELDS,
-            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
-        )
-    }
-}
-impl serde::Serialize for ScrapeResponseDataMetadataAlternatesItem {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        use serde::ser::SerializeStruct as _;
-        let mut count = 1usize;
-        if self.hreflang.is_some() {
-            count += 1;
-        }
-        if self.title.is_some() {
-            count += 1;
-        }
-        if self.type_.is_some() {
-            count += 1;
-        }
-        let mut state = serializer
-            .serialize_struct("ScrapeResponseDataMetadataAlternatesItem", count)?;
-        state.serialize_field("href", &self.href)?;
-        if self.hreflang.is_some() {
-            state.serialize_field("hreflang", &self.hreflang)?;
-        } else {
-            state.skip_field("hreflang")?;
-        }
-        if self.title.is_some() {
-            state.serialize_field("title", &self.title)?;
-        } else {
-            state.skip_field("title")?;
-        }
-        if self.type_.is_some() {
-            state.serialize_field("type", &self.type_)?;
-        } else {
-            state.skip_field("type")?;
-        }
-        state.end()
-    }
-}
-/// Generated from `/components/schemas/ScrapeResponse/properties/data/properties/metadata/properties/headings/items`.
-#[derive(Clone, Debug, Default)]
-pub struct ScrapeResponseDataMetadataHeadingsItem {
-    pub level: u64,
-    pub text: String,
-}
-impl<'de> super::support::Assemble<'de> for ScrapeResponseDataMetadataHeadingsItem {
-    const NAME: &'static str = "ScrapeResponseDataMetadataHeadingsItem";
-    const FIELDS: &'static [&'static str] = &["level", "text"];
-    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
-    where
-        E: serde::de::Error,
-    {
-        Ok(Self {
-            level: buffer.take("level")?,
-            text: buffer.take("text")?,
-        })
-    }
-}
-impl<'de> serde::Deserialize<'de> for ScrapeResponseDataMetadataHeadingsItem {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        use super::support::Assemble as _;
-        serde::Deserializer::deserialize_struct(
-            deserializer,
-            Self::NAME,
-            Self::FIELDS,
-            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
-        )
-    }
-}
-impl serde::Serialize for ScrapeResponseDataMetadataHeadingsItem {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        use serde::ser::SerializeStruct as _;
-        let count = 2usize;
-        let mut state = serializer
-            .serialize_struct("ScrapeResponseDataMetadataHeadingsItem", count)?;
-        state.serialize_field("level", &self.level)?;
-        state.serialize_field("text", &self.text)?;
-        state.end()
-    }
-}
-/// Generated from `/components/schemas/ScrapeResponse/properties/data/properties/metadata/properties/language`.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-#[serde(untagged)]
-pub enum ScrapeResponseDataMetadataLanguage {
-    Text(Box<Option<String>>),
-    TextList(Box<Option<Vec<String>>>),
-    /// A payload that fits no variant's shape, kept exactly as it arrived.
-    ///
-    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
-    Unknown(Box<serde_json::Value>),
-}
-/// Generated from `/components/schemas/ScrapeResponse/properties/data/properties/metadata/properties/markdownSource`.
-#[derive(Clone, Debug)]
-pub enum ScrapeResponseDataMetadataMarkdownSource {
-    MarkdownDirect,
-    HtmlConversion,
-    /// A value the description does not list, kept exactly as it arrived.
-    ///
-    /// Written back unchanged, so a value round-trips whether or not the
-    /// description knows it, and a request can carry one the description has
-    /// not caught up with.
-    Unknown(String),
-}
-impl ScrapeResponseDataMetadataMarkdownSource {
-    /// The string this value puts on the wire: the `enum` value the document declares,
-    /// not the Rust variant name — or the unlisted value itself.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        match self {
-            Self::MarkdownDirect => "markdown-direct",
-            Self::HtmlConversion => "html-conversion",
-            Self::Unknown(value) => value,
-        }
-    }
-}
-impl<'de> serde::Deserialize<'de> for ScrapeResponseDataMetadataMarkdownSource {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        serde::Deserializer::deserialize_str(
-            deserializer,
-            super::support::OpenVariants::new(
-                "ScrapeResponseDataMetadataMarkdownSource",
-                |name| match name {
-                    "markdown-direct" => Some(Self::MarkdownDirect),
-                    "html-conversion" => Some(Self::HtmlConversion),
-                    _ => None,
-                },
-                Self::Unknown,
-            ),
-        )
-    }
-}
-impl serde::Serialize for ScrapeResponseDataMetadataMarkdownSource {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        serializer.serialize_str(self.as_str())
-    }
-}
 /// Generated from `/components/schemas/ScrapeResponse/properties/data/properties/metadata/properties/provider`.
 #[derive(Clone, Debug, Default)]
 pub struct ScrapeResponseDataMetadataProvider {
@@ -9566,187 +11279,6 @@ impl serde::Serialize for ScrapeResponseDataMetadataProviderStepsItemStatus {
         S: serde::Serializer,
     {
         serializer.serialize_str(self.as_str())
-    }
-}
-/// Generated from `/components/schemas/ScrapeResponse/properties/data/properties/network/items`.
-#[derive(Clone, Debug)]
-pub struct ScrapeResponseDataNetworkItem {
-    pub body: String,
-    pub content_type: Option<String>,
-    pub encoding: ScrapeResponseDataNetworkItemEncoding,
-    pub status: i64,
-    pub url: String,
-}
-impl<'de> super::support::Assemble<'de> for ScrapeResponseDataNetworkItem {
-    const NAME: &'static str = "ScrapeResponseDataNetworkItem";
-    const FIELDS: &'static [&'static str] = &[
-        "body",
-        "contentType",
-        "encoding",
-        "status",
-        "url",
-    ];
-    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
-    where
-        E: serde::de::Error,
-    {
-        Ok(Self {
-            body: buffer.take("body")?,
-            content_type: buffer.take("contentType")?,
-            encoding: buffer.take("encoding")?,
-            status: buffer.take("status")?,
-            url: buffer.take("url")?,
-        })
-    }
-}
-impl<'de> serde::Deserialize<'de> for ScrapeResponseDataNetworkItem {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        use super::support::Assemble as _;
-        serde::Deserializer::deserialize_struct(
-            deserializer,
-            Self::NAME,
-            Self::FIELDS,
-            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
-        )
-    }
-}
-impl serde::Serialize for ScrapeResponseDataNetworkItem {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        use serde::ser::SerializeStruct as _;
-        let mut count = 4usize;
-        if self.content_type.is_some() {
-            count += 1;
-        }
-        let mut state = serializer
-            .serialize_struct("ScrapeResponseDataNetworkItem", count)?;
-        state.serialize_field("body", &self.body)?;
-        if self.content_type.is_some() {
-            state.serialize_field("contentType", &self.content_type)?;
-        } else {
-            state.skip_field("contentType")?;
-        }
-        state.serialize_field("encoding", &self.encoding)?;
-        state.serialize_field("status", &self.status)?;
-        state.serialize_field("url", &self.url)?;
-        state.end()
-    }
-}
-/// Generated from `/components/schemas/ScrapeResponse/properties/data/properties/network/items/properties/encoding`.
-#[derive(Clone, Debug)]
-pub enum ScrapeResponseDataNetworkItemEncoding {
-    Utf8,
-    Base64,
-    /// A value the description does not list, kept exactly as it arrived.
-    ///
-    /// Written back unchanged, so a value round-trips whether or not the
-    /// description knows it, and a request can carry one the description has
-    /// not caught up with.
-    Unknown(String),
-}
-impl ScrapeResponseDataNetworkItemEncoding {
-    /// The string this value puts on the wire: the `enum` value the document declares,
-    /// not the Rust variant name — or the unlisted value itself.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        match self {
-            Self::Utf8 => "utf8",
-            Self::Base64 => "base64",
-            Self::Unknown(value) => value,
-        }
-    }
-}
-impl<'de> serde::Deserialize<'de> for ScrapeResponseDataNetworkItemEncoding {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        serde::Deserializer::deserialize_str(
-            deserializer,
-            super::support::OpenVariants::new(
-                "ScrapeResponseDataNetworkItemEncoding",
-                |name| match name {
-                    "utf8" => Some(Self::Utf8),
-                    "base64" => Some(Self::Base64),
-                    _ => None,
-                },
-                Self::Unknown,
-            ),
-        )
-    }
-}
-impl serde::Serialize for ScrapeResponseDataNetworkItemEncoding {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        serializer.serialize_str(self.as_str())
-    }
-}
-/// Generated from `/components/schemas/ScrapeResponse/properties/data/properties/pages/items`.
-#[derive(Clone, Debug, Default)]
-pub struct ScrapeResponseDataPagesItem {
-    pub markdown: Option<String>,
-    pub page_number: Option<i64>,
-}
-impl<'de> super::support::Assemble<'de> for ScrapeResponseDataPagesItem {
-    const NAME: &'static str = "ScrapeResponseDataPagesItem";
-    const FIELDS: &'static [&'static str] = &["markdown", "pageNumber"];
-    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
-    where
-        E: serde::de::Error,
-    {
-        Ok(Self {
-            markdown: buffer.take("markdown")?,
-            page_number: buffer.take("pageNumber")?,
-        })
-    }
-}
-impl<'de> serde::Deserialize<'de> for ScrapeResponseDataPagesItem {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        use super::support::Assemble as _;
-        serde::Deserializer::deserialize_struct(
-            deserializer,
-            Self::NAME,
-            Self::FIELDS,
-            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
-        )
-    }
-}
-impl serde::Serialize for ScrapeResponseDataPagesItem {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        use serde::ser::SerializeStruct as _;
-        let mut count = 0usize;
-        if self.markdown.is_some() {
-            count += 1;
-        }
-        if self.page_number.is_some() {
-            count += 1;
-        }
-        let mut state = serializer
-            .serialize_struct("ScrapeResponseDataPagesItem", count)?;
-        if self.markdown.is_some() {
-            state.serialize_field("markdown", &self.markdown)?;
-        } else {
-            state.skip_field("markdown")?;
-        }
-        if self.page_number.is_some() {
-            state.serialize_field("pageNumber", &self.page_number)?;
-        } else {
-            state.skip_field("pageNumber")?;
-        }
-        state.end()
     }
 }
 /// Generated from `/components/schemas/ScrapeResponse/properties/data/properties/product`.
@@ -10205,6 +11737,921 @@ impl serde::Serialize for ScrapeResponseDataProductVariantsItemSale {
         state.end()
     }
 }
+/// Generated from `/paths/~1batch~1scrape/post/requestBody/content/application~1json/schema/allOf/0`.
+#[derive(Clone, Debug, Default)]
+pub struct ScrapeAndExtractFromUrlsBody {
+    pub actions: Option<Vec<serde_json::Value>>,
+    pub audit_metadata: Option<AuditMetadata>,
+    ///
+    /// The server assumes `true` when this member is absent.
+    pub block_ads: Option<bool>,
+    ///
+    /// The server assumes `false` when this member is absent.
+    pub check_prompt_injection: Option<bool>,
+    pub color_scheme: Option<ScrapeOptionsColorScheme>,
+    pub dismiss_cookies: Option<bool>,
+    pub dismiss_popups: Option<bool>,
+    pub exclude_tags: Option<Vec<String>>,
+    pub formats: Option<Formats>,
+    pub headers: Option<std::collections::BTreeMap<String, serde_json::Value>>,
+    ///
+    /// The server assumes `false` when this member is absent.
+    pub ignore_invalid_ur_ls: Option<bool>,
+    pub include_frames: Option<ScrapeOptionsIncludeFrames>,
+    pub include_tags: Option<Vec<String>>,
+    pub location: Option<ScrapeOptionsLocation>,
+    ///
+    /// The server assumes `false` when this member is absent.
+    pub lockdown: Option<bool>,
+    ///
+    /// The server assumes `172800000` when this member is absent.
+    pub max_age: Option<i64>,
+    pub max_concurrency: Option<i64>,
+    pub min_age: Option<i64>,
+    ///
+    /// The server assumes `false` when this member is absent.
+    pub mobile: Option<bool>,
+    ///
+    /// The server assumes `false` when this member is absent.
+    pub only_clean_content: Option<bool>,
+    ///
+    /// The server assumes `true` when this member is absent.
+    pub only_main_content: Option<bool>,
+    ///
+    /// The server assumes `["pdf","image"]` when this member is absent.
+    pub parsers: Option<Vec<serde_json::Value>>,
+    pub profile: Option<ScrapeOptionsProfile>,
+    ///
+    /// The server assumes `"auto"` when this member is absent.
+    pub proxy: Option<ScrapeOptionsProxy>,
+    ///
+    /// The server assumes `false` when this member is absent.
+    pub redact_pii: Option<ScrapeOptionsRedactPii>,
+    ///
+    /// The server assumes `true` when this member is absent.
+    pub remove_base64_images: Option<bool>,
+    ///
+    /// The server assumes `false` when this member is absent.
+    pub skip_tls_verification: Option<bool>,
+    ///
+    /// The server assumes `true` when this member is absent.
+    pub store_in_cache: Option<bool>,
+    pub threat_protection: Option<ThreatProtectionOverride>,
+    ///
+    /// The server assumes `60000` when this member is absent.
+    pub timeout: Option<u64>,
+    ///
+    /// The server assumes `"fail"` when this member is absent.
+    pub timeout_behavior: Option<ScrapeOptionsTimeoutBehavior>,
+    pub urls: Vec<String>,
+    pub viewport: Option<ScrapeOptionsViewport>,
+    ///
+    /// The server assumes `0` when this member is absent.
+    pub wait_for: Option<ScrapeOptionsWaitFor>,
+    ///
+    /// The server assumes `false` when this member is absent.
+    pub web_bot_auth: Option<bool>,
+    pub webhook: Option<ScrapeAndExtractFromUrlsBodyWebhook>,
+    ///
+    /// The server assumes `false` when this member is absent.
+    pub zero_data_retention: Option<bool>,
+}
+impl<'de> super::support::Assemble<'de> for ScrapeAndExtractFromUrlsBody {
+    const NAME: &'static str = "ScrapeAndExtractFromUrlsBody";
+    const FIELDS: &'static [&'static str] = &[
+        "actions",
+        "auditMetadata",
+        "blockAds",
+        "checkPromptInjection",
+        "colorScheme",
+        "dismissCookies",
+        "dismissPopups",
+        "excludeTags",
+        "formats",
+        "headers",
+        "ignoreInvalidURLs",
+        "includeFrames",
+        "includeTags",
+        "location",
+        "lockdown",
+        "maxAge",
+        "maxConcurrency",
+        "minAge",
+        "mobile",
+        "onlyCleanContent",
+        "onlyMainContent",
+        "parsers",
+        "profile",
+        "proxy",
+        "redactPII",
+        "removeBase64Images",
+        "skipTlsVerification",
+        "storeInCache",
+        "threatProtection",
+        "timeout",
+        "timeoutBehavior",
+        "urls",
+        "viewport",
+        "waitFor",
+        "webBotAuth",
+        "webhook",
+        "zeroDataRetention",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            actions: buffer.take("actions")?,
+            audit_metadata: buffer.take("auditMetadata")?,
+            block_ads: buffer.take("blockAds")?,
+            check_prompt_injection: buffer.take("checkPromptInjection")?,
+            color_scheme: buffer.take("colorScheme")?,
+            dismiss_cookies: buffer.take("dismissCookies")?,
+            dismiss_popups: buffer.take("dismissPopups")?,
+            exclude_tags: buffer.take("excludeTags")?,
+            formats: buffer.take("formats")?,
+            headers: buffer.take("headers")?,
+            ignore_invalid_ur_ls: buffer.take("ignoreInvalidURLs")?,
+            include_frames: buffer.take("includeFrames")?,
+            include_tags: buffer.take("includeTags")?,
+            location: buffer.take("location")?,
+            lockdown: buffer.take("lockdown")?,
+            max_age: buffer.take("maxAge")?,
+            max_concurrency: buffer.take("maxConcurrency")?,
+            min_age: buffer.take("minAge")?,
+            mobile: buffer.take("mobile")?,
+            only_clean_content: buffer.take("onlyCleanContent")?,
+            only_main_content: buffer.take("onlyMainContent")?,
+            parsers: buffer.take("parsers")?,
+            profile: buffer.take("profile")?,
+            proxy: buffer.take("proxy")?,
+            redact_pii: buffer.take("redactPII")?,
+            remove_base64_images: buffer.take("removeBase64Images")?,
+            skip_tls_verification: buffer.take("skipTlsVerification")?,
+            store_in_cache: buffer.take("storeInCache")?,
+            threat_protection: buffer.take("threatProtection")?,
+            timeout: buffer.take("timeout")?,
+            timeout_behavior: buffer.take("timeoutBehavior")?,
+            urls: buffer.take("urls")?,
+            viewport: buffer.take("viewport")?,
+            wait_for: buffer.take("waitFor")?,
+            web_bot_auth: buffer.take("webBotAuth")?,
+            webhook: buffer.take("webhook")?,
+            zero_data_retention: buffer.take("zeroDataRetention")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ScrapeAndExtractFromUrlsBody {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ScrapeAndExtractFromUrlsBody {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 1usize;
+        if self.actions.is_some() {
+            count += 1;
+        }
+        if self.audit_metadata.is_some() {
+            count += 1;
+        }
+        if self.block_ads.is_some() {
+            count += 1;
+        }
+        if self.check_prompt_injection.is_some() {
+            count += 1;
+        }
+        if self.color_scheme.is_some() {
+            count += 1;
+        }
+        if self.dismiss_cookies.is_some() {
+            count += 1;
+        }
+        if self.dismiss_popups.is_some() {
+            count += 1;
+        }
+        if self.exclude_tags.is_some() {
+            count += 1;
+        }
+        if self.formats.is_some() {
+            count += 1;
+        }
+        if self.headers.is_some() {
+            count += 1;
+        }
+        if self.ignore_invalid_ur_ls.is_some() {
+            count += 1;
+        }
+        if self.include_frames.is_some() {
+            count += 1;
+        }
+        if self.include_tags.is_some() {
+            count += 1;
+        }
+        if self.location.is_some() {
+            count += 1;
+        }
+        if self.lockdown.is_some() {
+            count += 1;
+        }
+        if self.max_age.is_some() {
+            count += 1;
+        }
+        if self.max_concurrency.is_some() {
+            count += 1;
+        }
+        if self.min_age.is_some() {
+            count += 1;
+        }
+        if self.mobile.is_some() {
+            count += 1;
+        }
+        if self.only_clean_content.is_some() {
+            count += 1;
+        }
+        if self.only_main_content.is_some() {
+            count += 1;
+        }
+        if self.parsers.is_some() {
+            count += 1;
+        }
+        if self.profile.is_some() {
+            count += 1;
+        }
+        if self.proxy.is_some() {
+            count += 1;
+        }
+        if self.redact_pii.is_some() {
+            count += 1;
+        }
+        if self.remove_base64_images.is_some() {
+            count += 1;
+        }
+        if self.skip_tls_verification.is_some() {
+            count += 1;
+        }
+        if self.store_in_cache.is_some() {
+            count += 1;
+        }
+        if self.threat_protection.is_some() {
+            count += 1;
+        }
+        if self.timeout.is_some() {
+            count += 1;
+        }
+        if self.timeout_behavior.is_some() {
+            count += 1;
+        }
+        if self.viewport.is_some() {
+            count += 1;
+        }
+        if self.wait_for.is_some() {
+            count += 1;
+        }
+        if self.web_bot_auth.is_some() {
+            count += 1;
+        }
+        if self.webhook.is_some() {
+            count += 1;
+        }
+        if self.zero_data_retention.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("ScrapeAndExtractFromUrlsBody", count)?;
+        if self.actions.is_some() {
+            state.serialize_field("actions", &self.actions)?;
+        } else {
+            state.skip_field("actions")?;
+        }
+        if self.audit_metadata.is_some() {
+            state.serialize_field("auditMetadata", &self.audit_metadata)?;
+        } else {
+            state.skip_field("auditMetadata")?;
+        }
+        if self.block_ads.is_some() {
+            state.serialize_field("blockAds", &self.block_ads)?;
+        } else {
+            state.skip_field("blockAds")?;
+        }
+        if self.check_prompt_injection.is_some() {
+            state.serialize_field("checkPromptInjection", &self.check_prompt_injection)?;
+        } else {
+            state.skip_field("checkPromptInjection")?;
+        }
+        if self.color_scheme.is_some() {
+            state.serialize_field("colorScheme", &self.color_scheme)?;
+        } else {
+            state.skip_field("colorScheme")?;
+        }
+        if self.dismiss_cookies.is_some() {
+            state.serialize_field("dismissCookies", &self.dismiss_cookies)?;
+        } else {
+            state.skip_field("dismissCookies")?;
+        }
+        if self.dismiss_popups.is_some() {
+            state.serialize_field("dismissPopups", &self.dismiss_popups)?;
+        } else {
+            state.skip_field("dismissPopups")?;
+        }
+        if self.exclude_tags.is_some() {
+            state.serialize_field("excludeTags", &self.exclude_tags)?;
+        } else {
+            state.skip_field("excludeTags")?;
+        }
+        if self.formats.is_some() {
+            state.serialize_field("formats", &self.formats)?;
+        } else {
+            state.skip_field("formats")?;
+        }
+        if self.headers.is_some() {
+            state.serialize_field("headers", &self.headers)?;
+        } else {
+            state.skip_field("headers")?;
+        }
+        if self.ignore_invalid_ur_ls.is_some() {
+            state.serialize_field("ignoreInvalidURLs", &self.ignore_invalid_ur_ls)?;
+        } else {
+            state.skip_field("ignoreInvalidURLs")?;
+        }
+        if self.include_frames.is_some() {
+            state.serialize_field("includeFrames", &self.include_frames)?;
+        } else {
+            state.skip_field("includeFrames")?;
+        }
+        if self.include_tags.is_some() {
+            state.serialize_field("includeTags", &self.include_tags)?;
+        } else {
+            state.skip_field("includeTags")?;
+        }
+        if self.location.is_some() {
+            state.serialize_field("location", &self.location)?;
+        } else {
+            state.skip_field("location")?;
+        }
+        if self.lockdown.is_some() {
+            state.serialize_field("lockdown", &self.lockdown)?;
+        } else {
+            state.skip_field("lockdown")?;
+        }
+        if self.max_age.is_some() {
+            state.serialize_field("maxAge", &self.max_age)?;
+        } else {
+            state.skip_field("maxAge")?;
+        }
+        if self.max_concurrency.is_some() {
+            state.serialize_field("maxConcurrency", &self.max_concurrency)?;
+        } else {
+            state.skip_field("maxConcurrency")?;
+        }
+        if self.min_age.is_some() {
+            state.serialize_field("minAge", &self.min_age)?;
+        } else {
+            state.skip_field("minAge")?;
+        }
+        if self.mobile.is_some() {
+            state.serialize_field("mobile", &self.mobile)?;
+        } else {
+            state.skip_field("mobile")?;
+        }
+        if self.only_clean_content.is_some() {
+            state.serialize_field("onlyCleanContent", &self.only_clean_content)?;
+        } else {
+            state.skip_field("onlyCleanContent")?;
+        }
+        if self.only_main_content.is_some() {
+            state.serialize_field("onlyMainContent", &self.only_main_content)?;
+        } else {
+            state.skip_field("onlyMainContent")?;
+        }
+        if self.parsers.is_some() {
+            state.serialize_field("parsers", &self.parsers)?;
+        } else {
+            state.skip_field("parsers")?;
+        }
+        if self.profile.is_some() {
+            state.serialize_field("profile", &self.profile)?;
+        } else {
+            state.skip_field("profile")?;
+        }
+        if self.proxy.is_some() {
+            state.serialize_field("proxy", &self.proxy)?;
+        } else {
+            state.skip_field("proxy")?;
+        }
+        if self.redact_pii.is_some() {
+            state.serialize_field("redactPII", &self.redact_pii)?;
+        } else {
+            state.skip_field("redactPII")?;
+        }
+        if self.remove_base64_images.is_some() {
+            state.serialize_field("removeBase64Images", &self.remove_base64_images)?;
+        } else {
+            state.skip_field("removeBase64Images")?;
+        }
+        if self.skip_tls_verification.is_some() {
+            state.serialize_field("skipTlsVerification", &self.skip_tls_verification)?;
+        } else {
+            state.skip_field("skipTlsVerification")?;
+        }
+        if self.store_in_cache.is_some() {
+            state.serialize_field("storeInCache", &self.store_in_cache)?;
+        } else {
+            state.skip_field("storeInCache")?;
+        }
+        if self.threat_protection.is_some() {
+            state.serialize_field("threatProtection", &self.threat_protection)?;
+        } else {
+            state.skip_field("threatProtection")?;
+        }
+        if self.timeout.is_some() {
+            state.serialize_field("timeout", &self.timeout)?;
+        } else {
+            state.skip_field("timeout")?;
+        }
+        if self.timeout_behavior.is_some() {
+            state.serialize_field("timeoutBehavior", &self.timeout_behavior)?;
+        } else {
+            state.skip_field("timeoutBehavior")?;
+        }
+        state.serialize_field("urls", &self.urls)?;
+        if self.viewport.is_some() {
+            state.serialize_field("viewport", &self.viewport)?;
+        } else {
+            state.skip_field("viewport")?;
+        }
+        if self.wait_for.is_some() {
+            state.serialize_field("waitFor", &self.wait_for)?;
+        } else {
+            state.skip_field("waitFor")?;
+        }
+        if self.web_bot_auth.is_some() {
+            state.serialize_field("webBotAuth", &self.web_bot_auth)?;
+        } else {
+            state.skip_field("webBotAuth")?;
+        }
+        if self.webhook.is_some() {
+            state.serialize_field("webhook", &self.webhook)?;
+        } else {
+            state.skip_field("webhook")?;
+        }
+        if self.zero_data_retention.is_some() {
+            state.serialize_field("zeroDataRetention", &self.zero_data_retention)?;
+        } else {
+            state.skip_field("zeroDataRetention")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/paths/~1batch~1scrape/post/requestBody/content/application~1json/schema/allOf/0/properties/webhook`.
+#[derive(Clone, Debug, Default)]
+pub struct ScrapeAndExtractFromUrlsBodyWebhook {
+    pub events: Option<Vec<ScrapeAndExtractFromUrlsBodyWebhookEventsItem>>,
+    pub headers: Option<std::collections::BTreeMap<String, String>>,
+    pub metadata: Option<std::collections::BTreeMap<String, serde_json::Value>>,
+    pub url: String,
+}
+impl<'de> super::support::Assemble<'de> for ScrapeAndExtractFromUrlsBodyWebhook {
+    const NAME: &'static str = "ScrapeAndExtractFromUrlsBodyWebhook";
+    const FIELDS: &'static [&'static str] = &["events", "headers", "metadata", "url"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            events: buffer.take("events")?,
+            headers: buffer.take("headers")?,
+            metadata: buffer.take("metadata")?,
+            url: buffer.take("url")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ScrapeAndExtractFromUrlsBodyWebhook {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ScrapeAndExtractFromUrlsBodyWebhook {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 1usize;
+        if self.events.is_some() {
+            count += 1;
+        }
+        if self.headers.is_some() {
+            count += 1;
+        }
+        if self.metadata.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("ScrapeAndExtractFromUrlsBodyWebhook", count)?;
+        if self.events.is_some() {
+            state.serialize_field("events", &self.events)?;
+        } else {
+            state.skip_field("events")?;
+        }
+        if self.headers.is_some() {
+            state.serialize_field("headers", &self.headers)?;
+        } else {
+            state.skip_field("headers")?;
+        }
+        if self.metadata.is_some() {
+            state.serialize_field("metadata", &self.metadata)?;
+        } else {
+            state.skip_field("metadata")?;
+        }
+        state.serialize_field("url", &self.url)?;
+        state.end()
+    }
+}
+/// Generated from `/paths/~1batch~1scrape/post/requestBody/content/application~1json/schema/allOf/0/properties/webhook/properties/events/items`.
+#[derive(Clone, Debug)]
+pub enum ScrapeAndExtractFromUrlsBodyWebhookEventsItem {
+    Completed,
+    Page,
+    Failed,
+    Started,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl ScrapeAndExtractFromUrlsBodyWebhookEventsItem {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Completed => "completed",
+            Self::Page => "page",
+            Self::Failed => "failed",
+            Self::Started => "started",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for ScrapeAndExtractFromUrlsBodyWebhookEventsItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "ScrapeAndExtractFromUrlsBodyWebhookEventsItem",
+                |name| match name {
+                    "completed" => Some(Self::Completed),
+                    "page" => Some(Self::Page),
+                    "failed" => Some(Self::Failed),
+                    "started" => Some(Self::Started),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for ScrapeAndExtractFromUrlsBodyWebhookEventsItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/paths/~1batch~1scrape/post/responses/402/content/application~1json/schema`.
+#[derive(Clone, Debug, Default)]
+pub struct ScrapeAndExtractFromUrlsResponse402 {
+    pub error: Option<String>,
+}
+impl<'de> super::support::Assemble<'de> for ScrapeAndExtractFromUrlsResponse402 {
+    const NAME: &'static str = "ScrapeAndExtractFromUrlsResponse402";
+    const FIELDS: &'static [&'static str] = &["error"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            error: buffer.take("error")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ScrapeAndExtractFromUrlsResponse402 {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ScrapeAndExtractFromUrlsResponse402 {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.error.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("ScrapeAndExtractFromUrlsResponse402", count)?;
+        if self.error.is_some() {
+            state.serialize_field("error", &self.error)?;
+        } else {
+            state.skip_field("error")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/paths/~1batch~1scrape~1{id}/delete/responses/200/content/application~1json/schema`.
+#[derive(Clone, Debug, Default)]
+pub struct CancelBatchScrapeResponse200 {
+    pub status: Option<CancelBatchScrapeResponse200Status>,
+}
+impl<'de> super::support::Assemble<'de> for CancelBatchScrapeResponse200 {
+    const NAME: &'static str = "CancelBatchScrapeResponse200";
+    const FIELDS: &'static [&'static str] = &["status"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            status: buffer.take("status")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for CancelBatchScrapeResponse200 {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for CancelBatchScrapeResponse200 {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.status.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("CancelBatchScrapeResponse200", count)?;
+        if self.status.is_some() {
+            state.serialize_field("status", &self.status)?;
+        } else {
+            state.skip_field("status")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/paths/~1batch~1scrape~1{id}/delete/responses/200/content/application~1json/schema/properties/status`.
+#[derive(Clone, Debug)]
+pub enum CancelBatchScrapeResponse200Status {
+    Cancelled,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl CancelBatchScrapeResponse200Status {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Cancelled => "cancelled",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for CancelBatchScrapeResponse200Status {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "CancelBatchScrapeResponse200Status",
+                |name| match name {
+                    "cancelled" => Some(Self::Cancelled),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for CancelBatchScrapeResponse200Status {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/paths/~1extract/post/requestBody/content/application~1json/schema`.
+#[derive(Clone, Debug, Default)]
+pub struct ExtractDataBody {
+    ///
+    /// The server assumes `false` when this member is absent.
+    pub enable_web_search: Option<bool>,
+    ///
+    /// The server assumes `true` when this member is absent.
+    pub ignore_invalid_ur_ls: Option<bool>,
+    ///
+    /// The server assumes `false` when this member is absent.
+    pub ignore_sitemap: Option<bool>,
+    ///
+    /// The server assumes `true` when this member is absent.
+    pub include_subdomains: Option<bool>,
+    pub prompt: Option<String>,
+    pub schema: Option<std::collections::BTreeMap<String, serde_json::Value>>,
+    pub scrape_options: Option<ScrapeOptions>,
+    ///
+    /// The server assumes `false` when this member is absent.
+    pub show_sources: Option<bool>,
+    pub threat_protection: Option<ThreatProtectionOverride>,
+    pub urls: Vec<String>,
+}
+impl<'de> super::support::Assemble<'de> for ExtractDataBody {
+    const NAME: &'static str = "ExtractDataBody";
+    const FIELDS: &'static [&'static str] = &[
+        "enableWebSearch",
+        "ignoreInvalidURLs",
+        "ignoreSitemap",
+        "includeSubdomains",
+        "prompt",
+        "schema",
+        "scrapeOptions",
+        "showSources",
+        "threatProtection",
+        "urls",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            enable_web_search: buffer.take("enableWebSearch")?,
+            ignore_invalid_ur_ls: buffer.take("ignoreInvalidURLs")?,
+            ignore_sitemap: buffer.take("ignoreSitemap")?,
+            include_subdomains: buffer.take("includeSubdomains")?,
+            prompt: buffer.take("prompt")?,
+            schema: buffer.take("schema")?,
+            scrape_options: buffer.take("scrapeOptions")?,
+            show_sources: buffer.take("showSources")?,
+            threat_protection: buffer.take("threatProtection")?,
+            urls: buffer.take("urls")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ExtractDataBody {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ExtractDataBody {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 1usize;
+        if self.enable_web_search.is_some() {
+            count += 1;
+        }
+        if self.ignore_invalid_ur_ls.is_some() {
+            count += 1;
+        }
+        if self.ignore_sitemap.is_some() {
+            count += 1;
+        }
+        if self.include_subdomains.is_some() {
+            count += 1;
+        }
+        if self.prompt.is_some() {
+            count += 1;
+        }
+        if self.schema.is_some() {
+            count += 1;
+        }
+        if self.scrape_options.is_some() {
+            count += 1;
+        }
+        if self.show_sources.is_some() {
+            count += 1;
+        }
+        if self.threat_protection.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("ExtractDataBody", count)?;
+        if self.enable_web_search.is_some() {
+            state.serialize_field("enableWebSearch", &self.enable_web_search)?;
+        } else {
+            state.skip_field("enableWebSearch")?;
+        }
+        if self.ignore_invalid_ur_ls.is_some() {
+            state.serialize_field("ignoreInvalidURLs", &self.ignore_invalid_ur_ls)?;
+        } else {
+            state.skip_field("ignoreInvalidURLs")?;
+        }
+        if self.ignore_sitemap.is_some() {
+            state.serialize_field("ignoreSitemap", &self.ignore_sitemap)?;
+        } else {
+            state.skip_field("ignoreSitemap")?;
+        }
+        if self.include_subdomains.is_some() {
+            state.serialize_field("includeSubdomains", &self.include_subdomains)?;
+        } else {
+            state.skip_field("includeSubdomains")?;
+        }
+        if self.prompt.is_some() {
+            state.serialize_field("prompt", &self.prompt)?;
+        } else {
+            state.skip_field("prompt")?;
+        }
+        if self.schema.is_some() {
+            state.serialize_field("schema", &self.schema)?;
+        } else {
+            state.skip_field("schema")?;
+        }
+        if self.scrape_options.is_some() {
+            state.serialize_field("scrapeOptions", &self.scrape_options)?;
+        } else {
+            state.skip_field("scrapeOptions")?;
+        }
+        if self.show_sources.is_some() {
+            state.serialize_field("showSources", &self.show_sources)?;
+        } else {
+            state.skip_field("showSources")?;
+        }
+        if self.threat_protection.is_some() {
+            state.serialize_field("threatProtection", &self.threat_protection)?;
+        } else {
+            state.skip_field("threatProtection")?;
+        }
+        state.serialize_field("urls", &self.urls)?;
+        state.end()
+    }
+}
 /// Generated from `/paths/~1map/post/requestBody/content/application~1json/schema`.
 #[derive(Clone, Debug, Default)]
 pub struct MapUrlsBody {
@@ -10426,56 +12873,6 @@ impl serde::Serialize for MapUrlsBodySitemap {
         S: serde::Serializer,
     {
         serializer.serialize_str(self.as_str())
-    }
-}
-/// Generated from `/paths/~1map/post/responses/402/content/application~1json/schema`.
-#[derive(Clone, Debug, Default)]
-pub struct MapUrlsResponse402 {
-    pub error: Option<String>,
-}
-impl<'de> super::support::Assemble<'de> for MapUrlsResponse402 {
-    const NAME: &'static str = "MapUrlsResponse402";
-    const FIELDS: &'static [&'static str] = &["error"];
-    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
-    where
-        E: serde::de::Error,
-    {
-        Ok(Self {
-            error: buffer.take("error")?,
-        })
-    }
-}
-impl<'de> serde::Deserialize<'de> for MapUrlsResponse402 {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        use super::support::Assemble as _;
-        serde::Deserializer::deserialize_struct(
-            deserializer,
-            Self::NAME,
-            Self::FIELDS,
-            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
-        )
-    }
-}
-impl serde::Serialize for MapUrlsResponse402 {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        use serde::ser::SerializeStruct as _;
-        let mut count = 0usize;
-        if self.error.is_some() {
-            count += 1;
-        }
-        let mut state = serializer.serialize_struct("MapUrlsResponse402", count)?;
-        if self.error.is_some() {
-            state.serialize_field("error", &self.error)?;
-        } else {
-            state.skip_field("error")?;
-        }
-        state.end()
     }
 }
 /// Generated from `/paths/~1map/post/responses/408/content/application~1json/schema`.
@@ -11420,6 +13817,2070 @@ impl serde::Serialize for ScrapeAndExtractFromUrlResponse403RequiresActionType {
         serializer.serialize_str(self.as_str())
     }
 }
+/// Generated from `/paths/~1search/post/requestBody/content/application~1json/schema`.
+#[derive(Clone, Debug, Default)]
+pub struct SearchAndScrapeBody {
+    pub categories: Option<SearchAndScrapeBodyCategories>,
+    ///
+    /// The server assumes `"US"` when this member is absent.
+    pub country: Option<String>,
+    pub date: Option<SearchAndScrapeBodyDate>,
+    pub domain_tools: Option<bool>,
+    pub enterprise: Option<Vec<SearchAndScrapeBodyEnterpriseItem>>,
+    pub exclude_domains: Option<Vec<String>>,
+    ///
+    /// The server assumes `true` when this member is absent.
+    pub highlights: Option<SearchAndScrapeBodyHighlights>,
+    ///
+    /// The server assumes `false` when this member is absent.
+    pub ignore_invalid_ur_ls: Option<bool>,
+    pub include_domains: Option<Vec<String>>,
+    ///
+    /// The server assumes `"instant"` when this member is absent.
+    pub lane: Option<SearchAndScrapeBodyLane>,
+    ///
+    /// The server assumes `10` when this member is absent.
+    pub limit: Option<u64>,
+    pub location: Option<String>,
+    pub query: String,
+    pub safe: Option<bool>,
+    ///
+    /// The server assumes `{}` when this member is absent.
+    pub scrape_options: Option<ScrapeOptions>,
+    ///
+    /// The server assumes `[{"type":"web"}]` when this member is absent.
+    pub sources: Option<Vec<SearchAndScrapeBodySourcesItem>>,
+    pub tbs: Option<String>,
+    pub threat_protection: Option<ThreatProtectionOverride>,
+    ///
+    /// The server assumes `60000` when this member is absent.
+    pub timeout: Option<i64>,
+    ///
+    /// The server assumes `"compact"` when this member is absent.
+    pub tool_detail: Option<
+        PathsScrapePostRequestBodyContentApplicationJsonSchemaAllOf3PropertiesToolDetail,
+    >,
+}
+impl<'de> super::support::Assemble<'de> for SearchAndScrapeBody {
+    const NAME: &'static str = "SearchAndScrapeBody";
+    const FIELDS: &'static [&'static str] = &[
+        "categories",
+        "country",
+        "date",
+        "domainTools",
+        "enterprise",
+        "excludeDomains",
+        "highlights",
+        "ignoreInvalidURLs",
+        "includeDomains",
+        "lane",
+        "limit",
+        "location",
+        "query",
+        "safe",
+        "scrapeOptions",
+        "sources",
+        "tbs",
+        "threatProtection",
+        "timeout",
+        "toolDetail",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            categories: buffer.take("categories")?,
+            country: buffer.take("country")?,
+            date: buffer.take("date")?,
+            domain_tools: buffer.take("domainTools")?,
+            enterprise: buffer.take("enterprise")?,
+            exclude_domains: buffer.take("excludeDomains")?,
+            highlights: buffer.take("highlights")?,
+            ignore_invalid_ur_ls: buffer.take("ignoreInvalidURLs")?,
+            include_domains: buffer.take("includeDomains")?,
+            lane: buffer.take("lane")?,
+            limit: buffer.take("limit")?,
+            location: buffer.take("location")?,
+            query: buffer.take("query")?,
+            safe: buffer.take("safe")?,
+            scrape_options: buffer.take("scrapeOptions")?,
+            sources: buffer.take("sources")?,
+            tbs: buffer.take("tbs")?,
+            threat_protection: buffer.take("threatProtection")?,
+            timeout: buffer.take("timeout")?,
+            tool_detail: buffer.take("toolDetail")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for SearchAndScrapeBody {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for SearchAndScrapeBody {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 1usize;
+        if self.categories.is_some() {
+            count += 1;
+        }
+        if self.country.is_some() {
+            count += 1;
+        }
+        if self.date.is_some() {
+            count += 1;
+        }
+        if self.domain_tools.is_some() {
+            count += 1;
+        }
+        if self.enterprise.is_some() {
+            count += 1;
+        }
+        if self.exclude_domains.is_some() {
+            count += 1;
+        }
+        if self.highlights.is_some() {
+            count += 1;
+        }
+        if self.ignore_invalid_ur_ls.is_some() {
+            count += 1;
+        }
+        if self.include_domains.is_some() {
+            count += 1;
+        }
+        if self.lane.is_some() {
+            count += 1;
+        }
+        if self.limit.is_some() {
+            count += 1;
+        }
+        if self.location.is_some() {
+            count += 1;
+        }
+        if self.safe.is_some() {
+            count += 1;
+        }
+        if self.scrape_options.is_some() {
+            count += 1;
+        }
+        if self.sources.is_some() {
+            count += 1;
+        }
+        if self.tbs.is_some() {
+            count += 1;
+        }
+        if self.threat_protection.is_some() {
+            count += 1;
+        }
+        if self.timeout.is_some() {
+            count += 1;
+        }
+        if self.tool_detail.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("SearchAndScrapeBody", count)?;
+        if self.categories.is_some() {
+            state.serialize_field("categories", &self.categories)?;
+        } else {
+            state.skip_field("categories")?;
+        }
+        if self.country.is_some() {
+            state.serialize_field("country", &self.country)?;
+        } else {
+            state.skip_field("country")?;
+        }
+        if self.date.is_some() {
+            state.serialize_field("date", &self.date)?;
+        } else {
+            state.skip_field("date")?;
+        }
+        if self.domain_tools.is_some() {
+            state.serialize_field("domainTools", &self.domain_tools)?;
+        } else {
+            state.skip_field("domainTools")?;
+        }
+        if self.enterprise.is_some() {
+            state.serialize_field("enterprise", &self.enterprise)?;
+        } else {
+            state.skip_field("enterprise")?;
+        }
+        if self.exclude_domains.is_some() {
+            state.serialize_field("excludeDomains", &self.exclude_domains)?;
+        } else {
+            state.skip_field("excludeDomains")?;
+        }
+        if self.highlights.is_some() {
+            state.serialize_field("highlights", &self.highlights)?;
+        } else {
+            state.skip_field("highlights")?;
+        }
+        if self.ignore_invalid_ur_ls.is_some() {
+            state.serialize_field("ignoreInvalidURLs", &self.ignore_invalid_ur_ls)?;
+        } else {
+            state.skip_field("ignoreInvalidURLs")?;
+        }
+        if self.include_domains.is_some() {
+            state.serialize_field("includeDomains", &self.include_domains)?;
+        } else {
+            state.skip_field("includeDomains")?;
+        }
+        if self.lane.is_some() {
+            state.serialize_field("lane", &self.lane)?;
+        } else {
+            state.skip_field("lane")?;
+        }
+        if self.limit.is_some() {
+            state.serialize_field("limit", &self.limit)?;
+        } else {
+            state.skip_field("limit")?;
+        }
+        if self.location.is_some() {
+            state.serialize_field("location", &self.location)?;
+        } else {
+            state.skip_field("location")?;
+        }
+        state.serialize_field("query", &self.query)?;
+        if self.safe.is_some() {
+            state.serialize_field("safe", &self.safe)?;
+        } else {
+            state.skip_field("safe")?;
+        }
+        if self.scrape_options.is_some() {
+            state.serialize_field("scrapeOptions", &self.scrape_options)?;
+        } else {
+            state.skip_field("scrapeOptions")?;
+        }
+        if self.sources.is_some() {
+            state.serialize_field("sources", &self.sources)?;
+        } else {
+            state.skip_field("sources")?;
+        }
+        if self.tbs.is_some() {
+            state.serialize_field("tbs", &self.tbs)?;
+        } else {
+            state.skip_field("tbs")?;
+        }
+        if self.threat_protection.is_some() {
+            state.serialize_field("threatProtection", &self.threat_protection)?;
+        } else {
+            state.skip_field("threatProtection")?;
+        }
+        if self.timeout.is_some() {
+            state.serialize_field("timeout", &self.timeout)?;
+        } else {
+            state.skip_field("timeout")?;
+        }
+        if self.tool_detail.is_some() {
+            state.serialize_field("toolDetail", &self.tool_detail)?;
+        } else {
+            state.skip_field("toolDetail")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/paths/~1search/post/requestBody/content/application~1json/schema/properties/categories`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum SearchAndScrapeBodyCategories {
+    SearchAndScrapeBodyCategories0ItemList(Box<Vec<SearchAndScrapeBodyCategories0Item>>),
+    SearchAndScrapeBodyCategories1ItemList(Box<Vec<SearchAndScrapeBodyCategories1Item>>),
+    /// A payload that fits no variant's shape, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
+    Unknown(Box<serde_json::Value>),
+}
+/// Generated from `/paths/~1search/post/requestBody/content/application~1json/schema/properties/categories/oneOf/0/items`.
+#[derive(Clone, Debug)]
+pub enum SearchAndScrapeBodyCategories0Item {
+    Developer,
+    Gov,
+    Research,
+    Pdf,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl SearchAndScrapeBodyCategories0Item {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Developer => "developer",
+            Self::Gov => "gov",
+            Self::Research => "research",
+            Self::Pdf => "pdf",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for SearchAndScrapeBodyCategories0Item {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "SearchAndScrapeBodyCategories0Item",
+                |name| match name {
+                    "developer" => Some(Self::Developer),
+                    "gov" => Some(Self::Gov),
+                    "research" => Some(Self::Research),
+                    "pdf" => Some(Self::Pdf),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for SearchAndScrapeBodyCategories0Item {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/paths/~1search/post/requestBody/content/application~1json/schema/properties/categories/oneOf/1/items`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "type")]
+pub enum SearchAndScrapeBodyCategories1Item {
+    #[serde(rename = "developer")]
+    Developer,
+    #[serde(rename = "gov")]
+    Gov,
+    #[serde(rename = "research")]
+    Research,
+    #[serde(rename = "pdf")]
+    Pdf,
+    #[serde(untagged)]
+    /// A payload that names no variant in its tag, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
+    Unknown(Box<serde_json::Value>),
+}
+/// Generated from `/paths/~1search/post/requestBody/content/application~1json/schema/properties/date`.
+#[derive(Clone, Debug, Default)]
+pub struct SearchAndScrapeBodyDate {
+    pub from: Option<jiff::civil::Date>,
+    pub to: Option<jiff::civil::Date>,
+}
+impl<'de> super::support::Assemble<'de> for SearchAndScrapeBodyDate {
+    const NAME: &'static str = "SearchAndScrapeBodyDate";
+    const FIELDS: &'static [&'static str] = &["from", "to"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            from: buffer.take("from")?,
+            to: buffer.take("to")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for SearchAndScrapeBodyDate {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for SearchAndScrapeBodyDate {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.from.is_some() {
+            count += 1;
+        }
+        if self.to.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("SearchAndScrapeBodyDate", count)?;
+        if self.from.is_some() {
+            state.serialize_field("from", &self.from)?;
+        } else {
+            state.skip_field("from")?;
+        }
+        if self.to.is_some() {
+            state.serialize_field("to", &self.to)?;
+        } else {
+            state.skip_field("to")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/paths/~1search/post/requestBody/content/application~1json/schema/properties/enterprise/items`.
+#[derive(Clone, Debug)]
+pub enum SearchAndScrapeBodyEnterpriseItem {
+    Anon,
+    Zdr,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl SearchAndScrapeBodyEnterpriseItem {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Anon => "anon",
+            Self::Zdr => "zdr",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for SearchAndScrapeBodyEnterpriseItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "SearchAndScrapeBodyEnterpriseItem",
+                |name| match name {
+                    "anon" => Some(Self::Anon),
+                    "zdr" => Some(Self::Zdr),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for SearchAndScrapeBodyEnterpriseItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/paths/~1search/post/requestBody/content/application~1json/schema/properties/highlights`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum SearchAndScrapeBodyHighlights {
+    Boolean(Box<bool>),
+    SearchAndScrapeBodyHighlights1(Box<SearchAndScrapeBodyHighlights1>),
+    /// A payload that fits no variant's shape, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
+    Unknown(Box<serde_json::Value>),
+}
+/// Generated from `/paths/~1search/post/requestBody/content/application~1json/schema/properties/highlights/oneOf/1`.
+#[derive(Clone, Debug, Default)]
+pub struct SearchAndScrapeBodyHighlights1 {
+    pub max_characters: Option<u64>,
+}
+impl<'de> super::support::Assemble<'de> for SearchAndScrapeBodyHighlights1 {
+    const NAME: &'static str = "SearchAndScrapeBodyHighlights1";
+    const FIELDS: &'static [&'static str] = &["maxCharacters"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            max_characters: buffer.take("maxCharacters")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for SearchAndScrapeBodyHighlights1 {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for SearchAndScrapeBodyHighlights1 {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.max_characters.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("SearchAndScrapeBodyHighlights1", count)?;
+        if self.max_characters.is_some() {
+            state.serialize_field("maxCharacters", &self.max_characters)?;
+        } else {
+            state.skip_field("maxCharacters")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/paths/~1search/post/requestBody/content/application~1json/schema/properties/lane`.
+#[derive(Clone, Debug)]
+pub enum SearchAndScrapeBodyLane {
+    Instant,
+    Ultra,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl SearchAndScrapeBodyLane {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Instant => "instant",
+            Self::Ultra => "ultra",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for SearchAndScrapeBodyLane {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "SearchAndScrapeBodyLane",
+                |name| match name {
+                    "instant" => Some(Self::Instant),
+                    "ultra" => Some(Self::Ultra),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for SearchAndScrapeBodyLane {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/paths/~1search/post/requestBody/content/application~1json/schema/properties/sources/items`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "type")]
+pub enum SearchAndScrapeBodySourcesItem {
+    #[serde(rename = "web")]
+    Web(Box<Web>),
+    #[serde(rename = "images")]
+    Images,
+    #[serde(rename = "news")]
+    News,
+    #[serde(rename = "alexandria")]
+    Alexandria,
+    #[serde(rename = "papers")]
+    Papers(Box<Papers>),
+    #[serde(untagged)]
+    /// A payload that names no variant in its tag, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
+    Unknown(Box<serde_json::Value>),
+}
+/// Generated from `/paths/~1search/post/requestBody/content/application~1json/schema/properties/sources/items/oneOf/0`.
+#[derive(Clone, Debug, Default)]
+pub struct Web {
+    pub location: Option<String>,
+    pub tbs: Option<String>,
+}
+impl<'de> super::support::Assemble<'de> for Web {
+    const NAME: &'static str = "Web";
+    const FIELDS: &'static [&'static str] = &["location", "tbs"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            location: buffer.take("location")?,
+            tbs: buffer.take("tbs")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for Web {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for Web {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.location.is_some() {
+            count += 1;
+        }
+        if self.tbs.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("Web", count)?;
+        if self.location.is_some() {
+            state.serialize_field("location", &self.location)?;
+        } else {
+            state.skip_field("location")?;
+        }
+        if self.tbs.is_some() {
+            state.serialize_field("tbs", &self.tbs)?;
+        } else {
+            state.skip_field("tbs")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/paths/~1search/post/requestBody/content/application~1json/schema/properties/sources/items/oneOf/4`.
+#[derive(Clone, Debug, Default)]
+pub struct Papers {
+    pub authors: Option<Vec<String>>,
+    pub categories: Option<Vec<String>>,
+    pub from: Option<jiff::civil::Date>,
+    ///
+    /// The server assumes `"relevance"` when this member is absent.
+    pub sort: Option<SearchAndScrapeBodySourcesItem4Sort>,
+    pub to: Option<jiff::civil::Date>,
+}
+impl<'de> super::support::Assemble<'de> for Papers {
+    const NAME: &'static str = "Papers";
+    const FIELDS: &'static [&'static str] = &[
+        "authors",
+        "categories",
+        "from",
+        "sort",
+        "to",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            authors: buffer.take("authors")?,
+            categories: buffer.take("categories")?,
+            from: buffer.take("from")?,
+            sort: buffer.take("sort")?,
+            to: buffer.take("to")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for Papers {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for Papers {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.authors.is_some() {
+            count += 1;
+        }
+        if self.categories.is_some() {
+            count += 1;
+        }
+        if self.from.is_some() {
+            count += 1;
+        }
+        if self.sort.is_some() {
+            count += 1;
+        }
+        if self.to.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("Papers", count)?;
+        if self.authors.is_some() {
+            state.serialize_field("authors", &self.authors)?;
+        } else {
+            state.skip_field("authors")?;
+        }
+        if self.categories.is_some() {
+            state.serialize_field("categories", &self.categories)?;
+        } else {
+            state.skip_field("categories")?;
+        }
+        if self.from.is_some() {
+            state.serialize_field("from", &self.from)?;
+        } else {
+            state.skip_field("from")?;
+        }
+        if self.sort.is_some() {
+            state.serialize_field("sort", &self.sort)?;
+        } else {
+            state.skip_field("sort")?;
+        }
+        if self.to.is_some() {
+            state.serialize_field("to", &self.to)?;
+        } else {
+            state.skip_field("to")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/paths/~1search/post/requestBody/content/application~1json/schema/properties/sources/items/oneOf/4/properties/sort`.
+#[derive(Clone, Debug)]
+pub enum SearchAndScrapeBodySourcesItem4Sort {
+    Relevance,
+    DateDesc,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl SearchAndScrapeBodySourcesItem4Sort {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Relevance => "relevance",
+            Self::DateDesc => "date_desc",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for SearchAndScrapeBodySourcesItem4Sort {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "SearchAndScrapeBodySourcesItem4Sort",
+                |name| match name {
+                    "relevance" => Some(Self::Relevance),
+                    "date_desc" => Some(Self::DateDesc),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for SearchAndScrapeBodySourcesItem4Sort {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/paths/~1search/post/responses/200/content/application~1json/schema`.
+#[derive(Clone, Debug, Default)]
+pub struct SearchAndScrapeResponse200 {
+    pub credits_used: Option<i64>,
+    pub data: Option<SearchAndScrapeResponse200Data>,
+    pub id: Option<String>,
+    pub lane: Option<SearchAndScrapeBodyLane>,
+    pub max_credits: Option<i64>,
+    pub max_credits_reached: Option<bool>,
+    pub success: Option<bool>,
+    pub warning: Option<String>,
+}
+impl<'de> super::support::Assemble<'de> for SearchAndScrapeResponse200 {
+    const NAME: &'static str = "SearchAndScrapeResponse200";
+    const FIELDS: &'static [&'static str] = &[
+        "creditsUsed",
+        "data",
+        "id",
+        "lane",
+        "maxCredits",
+        "maxCreditsReached",
+        "success",
+        "warning",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            credits_used: buffer.take("creditsUsed")?,
+            data: buffer.take("data")?,
+            id: buffer.take("id")?,
+            lane: buffer.take("lane")?,
+            max_credits: buffer.take("maxCredits")?,
+            max_credits_reached: buffer.take("maxCreditsReached")?,
+            success: buffer.take("success")?,
+            warning: buffer.take("warning")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for SearchAndScrapeResponse200 {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for SearchAndScrapeResponse200 {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.credits_used.is_some() {
+            count += 1;
+        }
+        if self.data.is_some() {
+            count += 1;
+        }
+        if self.id.is_some() {
+            count += 1;
+        }
+        if self.lane.is_some() {
+            count += 1;
+        }
+        if self.max_credits.is_some() {
+            count += 1;
+        }
+        if self.max_credits_reached.is_some() {
+            count += 1;
+        }
+        if self.success.is_some() {
+            count += 1;
+        }
+        if self.warning.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("SearchAndScrapeResponse200", count)?;
+        if self.credits_used.is_some() {
+            state.serialize_field("creditsUsed", &self.credits_used)?;
+        } else {
+            state.skip_field("creditsUsed")?;
+        }
+        if self.data.is_some() {
+            state.serialize_field("data", &self.data)?;
+        } else {
+            state.skip_field("data")?;
+        }
+        if self.id.is_some() {
+            state.serialize_field("id", &self.id)?;
+        } else {
+            state.skip_field("id")?;
+        }
+        if self.lane.is_some() {
+            state.serialize_field("lane", &self.lane)?;
+        } else {
+            state.skip_field("lane")?;
+        }
+        if self.max_credits.is_some() {
+            state.serialize_field("maxCredits", &self.max_credits)?;
+        } else {
+            state.skip_field("maxCredits")?;
+        }
+        if self.max_credits_reached.is_some() {
+            state.serialize_field("maxCreditsReached", &self.max_credits_reached)?;
+        } else {
+            state.skip_field("maxCreditsReached")?;
+        }
+        if self.success.is_some() {
+            state.serialize_field("success", &self.success)?;
+        } else {
+            state.skip_field("success")?;
+        }
+        if self.warning.is_some() {
+            state.serialize_field("warning", &self.warning)?;
+        } else {
+            state.skip_field("warning")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/paths/~1search/post/responses/200/content/application~1json/schema/properties/data`.
+#[derive(Clone, Debug, Default)]
+pub struct SearchAndScrapeResponse200Data {
+    pub additional_results: Option<
+        Vec<SearchAndScrapeResponse200DataAdditionalResultsItem>,
+    >,
+    pub images: Option<Vec<SearchAndScrapeResponse200DataImagesItem>>,
+    pub news: Option<Vec<SearchAndScrapeResponse200DataNewsItem>>,
+    pub papers: Option<Vec<ResearchPaperResult>>,
+    pub tools: Option<Vec<DiscoveredTool>>,
+    pub web: Option<Vec<SearchAndScrapeResponse200DataWebItem>>,
+}
+impl<'de> super::support::Assemble<'de> for SearchAndScrapeResponse200Data {
+    const NAME: &'static str = "SearchAndScrapeResponse200Data";
+    const FIELDS: &'static [&'static str] = &[
+        "additionalResults",
+        "images",
+        "news",
+        "papers",
+        "tools",
+        "web",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            additional_results: buffer.take("additionalResults")?,
+            images: buffer.take("images")?,
+            news: buffer.take("news")?,
+            papers: buffer.take("papers")?,
+            tools: buffer.take("tools")?,
+            web: buffer.take("web")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for SearchAndScrapeResponse200Data {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for SearchAndScrapeResponse200Data {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.additional_results.is_some() {
+            count += 1;
+        }
+        if self.images.is_some() {
+            count += 1;
+        }
+        if self.news.is_some() {
+            count += 1;
+        }
+        if self.papers.is_some() {
+            count += 1;
+        }
+        if self.tools.is_some() {
+            count += 1;
+        }
+        if self.web.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("SearchAndScrapeResponse200Data", count)?;
+        if self.additional_results.is_some() {
+            state.serialize_field("additionalResults", &self.additional_results)?;
+        } else {
+            state.skip_field("additionalResults")?;
+        }
+        if self.images.is_some() {
+            state.serialize_field("images", &self.images)?;
+        } else {
+            state.skip_field("images")?;
+        }
+        if self.news.is_some() {
+            state.serialize_field("news", &self.news)?;
+        } else {
+            state.skip_field("news")?;
+        }
+        if self.papers.is_some() {
+            state.serialize_field("papers", &self.papers)?;
+        } else {
+            state.skip_field("papers")?;
+        }
+        if self.tools.is_some() {
+            state.serialize_field("tools", &self.tools)?;
+        } else {
+            state.skip_field("tools")?;
+        }
+        if self.web.is_some() {
+            state.serialize_field("web", &self.web)?;
+        } else {
+            state.skip_field("web")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/paths/~1search/post/responses/200/content/application~1json/schema/properties/data/properties/additionalResults/items`.
+#[derive(Clone, Debug, Default)]
+pub struct SearchAndScrapeResponse200DataAdditionalResultsItem {
+    pub as_of: Option<String>,
+    pub attached_to_url: Option<String>,
+    pub attribution: Option<String>,
+    pub data: std::collections::BTreeMap<String, serde_json::Value>,
+    pub role: Option<SearchAndScrapeResponse200DataAdditionalResultsItemRole>,
+    pub summary: Option<String>,
+    pub title: Option<String>,
+    pub type_: String,
+    pub upgrade_hint: Option<
+        SearchAndScrapeResponse200DataAdditionalResultsItemUpgradeHint,
+    >,
+    pub url: Option<String>,
+}
+impl<'de> super::support::Assemble<'de>
+for SearchAndScrapeResponse200DataAdditionalResultsItem {
+    const NAME: &'static str = "SearchAndScrapeResponse200DataAdditionalResultsItem";
+    const FIELDS: &'static [&'static str] = &[
+        "asOf",
+        "attachedToUrl",
+        "attribution",
+        "data",
+        "role",
+        "summary",
+        "title",
+        "type",
+        "upgradeHint",
+        "url",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            as_of: buffer.take("asOf")?,
+            attached_to_url: buffer.take("attachedToUrl")?,
+            attribution: buffer.take("attribution")?,
+            data: buffer.take("data")?,
+            role: buffer.take("role")?,
+            summary: buffer.take("summary")?,
+            title: buffer.take("title")?,
+            type_: buffer.take("type")?,
+            upgrade_hint: buffer.take("upgradeHint")?,
+            url: buffer.take("url")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de>
+for SearchAndScrapeResponse200DataAdditionalResultsItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for SearchAndScrapeResponse200DataAdditionalResultsItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 2usize;
+        if self.as_of.is_some() {
+            count += 1;
+        }
+        if self.attached_to_url.is_some() {
+            count += 1;
+        }
+        if self.attribution.is_some() {
+            count += 1;
+        }
+        if self.role.is_some() {
+            count += 1;
+        }
+        if self.summary.is_some() {
+            count += 1;
+        }
+        if self.title.is_some() {
+            count += 1;
+        }
+        if self.upgrade_hint.is_some() {
+            count += 1;
+        }
+        if self.url.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct(
+                "SearchAndScrapeResponse200DataAdditionalResultsItem",
+                count,
+            )?;
+        if self.as_of.is_some() {
+            state.serialize_field("asOf", &self.as_of)?;
+        } else {
+            state.skip_field("asOf")?;
+        }
+        if self.attached_to_url.is_some() {
+            state.serialize_field("attachedToUrl", &self.attached_to_url)?;
+        } else {
+            state.skip_field("attachedToUrl")?;
+        }
+        if self.attribution.is_some() {
+            state.serialize_field("attribution", &self.attribution)?;
+        } else {
+            state.skip_field("attribution")?;
+        }
+        state.serialize_field("data", &self.data)?;
+        if self.role.is_some() {
+            state.serialize_field("role", &self.role)?;
+        } else {
+            state.skip_field("role")?;
+        }
+        if self.summary.is_some() {
+            state.serialize_field("summary", &self.summary)?;
+        } else {
+            state.skip_field("summary")?;
+        }
+        if self.title.is_some() {
+            state.serialize_field("title", &self.title)?;
+        } else {
+            state.skip_field("title")?;
+        }
+        state.serialize_field("type", &self.type_)?;
+        if self.upgrade_hint.is_some() {
+            state.serialize_field("upgradeHint", &self.upgrade_hint)?;
+        } else {
+            state.skip_field("upgradeHint")?;
+        }
+        if self.url.is_some() {
+            state.serialize_field("url", &self.url)?;
+        } else {
+            state.skip_field("url")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/paths/~1search/post/responses/200/content/application~1json/schema/properties/data/properties/additionalResults/items/properties/role`.
+#[derive(Clone, Debug)]
+pub enum SearchAndScrapeResponse200DataAdditionalResultsItemRole {
+    Enrichment,
+    Result_,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl SearchAndScrapeResponse200DataAdditionalResultsItemRole {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Enrichment => "enrichment",
+            Self::Result_ => "result",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de>
+for SearchAndScrapeResponse200DataAdditionalResultsItemRole {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "SearchAndScrapeResponse200DataAdditionalResultsItemRole",
+                |name| match name {
+                    "enrichment" => Some(Self::Enrichment),
+                    "result" => Some(Self::Result_),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for SearchAndScrapeResponse200DataAdditionalResultsItemRole {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/paths/~1search/post/responses/200/content/application~1json/schema/properties/data/properties/additionalResults/items/properties/upgradeHint`.
+#[derive(Clone, Debug, Default)]
+pub struct SearchAndScrapeResponse200DataAdditionalResultsItemUpgradeHint {
+    pub capability: String,
+    pub reason: String,
+}
+impl<'de> super::support::Assemble<'de>
+for SearchAndScrapeResponse200DataAdditionalResultsItemUpgradeHint {
+    const NAME: &'static str = "SearchAndScrapeResponse200DataAdditionalResultsItemUpgradeHint";
+    const FIELDS: &'static [&'static str] = &["capability", "reason"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            capability: buffer.take("capability")?,
+            reason: buffer.take("reason")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de>
+for SearchAndScrapeResponse200DataAdditionalResultsItemUpgradeHint {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize
+for SearchAndScrapeResponse200DataAdditionalResultsItemUpgradeHint {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 2usize;
+        let mut state = serializer
+            .serialize_struct(
+                "SearchAndScrapeResponse200DataAdditionalResultsItemUpgradeHint",
+                count,
+            )?;
+        state.serialize_field("capability", &self.capability)?;
+        state.serialize_field("reason", &self.reason)?;
+        state.end()
+    }
+}
+/// Generated from `/paths/~1search/post/responses/200/content/application~1json/schema/properties/data/properties/images/items`.
+#[derive(Clone, Debug, Default)]
+pub struct SearchAndScrapeResponse200DataImagesItem {
+    pub image_height: Option<i64>,
+    pub image_url: Option<String>,
+    pub image_width: Option<i64>,
+    pub position: Option<i64>,
+    pub title: Option<String>,
+    pub url: Option<String>,
+}
+impl<'de> super::support::Assemble<'de> for SearchAndScrapeResponse200DataImagesItem {
+    const NAME: &'static str = "SearchAndScrapeResponse200DataImagesItem";
+    const FIELDS: &'static [&'static str] = &[
+        "imageHeight",
+        "imageUrl",
+        "imageWidth",
+        "position",
+        "title",
+        "url",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            image_height: buffer.take("imageHeight")?,
+            image_url: buffer.take("imageUrl")?,
+            image_width: buffer.take("imageWidth")?,
+            position: buffer.take("position")?,
+            title: buffer.take("title")?,
+            url: buffer.take("url")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for SearchAndScrapeResponse200DataImagesItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for SearchAndScrapeResponse200DataImagesItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.image_height.is_some() {
+            count += 1;
+        }
+        if self.image_url.is_some() {
+            count += 1;
+        }
+        if self.image_width.is_some() {
+            count += 1;
+        }
+        if self.position.is_some() {
+            count += 1;
+        }
+        if self.title.is_some() {
+            count += 1;
+        }
+        if self.url.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("SearchAndScrapeResponse200DataImagesItem", count)?;
+        if self.image_height.is_some() {
+            state.serialize_field("imageHeight", &self.image_height)?;
+        } else {
+            state.skip_field("imageHeight")?;
+        }
+        if self.image_url.is_some() {
+            state.serialize_field("imageUrl", &self.image_url)?;
+        } else {
+            state.skip_field("imageUrl")?;
+        }
+        if self.image_width.is_some() {
+            state.serialize_field("imageWidth", &self.image_width)?;
+        } else {
+            state.skip_field("imageWidth")?;
+        }
+        if self.position.is_some() {
+            state.serialize_field("position", &self.position)?;
+        } else {
+            state.skip_field("position")?;
+        }
+        if self.title.is_some() {
+            state.serialize_field("title", &self.title)?;
+        } else {
+            state.skip_field("title")?;
+        }
+        if self.url.is_some() {
+            state.serialize_field("url", &self.url)?;
+        } else {
+            state.skip_field("url")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/paths/~1search/post/responses/200/content/application~1json/schema/properties/data/properties/news/items`.
+#[derive(Clone, Debug, Default)]
+pub struct SearchAndScrapeResponse200DataNewsItem {
+    pub audio: Option<String>,
+    pub date: Option<String>,
+    pub emails: Option<Vec<String>>,
+    pub html: Option<String>,
+    pub image_url: Option<String>,
+    pub links: Option<Vec<String>>,
+    pub links_with_text: Option<
+        Vec<BatchScrapeStatusResponseObjDataItemLinksWithTextItem>,
+    >,
+    pub markdown: Option<String>,
+    pub metadata: Option<SearchAndScrapeResponse200DataNewsItemMetadata>,
+    pub parsed: Option<std::collections::BTreeMap<String, serde_json::Value>>,
+    pub phone_numbers: Option<Vec<String>>,
+    pub position: Option<i64>,
+    pub raw_html: Option<String>,
+    pub screenshot: Option<String>,
+    pub snippet: Option<String>,
+    pub title: Option<String>,
+    pub url: Option<String>,
+    pub video: Option<String>,
+}
+impl<'de> super::support::Assemble<'de> for SearchAndScrapeResponse200DataNewsItem {
+    const NAME: &'static str = "SearchAndScrapeResponse200DataNewsItem";
+    const FIELDS: &'static [&'static str] = &[
+        "audio",
+        "date",
+        "emails",
+        "html",
+        "imageUrl",
+        "links",
+        "linksWithText",
+        "markdown",
+        "metadata",
+        "parsed",
+        "phoneNumbers",
+        "position",
+        "rawHtml",
+        "screenshot",
+        "snippet",
+        "title",
+        "url",
+        "video",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            audio: buffer.take("audio")?,
+            date: buffer.take("date")?,
+            emails: buffer.take("emails")?,
+            html: buffer.take("html")?,
+            image_url: buffer.take("imageUrl")?,
+            links: buffer.take("links")?,
+            links_with_text: buffer.take("linksWithText")?,
+            markdown: buffer.take("markdown")?,
+            metadata: buffer.take("metadata")?,
+            parsed: buffer.take("parsed")?,
+            phone_numbers: buffer.take("phoneNumbers")?,
+            position: buffer.take("position")?,
+            raw_html: buffer.take("rawHtml")?,
+            screenshot: buffer.take("screenshot")?,
+            snippet: buffer.take("snippet")?,
+            title: buffer.take("title")?,
+            url: buffer.take("url")?,
+            video: buffer.take("video")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for SearchAndScrapeResponse200DataNewsItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for SearchAndScrapeResponse200DataNewsItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.audio.is_some() {
+            count += 1;
+        }
+        if self.date.is_some() {
+            count += 1;
+        }
+        if self.emails.is_some() {
+            count += 1;
+        }
+        if self.html.is_some() {
+            count += 1;
+        }
+        if self.image_url.is_some() {
+            count += 1;
+        }
+        if self.links.is_some() {
+            count += 1;
+        }
+        if self.links_with_text.is_some() {
+            count += 1;
+        }
+        if self.markdown.is_some() {
+            count += 1;
+        }
+        if self.metadata.is_some() {
+            count += 1;
+        }
+        if self.parsed.is_some() {
+            count += 1;
+        }
+        if self.phone_numbers.is_some() {
+            count += 1;
+        }
+        if self.position.is_some() {
+            count += 1;
+        }
+        if self.raw_html.is_some() {
+            count += 1;
+        }
+        if self.screenshot.is_some() {
+            count += 1;
+        }
+        if self.snippet.is_some() {
+            count += 1;
+        }
+        if self.title.is_some() {
+            count += 1;
+        }
+        if self.url.is_some() {
+            count += 1;
+        }
+        if self.video.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("SearchAndScrapeResponse200DataNewsItem", count)?;
+        if self.audio.is_some() {
+            state.serialize_field("audio", &self.audio)?;
+        } else {
+            state.skip_field("audio")?;
+        }
+        if self.date.is_some() {
+            state.serialize_field("date", &self.date)?;
+        } else {
+            state.skip_field("date")?;
+        }
+        if self.emails.is_some() {
+            state.serialize_field("emails", &self.emails)?;
+        } else {
+            state.skip_field("emails")?;
+        }
+        if self.html.is_some() {
+            state.serialize_field("html", &self.html)?;
+        } else {
+            state.skip_field("html")?;
+        }
+        if self.image_url.is_some() {
+            state.serialize_field("imageUrl", &self.image_url)?;
+        } else {
+            state.skip_field("imageUrl")?;
+        }
+        if self.links.is_some() {
+            state.serialize_field("links", &self.links)?;
+        } else {
+            state.skip_field("links")?;
+        }
+        if self.links_with_text.is_some() {
+            state.serialize_field("linksWithText", &self.links_with_text)?;
+        } else {
+            state.skip_field("linksWithText")?;
+        }
+        if self.markdown.is_some() {
+            state.serialize_field("markdown", &self.markdown)?;
+        } else {
+            state.skip_field("markdown")?;
+        }
+        if self.metadata.is_some() {
+            state.serialize_field("metadata", &self.metadata)?;
+        } else {
+            state.skip_field("metadata")?;
+        }
+        if self.parsed.is_some() {
+            state.serialize_field("parsed", &self.parsed)?;
+        } else {
+            state.skip_field("parsed")?;
+        }
+        if self.phone_numbers.is_some() {
+            state.serialize_field("phoneNumbers", &self.phone_numbers)?;
+        } else {
+            state.skip_field("phoneNumbers")?;
+        }
+        if self.position.is_some() {
+            state.serialize_field("position", &self.position)?;
+        } else {
+            state.skip_field("position")?;
+        }
+        if self.raw_html.is_some() {
+            state.serialize_field("rawHtml", &self.raw_html)?;
+        } else {
+            state.skip_field("rawHtml")?;
+        }
+        if self.screenshot.is_some() {
+            state.serialize_field("screenshot", &self.screenshot)?;
+        } else {
+            state.skip_field("screenshot")?;
+        }
+        if self.snippet.is_some() {
+            state.serialize_field("snippet", &self.snippet)?;
+        } else {
+            state.skip_field("snippet")?;
+        }
+        if self.title.is_some() {
+            state.serialize_field("title", &self.title)?;
+        } else {
+            state.skip_field("title")?;
+        }
+        if self.url.is_some() {
+            state.serialize_field("url", &self.url)?;
+        } else {
+            state.skip_field("url")?;
+        }
+        if self.video.is_some() {
+            state.serialize_field("video", &self.video)?;
+        } else {
+            state.skip_field("video")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/paths/~1search/post/responses/200/content/application~1json/schema/properties/data/properties/news/items/properties/metadata`.
+#[derive(Clone, Debug, Default)]
+pub struct SearchAndScrapeResponse200DataNewsItemMetadata {
+    pub description: Option<String>,
+    pub error: Option<String>,
+    pub num_pages: Option<i64>,
+    pub source_url: Option<String>,
+    pub status_code: Option<i64>,
+    pub title: Option<String>,
+    pub total_pages: Option<i64>,
+    pub url: Option<String>,
+}
+impl<'de> super::support::Assemble<'de>
+for SearchAndScrapeResponse200DataNewsItemMetadata {
+    const NAME: &'static str = "SearchAndScrapeResponse200DataNewsItemMetadata";
+    const FIELDS: &'static [&'static str] = &[
+        "description",
+        "error",
+        "numPages",
+        "sourceURL",
+        "statusCode",
+        "title",
+        "totalPages",
+        "url",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            description: buffer.take("description")?,
+            error: buffer.take("error")?,
+            num_pages: buffer.take("numPages")?,
+            source_url: buffer.take("sourceURL")?,
+            status_code: buffer.take("statusCode")?,
+            title: buffer.take("title")?,
+            total_pages: buffer.take("totalPages")?,
+            url: buffer.take("url")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for SearchAndScrapeResponse200DataNewsItemMetadata {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for SearchAndScrapeResponse200DataNewsItemMetadata {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.description.is_some() {
+            count += 1;
+        }
+        if self.error.is_some() {
+            count += 1;
+        }
+        if self.num_pages.is_some() {
+            count += 1;
+        }
+        if self.source_url.is_some() {
+            count += 1;
+        }
+        if self.status_code.is_some() {
+            count += 1;
+        }
+        if self.title.is_some() {
+            count += 1;
+        }
+        if self.total_pages.is_some() {
+            count += 1;
+        }
+        if self.url.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("SearchAndScrapeResponse200DataNewsItemMetadata", count)?;
+        if self.description.is_some() {
+            state.serialize_field("description", &self.description)?;
+        } else {
+            state.skip_field("description")?;
+        }
+        if self.error.is_some() {
+            state.serialize_field("error", &self.error)?;
+        } else {
+            state.skip_field("error")?;
+        }
+        if self.num_pages.is_some() {
+            state.serialize_field("numPages", &self.num_pages)?;
+        } else {
+            state.skip_field("numPages")?;
+        }
+        if self.source_url.is_some() {
+            state.serialize_field("sourceURL", &self.source_url)?;
+        } else {
+            state.skip_field("sourceURL")?;
+        }
+        if self.status_code.is_some() {
+            state.serialize_field("statusCode", &self.status_code)?;
+        } else {
+            state.skip_field("statusCode")?;
+        }
+        if self.title.is_some() {
+            state.serialize_field("title", &self.title)?;
+        } else {
+            state.skip_field("title")?;
+        }
+        if self.total_pages.is_some() {
+            state.serialize_field("totalPages", &self.total_pages)?;
+        } else {
+            state.skip_field("totalPages")?;
+        }
+        if self.url.is_some() {
+            state.serialize_field("url", &self.url)?;
+        } else {
+            state.skip_field("url")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/paths/~1search/post/responses/200/content/application~1json/schema/properties/data/properties/web/items`.
+#[derive(Clone, Debug, Default)]
+pub struct SearchAndScrapeResponse200DataWebItem {
+    pub audio: Option<String>,
+    pub description: Option<String>,
+    pub emails: Option<Vec<String>>,
+    pub html: Option<String>,
+    pub links: Option<Vec<String>>,
+    pub links_with_text: Option<
+        Vec<BatchScrapeStatusResponseObjDataItemLinksWithTextItem>,
+    >,
+    pub markdown: Option<String>,
+    pub metadata: Option<SearchAndScrapeResponse200DataNewsItemMetadata>,
+    pub parsed: Option<std::collections::BTreeMap<String, serde_json::Value>>,
+    pub phone_numbers: Option<Vec<String>>,
+    pub raw_html: Option<String>,
+    pub screenshot: Option<String>,
+    pub title: Option<String>,
+    pub url: Option<String>,
+    pub video: Option<String>,
+}
+impl<'de> super::support::Assemble<'de> for SearchAndScrapeResponse200DataWebItem {
+    const NAME: &'static str = "SearchAndScrapeResponse200DataWebItem";
+    const FIELDS: &'static [&'static str] = &[
+        "audio",
+        "description",
+        "emails",
+        "html",
+        "links",
+        "linksWithText",
+        "markdown",
+        "metadata",
+        "parsed",
+        "phoneNumbers",
+        "rawHtml",
+        "screenshot",
+        "title",
+        "url",
+        "video",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            audio: buffer.take("audio")?,
+            description: buffer.take("description")?,
+            emails: buffer.take("emails")?,
+            html: buffer.take("html")?,
+            links: buffer.take("links")?,
+            links_with_text: buffer.take("linksWithText")?,
+            markdown: buffer.take("markdown")?,
+            metadata: buffer.take("metadata")?,
+            parsed: buffer.take("parsed")?,
+            phone_numbers: buffer.take("phoneNumbers")?,
+            raw_html: buffer.take("rawHtml")?,
+            screenshot: buffer.take("screenshot")?,
+            title: buffer.take("title")?,
+            url: buffer.take("url")?,
+            video: buffer.take("video")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for SearchAndScrapeResponse200DataWebItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for SearchAndScrapeResponse200DataWebItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.audio.is_some() {
+            count += 1;
+        }
+        if self.description.is_some() {
+            count += 1;
+        }
+        if self.emails.is_some() {
+            count += 1;
+        }
+        if self.html.is_some() {
+            count += 1;
+        }
+        if self.links.is_some() {
+            count += 1;
+        }
+        if self.links_with_text.is_some() {
+            count += 1;
+        }
+        if self.markdown.is_some() {
+            count += 1;
+        }
+        if self.metadata.is_some() {
+            count += 1;
+        }
+        if self.parsed.is_some() {
+            count += 1;
+        }
+        if self.phone_numbers.is_some() {
+            count += 1;
+        }
+        if self.raw_html.is_some() {
+            count += 1;
+        }
+        if self.screenshot.is_some() {
+            count += 1;
+        }
+        if self.title.is_some() {
+            count += 1;
+        }
+        if self.url.is_some() {
+            count += 1;
+        }
+        if self.video.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("SearchAndScrapeResponse200DataWebItem", count)?;
+        if self.audio.is_some() {
+            state.serialize_field("audio", &self.audio)?;
+        } else {
+            state.skip_field("audio")?;
+        }
+        if self.description.is_some() {
+            state.serialize_field("description", &self.description)?;
+        } else {
+            state.skip_field("description")?;
+        }
+        if self.emails.is_some() {
+            state.serialize_field("emails", &self.emails)?;
+        } else {
+            state.skip_field("emails")?;
+        }
+        if self.html.is_some() {
+            state.serialize_field("html", &self.html)?;
+        } else {
+            state.skip_field("html")?;
+        }
+        if self.links.is_some() {
+            state.serialize_field("links", &self.links)?;
+        } else {
+            state.skip_field("links")?;
+        }
+        if self.links_with_text.is_some() {
+            state.serialize_field("linksWithText", &self.links_with_text)?;
+        } else {
+            state.skip_field("linksWithText")?;
+        }
+        if self.markdown.is_some() {
+            state.serialize_field("markdown", &self.markdown)?;
+        } else {
+            state.skip_field("markdown")?;
+        }
+        if self.metadata.is_some() {
+            state.serialize_field("metadata", &self.metadata)?;
+        } else {
+            state.skip_field("metadata")?;
+        }
+        if self.parsed.is_some() {
+            state.serialize_field("parsed", &self.parsed)?;
+        } else {
+            state.skip_field("parsed")?;
+        }
+        if self.phone_numbers.is_some() {
+            state.serialize_field("phoneNumbers", &self.phone_numbers)?;
+        } else {
+            state.skip_field("phoneNumbers")?;
+        }
+        if self.raw_html.is_some() {
+            state.serialize_field("rawHtml", &self.raw_html)?;
+        } else {
+            state.skip_field("rawHtml")?;
+        }
+        if self.screenshot.is_some() {
+            state.serialize_field("screenshot", &self.screenshot)?;
+        } else {
+            state.skip_field("screenshot")?;
+        }
+        if self.title.is_some() {
+            state.serialize_field("title", &self.title)?;
+        } else {
+            state.skip_field("title")?;
+        }
+        if self.url.is_some() {
+            state.serialize_field("url", &self.url)?;
+        } else {
+            state.skip_field("url")?;
+        }
+        if self.video.is_some() {
+            state.serialize_field("video", &self.video)?;
+        } else {
+            state.skip_field("video")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/paths/~1search/post/responses/408/content/application~1json/schema`.
+#[derive(Clone, Debug, Default)]
+pub struct SearchAndScrapeResponse408 {
+    pub error: Option<String>,
+    pub job_id: Option<String>,
+    pub success: Option<bool>,
+}
+impl<'de> super::support::Assemble<'de> for SearchAndScrapeResponse408 {
+    const NAME: &'static str = "SearchAndScrapeResponse408";
+    const FIELDS: &'static [&'static str] = &["error", "jobId", "success"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            error: buffer.take("error")?,
+            job_id: buffer.take("jobId")?,
+            success: buffer.take("success")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for SearchAndScrapeResponse408 {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for SearchAndScrapeResponse408 {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.error.is_some() {
+            count += 1;
+        }
+        if self.job_id.is_some() {
+            count += 1;
+        }
+        if self.success.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("SearchAndScrapeResponse408", count)?;
+        if self.error.is_some() {
+            state.serialize_field("error", &self.error)?;
+        } else {
+            state.skip_field("error")?;
+        }
+        if self.job_id.is_some() {
+            state.serialize_field("jobId", &self.job_id)?;
+        } else {
+            state.skip_field("jobId")?;
+        }
+        if self.success.is_some() {
+            state.serialize_field("success", &self.success)?;
+        } else {
+            state.skip_field("success")?;
+        }
+        state.end()
+    }
+}
 /// Generated from `/paths/~1search~1developer/get/parameters/2/schema/items`.
 #[derive(Clone, Debug)]
 pub enum DeveloperSearchTypesItem {
@@ -11716,4 +16177,270 @@ impl serde::Serialize for DeveloperSearchPostBody {
         }
         state.end()
     }
+}
+/// Generated from `/paths/~1search~1gov/get/parameters/4/schema`.
+#[derive(Clone, Debug)]
+pub enum GovSearchCourtType {
+    FederalSupreme,
+    FederalAppellate,
+    FederalDistrict,
+    FederalBankruptcy,
+    FederalSpecial,
+    Military,
+    StateSupreme,
+    StateAppellate,
+    StateTrial,
+    StateSpecial,
+    StateAttorneyGeneral,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl GovSearchCourtType {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::FederalSupreme => "federal-supreme",
+            Self::FederalAppellate => "federal-appellate",
+            Self::FederalDistrict => "federal-district",
+            Self::FederalBankruptcy => "federal-bankruptcy",
+            Self::FederalSpecial => "federal-special",
+            Self::Military => "military",
+            Self::StateSupreme => "state-supreme",
+            Self::StateAppellate => "state-appellate",
+            Self::StateTrial => "state-trial",
+            Self::StateSpecial => "state-special",
+            Self::StateAttorneyGeneral => "state-attorney-general",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for GovSearchCourtType {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "GovSearchCourtType",
+                |name| match name {
+                    "federal-supreme" => Some(Self::FederalSupreme),
+                    "federal-appellate" => Some(Self::FederalAppellate),
+                    "federal-district" => Some(Self::FederalDistrict),
+                    "federal-bankruptcy" => Some(Self::FederalBankruptcy),
+                    "federal-special" => Some(Self::FederalSpecial),
+                    "military" => Some(Self::Military),
+                    "state-supreme" => Some(Self::StateSupreme),
+                    "state-appellate" => Some(Self::StateAppellate),
+                    "state-trial" => Some(Self::StateTrial),
+                    "state-special" => Some(Self::StateSpecial),
+                    "state-attorney-general" => Some(Self::StateAttorneyGeneral),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for GovSearchCourtType {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/paths/~1search~1gov/get/parameters/7/schema/items`.
+#[derive(Clone, Debug)]
+pub enum GovSearchSourcesItem {
+    Web,
+    Gov,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl GovSearchSourcesItem {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Web => "web",
+            Self::Gov => "gov",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for GovSearchSourcesItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "GovSearchSourcesItem",
+                |name| match name {
+                    "web" => Some(Self::Web),
+                    "gov" => Some(Self::Gov),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for GovSearchSourcesItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/paths/~1search~1gov/post/requestBody/content/application~1json/schema`.
+#[derive(Clone, Debug, Default)]
+pub struct GovSearchPostBody {
+    pub cites: Option<BatchScrapeStatusResponseObjDataItemMetadataDescription>,
+    pub court: Option<String>,
+    pub court_type: Option<GovSearchCourtType>,
+    pub domain: Option<String>,
+    pub jurisdiction: Option<String>,
+    ///
+    /// The server assumes `10` when this member is absent.
+    pub k: Option<u64>,
+    pub query: String,
+    ///
+    /// The server assumes `["web"]` when this member is absent.
+    pub sources: Option<GovSearchPostBodySources>,
+}
+impl<'de> super::support::Assemble<'de> for GovSearchPostBody {
+    const NAME: &'static str = "GovSearchPostBody";
+    const FIELDS: &'static [&'static str] = &[
+        "cites",
+        "court",
+        "courtType",
+        "domain",
+        "jurisdiction",
+        "k",
+        "query",
+        "sources",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            cites: buffer.take("cites")?,
+            court: buffer.take("court")?,
+            court_type: buffer.take("courtType")?,
+            domain: buffer.take("domain")?,
+            jurisdiction: buffer.take("jurisdiction")?,
+            k: buffer.take("k")?,
+            query: buffer.take("query")?,
+            sources: buffer.take("sources")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for GovSearchPostBody {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for GovSearchPostBody {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 1usize;
+        if self.cites.is_some() {
+            count += 1;
+        }
+        if self.court.is_some() {
+            count += 1;
+        }
+        if self.court_type.is_some() {
+            count += 1;
+        }
+        if self.domain.is_some() {
+            count += 1;
+        }
+        if self.jurisdiction.is_some() {
+            count += 1;
+        }
+        if self.k.is_some() {
+            count += 1;
+        }
+        if self.sources.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("GovSearchPostBody", count)?;
+        if self.cites.is_some() {
+            state.serialize_field("cites", &self.cites)?;
+        } else {
+            state.skip_field("cites")?;
+        }
+        if self.court.is_some() {
+            state.serialize_field("court", &self.court)?;
+        } else {
+            state.skip_field("court")?;
+        }
+        if self.court_type.is_some() {
+            state.serialize_field("courtType", &self.court_type)?;
+        } else {
+            state.skip_field("courtType")?;
+        }
+        if self.domain.is_some() {
+            state.serialize_field("domain", &self.domain)?;
+        } else {
+            state.skip_field("domain")?;
+        }
+        if self.jurisdiction.is_some() {
+            state.serialize_field("jurisdiction", &self.jurisdiction)?;
+        } else {
+            state.skip_field("jurisdiction")?;
+        }
+        if self.k.is_some() {
+            state.serialize_field("k", &self.k)?;
+        } else {
+            state.skip_field("k")?;
+        }
+        state.serialize_field("query", &self.query)?;
+        if self.sources.is_some() {
+            state.serialize_field("sources", &self.sources)?;
+        } else {
+            state.skip_field("sources")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/paths/~1search~1gov/post/requestBody/content/application~1json/schema/properties/sources`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum GovSearchPostBodySources {
+    GovSearchPostBodySources0(Box<GovSearchSourcesItem>),
+    GovSearchPostBodySources1ItemList(Box<Vec<GovSearchSourcesItem>>),
+    /// A payload that fits no variant's shape, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
+    Unknown(Box<serde_json::Value>),
 }
