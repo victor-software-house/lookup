@@ -98,8 +98,10 @@ if [ "$run_paths" -eq 1 ] && [ -f .config/mise/scripts/rust/check-paths.py ]; th
     ${generated_globs[@]+"${generated_globs[@]}"} \
     ${path_args[@]+"${path_args[@]}"} || status=1
 fi
-if compgen -G '.ast-grep/tests/*.yml' >/dev/null ||
-  compgen -G '.ast-grep/tests/*.yaml' >/dev/null; then
-  ast-grep test --skip-snapshot-tests || status=1
+if [ "${#path_args[@]}" -eq 0 ]; then
+  if compgen -G '.ast-grep/tests/*.yml' >/dev/null ||
+    compgen -G '.ast-grep/tests/*.yaml' >/dev/null; then
+    ast-grep test --skip-snapshot-tests || status=1
+  fi
 fi
 exit "$status"

@@ -1,0 +1,74 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: if-else-literal-chain
+language: rust
+severity: error
+message: Replace if/else-if chain comparing against literals with a match expression
+note: >-
+  Rewrite `if x == "a" { ... } else if x == "b" { ... }` (or char/integer
+  literals) as `match x { "a" => ..., "b" => ..., _ => ... }`. `match` keeps
+  every branch aligned, removes repeated comparisons, and lets the compiler
+  build a jump table or binary search.
+ignores:
+  - "crates/api-auth/src/support.rs"
+  - "crates/exa-api/src/generated.rs"
+  - "crates/exa-api/src/generated/**"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated/**"
+  - "crates/firecrawl-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated/**"
+  - "crates/typesafe-api/src/generated.rs"
+  - "crates/typesafe-api/src/generated/**"
+  - "crates/parallel-api/src/generated.rs"
+  - "crates/parallel-api/src/generated/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
+  - "crates/*/tests/it/fixtures/**"
+utils:
+  literal-eq:
+    kind: binary_expression
+    all:
+      - has:
+          field: operator
+          regex: '^==$'
+      - any:
+          - all:
+              - has:
+                  field: left
+                  pattern: $X
+              - has:
+                  field: right
+                  any:
+                    - kind: string_literal
+                    - kind: raw_string_literal
+                    - kind: char_literal
+                    - kind: integer_literal
+          - all:
+              - has:
+                  field: right
+                  pattern: $X
+              - has:
+                  field: left
+                  any:
+                    - kind: string_literal
+                    - kind: raw_string_literal
+                    - kind: char_literal
+                    - kind: integer_literal
+rule:
+  all:
+    - kind: if_expression
+    - not:
+        inside:
+          kind: else_clause
+          stopBy: neighbor
+    - has:
+        field: condition
+        matches: literal-eq
+    - has:
+        field: alternative
+        kind: else_clause
+        has:
+          kind: if_expression
+          stopBy: neighbor
+          has:
+            field: condition
+            matches: literal-eq

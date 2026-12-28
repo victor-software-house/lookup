@@ -293,7 +293,7 @@ impl LookupClient {
                     stale_note: "served stale cached search results after provider failure",
                 },
                 key,
-                |err| matches!(err, SearchError::Failed(_)),
+                SearchError::is_failed,
                 || async {
                     let keys = self.resolve_paid_keys(options.paid).await;
                     run_search(
@@ -329,10 +329,12 @@ impl LookupClient {
                 .maybe_timeout(options.timeout)
                 .with_paid(options.paid)
                 .with_cache_policy(options.cache_policy);
-            let decision_res = self
-                .decide(decision_opts)
-                .await
-                .map_err(|err| SearchError::Failed(format!("post-search decide failed: {err}")))?;
+            let decision_res =
+                self.decide(decision_opts)
+                    .await
+                    .map_err(|err| SearchError::PostSearchDecide {
+                        detail: err.to_string(),
+                    })?;
             decision_res.append_notes_into(&mut result.notes);
             for (name, answer) in decision_res.answers {
                 result.decisions.insert(name, answer);
@@ -403,7 +405,7 @@ impl LookupClient {
                     stale_note: "served stale cached decision after provider failure",
                 },
                 key,
-                |err| matches!(err, DecideError::Failed(_)),
+                DecideError::is_failed,
                 || async {
                     let keys = self.resolve_paid_keys(options.paid).await;
                     run_decide(
@@ -599,9 +601,7 @@ fn resolve_post_decide_questions(
         .map_err(SearchError::UnsupportedFlag)?;
     for name in post.keys() {
         if inline.contains_key(name) {
-            return Err(SearchError::UnsupportedFlag(format!(
-                "duplicate decision name `{name}` across inline search decisions and post-search decide; give them distinct `NAME=` keys"
-            )));
+            return Err(SearchError::DuplicateDecisionName { name: name.clone() });
         }
     }
     Ok(Some(post))

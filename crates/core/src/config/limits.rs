@@ -341,12 +341,24 @@ pub struct CrawlConfig {
 struct ParsedDuration(#[serde(deserialize_with = "deserialize_duration")] Duration);
 
 /// Daemon lifecycle and RPC resource limits (`[daemon]`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, With)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, With)]
 pub struct DaemonConfig {
     /// `unixd` idle exit, drain deadline, and allocator reclaim settings.
     pub lifecycle: DaemonLifecycle,
     /// `unixd` RPC concurrency, frame size, and I/O timeout limits.
     pub limits: DaemonLimits,
+}
+
+impl Default for DaemonConfig {
+    fn default() -> Self {
+        Self {
+            lifecycle: DaemonLifecycle {
+                reclaim_on_pressure: false,
+                ..DaemonLifecycle::default()
+            },
+            limits: DaemonLimits::default(),
+        }
+    }
 }
 
 impl DaemonConfig {

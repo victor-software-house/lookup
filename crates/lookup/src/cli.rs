@@ -26,7 +26,6 @@ use lookup_core::config::{
 use lookup_core::credentials::{ProviderKey, SecretBroker};
 use lookup_core::daemon::{DaemonFetchError, default_socket_path};
 use lookup_core::fetch::FetchError;
-use lookup_core::search::SearchError;
 use tokio::runtime::Builder;
 
 pub use self::daemon::DaemonAction;
@@ -588,9 +587,9 @@ fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
         .with_paid(args.exec.paid_mode())
         .with_cache_policy(args.exec.cache_policy());
     let result = run_async(async {
-        client.search(opts).await.map_err(|err| match err {
-            SearchError::UnsupportedFlag(msg) => command_error("unsupported_flag".to_owned(), msg),
-            SearchError::Failed(msg) => command_error("search_failed".to_owned(), msg),
+        client.search(opts).await.map_err(|err| {
+            let code = if err.is_unsupported_flag() { "unsupported_flag" } else { "search_failed" };
+            command_error(code.to_owned(), err.to_string())
         })
     })?;
     Ok(SearchOutput::from(result))
@@ -610,9 +609,10 @@ fn run_synthesize_cmd(args: &SynthesizeArgs, config: &Config) -> Result<SearchOu
         .with_paid(args.exec.paid_mode())
         .with_cache_policy(args.exec.cache_policy());
     let result = run_async(async {
-        client.synthesize(opts).await.map_err(|err| match err {
-            SearchError::UnsupportedFlag(msg) => command_error("unsupported_flag".to_owned(), msg),
-            SearchError::Failed(msg) => command_error("synthesize_failed".to_owned(), msg),
+        client.synthesize(opts).await.map_err(|err| {
+            let code =
+                if err.is_unsupported_flag() { "unsupported_flag" } else { "synthesize_failed" };
+            command_error(code.to_owned(), err.to_string())
         })
     })?;
     Ok(SearchOutput::from(result))

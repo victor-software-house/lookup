@@ -8,12 +8,12 @@ mod providers;
 mod serde_impl;
 
 use std::collections::BTreeMap;
-use std::error::Error;
 use std::fmt;
 use std::time::Duration;
 
 use bok::With;
 use serde::{Deserialize, Serialize};
+use thiserror::Error as ThisError;
 use unixd::cache::{Cache, Error as CacheError, Key, Policy};
 
 pub use self::parser::{
@@ -476,23 +476,83 @@ impl CacheableResult for DecideResult {
 }
 
 /// Why `lookup decide` failed.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, ThisError)]
 pub enum DecideError {
     /// Invalid state, question specification, or provider flag.
+    #[error("{0}")]
     InvalidInput(String),
+    /// Initializing the HTTP client failed.
+    #[error("HTTP client init failed: {detail}")]
+    HttpClientInit {
+        /// Underlying HTTP client initialization error.
+        detail: String,
+    },
+    /// An explicitly chosen provider requires paid access while `--no-paid` is
+    /// set.
+    #[error("provider `{provider}` requires paid access and `--no-paid` is set")]
+    PaidDisabled {
+        /// Provider name.
+        provider: &'static str,
+    },
+    /// An explicitly chosen provider is missing its required API key.
+    #[error("provider `{provider}` requires `{env_var}` to be set")]
+    MissingApiKey {
+        /// Provider name.
+        provider: &'static str,
+        /// Missing environment variable name.
+        env_var: &'static str,
+    },
+    /// `TypeSafe` hit its default token limit while long-context opt-in is
+    /// disabled.
+    #[error(
+        "typesafe: {detail} (set `decide.allow_typesafe_long_context = true` or use `--provider perplexity`)"
+    )]
+    LongContextDisabled {
+        /// Provider token-limit detail.
+        detail: String,
+    },
+    /// A specific decider provider returned an error.
+    #[error("{provider}: {detail}")]
+    ProviderFailed {
+        /// Provider name (`typesafe` or `perplexity`).
+        provider: &'static str,
+        /// Provider failure detail.
+        detail: String,
+    },
     /// Every candidate decider provider was skipped or failed.
+    #[error("{0}")]
     Failed(String),
 }
 
-impl fmt::Display for DecideError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl DecideError {
+    /// Returns `true` when this error reflects invalid caller input rather than
+    /// a provider runtime failure.
+    #[must_use]
+    pub const fn is_invalid_input(&self) -> bool {
         match self {
-            Self::InvalidInput(msg) | Self::Failed(msg) => f.write_str(msg),
+            Self::InvalidInput(_) => true,
+            Self::HttpClientInit { detail: _ }
+            | Self::PaidDisabled { provider: _ }
+            | Self::MissingApiKey {
+                provider: _,
+                env_var: _,
+            }
+            | Self::LongContextDisabled { detail: _ }
+            | Self::ProviderFailed {
+                provider: _,
+                detail: _,
+            }
+            | Self::Failed(_) => false,
         }
     }
-}
 
-impl Error for DecideError {}
+    /// Returns `true` when this error represents a runtime/provider failure
+    /// eligible for stale-if-error fallback.
+    #[must_use]
+    pub const fn is_failed(&self) -> bool {
+        !self.is_invalid_input()
+    }
+}
 
 /// Builds the deterministic, secret-free `unixd-cache` key for a `decide`
 /// request.
@@ -580,7 +640,7 @@ pub async fn decide_cached_with_ttl(
             stale_note: "served stale cache entry after decide failure",
         },
         decide_cache_key(request, config, only, paid),
-        |err| matches!(err, DecideError::Failed(_)),
+        DecideError::is_failed,
         || run_decide(request, config, only, paid, keys, endpoints),
     )
     .await

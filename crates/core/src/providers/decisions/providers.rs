@@ -77,8 +77,9 @@ pub async fn run_decide(
             "`--model` requires an explicit `--provider` (`typesafe` or `perplexity`)".to_owned(),
         ));
     }
-    let http = build_paid_client(request.timeout)
-        .map_err(|err| DecideError::Failed(format!("HTTP client init failed: {err}")))?;
+    let http = build_paid_client(request.timeout).map_err(|err| DecideError::HttpClientInit {
+        detail: err.to_string(),
+    })?;
     let ctx = ProviderCallContext {
         http: &http,
         query: request,
@@ -123,23 +124,26 @@ async fn run_explicit_provider(
     paid: PaidMode,
 ) -> Result<DecideResult, DecideError> {
     if paid == PaidMode::Disabled {
-        return Err(DecideError::Failed(format!(
-            "provider `{}` requires paid access and `--no-paid` is set",
-            provider.as_str()
-        )));
+        return Err(DecideError::PaidDisabled {
+            provider: provider.as_str(),
+        });
     }
     if !ctx.keys.has(provider.env_var()) {
-        return Err(DecideError::Failed(format!(
-            "provider `{}` requires `{}` to be set",
-            provider.as_str(),
-            provider.env_var()
-        )));
+        return Err(DecideError::MissingApiKey {
+            provider: provider.as_str(),
+            env_var: provider.env_var(),
+        });
     }
     match provider {
         DecideProvider::Typesafe => run_explicit_typesafe(ctx, route).await,
-        DecideProvider::Perplexity => call_perplexity(ctx, route)
-            .await
-            .map_err(|err| DecideError::Failed(format!("perplexity: {err}"))),
+        DecideProvider::Perplexity => {
+            call_perplexity(ctx, route)
+                .await
+                .map_err(|detail| DecideError::ProviderFailed {
+                    provider: "perplexity",
+                    detail,
+                })
+        }
     }
 }
 
@@ -155,20 +159,22 @@ async fn run_explicit_typesafe(
         }
         return call_typesafe(ctx, DecideRoute::Long, LongContextHeader::DangerZone)
             .await
-            .map_err(|err| DecideError::Failed(format!("typesafe: {}", typesafe_err_msg(err))));
+            .map_err(|err| DecideError::ProviderFailed {
+                provider: "typesafe",
+                detail: typesafe_err_msg(err),
+            });
     }
     match call_typesafe(ctx, DecideRoute::Short, LongContextHeader::Default).await {
         Ok(result) => Ok(result),
-        Err(TypesafeFailure::MaxTokensExceeded(msg)) => {
+        Err(TypesafeFailure::MaxTokensExceeded(detail)) => {
             if !ctx.config.allow_typesafe_long_context {
-                return Err(DecideError::Failed(format!(
-                    "typesafe: {msg} (set `decide.allow_typesafe_long_context = true` or use `--provider perplexity`)"
-                )));
+                return Err(DecideError::LongContextDisabled { detail });
             }
             let mut result = call_typesafe(ctx, DecideRoute::Long, LongContextHeader::DangerZone)
                 .await
-                .map_err(|err| {
-                    DecideError::Failed(format!("typesafe: {}", typesafe_err_msg(err)))
+                .map_err(|err| DecideError::ProviderFailed {
+                    provider: "typesafe",
+                    detail: typesafe_err_msg(err),
                 })?;
             result.notes.insert(
                 0,
@@ -176,7 +182,10 @@ async fn run_explicit_typesafe(
             );
             Ok(result)
         }
-        Err(TypesafeFailure::Other(msg)) => Err(DecideError::Failed(format!("typesafe: {msg}"))),
+        Err(TypesafeFailure::Other(detail)) => Err(DecideError::ProviderFailed {
+            provider: "typesafe",
+            detail,
+        }),
     }
 }
 

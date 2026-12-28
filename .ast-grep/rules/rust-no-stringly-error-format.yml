@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: no-stringly-error-format
+language: rust
+severity: error
+message: Error tuple variant built with format!(...); declare a structured thiserror variant with named fields instead
+note: >-
+  Do not tunnel formatted strings into catch-all error variants such as
+  `CodegenError::InvalidSchema(format!(...))`. Declare a dedicated `thiserror`
+  variant with structured named fields and put the template inside
+  `#[error("... {field} ...")]` so callers and tests match on data rather than
+  substrings.
+ignores:
+  - "crates/api-auth/src/support.rs"
+  - "crates/exa-api/src/generated.rs"
+  - "crates/exa-api/src/generated/**"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated/**"
+  - "crates/firecrawl-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated/**"
+  - "crates/typesafe-api/src/generated.rs"
+  - "crates/typesafe-api/src/generated/**"
+  - "crates/parallel-api/src/generated.rs"
+  - "crates/parallel-api/src/generated/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
+  - "crates/*/tests/it/fixtures/**"
+rule:
+  kind: call_expression
+  all:
+    - has:
+        field: function
+        kind: scoped_identifier
+        all:
+          - has:
+              field: path
+              regex: '(?:^|::)(?:[A-Z][A-Za-z0-9_]*)?Error$'
+          - has:
+              field: name
+              kind: identifier
+              regex: '^[A-Z]'
+    - has:
+        field: arguments
+        kind: arguments
+        has:
+          kind: macro_invocation
+          has:
+            field: macro
+            regex: '^format$'

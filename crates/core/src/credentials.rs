@@ -18,18 +18,19 @@
 pub mod native;
 
 use std::collections::HashMap;
-use std::error::Error;
 use std::io::BufRead;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::process::Stdio;
 use std::str::FromStr;
+use std::string::FromUtf8Error;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use std::{env, fmt, fs, io};
 
 use bok::EnumStr;
 use serde::{Deserialize, Serialize};
+use thiserror::Error as ThisError;
 use tokio::io::AsyncReadExt as _;
 use tokio::process::Command;
 use tokio::time;
@@ -145,35 +146,52 @@ impl fmt::Debug for KeystoreRead {
 /// Error returned while storing, deleting, or accessing credentials.
 ///
 /// Error messages never include secret material.
-#[derive(Debug)]
+#[derive(Debug, ThisError)]
 pub enum CredentialError {
     /// Supplied secret was empty or whitespace-only.
+    #[error("API key must not be empty")]
     EmptySecret,
     /// OS keystore is not available in the current environment.
+    #[error("{0}")]
     Unavailable(String),
+    /// A named OS keystore backend could not be opened.
+    #[error("{backend} unavailable: {detail}")]
+    KeystoreUnavailable {
+        /// Human-readable backend name.
+        backend: &'static str,
+        /// Underlying backend error description.
+        detail: String,
+    },
     /// Backend read/write/delete failed.
+    #[error("{0}")]
     Backend(String),
+    /// A named operation against an OS keystore backend failed.
+    #[error("{backend} {operation} error: {detail}")]
+    KeystoreOp {
+        /// Human-readable backend name.
+        backend: &'static str,
+        /// Operation that failed (`entry`, `search`, `read`, `write`,
+        /// `delete`).
+        operation: &'static str,
+        /// Underlying backend error description.
+        detail: String,
+    },
+    /// The blocking keystore worker task panicked or was cancelled.
+    #[error("keystore worker failed: {detail}")]
+    WorkerFailed {
+        /// Join error detail.
+        detail: String,
+    },
+    /// A stored keystore entry did not contain valid UTF-8 text.
+    #[error("non-UTF-8 secret in keystore: {source}")]
+    InvalidUtf8 {
+        /// UTF-8 decoding error.
+        #[source]
+        source: FromUtf8Error,
+    },
     /// Underlying filesystem I/O error.
-    Io(io::Error),
-}
-
-impl fmt::Display for CredentialError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::EmptySecret => f.write_str("API key must not be empty"),
-            Self::Unavailable(msg) | Self::Backend(msg) => f.write_str(msg),
-            Self::Io(err) => write!(f, "credential I/O error: {err}"),
-        }
-    }
-}
-
-impl Error for CredentialError {
-    fn source(&self) -> Option<&(dyn Error + 'static)> {
-        match self {
-            Self::Io(err) => Some(err),
-            Self::EmptySecret | Self::Unavailable(_) | Self::Backend(_) => None,
-        }
-    }
+    #[error("credential I/O error: {0}")]
+    Io(#[from] io::Error),
 }
 
 /// Isolated async OS keystore contract ready for extraction as a shared
