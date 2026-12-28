@@ -9,18 +9,36 @@
 /// compiling when the description gains, loses, or renames an operation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Operation {
+    ScrapeAndExtractFromUrls,
+    GetBatchScrapeStatus,
+    CancelBatchScrape,
+    ExtractData,
+    GetExtractStatus,
     MapUrls,
     ScrapeAndExtractFromUrl,
+    SearchAndScrape,
     DeveloperSearch,
     DeveloperSearchPost,
+    GovSearch,
+    GovSearchPost,
+    ResearchSearchPapers,
 }
 /// One route `server::router()` registers: the operations a real router accepted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Route {
+    ScrapeAndExtractFromUrls,
+    GetBatchScrapeStatus,
+    CancelBatchScrape,
+    ExtractData,
+    GetExtractStatus,
     MapUrls,
     ScrapeAndExtractFromUrl,
+    SearchAndScrape,
     DeveloperSearch,
     DeveloperSearchPost,
+    GovSearch,
+    GovSearchPost,
+    ResearchSearchPapers,
 }
 /// The HTTP method an operation is declared under: the eight path-item methods progeny
 /// supports. A method a later specification adds is a new variant, and therefore a
@@ -75,7 +93,37 @@ struct Entry {
     route: ::std::option::Option<Route>,
 }
 /// The facts of every operation, indexed by its discriminant.
-static TABLE: [Entry; 4] = [
+static TABLE: [Entry; 13] = [
+    Entry {
+        rust_name: "scrape_and_extract_from_urls",
+        method: Method::Post,
+        path: "/batch/scrape",
+        route: ::std::option::Option::Some(Route::ScrapeAndExtractFromUrls),
+    },
+    Entry {
+        rust_name: "get_batch_scrape_status",
+        method: Method::Get,
+        path: "/batch/scrape/{id}",
+        route: ::std::option::Option::Some(Route::GetBatchScrapeStatus),
+    },
+    Entry {
+        rust_name: "cancel_batch_scrape",
+        method: Method::Delete,
+        path: "/batch/scrape/{id}",
+        route: ::std::option::Option::Some(Route::CancelBatchScrape),
+    },
+    Entry {
+        rust_name: "extract_data",
+        method: Method::Post,
+        path: "/extract",
+        route: ::std::option::Option::Some(Route::ExtractData),
+    },
+    Entry {
+        rust_name: "get_extract_status",
+        method: Method::Get,
+        path: "/extract/{id}",
+        route: ::std::option::Option::Some(Route::GetExtractStatus),
+    },
     Entry {
         rust_name: "map_urls",
         method: Method::Post,
@@ -89,6 +137,12 @@ static TABLE: [Entry; 4] = [
         route: ::std::option::Option::Some(Route::ScrapeAndExtractFromUrl),
     },
     Entry {
+        rust_name: "search_and_scrape",
+        method: Method::Post,
+        path: "/search",
+        route: ::std::option::Option::Some(Route::SearchAndScrape),
+    },
+    Entry {
         rust_name: "developer_search",
         method: Method::Get,
         path: "/search/developer",
@@ -100,22 +154,58 @@ static TABLE: [Entry; 4] = [
         path: "/search/developer",
         route: ::std::option::Option::Some(Route::DeveloperSearchPost),
     },
+    Entry {
+        rust_name: "gov_search",
+        method: Method::Get,
+        path: "/search/gov",
+        route: ::std::option::Option::Some(Route::GovSearch),
+    },
+    Entry {
+        rust_name: "gov_search_post",
+        method: Method::Post,
+        path: "/search/gov",
+        route: ::std::option::Option::Some(Route::GovSearchPost),
+    },
+    Entry {
+        rust_name: "research_search_papers",
+        method: Method::Get,
+        path: "/search/research/papers",
+        route: ::std::option::Option::Some(Route::ResearchSearchPapers),
+    },
 ];
 /// The operation behind every route, indexed by the route's discriminant.
-static ROUTES: [Operation; 4] = [
+static ROUTES: [Operation; 13] = [
+    Operation::ScrapeAndExtractFromUrls,
+    Operation::GetBatchScrapeStatus,
+    Operation::CancelBatchScrape,
+    Operation::ExtractData,
+    Operation::GetExtractStatus,
     Operation::MapUrls,
     Operation::ScrapeAndExtractFromUrl,
+    Operation::SearchAndScrape,
     Operation::DeveloperSearch,
     Operation::DeveloperSearchPost,
+    Operation::GovSearch,
+    Operation::GovSearchPost,
+    Operation::ResearchSearchPapers,
 ];
 impl Operation {
     /// Every operation, in the model's order: by path template, then by method in the
     /// order a path item lists them. Stable across runs of the same description.
     pub const ALL: &[Self] = &[
+        Self::ScrapeAndExtractFromUrls,
+        Self::GetBatchScrapeStatus,
+        Self::CancelBatchScrape,
+        Self::ExtractData,
+        Self::GetExtractStatus,
         Self::MapUrls,
         Self::ScrapeAndExtractFromUrl,
+        Self::SearchAndScrape,
         Self::DeveloperSearch,
         Self::DeveloperSearchPost,
+        Self::GovSearch,
+        Self::GovSearchPost,
+        Self::ResearchSearchPapers,
     ];
     /// The Rust name progeny gave the operation: the client method, the server trait
     /// method, the `pagination` configuration key, and the label a server `Rejection`
@@ -145,10 +235,19 @@ impl Operation {
 impl Route {
     /// Every registered route, in the order of [`Operation::ALL`].
     pub const ALL: &[Self] = &[
+        Self::ScrapeAndExtractFromUrls,
+        Self::GetBatchScrapeStatus,
+        Self::CancelBatchScrape,
+        Self::ExtractData,
+        Self::GetExtractStatus,
         Self::MapUrls,
         Self::ScrapeAndExtractFromUrl,
+        Self::SearchAndScrape,
         Self::DeveloperSearch,
         Self::DeveloperSearchPost,
+        Self::GovSearch,
+        Self::GovSearchPost,
+        Self::ResearchSearchPapers,
     ];
     /// The operation this route serves.
     #[must_use]

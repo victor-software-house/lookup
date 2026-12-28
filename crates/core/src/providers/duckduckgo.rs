@@ -74,6 +74,7 @@ pub(crate) async fn search_duckduckgo(
         query: request.query.clone(),
         method: "duckduckgo".to_owned(),
         results: hits,
+        tools: Vec::new(),
         decisions: BTreeMap::new(),
         synthesis: None,
         notes: Vec::new(),

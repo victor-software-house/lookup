@@ -89,8 +89,17 @@ fn providers_topic() -> SkillTopic {
                     strong("Search") " (" code("lookup search <query>")
                     "): default order is " code("exa") " (" code("lite") "), "
                     code("perplexity") " (" code("fast") "), then free "
-                    code("duckduckgo") " HTML. Optional " code("parallel")
-                    " is supported via " code("--provider parallel") " or config."
+                    code("duckduckgo") " HTML. Optional " code(["parallel", "firecrawl"])
+                    " are supported via " code("--provider <name>") " or config."
+                }
+                li {
+                    strong("Firecrawl search and Alexandria") ": pass "
+                    code("--provider firecrawl") " with "
+                    code(["--source", "--category", "--lane", "--domain-tools"])
+                    ", " code(["--gov-jurisdiction", "--gov-court"]) ", or "
+                    code(["--paper-author", "--paper-category"])
+                    ". Keyless fallback runs only when " code("FIRECRAWL_API_KEY")
+                    " is unset and " code("[firecrawl].keyless_fallback") " is enabled."
                 }
                 li {
                     strong("Deep synthesis") " (" code("lookup synthesize <query>")

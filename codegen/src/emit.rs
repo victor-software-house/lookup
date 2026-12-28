@@ -24,11 +24,18 @@ struct GeneratedModTemplate<'a> {
     provider_name: &'a str,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum KeylessSupport {
+    Disallowed,
+    Allowed,
+}
+
 #[derive(Template)]
 #[template(path = "client_mod.rs.j2", escape = "none")]
 struct ClientModTemplate<'a> {
     body: &'a str,
     auth_method: &'a str,
+    allow_keyless: bool,
 }
 
 #[derive(Template)]
@@ -58,6 +65,7 @@ pub(crate) fn emit_provider_files(
     provider_name: &str,
     spec_path: &str,
     auth_method: &str,
+    keyless: KeylessSupport,
 ) -> Result<BTreeMap<String, String>, CodegenError> {
     let client_src = require_progeny_file(progeny_files, "src/client.rs")?;
     let operations_src = require_progeny_file(progeny_files, "src/operations.rs")?;
@@ -85,6 +93,7 @@ pub(crate) fn emit_provider_files(
     let client_mod = ClientModTemplate {
         body: client_body.trim(),
         auth_method,
+        allow_keyless: keyless == KeylessSupport::Allowed,
     }
     .render()
     .map_err(|err| CodegenError::Template(err.to_string()))?;

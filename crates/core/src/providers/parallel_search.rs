@@ -104,6 +104,7 @@ pub(crate) async fn search_parallel(
         query: request.query.clone(),
         method: format!("parallel-{}", request.parallel_mode),
         results: hits,
+        tools: Vec::new(),
         decisions: BTreeMap::new(),
         synthesis: None,
         notes,

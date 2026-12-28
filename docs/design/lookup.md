@@ -245,9 +245,11 @@ It matches on the host and a path pattern, and returns `None` when it does not a
 
 ### Search
 
-`lookup search QUERY` returns title, URL, snippet, optional publication date, Exa `decisions` answers when `--decision` is passed, and surfaced warnings/notices.
-Default order is Exa (`lite` default, `--type auto|deep`), Perplexity (`fast` default, `web` option), then DuckDuckGo HTML fallback.
-Supported flags: `--limit`, `--include-domain`, `--exclude-domain`, `--since`, `--type`, `--additional-query`, `--decision`, `--provider`, `--no-paid`, `--no-cache`, `--refresh`.
+`lookup search QUERY` returns title, URL, snippet, optional publication date, Exa `decisions` answers when `--decision` is passed, optional 0-credit Alexandria `tools` contracts when requested via Firecrawl, and surfaced warnings/notices.
+Default order is Exa (`lite` default, `--type auto|deep`), Perplexity (`fast` default, `web` option), then DuckDuckGo HTML fallback, with optional `parallel` and `firecrawl` providers.
+Supported flags: `--limit`, `--include-domain`, `--exclude-domain`, `--since`, `--type`, `--additional-query`, `--decision`, `--source`, `--category`, `--lane`, `--domain-tools`, `--gov-jurisdiction`, `--gov-court`, `--paper-author`, `--paper-category`, `--provider`, `--no-paid`, `--no-cache`, `--refresh`.
+Firecrawl v2 search (`--provider firecrawl`) routes `--gov-jurisdiction` / `--gov-court` to `POST /search/gov`, `--paper-author` / `--paper-category` to `GET /search/research/papers`, and general queries (including 0-credit `--source alexandria` and `--domain-tools`) to `POST /search`; `LookupClient` also exposes bounded async polling for `/batch/scrape` and `/extract` under `[firecrawl]`.
+Firecrawl keyless fallback runs only when `FIRECRAWL_API_KEY` is absent and `[firecrawl].keyless_fallback` is enabled, recording an explicit diagnostic note; configured keys never downgrade to keyless on error.
 Exa `--additional-query` (up to 10 non-empty query variations, also available on `lookup synthesize` and MCP `search` / `synthesize`) serializes `additionalQueries` on the wire only when set, auto-routes Exa to `type=deep` when `--type` is omitted, and rejects explicit `--type lite` or `--type auto`.
 Any flag the chosen provider cannot honour is an error, not a silent drop.
 

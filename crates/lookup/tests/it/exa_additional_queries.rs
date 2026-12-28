@@ -5,11 +5,7 @@ use std::time::Duration;
 
 use lookup::cache::{CachePolicy, PaidMode, open_cache};
 use lookup::client::{LookupClient, SearchCallOptions, SynthesizeCallOptions};
-use lookup::config::{
-    Config, ExaSearchMode, ParallelSearchMode, PerplexitySearchMode, SearchProvider,
-    default_search_order,
-};
-use lookup::decisions::DecisionCalibration;
+use lookup::config::{Config, ExaSearchMode, SearchProvider, default_search_order};
 use lookup::paid_fetch::PaidKeys;
 use lookup::search::{
     MAX_EXA_ADDITIONAL_QUERIES, SearchEndpoints, SearchError, SearchQuery, run_search,
@@ -25,24 +21,9 @@ use super::common;
 const EXA_SECRET: &str = "exa-additional-queries-secret-777";
 
 fn base_query(query: &str) -> SearchQuery {
-    SearchQuery {
-        query: query.to_owned(),
-        limit: 5,
-        include_domains: Vec::new(),
-        exclude_domains: Vec::new(),
-        since: None,
-        exa_mode: ExaSearchMode::Lite,
-        explicit_exa_mode: None,
-        additional_queries: Vec::new(),
-        perplexity_mode: PerplexitySearchMode::Fast,
-        parallel_mode: ParallelSearchMode::Fast,
-        parallel_max_age_seconds: None,
-        decisions: Vec::new(),
-        calibration: DecisionCalibration::default(),
-        exa_dilution_limit: 5,
-        synthesize: false,
-        timeout: Duration::from_secs(10),
-    }
+    SearchQuery::new(query)
+        .with_limit(5)
+        .with_timeout(Duration::from_secs(10))
 }
 
 fn exa_keys() -> PaidKeys {
@@ -57,6 +38,7 @@ fn exa_endpoints(uri: &str) -> SearchEndpoints {
         exa: uri.to_owned(),
         perplexity: uri.to_owned(),
         parallel: uri.to_owned(),
+        firecrawl: uri.to_owned(),
         duckduckgo: uri.to_owned(),
     }
 }

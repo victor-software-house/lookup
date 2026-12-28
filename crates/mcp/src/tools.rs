@@ -8,10 +8,13 @@ use lookup_core::cache::{CachePolicy, PaidMode};
 use lookup_core::client::{
     CrawlCallOptions, FetchCallOptions, LookupClient, MapCallOptions, SynthesizeCallOptions,
 };
-use lookup_core::config::ExaSearchMode;
+use lookup_core::config::{ExaSearchMode, FirecrawlSearchLane};
 use lookup_core::crawl::CrawlProgress;
 use lookup_core::decisions::DecisionAnswer;
 use lookup_core::fetch::FetchResult;
+use lookup_core::firecrawl_search::{
+    FirecrawlSearchCategory, FirecrawlSearchOptions, FirecrawlSearchSource,
+};
 use rmcp::ErrorData as McpError;
 use rmcp::model::{CallToolResult, ContentBlock};
 use rmcp::schemars::JsonSchema;
@@ -29,7 +32,50 @@ use crate::schema::{
     SearchToolOutput,
 };
 use crate::store::{SessionArtifactStore, SessionPageStore};
-use crate::{ProgressReporter, record_artifact_block, structured_success_with_blocks, tool_error};
+use crate::{
+    ProgressReporter, SearchToolParams, record_artifact_block, structured_success_with_blocks,
+    tool_error,
+};
+
+/// Parses Firecrawl-specific MCP `search` parameters into
+/// [`FirecrawlSearchOptions`].
+pub(crate) fn parse_firecrawl_search_opts(
+    params: &SearchToolParams,
+) -> Result<FirecrawlSearchOptions, McpError> {
+    let sources = params
+        .sources
+        .iter()
+        .map(|raw| {
+            raw.parse::<FirecrawlSearchSource>()
+                .map_err(|err| McpError::invalid_params(err.to_string(), None))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let categories = params
+        .categories
+        .iter()
+        .map(|raw| {
+            raw.parse::<FirecrawlSearchCategory>()
+                .map_err(|err| McpError::invalid_params(err.to_string(), None))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let lane = match params.lane.as_deref() {
+        Some(raw) => Some(
+            raw.parse::<FirecrawlSearchLane>()
+                .map_err(|err| McpError::invalid_params(err.to_string(), None))?,
+        ),
+        None => None,
+    };
+    let mut fc = FirecrawlSearchOptions::default()
+        .with_sources(sources)
+        .with_categories(categories)
+        .maybe_explicit_lane(lane)
+        .maybe_gov_jurisdiction(params.gov_jurisdiction.clone())
+        .maybe_gov_court(params.gov_court.clone())
+        .with_paper_authors(params.paper_authors.clone())
+        .with_paper_categories(params.paper_categories.clone());
+    fc.domain_tools = params.domain_tools.unwrap_or(false);
+    Ok(fc)
+}
 
 /// Maximum URLs accepted in one batch `fetch` (`urls: [...]`) call.
 pub const MAX_BATCH_FETCH_URLS: usize = 20;

@@ -9,6 +9,7 @@ use url::Url;
 use crate::answer::AnswerSource;
 use crate::code::CodeHit;
 use crate::decisions::{DecideResult, DecisionAnswer};
+use crate::firecrawl_search::AlexandriaToolContract;
 use crate::search::{SearchHit, SearchResult, SearchSynthesis};
 
 /// Joins non-empty text blocks with blank lines (`\n\n`).
@@ -129,6 +130,28 @@ pub fn render_search_body_markdown(
                 lines.push(format!("   {}", hit.snippet.trim()));
             }
         }
+    }
+    lines.join("\n")
+}
+
+/// Renders discovered 0-credit Alexandria tool contracts as a Markdown
+/// section (`## Alexandria Tools`), returning an empty string when none exist.
+#[must_use]
+pub fn render_alexandria_tools_markdown(tools: &[AlexandriaToolContract]) -> String {
+    if tools.is_empty() {
+        return String::new();
+    }
+    let mut lines = vec!["## Alexandria Tools".to_owned(), String::new()];
+    for tool in tools {
+        let mut entry = format!(
+            "- `{}` / `{}`: {}",
+            tool.provider, tool.capability, tool.description
+        );
+        if let Some(cost) = tool.credits_cost {
+            let unit = if tool.per_record == Some(true) { "credits/record" } else { "credits" };
+            let _ = write!(entry, " ({cost} {unit})");
+        }
+        lines.push(entry);
     }
     lines.join("\n")
 }

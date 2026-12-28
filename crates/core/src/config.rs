@@ -23,6 +23,7 @@
 //! ```
 
 mod code;
+mod firecrawl;
 mod github;
 mod limits;
 
@@ -43,6 +44,10 @@ use self::code::RawCodeConfig;
 pub use self::code::{
     CodeConfig, DEFAULT_CODE_LIMIT, DEFAULT_GITLAB_BASE_URL, DEFAULT_GREP_APP_MCP_URL,
     DEFAULT_SOURCEGRAPH_ENDPOINT, MAX_CODE_LIMIT, default_code_order,
+};
+pub use self::firecrawl::{
+    DEFAULT_FIRECRAWL_BATCH_POLL_INTERVAL, DEFAULT_FIRECRAWL_BATCH_TIMEOUT, FirecrawlConfig,
+    FirecrawlSearchLane,
 };
 pub use self::github::{GitHubConfig, default_api_base_for_host, normalize_github_host};
 use self::limits::RawDecideConfig;
@@ -282,6 +287,8 @@ pub struct Config {
     pub decide: DecideConfig,
     /// Exa provider settings.
     pub exa: ExaConfig,
+    /// Firecrawl v2 search, keyless fallback, and batch polling settings.
+    pub firecrawl: FirecrawlConfig,
     /// Parallel provider settings.
     pub parallel: ParallelConfig,
     /// Perplexity provider settings.
@@ -312,6 +319,7 @@ struct RawConfig {
     answer: RawAnswerConfig,
     decide: RawDecideConfig,
     exa: ExaConfig,
+    firecrawl: FirecrawlConfig,
     parallel: ParallelConfig,
     perplexity: RawPerplexityConfig,
     http: HttpConfig,
@@ -478,6 +486,7 @@ pub fn parse_config(toml_text: &str) -> Result<Config, ConfigError> {
 
     let mut config = Config::default()
         .with_exa(|_| raw.exa)
+        .with_firecrawl(|_| raw.firecrawl)
         .with_parallel(|_| raw.parallel)
         .with_http(|_| raw.http)
         .with_cache(|_| raw.cache)
@@ -606,6 +615,7 @@ fn validate_limits(config: &Config) -> Result<(), ConfigError> {
         });
     }
     config.github.validate()?;
+    config.firecrawl.validate()?;
     for tool in &config.mcp.tools {
         if !matches!(
             tool.as_str(),

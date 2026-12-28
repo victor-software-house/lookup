@@ -6,6 +6,7 @@ pub mod code;
 pub mod decisions;
 mod duckduckgo;
 mod exa_search;
+pub mod firecrawl_search;
 mod parallel_search;
 mod perplexity_search;
 pub mod search;
@@ -70,6 +71,8 @@ pub enum SearchProvider {
     Perplexity,
     /// Optional Parallel Search (`POST /v1/search`).
     Parallel,
+    /// Firecrawl v2 search, Alexandria tool discovery, and gov/paper verticals.
+    Firecrawl,
     /// `DuckDuckGo` HTML fallback (free, no key).
     DuckDuckGo,
 }
@@ -83,6 +86,7 @@ impl SearchProvider {
             Self::Exa => Some("EXA_API_KEY"),
             Self::Perplexity => Some("PERPLEXITY_API_KEY"),
             Self::Parallel => Some("PARALLEL_API_KEY"),
+            Self::Firecrawl => Some("FIRECRAWL_API_KEY"),
             Self::DuckDuckGo => None,
         }
     }
@@ -95,7 +99,7 @@ impl FromStr for SearchProvider {
         Self::parse_str(s).ok_or_else(|| ParseProviderError {
             command: "search",
             rejected: s.trim().to_ascii_lowercase(),
-            allowed: "exa, perplexity, parallel, duckduckgo",
+            allowed: "exa, perplexity, parallel, firecrawl, duckduckgo",
         })
     }
 }

@@ -349,17 +349,9 @@ fn exa_search_params(query: &str) -> SearchToolParams {
     SearchToolParams {
         query: query.to_owned(),
         limit: Some(5),
-        include_domains: Vec::new(),
-        exclude_domains: Vec::new(),
-        since: None,
         search_mode: Some("auto".to_owned()),
-        additional_queries: Vec::new(),
-        decisions: Vec::new(),
-        decide: Vec::new(),
-        decide_provider: None,
         provider: Some("exa".to_owned()),
-        no_paid: false,
-        refresh: false,
+        ..SearchToolParams::default()
     }
 }
 
@@ -367,17 +359,9 @@ fn free_search_params(query: &str) -> SearchToolParams {
     SearchToolParams {
         query: query.to_owned(),
         limit: Some(5),
-        include_domains: Vec::new(),
-        exclude_domains: Vec::new(),
-        since: None,
-        search_mode: None,
-        additional_queries: Vec::new(),
-        decisions: Vec::new(),
-        decide: Vec::new(),
-        decide_provider: None,
         provider: Some("duckduckgo".to_owned()),
         no_paid: true,
-        refresh: false,
+        ..SearchToolParams::default()
     }
 }
 

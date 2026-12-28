@@ -5,6 +5,7 @@
 mod code;
 mod daemon;
 mod decide;
+mod firecrawl;
 mod protocol;
 
 use std::collections::BTreeMap;
@@ -172,17 +173,8 @@ async fn mcp_server_paginates_fetch_and_runs_search_with_structured_content() {
         .execute_search(SearchToolParams {
             query: "unixd".to_owned(),
             limit: Some(5),
-            include_domains: Vec::new(),
-            exclude_domains: Vec::new(),
-            since: None,
-            search_mode: None,
-            additional_queries: Vec::new(),
-            decisions: Vec::new(),
-            decide: Vec::new(),
-            decide_provider: None,
-            provider: None,
             no_paid: true,
-            refresh: false,
+            ..SearchToolParams::default()
         })
         .await
         .unwrap();

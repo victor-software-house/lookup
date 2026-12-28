@@ -8,6 +8,8 @@
 //! redirects, and no API key ever appears in logs, notes, errors, or cache
 //! keys.
 
+pub mod firecrawl_batch;
+
 use std::collections::BTreeMap;
 use std::fmt;
 use std::time::Duration;
@@ -17,7 +19,6 @@ use lookup_exa_api::types::{ContentsRequest, ContentsRequestText0};
 use lookup_exa_api::{ApiKey as ExaKey, Client as ExaClient};
 use lookup_firecrawl_api::client::ScrapeAndExtractFromUrlParams;
 use lookup_firecrawl_api::types::{ScrapeAndExtractFromUrlBody, ScrapeResponse};
-use lookup_firecrawl_api::{ApiKey as FirecrawlKey, Client as FirecrawlClient};
 use lookup_parallel_api::client::ExtractV1ExtractPostParams;
 use lookup_parallel_api::types::{
     AdvancedExtractSettings, AdvancedExtractSettingsFullContent, FetchPolicy, V1ExtractRequest,
@@ -40,6 +41,9 @@ use crate::fetch::{
     FetchError, FetchOptions, FetchResult, FreeFetchOutcome, fetch_free_conditional, normalize_url,
 };
 use crate::http::{ConditionalHeaders, HttpError};
+use crate::providers::firecrawl_search::{
+    KEYLESS_FALLBACK_NOTE, KeylessPolicy, build_firecrawl_client,
+};
 
 /// Base URLs for paid fetch providers (production defaults or local test
 /// servers).
@@ -419,11 +423,16 @@ async fn run_paid_walk<'a, K: PaidKeySource<'a>>(
         }
     };
     let paid_client = build_paid_client(options.timeout).map_err(FetchError::ClientInit)?;
+    let firecrawl_keyless = options.firecrawl_keyless;
     let walk = walk_providers(
         order,
         only,
         paid_opts.paid,
-        |var| keys.has_env_var(var),
+        |var| {
+            keys.has_env_var(var)
+                || (var == "FIRECRAWL_API_KEY"
+                    && firecrawl_keyless == KeylessPolicy::FallbackWhenUnset)
+        },
         |provider| {
             call_paid_provider(
                 &paid_client,
@@ -465,12 +474,23 @@ async fn call_paid_provider(
     keys: &PaidKeys,
     endpoints: &PaidEndpoints,
 ) -> Result<FetchResult, String> {
-    let key = keys
-        .key_for(provider)
-        .ok_or_else(|| format!("`{}` is not set", provider.env_var()))?;
     match provider {
-        PaidFetchProvider::Exa => fetch_via_exa(client, &endpoints.exa, key, url).await,
+        PaidFetchProvider::Firecrawl => {
+            fetch_via_firecrawl(
+                client,
+                &endpoints.firecrawl,
+                keys.key_for(PaidFetchProvider::Firecrawl),
+                options.firecrawl_keyless,
+                url,
+            )
+            .await
+        }
+        PaidFetchProvider::Exa => {
+            let key = keys.require(provider.env_var())?;
+            fetch_via_exa(client, &endpoints.exa, key, url).await
+        }
         PaidFetchProvider::Perplexity => {
+            let key = keys.require(provider.env_var())?;
             fetch_via_perplexity(
                 client,
                 &endpoints.perplexity,
@@ -481,10 +501,8 @@ async fn call_paid_provider(
             )
             .await
         }
-        PaidFetchProvider::Firecrawl => {
-            fetch_via_firecrawl(client, &endpoints.firecrawl, key, url).await
-        }
         PaidFetchProvider::Parallel => {
+            let key = keys.require(provider.env_var())?;
             fetch_via_parallel(
                 client,
                 &endpoints.parallel,
@@ -624,11 +642,12 @@ async fn fetch_via_perplexity(
 async fn fetch_via_firecrawl(
     http: &Client,
     base_url: &str,
-    key: &str,
+    key: Option<&str>,
+    keyless: KeylessPolicy,
     url: &Url,
 ) -> Result<FetchResult, String> {
-    let api_key = FirecrawlKey::new(key).map_err(|err| err.to_string())?;
-    let client = FirecrawlClient::new_with_client(base_url, http.clone(), api_key);
+    let secret = key.unwrap_or("");
+    let (client, used_keyless) = build_firecrawl_client(http, base_url, key, keyless)?;
     let raw = client
         .scrape_and_extract_from_url(ScrapeAndExtractFromUrlParams {
             body: ScrapeAndExtractFromUrlBody {
@@ -638,7 +657,7 @@ async fn fetch_via_firecrawl(
         })
         .send()
         .await
-        .map_err(|err| sanitize_error(&err.to_string(), key))?
+        .map_err(|err| sanitize_error(&err.to_string(), secret))?
         .into_value();
     let scrape: ScrapeResponse = serde_json::from_value(raw)
         .map_err(|err| format!("Firecrawl returned a non-scrape response: {err}"))?;
@@ -647,13 +666,17 @@ async fn fetch_via_firecrawl(
         .and_then(|data| data.markdown)
         .filter(|text| !text.trim().is_empty())
         .ok_or_else(|| "Firecrawl returned an empty markdown body".to_owned())?;
+    let mut notes = Vec::new();
+    if used_keyless {
+        notes.push(KEYLESS_FALLBACK_NOTE.to_owned());
+    }
     Ok(FetchResult {
         url: url.to_string(),
         final_url: url.to_string(),
         mime: "text/markdown".to_owned(),
         method: "firecrawl-scrape".to_owned(),
         truncated: false,
-        notes: Vec::new(),
+        notes,
         body,
         highlights: None,
         decisions: BTreeMap::new(),

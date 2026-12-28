@@ -38,3 +38,9 @@ oauth_client_id = ""
 oauth_client_id_url = "https://raw.githubusercontent.com/victor-software-house/lookup/main/config/github-app.json"
 gh_cli_fallback = true
 gh_cli_timeout = "2s"
+
+[firecrawl]
+lane = "instant"
+keyless_fallback = true
+batch_poll_interval = "1s"
+batch_timeout = "45s"

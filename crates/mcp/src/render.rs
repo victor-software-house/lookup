@@ -11,8 +11,8 @@ use lookup_core::crawl::CrawlResult;
 use lookup_core::decisions::{DecideResult, DecisionAnswer};
 use lookup_core::map::MapResult;
 use lookup_core::render::{
-    append_decisions_section, render_answer_body_markdown, render_code_body_markdown,
-    render_decide_body_markdown, render_search_body_markdown,
+    append_decisions_section, render_alexandria_tools_markdown, render_answer_body_markdown,
+    render_code_body_markdown, render_decide_body_markdown, render_search_body_markdown,
 };
 use lookup_core::search::SearchResult;
 use rmcp::model::{Annotations, Resource, ResourceTemplate, Role};
@@ -250,6 +250,11 @@ pub(crate) fn render_search_markdown(result: &SearchResult, artifact_uri: Option
     if !body.is_empty() {
         lines.push(String::new());
         lines.push(body);
+    }
+    let tools_md = render_alexandria_tools_markdown(&result.tools);
+    if !tools_md.is_empty() {
+        lines.push(String::new());
+        lines.push(tools_md);
     }
     lines.join("\n")
 }

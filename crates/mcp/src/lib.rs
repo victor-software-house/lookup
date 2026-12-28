@@ -141,7 +141,7 @@ pub struct FetchToolParams {
 }
 
 /// Input parameters for the MCP `search` tool.
-#[derive(Clone, Debug, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Default, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct SearchToolParams {
@@ -178,9 +178,36 @@ pub struct SearchToolParams {
     #[serde(default)]
     pub decide_provider: Option<String>,
     /// Optional explicit search provider (`exa`, `perplexity`, `parallel`,
-    /// `duckduckgo`).
+    /// `firecrawl`, `duckduckgo`).
     #[serde(default)]
     pub provider: Option<String>,
+    /// Firecrawl search sources (`web`, `news`, `images`, `papers`,
+    /// `alexandria`; Firecrawl only).
+    #[serde(default)]
+    pub sources: Vec<String>,
+    /// Firecrawl category filters (`developer`, `gov`, `research`, `pdf`;
+    /// Firecrawl only).
+    #[serde(default)]
+    pub categories: Vec<String>,
+    /// Firecrawl search lane (`instant` or `ultra`; Firecrawl only).
+    #[serde(default)]
+    pub lane: Option<String>,
+    /// Include 0-credit Alexandria domain-matched tool contracts (Firecrawl
+    /// only).
+    #[serde(default)]
+    pub domain_tools: Option<bool>,
+    /// Optional US jurisdiction filter for Firecrawl `/search/gov`.
+    #[serde(default)]
+    pub gov_jurisdiction: Option<String>,
+    /// Optional `CourtListener` court ID filter for Firecrawl `/search/gov`.
+    #[serde(default)]
+    pub gov_court: Option<String>,
+    /// Optional paper author filters for Firecrawl `/search/research/papers`.
+    #[serde(default)]
+    pub paper_authors: Vec<String>,
+    /// Optional paper category filters for Firecrawl `/search/research/papers`.
+    #[serde(default)]
+    pub paper_categories: Vec<String>,
     /// Disable paid search providers.
     #[serde(default)]
     pub no_paid: bool,
@@ -460,6 +487,7 @@ impl LookupMcpServer {
             None => None,
         };
         let decide_provider = parse_optional_decide_provider(params.decide_provider.as_deref())?;
+        let firecrawl = tools::parse_firecrawl_search_opts(&params)?;
         let mut opts = SearchCallOptions::new(params.query);
         opts.limit = params.limit.unwrap_or(10).clamp(1, 20);
         opts.include_domains = params.include_domains;
@@ -470,6 +498,7 @@ impl LookupMcpServer {
         opts.decisions = params.decisions;
         opts.decide = params.decide;
         opts.decide_provider = decide_provider;
+        opts.firecrawl = firecrawl;
         opts.provider = provider;
         opts.paid = if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed };
         opts.cache_policy = if params.refresh { CachePolicy::Refresh } else { CachePolicy::Normal };

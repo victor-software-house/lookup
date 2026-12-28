@@ -203,17 +203,10 @@ async fn mcp_fetch_and_search_compose_decide_and_retain_page_id() {
         .execute_search(SearchToolParams {
             query: "migration".to_owned(),
             limit: Some(5),
-            include_domains: Vec::new(),
-            exclude_domains: Vec::new(),
-            since: None,
-            search_mode: None,
-            additional_queries: Vec::new(),
-            decisions: Vec::new(),
             decide: vec!["ok=Valid?".to_owned()],
             decide_provider: Some("unknown".to_owned()),
-            provider: None,
             no_paid: true,
-            refresh: false,
+            ..SearchToolParams::default()
         })
         .await
         .unwrap_err();

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::{env, fs, io};
 
-use emit::{emit_provider_files, render_support_module, require_progeny_file};
+use emit::{KeylessSupport, emit_provider_files, render_support_module, require_progeny_file};
 use progeny::{
     Config as ProgenyConfig, DateTimeCrate, Decoding, Derive, Docs, Emit, Packaging, RejectError,
     SerdeImpl,
@@ -40,6 +40,8 @@ struct ProviderSpec {
     spec_path: PathBuf,
     generated_path: PathBuf,
     auth_method: String,
+    #[serde(default)]
+    allow_keyless: bool,
     required_paths: Vec<String>,
 }
 
@@ -147,11 +149,17 @@ fn run() -> Result<(), CodegenError> {
         record_shared_support(&mut shared_support, support_src, &provider.name)?;
 
         let spec_display = provider.spec_path.to_string_lossy();
+        let keyless = if provider.allow_keyless {
+            KeylessSupport::Allowed
+        } else {
+            KeylessSupport::Disallowed
+        };
         let emitted = emit_provider_files(
             &output.files,
             &provider.name,
             &spec_display,
             &provider.auth_method,
+            keyless,
         )?;
 
         let generated_root = root.join(&provider.generated_path);

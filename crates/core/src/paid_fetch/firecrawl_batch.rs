@@ -1,0 +1,395 @@
+//! Firecrawl v2 async `/batch/scrape` and `/extract` polling adapters.
+//!
+//! Uses generated typed `lookup-firecrawl-api` operations over a
+//! non-redirecting HTTP client, honors `[firecrawl].batch_poll_interval` and
+//! `[firecrawl].batch_timeout`, redacts API keys from all error paths, and
+//! restricts keyless fallback strictly to calls where no `FIRECRAWL_API_KEY`
+//! is configured.
+
+use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
+
+use bok::With;
+#[expect(
+    deprecated,
+    reason = "Firecrawl v2 /extract remains exposed in the vendored OpenAPI spec until its successor stabilizes"
+)]
+use lookup_firecrawl_api::client::{ExtractDataParams, GetExtractStatusParams};
+use lookup_firecrawl_api::client::{GetBatchScrapeStatusParams, ScrapeAndExtractFromUrlsParams};
+use lookup_firecrawl_api::types::{
+    ExtractDataBody, ExtractStatusResponseStatus, ScrapeAndExtractFromUrlsBody,
+};
+use reqwest::Client;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use thiserror::Error as ThisError;
+use tokio::time::sleep;
+
+use super::{build_paid_client, redact_secret};
+use crate::config::FirecrawlConfig;
+use crate::providers::firecrawl_search::{
+    KEYLESS_FALLBACK_NOTE, KeylessPolicy, build_firecrawl_client,
+};
+
+/// Input for [`batch_scrape_firecrawl`].
+#[derive(Clone, Debug, PartialEq, Eq, With)]
+pub struct FirecrawlBatchScrapeRequest {
+    /// Target URLs to scrape in one Firecrawl batch job.
+    #[bok(iter)]
+    pub urls: Vec<String>,
+    /// Per-request HTTP timeout for submit and poll calls.
+    pub timeout: Duration,
+}
+
+impl FirecrawlBatchScrapeRequest {
+    /// Creates a batch scrape request for `urls`.
+    #[must_use]
+    pub const fn new(urls: Vec<String>) -> Self {
+        Self {
+            urls,
+            timeout: Duration::from_secs(20),
+        }
+    }
+}
+
+/// One page returned from a Firecrawl `/batch/scrape` job.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+pub struct FirecrawlBatchPage {
+    /// Original or final page URL reported by Firecrawl.
+    pub url: String,
+    /// Extracted Markdown content.
+    pub markdown: String,
+    /// Optional HTTP status code reported by Firecrawl metadata.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status_code: Option<i64>,
+}
+
+/// Result of a completed Firecrawl `/batch/scrape` job.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+pub struct FirecrawlBatchScrapeResult {
+    /// Remote Firecrawl batch job identifier.
+    pub job_id: String,
+    /// Scraped pages returned by Firecrawl.
+    pub pages: Vec<FirecrawlBatchPage>,
+    /// Invalid URLs reported by Firecrawl at submission time.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub invalid_urls: Vec<String>,
+    /// Credits consumed when reported by Firecrawl.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credits_used: Option<i64>,
+    /// Diagnostic notes (for example keyless fallback usage).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+}
+
+/// Input for [`extract_firecrawl`].
+#[derive(Clone, Debug, PartialEq, Eq, With)]
+pub struct FirecrawlExtractRequest {
+    /// Target URLs or URL globs to extract structured data from.
+    #[bok(iter)]
+    pub urls: Vec<String>,
+    /// Natural-language extraction prompt.
+    #[bok(into)]
+    pub prompt: Option<String>,
+    /// Optional JSON Schema object describing the extracted structure.
+    pub schema: Option<BTreeMap<String, Value>>,
+    /// Per-request HTTP timeout for submit and poll calls.
+    pub timeout: Duration,
+}
+
+impl FirecrawlExtractRequest {
+    /// Creates an extraction request for `urls`.
+    #[must_use]
+    pub const fn new(urls: Vec<String>) -> Self {
+        Self {
+            urls,
+            prompt: None,
+            schema: None,
+            timeout: Duration::from_secs(20),
+        }
+    }
+}
+
+/// Result of a completed Firecrawl `/extract` job.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+pub struct FirecrawlExtractResult {
+    /// Remote Firecrawl extract job identifier.
+    pub job_id: String,
+    /// Structured JSON fields extracted from the target URLs.
+    pub extracted: BTreeMap<String, Value>,
+    /// Tokens consumed when reported by Firecrawl.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tokens_used: Option<i64>,
+    /// Diagnostic notes (for example keyless fallback usage).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+}
+
+/// Failure executing a Firecrawl `/batch/scrape` or `/extract` job.
+#[derive(Clone, Debug, PartialEq, Eq, ThisError)]
+pub enum FirecrawlBatchError {
+    /// Input parameters were invalid (empty URLs or missing prompt/schema).
+    #[error("invalid Firecrawl batch request: {0}")]
+    InvalidInput(String),
+    /// Firecrawl credentials or HTTP client initialization failed.
+    #[error("Firecrawl client error: {0}")]
+    Client(String),
+    /// Submitting or polling the remote job failed.
+    #[error("Firecrawl job `{operation}` failed: {detail}")]
+    Upstream {
+        /// Operation label (`batch_scrape` or `extract`).
+        operation: &'static str,
+        /// Redacted upstream error detail.
+        detail: String,
+    },
+    /// Polling exceeded `[firecrawl].batch_timeout`.
+    #[error("Firecrawl job `{job_id}` timed out after {}s", timeout.as_secs())]
+    TimedOut {
+        /// Remote job identifier.
+        job_id: String,
+        /// Configured polling budget.
+        timeout: Duration,
+    },
+}
+
+/// Submits and polls a Firecrawl v2 `/batch/scrape` job until completion or
+/// timeout.
+///
+/// # Errors
+///
+/// Returns [`FirecrawlBatchError`] when `request.urls` is empty, credentials
+/// are unavailable, the upstream job fails, or `config.batch_timeout` expires.
+pub async fn batch_scrape_firecrawl(
+    base_url: &str,
+    api_key: Option<&str>,
+    request: &FirecrawlBatchScrapeRequest,
+    config: &FirecrawlConfig,
+) -> Result<FirecrawlBatchScrapeResult, FirecrawlBatchError> {
+    if request.urls.is_empty() {
+        return Err(FirecrawlBatchError::InvalidInput(
+            "at least one URL is required for batch scrape".to_owned(),
+        ));
+    }
+    let http = build_paid_client(request.timeout)
+        .map_err(|err| FirecrawlBatchError::Client(err.to_string()))?;
+    batch_scrape_firecrawl_with_client(&http, base_url, api_key, request, config).await
+}
+
+pub(crate) async fn batch_scrape_firecrawl_with_client(
+    http: &Client,
+    base_url: &str,
+    api_key: Option<&str>,
+    request: &FirecrawlBatchScrapeRequest,
+    config: &FirecrawlConfig,
+) -> Result<FirecrawlBatchScrapeResult, FirecrawlBatchError> {
+    let secret = api_key.unwrap_or("");
+    let (client, used_keyless) =
+        build_firecrawl_client(http, base_url, api_key, KeylessPolicy::from_config(config))
+            .map_err(FirecrawlBatchError::Client)?;
+
+    let body = ScrapeAndExtractFromUrlsBody {
+        urls: request.urls.clone(),
+        ..ScrapeAndExtractFromUrlsBody::default()
+    };
+    let submitted = client
+        .scrape_and_extract_from_urls(ScrapeAndExtractFromUrlsParams { body })
+        .send()
+        .await
+        .map_err(|err| FirecrawlBatchError::Upstream {
+            operation: "batch_scrape",
+            detail: redact_secret(&err.to_string(), secret),
+        })?
+        .into_value();
+
+    let job_id = submitted
+        .id
+        .filter(|id| !id.trim().is_empty())
+        .ok_or_else(|| FirecrawlBatchError::Upstream {
+            operation: "batch_scrape",
+            detail: "Firecrawl returned no batch job id".to_owned(),
+        })?;
+    let invalid_urls = submitted.invalid_ur_ls.unwrap_or_default();
+    let deadline = Instant::now() + config.batch_timeout;
+
+    loop {
+        let status = client
+            .get_batch_scrape_status(GetBatchScrapeStatusParams { id: job_id.clone() })
+            .send()
+            .await
+            .map_err(|err| FirecrawlBatchError::Upstream {
+                operation: "batch_scrape",
+                detail: redact_secret(&err.to_string(), secret),
+            })?
+            .into_value();
+
+        let state = status.status.as_deref().unwrap_or("");
+        if state.eq_ignore_ascii_case("completed") {
+            let pages = status
+                .data
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|entry| {
+                    let markdown = entry.markdown.filter(|m| !m.trim().is_empty())?;
+                    let (url, status_code) = entry.metadata.map_or_else(
+                        || (String::new(), None),
+                        |meta| {
+                            let resolved = meta.source_url.or(meta.url).unwrap_or_default();
+                            (resolved, meta.status_code)
+                        },
+                    );
+                    Some(FirecrawlBatchPage {
+                        url,
+                        markdown,
+                        status_code,
+                    })
+                })
+                .collect();
+            let mut notes = Vec::new();
+            if used_keyless {
+                notes.push(KEYLESS_FALLBACK_NOTE.to_owned());
+            }
+            return Ok(FirecrawlBatchScrapeResult {
+                job_id,
+                pages,
+                invalid_urls,
+                credits_used: status.credits_used,
+                notes,
+            });
+        }
+        if state.eq_ignore_ascii_case("failed") || state.eq_ignore_ascii_case("cancelled") {
+            return Err(FirecrawlBatchError::Upstream {
+                operation: "batch_scrape",
+                detail: format!("job `{job_id}` ended with status `{state}`"),
+            });
+        }
+        if Instant::now() >= deadline {
+            return Err(FirecrawlBatchError::TimedOut {
+                job_id,
+                timeout: config.batch_timeout,
+            });
+        }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        sleep(config.batch_poll_interval.min(remaining)).await;
+    }
+}
+
+/// Submits and polls a Firecrawl v2 `/extract` job until completion or
+/// timeout.
+///
+/// # Errors
+///
+/// Returns [`FirecrawlBatchError`] when `request.urls` is empty, neither
+/// `prompt` nor `schema` is set, credentials are unavailable, the upstream job
+/// fails, or `config.batch_timeout` expires.
+#[expect(
+    deprecated,
+    reason = "Firecrawl v2 /extract remains exposed in the vendored OpenAPI spec until its successor stabilizes"
+)]
+pub async fn extract_firecrawl(
+    base_url: &str,
+    api_key: Option<&str>,
+    request: &FirecrawlExtractRequest,
+    config: &FirecrawlConfig,
+) -> Result<FirecrawlExtractResult, FirecrawlBatchError> {
+    if request.urls.is_empty() {
+        return Err(FirecrawlBatchError::InvalidInput(
+            "at least one URL is required for extract".to_owned(),
+        ));
+    }
+    if request
+        .prompt
+        .as_deref()
+        .is_none_or(|p| p.trim().is_empty())
+        && request.schema.is_none()
+    {
+        return Err(FirecrawlBatchError::InvalidInput(
+            "extract requires either a non-empty `prompt` or a JSON `schema`".to_owned(),
+        ));
+    }
+    let http = build_paid_client(request.timeout)
+        .map_err(|err| FirecrawlBatchError::Client(err.to_string()))?;
+    let secret = api_key.unwrap_or("");
+    let (client, used_keyless) =
+        build_firecrawl_client(&http, base_url, api_key, KeylessPolicy::from_config(config))
+            .map_err(FirecrawlBatchError::Client)?;
+
+    let mut body = ExtractDataBody {
+        urls: request.urls.clone(),
+        ..ExtractDataBody::default()
+    };
+    body.prompt.clone_from(&request.prompt);
+    body.schema.clone_from(&request.schema);
+    let submitted = client
+        .extract_data(ExtractDataParams { body })
+        .send()
+        .await
+        .map_err(|err| FirecrawlBatchError::Upstream {
+            operation: "extract",
+            detail: redact_secret(&err.to_string(), secret),
+        })?
+        .into_value();
+
+    let job_id = submitted
+        .id
+        .filter(|id| !id.trim().is_empty())
+        .ok_or_else(|| FirecrawlBatchError::Upstream {
+            operation: "extract",
+            detail: "Firecrawl returned no extract job id".to_owned(),
+        })?;
+    let deadline = Instant::now() + config.batch_timeout;
+
+    loop {
+        let status = client
+            .get_extract_status(GetExtractStatusParams { id: job_id.clone() })
+            .send()
+            .await
+            .map_err(|err| FirecrawlBatchError::Upstream {
+                operation: "extract",
+                detail: redact_secret(&err.to_string(), secret),
+            })?
+            .into_value();
+
+        match status.status {
+            Some(ExtractStatusResponseStatus::Completed) => {
+                let mut notes = Vec::new();
+                if used_keyless {
+                    notes.push(KEYLESS_FALLBACK_NOTE.to_owned());
+                }
+                return Ok(FirecrawlExtractResult {
+                    job_id,
+                    extracted: status.data.unwrap_or_default(),
+                    tokens_used: status.tokens_used,
+                    notes,
+                });
+            }
+            Some(ExtractStatusResponseStatus::Failed | ExtractStatusResponseStatus::Cancelled) => {
+                return Err(FirecrawlBatchError::Upstream {
+                    operation: "extract",
+                    detail: format!(
+                        "job `{job_id}` ended with status `{}`",
+                        status
+                            .status
+                            .as_ref()
+                            .map_or("failed", ExtractStatusResponseStatus::as_str)
+                    ),
+                });
+            }
+            Some(
+                ExtractStatusResponseStatus::Processing | ExtractStatusResponseStatus::Unknown(_),
+            )
+            | None => {}
+        }
+
+        if Instant::now() >= deadline {
+            return Err(FirecrawlBatchError::TimedOut {
+                job_id,
+                timeout: config.batch_timeout,
+            });
+        }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        sleep(config.batch_poll_interval.min(remaining)).await;
+    }
+}

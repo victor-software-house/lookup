@@ -369,6 +369,7 @@ fn command_output_present_covers_search_answer_decide_auth_cache_and_status() {
             snippet: "Unix domain sockets.".to_owned(),
             published_date: Some("2026-10-01".to_owned()),
         }],
+        tools: Vec::new(),
         decisions: BTreeMap::new(),
         synthesis: None,
         notes: vec!["cache miss".to_owned()],

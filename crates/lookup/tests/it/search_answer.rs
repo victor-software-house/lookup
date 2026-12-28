@@ -14,11 +14,10 @@ use lookup::answer::{
 use lookup::cache::{CachePolicy, CacheStatus, CallTelemetry, PaidMode, open_cache};
 use lookup::client::{LookupClient, SynthesizeCallOptions};
 use lookup::config::{
-    AnswerProvider, Config, ExaSearchMode, ParallelSearchMode, PerplexityEffort,
-    PerplexitySearchMode, PerplexityTarget, SearchProvider, default_answer_order,
-    default_search_order,
+    AnswerProvider, Config, ExaSearchMode, ParallelSearchMode, PerplexityEffort, PerplexityTarget,
+    SearchProvider, default_answer_order, default_search_order,
 };
-use lookup::decisions::{DecisionAnswer, DecisionCalibration, NoulVerdict};
+use lookup::decisions::{DecisionAnswer, NoulVerdict};
 use lookup::output::{AnswerOutput, SearchOutput};
 use lookup::paid_fetch::PaidKeys;
 use lookup::search::{
@@ -37,24 +36,9 @@ const PPLX_SECRET: &str = "pplx-search-answer-secret-888";
 const PARALLEL_SECRET: &str = "parallel-search-secret-999";
 
 fn base_search_query(query: &str) -> SearchQuery {
-    SearchQuery {
-        query: query.to_owned(),
-        limit: 5,
-        include_domains: Vec::new(),
-        exclude_domains: Vec::new(),
-        since: None,
-        exa_mode: ExaSearchMode::Lite,
-        explicit_exa_mode: None,
-        additional_queries: Vec::new(),
-        perplexity_mode: PerplexitySearchMode::Fast,
-        parallel_mode: ParallelSearchMode::Fast,
-        parallel_max_age_seconds: None,
-        decisions: Vec::new(),
-        calibration: DecisionCalibration::default(),
-        exa_dilution_limit: 5,
-        synthesize: false,
-        timeout: Duration::from_secs(10),
-    }
+    SearchQuery::new(query)
+        .with_limit(5)
+        .with_timeout(Duration::from_secs(10))
 }
 
 fn assert_cached_cost_hit(
