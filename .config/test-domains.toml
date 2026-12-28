@@ -81,3 +81,13 @@ reason = "CLI auth status test asserts the default api.github.com API base URL."
 paths = ["crates/core/tests/it/dev_indexes.rs"]
 hosts = ["pkg.go.dev", "docs.rs"]
 reason = "Developer index tests verify pkg.go.dev site-handler dispatch and canonical docs.rs item URL generation."
+
+[[allow]]
+paths = ["crates/core/tests/it/kody_fixes.rs"]
+hosts = ["github.com", "docs.rs"]
+reason = "site:github rate-limit and docs.rs submodule URL regression tests dispatch on github.com and docs.rs."
+
+[[allow]]
+paths = ["crates/lookup/tests/it/code_search.rs"]
+hosts = ["crates.io", "deepwiki.com"]
+reason = "CLI pkg and docs output tests assert canonical crates.io and deepwiki.com display URLs emitted by those providers."

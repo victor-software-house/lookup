@@ -101,7 +101,7 @@ impl Default for FetchOptions {
             calibration: DecisionCalibration::default(),
             parallel_max_age_seconds: None,
             github_auth: None,
-            firecrawl_keyless: KeylessPolicy::FallbackWhenUnset,
+            firecrawl_keyless: KeylessPolicy::Disabled,
         }
     }
 }

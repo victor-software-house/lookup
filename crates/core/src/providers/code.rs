@@ -250,6 +250,17 @@ impl CodeEndpoints {
             firecrawl: lookup_firecrawl_api::BASE_URL.to_owned(),
         }
     }
+
+    fn cache_fingerprint(&self) -> String {
+        [
+            self.grep_app_mcp.as_str(),
+            self.github_api.as_str(),
+            self.sourcegraph.as_str(),
+            self.gitlab.as_str(),
+            self.firecrawl.as_str(),
+        ]
+        .join("|")
+    }
 }
 
 /// Optional tokens for Sourcegraph, GitLab, and Firecrawl developer search.
@@ -354,6 +365,7 @@ pub fn code_cache_key(
     order: &[CodeProvider],
     paid: PaidMode,
     only: Option<CodeProvider>,
+    endpoints: &CodeEndpoints,
 ) -> Result<Key, CacheError> {
     let provider_part = provider_cache_part(order, only);
     let paid_part = if paid == PaidMode::Allowed { "paid" } else { "no-paid" };
@@ -369,6 +381,7 @@ pub fn code_cache_key(
         .part("scope", request.scope.as_str())?
         .part("provider", provider_part)?
         .part("paid", paid_part)?
+        .part("endpoints", endpoints.cache_fingerprint())?
         .part("limit", limit)?
         .part("flags", flags)?
         .part("language", request.language.as_deref().unwrap_or(""))?
@@ -391,8 +404,11 @@ pub struct CodeRunContext<'a> {
     pub paid: PaidMode,
     /// Host-scoped GitHub authenticator.
     pub github_auth: &'a GitHubAuth,
-    /// Optional Sourcegraph, GitLab, and Firecrawl credentials.
+    /// Optional explicit Sourcegraph, GitLab, and Firecrawl credentials.
     pub credentials: &'a CodeCredentials,
+    /// Optional [`SecretBroker`] consulted lazily only when an engine needing
+    /// its token is actually reached.
+    pub secret_broker: Option<&'a SecretBroker>,
     /// Engine endpoint base URLs.
     pub endpoints: &'a CodeEndpoints,
 }
@@ -416,7 +432,7 @@ pub async fn run_code_search_cached(
             ttl,
             stale_note: "served stale cache entry after code search failure",
         },
-        code_cache_key(request, ctx.order, ctx.paid, ctx.only),
+        code_cache_key(request, ctx.order, ctx.paid, ctx.only, ctx.endpoints),
         CodeError::is_failed,
         || run_code_search(request, ctx),
     )
@@ -532,28 +548,51 @@ async fn run_single_engine(
             github::search_github(&ctx.endpoints.github_api, ctx.github_auth, request).await
         }
         CodeProvider::Sourcegraph => {
+            let resolved = match ctx.credentials.sourcegraph_token.as_deref() {
+                Some(tok) => Some(tok.to_owned()),
+                None => match ctx.secret_broker {
+                    Some(broker) => broker.resolve_key(ProviderKey::Sourcegraph).await,
+                    None => None,
+                },
+            };
             sourcegraph::search_sourcegraph(
                 &ctx.endpoints.sourcegraph,
-                ctx.credentials.sourcegraph_token.as_deref(),
+                resolved.as_deref(),
                 request,
             )
             .await
         }
         CodeProvider::GitLab => {
-            gitlab::search_gitlab(
-                &ctx.endpoints.gitlab,
-                ctx.credentials.gitlab_token.as_deref(),
-                request,
-            )
-            .await
+            let resolved = match ctx.credentials.gitlab_token.as_deref() {
+                Some(tok) => Some(tok.to_owned()),
+                None => match ctx.secret_broker {
+                    Some(broker) => broker.resolve_key(ProviderKey::GitLab).await.or_else(|| {
+                        broker
+                            .reads_process_env()
+                            .then(|| non_empty_env("GL_TOKEN"))
+                            .flatten()
+                    }),
+                    None => None,
+                },
+            };
+            gitlab::search_gitlab(&ctx.endpoints.gitlab, resolved.as_deref(), request).await
         }
         CodeProvider::Firecrawl => {
-            let Some(key) = ctx
+            let resolved = match ctx
                 .credentials
                 .firecrawl_key
                 .as_deref()
                 .filter(|val| !val.trim().is_empty())
-            else {
+            {
+                Some(tok) => Some(tok.to_owned()),
+                None => match ctx.secret_broker {
+                    Some(broker) if ctx.paid == PaidMode::Allowed => {
+                        broker.resolve_key(ProviderKey::Firecrawl).await
+                    }
+                    Some(_) | None => None,
+                },
+            };
+            let Some(key) = resolved.as_deref().filter(|val| !val.trim().is_empty()) else {
                 return Err("`FIRECRAWL_API_KEY` is not set".to_owned());
             };
             firecrawl::search_firecrawl_developer(&ctx.endpoints.firecrawl, key, request).await

@@ -11,11 +11,15 @@ use lookup_core::cache::{CachePolicy, CacheStatus, PaidMode};
 use lookup_core::client::{DocsCallOptions, LookupClient, PkgCallOptions};
 use lookup_core::config::{Config, DocsProvider, HttpConfig, PkgProvider, SecretsConfig};
 use lookup_core::credentials::{ProviderKey, SecretBroker};
-use lookup_core::docs::{DocsEndpoints, DocsQuery};
+use lookup_core::docs::{
+    DocsCredentials, DocsEndpoints, DocsError, DocsQuery, DocsRunContext, run_docs_search,
+};
 use lookup_core::fetch::FetchOptions;
 use lookup_core::http::{build_fetch_client_with, effective_user_agent};
 use lookup_core::paid_fetch::PaidKeys;
-use lookup_core::pkg::{PkgEcosystem, PkgEndpoints, PkgQuery};
+use lookup_core::pkg::{
+    PkgEcosystem, PkgEndpoints, PkgError, PkgQuery, PkgRunContext, run_pkg_search,
+};
 use lookup_core::sites::{SiteEndpoints, SiteMatch, fetch_site, match_site};
 use serde_json::json;
 use url::Url;
@@ -467,7 +471,243 @@ async fn docs_deepwiki_and_alexandria_respect_paid_policy() {
         )
         .await
         .unwrap_err();
-    assert!(blocked.to_string().contains("--no-paid"));
+    assert!(
+        blocked.to_string().contains("--no-paid"),
+        "expected --no-paid rejection: {blocked}"
+    );
     assert_eq!(ProviderKey::Context7.env_var(), "CONTEXT7_API_KEY");
     let _ = DocsQuery::new("acme");
+}
+
+#[tokio::test]
+async fn pkg_ecosystem_aliases_validation_and_fallback_walks() {
+    assert_eq!("rust".parse::<PkgEcosystem>().unwrap(), PkgEcosystem::Cargo);
+    assert_eq!(
+        "python".parse::<PkgEcosystem>().unwrap(),
+        PkgEcosystem::Pypi
+    );
+    assert_eq!("golang".parse::<PkgEcosystem>().unwrap(), PkgEcosystem::Go);
+    assert_eq!(PkgEcosystem::Maven.deps_dev_system(), "MAVEN");
+    assert_eq!(PkgEcosystem::Nuget.osv_ecosystem(), "NuGet");
+    assert_eq!(PkgEcosystem::Go.primary_provider(), PkgProvider::PkgGoDev);
+    assert_eq!(PkgEcosystem::Pypi.primary_provider(), PkgProvider::DepsDev);
+    assert!(
+        "unknown-eco".parse::<PkgEcosystem>().is_err(),
+        "invalid ecosystem must fail"
+    );
+
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/crates"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "crates": [] })))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/v1/query"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "vulns": [] })))
+        .mount(&server)
+        .await;
+
+    let endpoints = PkgEndpoints::default()
+        .with_crates_io(server.uri())
+        .with_deps_dev(server.uri())
+        .with_osv(server.uri());
+    let ctx = PkgRunContext {
+        order: &[PkgProvider::CratesIo],
+        only: None,
+        user_agent: "lookup/test",
+        endpoints: &endpoints,
+    };
+
+    assert!(
+        matches!(
+            run_pkg_search(&PkgQuery::new(" "), &ctx).await,
+            Err(PkgError::EmptyQuery)
+        ),
+        "empty query must error"
+    );
+    assert!(
+        matches!(
+            run_pkg_search(&PkgQuery::new("demo").with_limit(99), &ctx).await,
+            Err(PkgError::InvalidLimit { limit: 99, max: 30 })
+        ),
+        "limit > 30 must error"
+    );
+
+    let empty = run_pkg_search(&PkgQuery::new("demo"), &ctx).await.unwrap();
+    assert_eq!(empty.method, "crates-io");
+    assert!(empty.results.is_empty(), "expected empty fallback success");
+
+    let mut adv_q = PkgQuery::new("demo").with_ecosystem(PkgEcosystem::Cargo);
+    adv_q.advisories = true;
+    let adv_res = run_pkg_search(&adv_q, &ctx).await.unwrap();
+    assert_eq!(adv_res.method, "osv");
+
+    let no_prov = run_pkg_search(&PkgQuery::new("demo"), &PkgRunContext { order: &[], ..ctx })
+        .await
+        .unwrap_err();
+    assert!(no_prov.is_failed(), "expected Failed variant");
+}
+
+#[tokio::test]
+async fn docs_walk_fallback_validation_deepwiki_errors_and_cache() {
+    let creds = DocsCredentials {
+        context7_key: Some("c7_secret".to_owned()),
+        firecrawl_key: Some("fc_secret".to_owned()),
+    };
+    assert_eq!(
+        format!("{creds:?}"),
+        r#"DocsCredentials { context7_key: Some("<redacted>"), firecrawl_key: Some("<redacted>") }"#
+    );
+
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/mcp-sse"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(indoc! {r#"
+            event: message
+            data: {"jsonrpc":"2.0","id":1,"result":{"isError":false,"content":[{"text":"SSE wiki answer"}]}}
+        "#}))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/mcp-err"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "error": { "code": -32000, "message": "repo unavailable" }
+        })))
+        .mount(&server)
+        .await;
+
+    let endpoints = DocsEndpoints::default().with_deepwiki_mcp(format!("{}/mcp-sse", server.uri()));
+    let ctx = DocsRunContext {
+        order: &[DocsProvider::Alexandria, DocsProvider::DeepWiki],
+        only: None,
+        paid: PaidMode::Disabled,
+        user_agent: "lookup/test",
+        credentials: &DocsCredentials::default(),
+        endpoints: &endpoints,
+    };
+
+    assert!(
+        matches!(
+            run_docs_search(&DocsQuery::new("  "), &ctx).await,
+            Err(DocsError::EmptyQuery)
+        ),
+        "empty docs query must error"
+    );
+    assert!(
+        matches!(
+            run_docs_search(&DocsQuery::new("acme/demo").with_limit(0), &ctx).await,
+            Err(DocsError::InvalidLimit { limit: 0, max: 30 })
+        ),
+        "limit 0 must error"
+    );
+
+    let sse = run_docs_search(&DocsQuery::new("acme/demo"), &ctx)
+        .await
+        .unwrap();
+    assert_eq!(sse.method, "deepwiki");
+    assert_eq!(sse.results[0].snippet, "SSE wiki answer");
+    assert_eq!(sse.notes, vec!["skipped alexandria: `--no-paid` is set"]);
+
+    let bad_slug = run_docs_search(
+        &DocsQuery::new("not-a-slug"),
+        &DocsRunContext {
+            only: Some(DocsProvider::DeepWiki),
+            ..ctx
+        },
+    )
+    .await
+    .unwrap_err();
+    assert!(bad_slug.is_failed(), "expected Failed variant");
+    assert_eq!(
+        bad_slug.to_string(),
+        "deepwiki: deepwiki requires an `owner/repo` slug (got `not-a-slug`)"
+    );
+
+    let err_endpoints =
+        DocsEndpoints::default().with_deepwiki_mcp(format!("{}/mcp-err", server.uri()));
+    let rpc_err = run_docs_search(
+        &DocsQuery::new("acme/demo"),
+        &DocsRunContext {
+            only: Some(DocsProvider::DeepWiki),
+            endpoints: &err_endpoints,
+            ..ctx
+        },
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(
+        rpc_err.to_string(),
+        "deepwiki: MCP error -32000: repo unavailable"
+    );
+}
+
+#[tokio::test]
+async fn docs_missing_firecrawl_key_and_cached_client_roundtrip() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/mcp"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+                "isError": false,
+                "content": [{ "text": "Cached wiki overview" }]
+            }
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let cache_dir = common::temp_dir();
+    let broker = Arc::new(SecretBroker::new(&SecretsConfig::default()).without_process_env());
+    let client = LookupClient::builder()
+        .config(Config::default())
+        .secret_broker(broker)
+        .cache_root(cache_dir.path().to_path_buf())
+        .docs_endpoints(
+            DocsEndpoints::default()
+                .with_deepwiki_mcp(format!("{}/mcp", server.uri()))
+                .with_firecrawl(server.uri()),
+        )
+        .build()
+        .unwrap();
+
+    let missing_key = client
+        .docs(
+            DocsCallOptions::new("acme/demo")
+                .with_provider(DocsProvider::Alexandria)
+                .with_paid(PaidMode::Allowed)
+                .with_cache_policy(CachePolicy::Bypass),
+        )
+        .await
+        .unwrap_err();
+    assert!(
+        missing_key.to_string().contains("FIRECRAWL_API_KEY"),
+        "expected missing key error: {missing_key}"
+    );
+
+    let first = client
+        .docs(
+            DocsCallOptions::new("acme/demo")
+                .with_provider(DocsProvider::DeepWiki)
+                .with_cache_policy(CachePolicy::Normal),
+        )
+        .await
+        .unwrap();
+    let second = client
+        .docs(
+            DocsCallOptions::new("acme/demo")
+                .with_provider(DocsProvider::DeepWiki)
+                .with_cache_policy(CachePolicy::Normal),
+        )
+        .await
+        .unwrap();
+    assert_eq!(second.results, first.results);
+    assert_eq!(
+        second.telemetry.as_ref().map(|t| t.cache_status),
+        Some(CacheStatus::Hit)
+    );
 }

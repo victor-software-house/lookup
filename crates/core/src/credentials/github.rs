@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 use reqwest::Client;
 use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderValue};
 use serde::{Deserialize, Serialize};
-use tokio::time;
+use tokio::{task, time};
 use unixd::secrets::Zeroize as _;
 use unixd::tokio::AsyncSingleFlight;
 use url::Url;
@@ -48,6 +48,9 @@ pub const GITHUB_API_VERSION: &str = "2022-11-28";
 
 /// Short negative-cache duration when `gh auth token` is missing or fails.
 const GH_CLI_NEGATIVE_TTL: Duration = Duration::from_mins(1);
+
+/// Short TTL cache duration for `gh` CLI `hosts.yml` reads (hits and misses).
+const GH_HOSTS_CACHE_TTL: Duration = Duration::from_secs(30);
 
 /// Source that supplied a resolved GitHub token.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -159,6 +162,8 @@ pub struct GitHubAuth {
     allow_insecure_origin: bool,
     rate_limits: Arc<GitHubRateLimitTracker>,
     refresh_flights: Arc<AsyncSingleFlight<String, GitHubOAuthSession, String>>,
+    in_memory_oauth: Arc<Mutex<HashMap<String, GitHubOAuthSession>>>,
+    gh_hosts_cache: Mutex<HashMap<String, (Instant, Option<String>)>>,
     gh_cli_negative: Mutex<HashMap<String, Instant>>,
 }
 
@@ -191,6 +196,8 @@ impl GitHubAuth {
             allow_insecure_origin: false,
             rate_limits: Arc::new(GitHubRateLimitTracker::default()),
             refresh_flights: Arc::new(AsyncSingleFlight::new()),
+            in_memory_oauth: Arc::new(Mutex::new(HashMap::new())),
+            gh_hosts_cache: Mutex::new(HashMap::new()),
             gh_cli_negative: Mutex::new(HashMap::new()),
         })
     }
@@ -275,7 +282,7 @@ impl GitHubAuth {
             });
         }
 
-        if let Some(token) = self.read_gh_hosts_token(&normalized) {
+        if let Some(token) = self.read_gh_hosts_token_cached(&normalized).await {
             return Some(ResolvedGitHubToken {
                 token,
                 host: normalized,
@@ -427,6 +434,9 @@ impl GitHubAuth {
         let store_res = self.broker.set_stored_account(&account, &serialized).await;
         serialized.zeroize();
         store_res?;
+        if let Ok(mut guard) = self.in_memory_oauth.lock() {
+            guard.remove(&normalized);
+        }
         Ok(session)
     }
 
@@ -438,6 +448,9 @@ impl GitHubAuth {
     /// Returns [`GitHubAuthError::Credential`] on keystore delete failure.
     pub async fn logout(&self, host: Option<&str>) -> Result<bool, GitHubAuthError> {
         let normalized = host.map_or_else(|| self.config.normalized_host(), normalize_github_host);
+        if let Ok(mut guard) = self.in_memory_oauth.lock() {
+            guard.remove(&normalized);
+        }
         let account = oauth_account_name(&normalized);
         Ok(self.broker.delete_stored_account(&account).await?)
     }
@@ -486,7 +499,11 @@ impl GitHubAuth {
         {
             return (true, GitHubTokenSource::PatBroker.label().to_owned());
         }
-        if self.read_gh_hosts_token(normalized_host).is_some() {
+        if self
+            .read_gh_hosts_token_cached(normalized_host)
+            .await
+            .is_some()
+        {
             return (true, GitHubTokenSource::GhHostsFile.label().to_owned());
         }
         if self.config.gh_cli_fallback && self.resolve_gh_cli_token(normalized_host).await.is_some()
@@ -530,6 +547,11 @@ impl GitHubAuth {
     }
 
     async fn load_stored_oauth_session(&self, normalized_host: &str) -> Option<GitHubOAuthSession> {
+        if let Ok(guard) = self.in_memory_oauth.lock()
+            && let Some(cached) = guard.get(normalized_host)
+        {
+            return Some(cached.clone());
+        }
         let account = oauth_account_name(normalized_host);
         let mut raw = self.broker.get_stored_account(&account).await?;
         let parsed = serde_json::from_str::<GitHubOAuthSession>(&raw).ok();
@@ -554,19 +576,41 @@ impl GitHubAuth {
         let oauth_base = self.oauth_base_for(normalized_host);
         let client = self.client.clone();
         let broker = Arc::clone(&self.broker);
+        let in_memory_oauth = Arc::clone(&self.in_memory_oauth);
         let account = oauth_account_name(normalized_host);
         let flight_key = normalized_host.to_owned();
+        let host_key = normalized_host.to_owned();
         let session_for_refresh = session.clone();
         let refreshed = self
             .refresh_flights
             .run(flight_key, move || async move {
-                let updated = refresh_oauth_session(&client, &oauth_base, &session_for_refresh)
+                // Re-read inside the single-flight closure so a concurrent
+                // rotation does not exchange an already-invalidated refresh
+                // token a second time, while still refreshing a rotated
+                // session that has since expired.
+                let mut base_session = session_for_refresh;
+                if let Some(latest) =
+                    load_latest_oauth_session(&in_memory_oauth, &broker, &host_key, &account).await
+                {
+                    let check_now = current_unix_epoch();
+                    if !latest.needs_refresh(check_now) && !latest.is_expired(check_now) {
+                        return Ok(latest);
+                    }
+                    if latest.refresh_token != base_session.refresh_token {
+                        base_session = latest;
+                    }
+                }
+                let updated = refresh_oauth_session(&client, &oauth_base, &base_session)
                     .await
                     .map_err(|err| err.to_string())?;
-                if let Ok(mut serialized) = serde_json::to_string(&updated) {
-                    let _ = broker.set_stored_account(&account, &serialized).await;
-                    serialized.zeroize();
-                }
+                persist_or_retain_oauth_session(
+                    &in_memory_oauth,
+                    &broker,
+                    &host_key,
+                    &account,
+                    &updated,
+                )
+                .await;
                 Ok(updated)
             })
             .await;
@@ -592,8 +636,31 @@ impl GitHubAuth {
             .unwrap_or_else(|| format!("https://{normalized_host}"))
     }
 
-    fn read_gh_hosts_token(&self, normalized_host: &str) -> Option<String> {
-        read_gh_hosts_token(self.gh_hosts_path_override.as_deref(), normalized_host)
+    async fn read_gh_hosts_token_cached(&self, normalized_host: &str) -> Option<String> {
+        if let Ok(mut guard) = self.gh_hosts_cache.lock() {
+            match guard.get(normalized_host) {
+                Some((until, cached)) if Instant::now() < *until => return cached.clone(),
+                Some(_) => {
+                    guard.remove(normalized_host);
+                }
+                None => {}
+            }
+        }
+        let override_path = self.gh_hosts_path_override.clone();
+        let host_owned = normalized_host.to_owned();
+        let token = task::spawn_blocking(move || {
+            read_gh_hosts_token(override_path.as_deref(), &host_owned)
+        })
+        .await
+        .ok()
+        .flatten();
+        if let Ok(mut guard) = self.gh_hosts_cache.lock() {
+            guard.insert(
+                normalized_host.to_owned(),
+                (Instant::now() + GH_HOSTS_CACHE_TTL, token.clone()),
+            );
+        }
+        token
     }
 
     async fn resolve_gh_cli_token(&self, normalized_host: &str) -> Option<String> {
@@ -627,6 +694,47 @@ impl GitHubAuth {
                 false
             }
             None => false,
+        }
+    }
+}
+
+async fn load_latest_oauth_session(
+    in_memory: &Mutex<HashMap<String, GitHubOAuthSession>>,
+    broker: &SecretBroker,
+    host_key: &str,
+    account: &str,
+) -> Option<GitHubOAuthSession> {
+    if let Ok(guard) = in_memory.lock()
+        && let Some(cached) = guard.get(host_key)
+    {
+        return Some(cached.clone());
+    }
+    let mut raw = broker.get_stored_account(account).await?;
+    let parsed = serde_json::from_str::<GitHubOAuthSession>(&raw).ok();
+    raw.zeroize();
+    parsed
+}
+
+async fn persist_or_retain_oauth_session(
+    in_memory: &Mutex<HashMap<String, GitHubOAuthSession>>,
+    broker: &SecretBroker,
+    host_key: &str,
+    account: &str,
+    updated: &GitHubOAuthSession,
+) {
+    let persisted = match serde_json::to_string(updated) {
+        Ok(mut serialized) => {
+            let res = broker.set_stored_account(account, &serialized).await;
+            serialized.zeroize();
+            res.is_ok()
+        }
+        Err(_) => false,
+    };
+    if let Ok(mut guard) = in_memory.lock() {
+        if persisted {
+            guard.remove(host_key);
+        } else {
+            guard.insert(host_key.to_owned(), updated.clone());
         }
     }
 }

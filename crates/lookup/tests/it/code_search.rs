@@ -94,3 +94,133 @@ async fn lookup_code_cli_renders_json_and_markdown_from_grep_app_mcp() {
         .trim()
     );
 }
+
+#[tokio::test]
+async fn lookup_pkg_cli_renders_text_output() {
+    let srv = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/crates"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "crates": [{
+                "name": "acme-cli",
+                "max_stable_version": "1.2.0",
+                "description": "Synthetic CLI crate",
+                "downloads": 500,
+                "repository": "https://git.example.test/acme/cli"
+            }]
+        })))
+        .mount(&srv)
+        .await;
+
+    let dir = common::temp_dir();
+    let cfg_path = common::write_file(
+        dir.path(),
+        "config.toml",
+        &formatdoc! {r#"
+            [pkg]
+            order = ["crates-io"]
+            crates_io_url = "{uri}"
+        "#, uri = srv.uri()},
+    );
+
+    let pkg_text = Command::new(env!("CARGO_BIN_EXE_lookup"))
+        .args(["--config"])
+        .arg(&cfg_path)
+        .args([
+            "pkg",
+            "acme-cli",
+            "--provider",
+            "crates-io",
+            "--no-cache",
+            "--format",
+            "text",
+        ])
+        .env("HOME", dir.path())
+        .env("XDG_CONFIG_HOME", dir.path())
+        .env("XDG_CACHE_HOME", dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        pkg_text.status.success(),
+        "pkg stderr: {}",
+        String::from_utf8_lossy(&pkg_text.stderr)
+    );
+    let pkg_out = String::from_utf8(pkg_text.stdout).unwrap();
+    assert_eq!(
+        pkg_out.trim_end(),
+        indoc! {"
+              query  acme-cli
+             method  crates-io
+            results  1
+
+            1. [acme-cli 1.2.0](<https://crates.io/crates/acme-cli>) [cargo]
+               Synthetic CLI crate
+               downloads: 500 | repo: https://git.example.test/acme/cli
+        "}
+        .trim_end()
+    );
+}
+
+#[tokio::test]
+async fn lookup_docs_cli_renders_text_output() {
+    let srv = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/mcp"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+                "isError": false,
+                "content": [{ "type": "text", "text": "Acme CLI architecture guide." }]
+            }
+        })))
+        .mount(&srv)
+        .await;
+
+    let dir = common::temp_dir();
+    let cfg_path = common::write_file(
+        dir.path(),
+        "config.toml",
+        &formatdoc! {r#"
+            [docs]
+            order = ["deepwiki"]
+            deepwiki_mcp_url = "{uri}/mcp"
+        "#, uri = srv.uri()},
+    );
+
+    let docs_text = Command::new(env!("CARGO_BIN_EXE_lookup"))
+        .args(["--config"])
+        .arg(&cfg_path)
+        .args([
+            "docs",
+            "acme/cli",
+            "--provider",
+            "deepwiki",
+            "--no-cache",
+            "--format",
+            "text",
+        ])
+        .env("HOME", dir.path())
+        .env("XDG_CONFIG_HOME", dir.path())
+        .env("XDG_CACHE_HOME", dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        docs_text.status.success(),
+        "docs stderr: {}",
+        String::from_utf8_lossy(&docs_text.stderr)
+    );
+    let docs_out = String::from_utf8(docs_text.stdout).unwrap();
+    assert_eq!(
+        docs_out.trim_end(),
+        indoc! {"
+              query  acme/cli
+             method  deepwiki
+            results  1
+
+            1. [acme/cli wiki structure](<https://deepwiki.com/acme/cli>) [wiki]
+            Acme CLI architecture guide.
+        "}
+        .trim_end()
+    );
+}
