@@ -8,7 +8,7 @@ use serde::Deserialize;
 use url::Url;
 use url::form_urlencoded::byte_serialize;
 
-use super::{PkgAdvisory, PkgEcosystem, PkgHit, PkgQuery};
+use super::{PkgAdvisory, PkgHit, PkgQuery};
 use crate::http::{build_index_client, read_bounded_utf8};
 
 const MAX_DEPS_DEV_BYTES: usize = 2 * 1024 * 1024;
@@ -58,7 +58,9 @@ pub(super) async fn lookup_deps_dev(
     user_agent: &str,
     query: &PkgQuery,
 ) -> Result<Vec<PkgHit>, String> {
-    let ecosystem = query.ecosystem.unwrap_or(PkgEcosystem::Cargo);
+    let Some(ecosystem) = query.ecosystem else {
+        return Err("deps-dev requires `--ecosystem`".to_owned());
+    };
     let system = ecosystem.deps_dev_system();
     let pkg_name = query.query.trim();
     let encoded_name: String = byte_serialize(pkg_name.as_bytes()).collect();

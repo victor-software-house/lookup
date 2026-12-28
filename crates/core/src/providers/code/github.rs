@@ -139,15 +139,11 @@ pub(super) async fn search_github(
         .header(ACCEPT, "application/vnd.github.text-match+json")
         .header("x-github-api-version", GITHUB_API_VERSION);
 
-    if let Some(resolved) = token.as_ref() {
-        let trusted = auth.is_trusted_api_url(&host, &url)
-            || url.origin()
-                == Url::parse(trimmed_base).map_or_else(|_| url.origin(), |base| base.origin());
-        if trusted
-            && let Ok(val) = HeaderValue::from_str(&format!("Bearer {}", resolved.token.trim()))
-        {
-            req = req.header(AUTHORIZATION, val);
-        }
+    if let Some(resolved) = token.as_ref()
+        && auth.is_trusted_api_url(&host, &url)
+        && let Ok(val) = HeaderValue::from_str(&format!("Bearer {}", resolved.token.trim()))
+    {
+        req = req.header(AUTHORIZATION, val);
     }
 
     let deadline = Instant::now() + query.timeout;

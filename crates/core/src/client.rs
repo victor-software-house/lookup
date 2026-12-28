@@ -670,7 +670,7 @@ impl LookupClient {
             settings.config.cache.ttl.code.stale,
         );
         let run_fresh = || async {
-            let mut credentials = CodeCredentials::resolve(&self.inner.secrets, options.paid).await;
+            let mut credentials = CodeCredentials::default();
             if let Some(explicit) = &settings.explicit_keys
                 && options.paid == PaidMode::Allowed
                 && explicit.firecrawl.is_some()
@@ -683,6 +683,7 @@ impl LookupClient {
                 paid: options.paid,
                 github_auth: &self.inner.github_auth,
                 credentials: &credentials,
+                secret_broker: Some(&self.inner.secrets),
                 endpoints: &endpoints,
             };
             run_code_search(&options.query, &ctx).await
@@ -691,7 +692,13 @@ impl LookupClient {
         let mut result = if options.cache_policy != CachePolicy::Bypass
             && let Some(cache) = &self.inner.cache
         {
-            let key = code_cache_key(&options.query, order, options.paid, options.provider);
+            let key = code_cache_key(
+                &options.query,
+                order,
+                options.paid,
+                options.provider,
+                &endpoints,
+            );
             cached_request(
                 CacheSpec {
                     cache,

@@ -8,15 +8,12 @@
 //! redirects or unrelated hosts.
 
 use std::fmt::Write as _;
-use std::sync::{Arc, OnceLock};
 
 use serde::Deserialize;
 use url::Url;
 
 use super::{GitHubTarget, SiteContext, SiteOutput, is_safe_segment, join_base, push_paragraph};
-use crate::config::{GitHubConfig, SecretsConfig};
-use crate::credentials::SecretBroker;
-use crate::credentials::github::{GitHubAuth, GitHubGetRequest};
+use crate::credentials::github::GitHubGetRequest;
 use crate::fetch::FetchResult;
 
 const RESERVED_TOP_LEVEL: &[&str] = &[
@@ -369,34 +366,21 @@ async fn fetch_issue_or_pull(
     }))
 }
 
-fn default_github_auth<'a>() -> Option<&'a GitHubAuth> {
-    static DEFAULT_AUTH: OnceLock<Option<GitHubAuth>> = OnceLock::new();
-    DEFAULT_AUTH
-        .get_or_init(|| {
-            let broker = Arc::new(SecretBroker::new(&SecretsConfig::default()));
-            GitHubAuth::new(GitHubConfig::default(), broker).ok()
-        })
-        .as_ref()
-}
-
 async fn github_api_get(ctx: &SiteContext<'_>, url: &Url, accept: &str) -> Option<(String, bool)> {
-    let auth = ctx
-        .options
-        .github_auth
-        .as_deref()
-        .or_else(default_github_auth);
-    if let Some(auth) = auth {
+    if let Some(auth) = ctx.options.github_auth.as_deref() {
         let request = GitHubGetRequest {
             accept,
             deadline: ctx.deadline,
             ttfb_timeout: ctx.options.ttfb_timeout,
             max_body_bytes: ctx.options.max_body_bytes,
         };
-        if let Ok(Some(result)) = auth
+        match auth
             .get_authenticated_text("github.com", url, &request)
             .await
         {
-            return Some(result);
+            Ok(Some(result)) => return Some(result),
+            Err(err) if err.is_rate_limited() => return None,
+            Ok(None) | Err(_) => {}
         }
     }
     let payload = ctx.fetch_text(url, accept).await?;

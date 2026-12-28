@@ -36,6 +36,7 @@ use crate::credentials::SecretBroker;
 use crate::fetch::{FetchError, FetchOptions, FetchResult, HostCapabilityCache, normalize_url};
 use crate::http::{HttpError, build_fetch_client, build_fetch_client_with};
 use crate::paid_fetch::{LazyPaidFetchOptions, LazyPaidKeys, PaidEndpoints};
+use crate::providers::firecrawl_search::KeylessPolicy;
 use crate::ssrf::{HostPolicy, check_url_syntax};
 
 /// Wire protocol version spoken between `lookup` CLI and `lookup daemon`.
@@ -203,6 +204,7 @@ pub struct LookupRpcHandler {
     http: HttpConfig,
     fetch_ttl: TtlWindow,
     parallel_max_age_seconds: Option<u64>,
+    firecrawl_keyless: KeylessPolicy,
     flights: Arc<AsyncSingleFlight<String, FetchResult, DaemonFetchError>>,
 }
 
@@ -261,6 +263,7 @@ impl LookupRpcHandler {
             http: config.http.clone(),
             fetch_ttl: config.cache.ttl.fetch,
             parallel_max_age_seconds: config.parallel.max_age_seconds,
+            firecrawl_keyless: KeylessPolicy::from_config(&config.firecrawl),
             flights: Arc::new(AsyncSingleFlight::new()),
         }
     }
@@ -315,6 +318,7 @@ impl LookupRpcHandler {
             FetchOptions::from_http_config(&self.http, Some(Arc::clone(&self.host_cache)));
         options.timeout = caller_timeout.max(self.http.timeout);
         options.parallel_max_age_seconds = self.parallel_max_age_seconds;
+        options.firecrawl_keyless = self.firecrawl_keyless;
         let digest = fetch_cache_key_for_options(&normalized, paid, only, &order, &options)
             .map_or_else(
                 |_| normalized.as_str().to_owned(),

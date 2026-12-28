@@ -2,6 +2,7 @@
 //! `/v1/async/sonar`, Parallel `/v1/tasks/runs`, and Parallel `/v1/responses`.
 
 use std::collections::BTreeMap;
+use std::fmt;
 use std::time::{Duration, Instant};
 
 use lookup_exa_api::client::{CreateAgentRunParams, GetAgentRunParams};
@@ -29,7 +30,7 @@ use lookup_perplexity_api::types::{
 };
 use lookup_perplexity_api::{ApiKey as PerplexityKey, Client as PerplexityClient};
 use serde_json::Value;
-use tokio::time::sleep;
+use tokio::time::{sleep, timeout};
 
 use super::super::exa_search::validate_exa_output_schema;
 use super::{
@@ -40,6 +41,14 @@ use super::{
 use crate::client::render::join_paragraphs;
 use crate::paid_fetch::{build_paid_client, redact_secret};
 
+fn timeout_error(provider: &'static str, run_id: &str, started: Instant) -> ResearchError {
+    ResearchError::TimedOut {
+        provider,
+        run_id: run_id.to_owned(),
+        elapsed_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+    }
+}
+
 async fn wait_next_poll(
     provider: &'static str,
     run_id: &str,
@@ -47,15 +56,40 @@ async fn wait_next_poll(
     deadline: Instant,
     poll_interval: Duration,
 ) -> Result<(), ResearchError> {
-    if Instant::now() >= deadline {
-        return Err(ResearchError::TimedOut {
-            provider,
-            run_id: run_id.to_owned(),
-            elapsed_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-        });
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    if remaining.is_zero() {
+        return Err(timeout_error(provider, run_id, started));
     }
-    sleep(poll_interval).await;
+    sleep(poll_interval.min(remaining)).await;
+    if deadline.saturating_duration_since(Instant::now()).is_zero() {
+        return Err(timeout_error(provider, run_id, started));
+    }
     Ok(())
+}
+
+async fn run_before_deadline<T, E, F>(
+    provider: &'static str,
+    run_id: &str,
+    started: Instant,
+    deadline: Instant,
+    key: &str,
+    fut: F,
+) -> Result<T, ResearchError>
+where
+    E: fmt::Display,
+    F: Future<Output = Result<T, E>>,
+{
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    if remaining.is_zero() {
+        return Err(timeout_error(provider, run_id, started));
+    }
+    timeout(remaining, fut)
+        .await
+        .map_err(|_elapsed| timeout_error(provider, run_id, started))?
+        .map_err(|err| ResearchError::ProviderFailed {
+            provider,
+            detail: redact_secret(&err.to_string(), key),
+        })
 }
 
 /// Executes and polls an Exa `/agent/runs` research job until completion or
@@ -84,19 +118,22 @@ pub async fn run_exa_agent(
     let started = Instant::now();
     let deadline = started + request.poll.timeout;
 
-    let mut run = client
-        .create_agent_run(CreateAgentRunParams {
-            accept: None,
-            exa_beta: None,
-            body,
-        })
-        .send()
-        .await
-        .map_err(|err| ResearchError::ProviderFailed {
-            provider: "exa",
-            detail: redact_secret(&err.to_string(), key),
-        })?
-        .into_value();
+    let mut run = run_before_deadline(
+        "exa",
+        "create",
+        started,
+        deadline,
+        key,
+        client
+            .create_agent_run(CreateAgentRunParams {
+                accept: None,
+                exa_beta: None,
+                body,
+            })
+            .send(),
+    )
+    .await?
+    .into_value();
 
     loop {
         match &run.status {
@@ -114,15 +151,19 @@ pub async fn run_exa_agent(
             AgentRunStatus::Queued | AgentRunStatus::Running | AgentRunStatus::Unknown(_) => {}
         }
         wait_next_poll("exa", &run.id, started, deadline, poll_interval).await?;
-        run = client
-            .get_agent_run(GetAgentRunParams { id: run.id })
-            .send()
-            .await
-            .map_err(|err| ResearchError::ProviderFailed {
-                provider: "exa",
-                detail: redact_secret(&err.to_string(), key),
-            })?
-            .into_value();
+        let run_id = run.id;
+        run = run_before_deadline(
+            "exa",
+            &run_id,
+            started,
+            deadline,
+            key,
+            client
+                .get_agent_run(GetAgentRunParams { id: run_id.clone() })
+                .send(),
+        )
+        .await?
+        .into_value();
     }
 }
 
@@ -229,19 +270,22 @@ pub async fn run_perplexity_async_sonar(
     let started = Instant::now();
     let deadline = started + request.poll.timeout;
 
-    let mut job = client
-        .create_async_chat_completions_async_chat_completions_post(
-            CreateAsyncChatCompletionsAsyncChatCompletionsPostParams {
-                body: build_sonar_request(request),
-            },
-        )
-        .send()
-        .await
-        .map_err(|err| ResearchError::ProviderFailed {
-            provider: "perplexity",
-            detail: redact_secret(&err.to_string(), key),
-        })?
-        .into_value();
+    let mut job = run_before_deadline(
+        "perplexity",
+        "create",
+        started,
+        deadline,
+        key,
+        client
+            .create_async_chat_completions_async_chat_completions_post(
+                CreateAsyncChatCompletionsAsyncChatCompletionsPostParams {
+                    body: build_sonar_request(request),
+                },
+            )
+            .send(),
+    )
+    .await?
+    .into_value();
 
     loop {
         match &job.status {
@@ -259,19 +303,23 @@ pub async fn run_perplexity_async_sonar(
             | AsyncProcessingStatus::Unknown(_) => {}
         }
         wait_next_poll("perplexity", &job.id, started, deadline, poll_interval).await?;
-        job = client
-            .get_async_chat_completion_response_async_chat_completions_api_request_get(
-                GetAsyncChatCompletionResponseAsyncChatCompletionsApiRequestGetParams {
-                    api_request: job.id,
-                },
-            )
-            .send()
-            .await
-            .map_err(|err| ResearchError::ProviderFailed {
-                provider: "perplexity",
-                detail: redact_secret(&err.to_string(), key),
-            })?
-            .into_value();
+        let job_id = job.id;
+        job = run_before_deadline(
+            "perplexity",
+            &job_id,
+            started,
+            deadline,
+            key,
+            client
+                .get_async_chat_completion_response_async_chat_completions_api_request_get(
+                    GetAsyncChatCompletionResponseAsyncChatCompletionsApiRequestGetParams {
+                        api_request: job_id.clone(),
+                    },
+                )
+                .send(),
+        )
+        .await?
+        .into_value();
     }
 }
 
@@ -398,18 +446,21 @@ pub async fn run_parallel_task(
     let started = Instant::now();
     let deadline = started + request.poll.timeout;
 
-    let mut run = client
-        .tasks_runs_post_v1_tasks_runs_post(TasksRunsPostV1TasksRunsPostParams {
-            parallel_beta: None,
-            body: build_parallel_task_body(request),
-        })
-        .send()
-        .await
-        .map_err(|err| ResearchError::ProviderFailed {
-            provider: "parallel",
-            detail: redact_secret(&err.to_string(), key),
-        })?
-        .into_value();
+    let mut run = run_before_deadline(
+        "parallel",
+        "create",
+        started,
+        deadline,
+        key,
+        client
+            .tasks_runs_post_v1_tasks_runs_post(TasksRunsPostV1TasksRunsPostParams {
+                parallel_beta: None,
+                body: build_parallel_task_body(request),
+            })
+            .send(),
+    )
+    .await?
+    .into_value();
 
     loop {
         match &run.status {
@@ -430,34 +481,42 @@ pub async fn run_parallel_task(
             | TaskRunStatus::Unknown(_) => {}
         }
         wait_next_poll("parallel", &run.run_id, started, deadline, poll_interval).await?;
-        run = client
-            .tasks_runs_get_v1_tasks_runs_run_id_get(TasksRunsGetV1TasksRunsRunIdGetParams {
-                run_id: run.run_id,
-            })
-            .send()
-            .await
-            .map_err(|err| ResearchError::ProviderFailed {
-                provider: "parallel",
-                detail: redact_secret(&err.to_string(), key),
-            })?
-            .into_value();
+        let run_id = run.run_id;
+        run = run_before_deadline(
+            "parallel",
+            &run_id,
+            started,
+            deadline,
+            key,
+            client
+                .tasks_runs_get_v1_tasks_runs_run_id_get(TasksRunsGetV1TasksRunsRunIdGetParams {
+                    run_id: run_id.clone(),
+                })
+                .send(),
+        )
+        .await?
+        .into_value();
     }
 
-    let result = client
-        .tasks_runs_result_get_v1_tasks_runs_run_id_result_get(
-            TasksRunsResultGetV1TasksRunsRunIdResultGetParams {
-                parallel_beta: None,
-                run_id: run.run_id,
-                timeout: None,
-            },
-        )
-        .send()
-        .await
-        .map_err(|err| ResearchError::ProviderFailed {
-            provider: "parallel",
-            detail: redact_secret(&err.to_string(), key),
-        })?
-        .into_value();
+    let final_run_id = run.run_id;
+    let result = run_before_deadline(
+        "parallel",
+        &final_run_id,
+        started,
+        deadline,
+        key,
+        client
+            .tasks_runs_result_get_v1_tasks_runs_run_id_result_get(
+                TasksRunsResultGetV1TasksRunsRunIdResultGetParams {
+                    parallel_beta: None,
+                    run_id: final_run_id.clone(),
+                    timeout: None,
+                },
+            )
+            .send(),
+    )
+    .await?
+    .into_value();
     Ok(decode_parallel_task_result(result))
 }
 

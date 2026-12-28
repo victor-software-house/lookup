@@ -534,3 +534,160 @@ async fn non_firecrawl_provider_rejects_firecrawl_specific_flags() {
         @"provider `exa` does not support `--source`"
     );
 }
+
+#[rstest]
+#[case::category(
+    FirecrawlSearchOptions::default().with_categories([FirecrawlSearchCategory::Gov]),
+    Some("--category")
+)]
+#[case::lane(
+    FirecrawlSearchOptions::default().with_explicit_lane(FirecrawlSearchLane::Ultra),
+    Some("--lane")
+)]
+#[case::domain_tools(
+    FirecrawlSearchOptions::default().with_domain_tools(),
+    Some("--domain-tools")
+)]
+#[case::gov_jurisdiction(
+    FirecrawlSearchOptions::default().with_gov_jurisdiction("us"),
+    Some("--gov-jurisdiction")
+)]
+#[case::gov_court(
+    FirecrawlSearchOptions::default().with_gov_court("scotus"),
+    Some("--gov-court")
+)]
+#[case::paper_author(
+    FirecrawlSearchOptions::default().with_paper_authors(["Ada"]),
+    Some("--paper-author")
+)]
+#[case::paper_category(
+    FirecrawlSearchOptions::default().with_paper_categories(["cs.LG"]),
+    Some("--paper-category")
+)]
+#[case::none(FirecrawlSearchOptions::default(), None)]
+fn firecrawl_options_detect_exclusive_flag_and_cache_part(
+    #[case] opts: FirecrawlSearchOptions,
+    #[case] expected: Option<&'static str>,
+) {
+    assert_eq!(opts.first_exclusive_flag(), expected);
+    assert!(
+        opts.cache_part().contains("lane="),
+        "cache_part must include lane"
+    );
+}
+
+#[test]
+fn firecrawl_source_and_category_parse_and_reject_invalid() {
+    assert_eq!(
+        "alexandria".parse::<FirecrawlSearchSource>().unwrap(),
+        FirecrawlSearchSource::Alexandria
+    );
+    assert!(
+        "bogus".parse::<FirecrawlSearchSource>().is_err(),
+        "unknown source must error"
+    );
+    assert_eq!(
+        "developer".parse::<FirecrawlSearchCategory>().unwrap(),
+        FirecrawlSearchCategory::Developer
+    );
+    assert!(
+        "bogus".parse::<FirecrawlSearchCategory>().is_err(),
+        "unknown category must error"
+    );
+}
+
+#[tokio::test]
+async fn firecrawl_search_decodes_news_images_papers_warning_and_gov_fallback() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/search"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "success": true,
+            "warning": "partial index",
+            "data": {
+                "news": [{
+                    "title": "Release Notes",
+                    "url": "https://news.example.test/release",
+                    "snippet": "Shipped v2",
+                    "date": "2026-05-01"
+                }],
+                "images": [{
+                    "title": "Diagram",
+                    "imageUrl": "https://img.example.test/arch.png"
+                }],
+                "papers": [{
+                    "paperId": "paper-p1",
+                    "primaryId": "https://papers.example.test/p1",
+                    "title": "Fast Search",
+                    "abstract": "Sub-ms retrieval.",
+                    "authors": ["Ada", "Lin"],
+                    "score": 0.9
+                }]
+            }
+        })))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/search/gov"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "success": true,
+            "warning": "fallback web",
+            "data": {
+                "web": [{
+                    "title": "Public Filing",
+                    "url": "https://gov.example.test/filing",
+                    "description": "Quarterly report"
+                }]
+            }
+        })))
+        .mount(&server)
+        .await;
+
+    let client = LookupClient::builder()
+        .config(Config::default())
+        .keys(PaidKeys {
+            firecrawl: Some("fc_multi_key".to_owned()),
+            ..PaidKeys::default()
+        })
+        .search_endpoints(SearchEndpoints {
+            firecrawl: server.uri(),
+            ..SearchEndpoints::default()
+        })
+        .without_cache()
+        .build()
+        .unwrap();
+
+    let mixed = client
+        .search(
+            SearchCallOptions::new("release diagram")
+                .with_provider(SearchProvider::Firecrawl)
+                .with_firecrawl(|fc| {
+                    fc.with_sources([
+                        FirecrawlSearchSource::News,
+                        FirecrawlSearchSource::Images,
+                        FirecrawlSearchSource::Papers,
+                    ])
+                    .with_categories([
+                        FirecrawlSearchCategory::Gov,
+                        FirecrawlSearchCategory::Research,
+                        FirecrawlSearchCategory::Pdf,
+                    ])
+                }),
+        )
+        .await
+        .unwrap();
+    assert_eq!(mixed.results.len(), 3);
+    assert_eq!(mixed.notes, vec!["firecrawl warning: partial index"]);
+
+    let gov = client
+        .search(
+            SearchCallOptions::new("quarterly filing")
+                .with_provider(SearchProvider::Firecrawl)
+                .with_firecrawl(|fc| fc.with_gov_jurisdiction("us")),
+        )
+        .await
+        .unwrap();
+    assert_eq!(gov.method, "firecrawl-gov");
+    assert_eq!(gov.results[0].url, "https://gov.example.test/filing");
+    assert_eq!(gov.notes, vec!["firecrawl warning: fallback web"]);
+}

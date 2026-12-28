@@ -1,8 +1,10 @@
 //! GitLab v4 search API adapter (`/api/v4/search`, project-scoped, and
 //! group-scoped search with `zoekt` regex support).
 
+use std::collections::{BTreeSet, HashMap};
 use std::time::Instant;
 
+use reqwest::Client;
 use reqwest::header::{ACCEPT, HeaderValue};
 use serde::Deserialize;
 use url::Url;
@@ -25,6 +27,11 @@ struct GitLabBlobEntry {
     git_ref: Option<String>,
     startline: Option<u64>,
     project_id: Option<u64>,
+}
+
+#[derive(Deserialize)]
+struct GitLabProjectPath {
+    path_with_namespace: String,
 }
 
 #[derive(Deserialize)]
@@ -116,7 +123,7 @@ pub(super) async fn search_gitlab(
         .get(url)
         .timeout(query.timeout)
         .header(ACCEPT, "application/json")
-        .header("private-token", token_header)
+        .header("private-token", token_header.clone())
         .send()
         .await
         .map_err(|err| format!("request failed: {err}"))?;
@@ -129,33 +136,62 @@ pub(super) async fn search_gitlab(
     }
 
     match query.scope {
-        CodeSearchScope::Code => parse_blob_hits(trimmed_base, query.repo.as_deref(), &body),
+        CodeSearchScope::Code => {
+            parse_blob_hits(
+                &client,
+                &token_header,
+                deadline,
+                trimmed_base,
+                query.repo.as_deref(),
+                &body,
+            )
+            .await
+        }
         CodeSearchScope::Repos => parse_project_hits(&body),
         CodeSearchScope::Issues => parse_issue_hits(&body),
         CodeSearchScope::Commits => parse_commit_hits(trimmed_base, &body),
     }
 }
 
-fn parse_blob_hits(
+async fn parse_blob_hits(
+    client: &Client,
+    token_header: &HeaderValue,
+    deadline: Instant,
     base_url: &str,
     repo_hint: Option<&str>,
     body: &str,
 ) -> Result<Vec<CodeHit>, String> {
     let entries: Vec<GitLabBlobEntry> =
         serde_json::from_str(body).map_err(|err| format!("invalid GitLab JSON: {err}"))?;
+    let mut project_paths: HashMap<u64, String> = HashMap::new();
+    if repo_hint.is_none() {
+        let unique_ids: BTreeSet<u64> = entries.iter().filter_map(|e| e.project_id).collect();
+        for id in unique_ids {
+            if let Some(slug) =
+                resolve_gitlab_project_slug(client, token_header, deadline, base_url, id).await
+            {
+                project_paths.insert(id, slug);
+            }
+        }
+    }
     Ok(entries
         .into_iter()
         .map(|entry| {
             let path = entry.path.clone().or(entry.basename);
-            let repo = repo_hint
-                .map(str::to_owned)
+            let resolved_slug = repo_hint.map(str::to_owned).or_else(|| {
+                entry
+                    .project_id
+                    .and_then(|id| project_paths.get(&id).cloned())
+            });
+            let repo = resolved_slug
+                .clone()
                 .or_else(|| entry.project_id.map(|id| format!("project/{id}")));
             let git_ref = entry.git_ref.clone().unwrap_or_else(|| "HEAD".to_owned());
-            let url = match (repo_hint, path.as_deref()) {
-                (Some(r), Some(p)) => format!("{base_url}/{r}/-/blob/{git_ref}/{p}"),
+            let url = match (resolved_slug.as_deref(), path.as_deref()) {
+                (Some(slug), Some(p)) => format!("{base_url}/{slug}/-/blob/{git_ref}/{p}"),
                 _ => match (entry.project_id, path.as_deref()) {
                     (Some(id), Some(p)) => {
-                        format!("{base_url}/projects/{id}/repository/files/{p}")
+                        format!("{base_url}/-/project/{id}/-/blob/{git_ref}/{p}")
                     }
                     _ => base_url.to_owned(),
                 },
@@ -179,6 +215,37 @@ fn parse_blob_hits(
             .maybe_line(entry.startline)
         })
         .collect())
+}
+
+async fn resolve_gitlab_project_slug(
+    client: &Client,
+    token_header: &HeaderValue,
+    deadline: Instant,
+    base_url: &str,
+    project_id: u64,
+) -> Option<String> {
+    let remaining = deadline.checked_duration_since(Instant::now())?;
+    if remaining.is_zero() {
+        return None;
+    }
+    let url = Url::parse(&format!("{base_url}/api/v4/projects/{project_id}")).ok()?;
+    let response = client
+        .get(url)
+        .timeout(remaining)
+        .header(ACCEPT, "application/json")
+        .header("private-token", token_header.clone())
+        .send()
+        .await
+        .ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    let (body, _) = read_bounded_utf8(response, deadline, 256 * 1024)
+        .await
+        .ok()?;
+    let parsed: GitLabProjectPath = serde_json::from_str(&body).ok()?;
+    let trimmed = parsed.path_with_namespace.trim();
+    (!trimmed.is_empty()).then(|| trimmed.to_owned())
 }
 
 fn parse_project_hits(body: &str) -> Result<Vec<CodeHit>, String> {

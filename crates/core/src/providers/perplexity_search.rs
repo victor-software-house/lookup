@@ -144,7 +144,7 @@ pub(crate) async fn search_perplexity(
         .perplexity
         .languages
         .iter()
-        .map(|l| l.trim().to_owned())
+        .map(|l| l.trim().to_ascii_lowercase())
         .filter(|l| !l.is_empty())
         .collect();
     let country = request

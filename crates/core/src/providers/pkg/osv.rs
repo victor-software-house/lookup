@@ -8,7 +8,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use url::Url;
 
-use super::{PkgAdvisory, PkgEcosystem, PkgHit, PkgQuery};
+use super::{PkgAdvisory, PkgHit, PkgQuery};
 use crate::http::{build_index_client, read_bounded_utf8};
 
 const MAX_OSV_BYTES: usize = 2 * 1024 * 1024;
@@ -64,7 +64,9 @@ pub(super) async fn query_osv(
     user_agent: &str,
     query: &PkgQuery,
 ) -> Result<Vec<PkgHit>, String> {
-    let ecosystem = query.ecosystem.unwrap_or(PkgEcosystem::Cargo);
+    let Some(ecosystem) = query.ecosystem else {
+        return Err("osv requires `--ecosystem`".to_owned());
+    };
     let pkg_name = query.query.trim();
     let trimmed = base_url.trim().trim_end_matches('/');
     let url = Url::parse(&format!("{trimmed}/v1/query"))
@@ -114,12 +116,11 @@ pub(super) async fn query_osv(
         .take(limit)
         .map(convert_osv_vuln)
         .collect();
+    if advisories.is_empty() {
+        return Ok(Vec::new());
+    }
 
-    let description = if advisories.is_empty() {
-        format!("0 known OSV advisories for {pkg_name}")
-    } else {
-        format!("{} OSV advisory(ies) for {pkg_name}", advisories.len())
-    };
+    let description = format!("{} OSV advisory(ies) for {pkg_name}", advisories.len());
     let canonical_url = advisories
         .first()
         .and_then(|adv| adv.url.clone())

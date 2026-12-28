@@ -96,6 +96,23 @@ pub enum GitHubAuthError {
     Credential(#[from] CredentialError),
 }
 
+impl GitHubAuthError {
+    /// Returns `true` when this error indicates GitHub rate-limit exhaustion.
+    #[must_use]
+    pub const fn is_rate_limited(&self) -> bool {
+        matches!(
+            self,
+            Self::RateLimited {
+                host: _,
+                resource: _,
+                reset_epoch: _,
+                retry_after_secs: _,
+                authenticated: _,
+            }
+        )
+    }
+}
+
 fn format_rate_limit_wait(reset_epoch: Option<u64>, retry_after_secs: Option<u64>) -> String {
     if let Some(secs) = retry_after_secs {
         return format!(" (retry after {secs}s)");

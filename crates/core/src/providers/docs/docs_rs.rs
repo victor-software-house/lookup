@@ -10,6 +10,7 @@ use reqwest::header::{ACCEPT, CONTENT_TYPE};
 use ruzstd::decoding::StreamingDecoder;
 use serde::Deserialize;
 use serde_json::Value;
+use tokio::task;
 use url::Url;
 
 use super::{DocsHit, DocsQuery};
@@ -31,6 +32,14 @@ struct RustdocCrate {
     crate_version: Option<String>,
     #[serde(default)]
     index: BTreeMap<String, RustdocSymbol>,
+    #[serde(default)]
+    paths: BTreeMap<String, RustdocPath>,
+}
+
+#[derive(Deserialize)]
+struct RustdocPath {
+    #[serde(default)]
+    path: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -87,14 +96,13 @@ pub(super) async fn search_docs_rs(
         return Err("docs.rs rustdoc payload exceeded 16 MiB compressed cap".to_owned());
     }
 
-    let json_bytes = if content_type.contains("zstd") || raw.starts_with(&ZSTD_MAGIC) {
-        decompress_zstd_bounded(&raw)?
-    } else {
-        raw
-    };
-
-    let parsed: RustdocCrate = serde_json::from_slice(&json_bytes)
-        .map_err(|err| format!("invalid rustdoc JSON: {err}"))?;
+    let is_zstd = content_type.contains("zstd") || raw.starts_with(&ZSTD_MAGIC);
+    let parsed: RustdocCrate = task::spawn_blocking(move || {
+        let json_bytes = if is_zstd { decompress_zstd_bounded(&raw)? } else { raw };
+        serde_json::from_slice(&json_bytes).map_err(|err| format!("invalid rustdoc JSON: {err}"))
+    })
+    .await
+    .map_err(|err| format!("rustdoc decode worker failed: {err}"))??;
     let resolved_version = parsed
         .crate_version
         .filter(|v| !v.trim().is_empty())
@@ -108,6 +116,7 @@ pub(super) async fn search_docs_rs(
 
     Ok(rank_rustdoc_symbols(
         parsed.index,
+        &parsed.paths,
         crate_name,
         &resolved_version,
         needle.as_deref(),
@@ -117,6 +126,7 @@ pub(super) async fn search_docs_rs(
 
 fn rank_rustdoc_symbols(
     index: BTreeMap<String, RustdocSymbol>,
+    paths: &BTreeMap<String, RustdocPath>,
     crate_name: &str,
     resolved_version: &str,
     needle: Option<&str>,
@@ -124,7 +134,7 @@ fn rank_rustdoc_symbols(
 ) -> Vec<DocsHit> {
     let mut ranked: Vec<(u8, String, DocsHit)> = Vec::new();
     let crate_ident = crate_name.replace('-', "_");
-    for item in index.into_values() {
+    for (id, item) in index {
         let Some(name) = item.name.filter(|s| !s.trim().is_empty()) else {
             continue;
         };
@@ -134,11 +144,13 @@ fn rank_rustdoc_symbols(
         };
         let category = extract_rustdoc_category(&item.inner);
         let snippet = summarize_docs(&docs, &name, category.as_deref());
+        let item_path = paths.get(&id).map(|p| p.path.as_slice());
         let doc_url = build_docs_rs_item_url(
             crate_name,
             resolved_version,
             &crate_ident,
             &name,
+            item_path,
             category.as_deref(),
         );
         let hit = DocsHit::new("docs-rs", crate_name, name.clone(), doc_url, snippet)
@@ -219,24 +231,52 @@ fn build_docs_rs_item_url(
     version: &str,
     crate_ident: &str,
     item_name: &str,
-    kind: Option<&str>,
+    item_path: Option<&[String]>,
+    category: Option<&str>,
 ) -> String {
-    match kind {
+    let (module_prefix, leaf) = match item_path {
+        Some(segments) if segments.len() >= 2 => {
+            let parent = segments
+                .get(..segments.len().saturating_sub(1))
+                .map_or_else(|| crate_ident.to_owned(), |s| s.join("/"));
+            let last = segments.last().map_or(item_name, String::as_str);
+            (parent, last)
+        }
+        Some(segments) if segments.len() == 1 => {
+            let only = segments.first().map_or(crate_ident, String::as_str);
+            (only.to_owned(), item_name)
+        }
+        _ => (crate_ident.to_owned(), item_name),
+    };
+    match category {
         Some("struct") => {
-            format!("https://docs.rs/{crate_name}/{version}/{crate_ident}/struct.{item_name}.html")
+            format!("https://docs.rs/{crate_name}/{version}/{module_prefix}/struct.{leaf}.html")
         }
         Some("enum") => {
-            format!("https://docs.rs/{crate_name}/{version}/{crate_ident}/enum.{item_name}.html")
+            format!("https://docs.rs/{crate_name}/{version}/{module_prefix}/enum.{leaf}.html")
         }
         Some("trait") => {
-            format!("https://docs.rs/{crate_name}/{version}/{crate_ident}/trait.{item_name}.html")
+            format!("https://docs.rs/{crate_name}/{version}/{module_prefix}/trait.{leaf}.html")
         }
         Some("function") => {
-            format!("https://docs.rs/{crate_name}/{version}/{crate_ident}/fn.{item_name}.html")
+            format!("https://docs.rs/{crate_name}/{version}/{module_prefix}/fn.{leaf}.html")
         }
-        Some("module") if item_name == crate_ident => {
-            format!("https://docs.rs/{crate_name}/{version}/{crate_ident}/index.html")
-        }
+        Some("module") => match item_path {
+            Some(segments) if !segments.is_empty() => {
+                format!(
+                    "https://docs.rs/{crate_name}/{version}/{}/index.html",
+                    segments.join("/")
+                )
+            }
+            _ if item_name == crate_ident => {
+                format!("https://docs.rs/{crate_name}/{version}/{crate_ident}/index.html")
+            }
+            _ => {
+                format!(
+                    "https://docs.rs/{crate_name}/{version}/{crate_ident}/{item_name}/index.html"
+                )
+            }
+        },
         _ => format!("https://docs.rs/{crate_name}/{version}/{crate_ident}/?search={item_name}"),
     }
 }

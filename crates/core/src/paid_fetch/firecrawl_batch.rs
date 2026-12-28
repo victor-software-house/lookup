@@ -10,26 +10,41 @@ use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use bok::With;
+use lookup_firecrawl_api::client::{
+    CancelBatchScrapeParams, GetBatchScrapeStatusParams, ScrapeAndExtractFromUrlsParams,
+};
 #[expect(
     deprecated,
     reason = "Firecrawl v2 /extract remains exposed in the vendored OpenAPI spec until its successor stabilizes"
 )]
 use lookup_firecrawl_api::client::{ExtractDataParams, GetExtractStatusParams};
-use lookup_firecrawl_api::client::{GetBatchScrapeStatusParams, ScrapeAndExtractFromUrlsParams};
 use lookup_firecrawl_api::types::{
-    ExtractDataBody, ExtractStatusResponseStatus, ScrapeAndExtractFromUrlsBody,
+    BatchScrapeStatusResponseObj, BatchScrapeStatusResponseObjDataItem, ExtractDataBody,
+    ExtractStatusResponseStatus, ScrapeAndExtractFromUrlsBody,
 };
 use reqwest::Client;
+use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderValue};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use thiserror::Error as ThisError;
-use tokio::time::sleep;
+use tokio::time::{sleep, timeout};
+use url::Url;
 
 use super::{build_paid_client, redact_secret};
 use crate::config::FirecrawlConfig;
+use crate::http::read_bounded_utf8;
 use crate::providers::firecrawl_search::{
     KEYLESS_FALLBACK_NOTE, KeylessPolicy, build_firecrawl_client,
 };
+
+/// Maximum Firecrawl batch scrape pagination pages followed per job.
+const MAX_BATCH_PAGINATION_PAGES: usize = 20;
+
+/// Maximum bytes read for one Firecrawl batch pagination response (8 MiB).
+const MAX_BATCH_PAGE_BYTES: usize = 8 * 1024 * 1024;
+
+/// Bounded wait for best-effort remote cancellation after timeout.
+const CANCEL_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// Input for [`batch_scrape_firecrawl`].
 #[derive(Clone, Debug, PartialEq, Eq, With)]
@@ -227,35 +242,28 @@ pub(crate) async fn batch_scrape_firecrawl_with_client(
 
         let state = status.status.as_deref().unwrap_or("");
         if state.eq_ignore_ascii_case("completed") {
-            let pages = status
-                .data
-                .unwrap_or_default()
-                .into_iter()
-                .filter_map(|entry| {
-                    let markdown = entry.markdown.filter(|m| !m.trim().is_empty())?;
-                    let (url, status_code) = entry.metadata.map_or_else(
-                        || (String::new(), None),
-                        |meta| {
-                            let resolved = meta.source_url.or(meta.url).unwrap_or_default();
-                            (resolved, meta.status_code)
-                        },
-                    );
-                    Some(FirecrawlBatchPage {
-                        url,
-                        markdown,
-                        status_code,
-                    })
-                })
-                .collect();
+            let credits_used = status.credits_used;
+            let mut pages = extract_batch_pages(status.data);
+            let mut next_url = status.next;
             let mut notes = Vec::new();
             if used_keyless {
                 notes.push(KEYLESS_FALLBACK_NOTE.to_owned());
             }
+            let extra_pages = follow_batch_pagination(
+                http,
+                base_url,
+                api_key,
+                next_url.take(),
+                deadline,
+                &mut notes,
+            )
+            .await?;
+            pages.extend(extra_pages);
             return Ok(FirecrawlBatchScrapeResult {
                 job_id,
                 pages,
                 invalid_urls,
-                credits_used: status.credits_used,
+                credits_used,
                 notes,
             });
         }
@@ -266,6 +274,13 @@ pub(crate) async fn batch_scrape_firecrawl_with_client(
             });
         }
         if Instant::now() >= deadline {
+            let _ = timeout(
+                CANCEL_TIMEOUT,
+                client
+                    .cancel_batch_scrape(CancelBatchScrapeParams { id: job_id.clone() })
+                    .send(),
+            )
+            .await;
             return Err(FirecrawlBatchError::TimedOut {
                 job_id,
                 timeout: config.batch_timeout,
@@ -274,6 +289,113 @@ pub(crate) async fn batch_scrape_firecrawl_with_client(
         let remaining = deadline.saturating_duration_since(Instant::now());
         sleep(config.batch_poll_interval.min(remaining)).await;
     }
+}
+
+fn extract_batch_pages(
+    data: Option<Vec<BatchScrapeStatusResponseObjDataItem>>,
+) -> Vec<FirecrawlBatchPage> {
+    data.unwrap_or_default()
+        .into_iter()
+        .filter_map(|entry| {
+            let markdown = entry.markdown.filter(|m| !m.trim().is_empty())?;
+            let (url, status_code) = entry.metadata.map_or_else(
+                || (String::new(), None),
+                |meta| {
+                    let resolved = meta.source_url.or(meta.url).unwrap_or_default();
+                    (resolved, meta.status_code)
+                },
+            );
+            Some(FirecrawlBatchPage {
+                url,
+                markdown,
+                status_code,
+            })
+        })
+        .collect()
+}
+
+async fn follow_batch_pagination(
+    http: &Client,
+    base_url: &str,
+    api_key: Option<&str>,
+    mut next_url: Option<String>,
+    deadline: Instant,
+    notes: &mut Vec<String>,
+) -> Result<Vec<FirecrawlBatchPage>, FirecrawlBatchError> {
+    let Ok(base_origin) = Url::parse(base_url).map(|u| u.origin()) else {
+        return Ok(Vec::new());
+    };
+    let secret = api_key.unwrap_or("");
+    let mut collected = Vec::new();
+    let mut fetched_pages = 0_usize;
+
+    while let Some(raw_next) = next_url.take() {
+        let trimmed = raw_next.trim();
+        if trimmed.is_empty() {
+            break;
+        }
+        if fetched_pages >= MAX_BATCH_PAGINATION_PAGES {
+            notes.push(format!(
+                "stopped Firecrawl batch pagination after {MAX_BATCH_PAGINATION_PAGES} extra pages"
+            ));
+            break;
+        }
+        let Ok(parsed_next) = Url::parse(trimmed) else {
+            break;
+        };
+        if parsed_next.origin() != base_origin {
+            notes.push("skipped cross-origin Firecrawl batch pagination link".to_owned());
+            break;
+        }
+        let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
+            break;
+        };
+        if remaining.is_zero() {
+            break;
+        }
+        let mut req = http
+            .get(parsed_next)
+            .timeout(remaining)
+            .header(ACCEPT, "application/json");
+        if let Some(tok) = api_key.map(str::trim).filter(|s| !s.is_empty())
+            && let Ok(auth) = HeaderValue::from_str(&format!("Bearer {tok}"))
+        {
+            req = req.header(AUTHORIZATION, auth);
+        }
+        let response = timeout(remaining, req.send())
+            .await
+            .map_err(|_elapsed| FirecrawlBatchError::Upstream {
+                operation: "batch_scrape",
+                detail: "batch pagination timed out".to_owned(),
+            })?
+            .map_err(|err| FirecrawlBatchError::Upstream {
+                operation: "batch_scrape",
+                detail: redact_secret(&err.to_string(), secret),
+            })?;
+        let status = response.status();
+        let (body, _) = read_bounded_utf8(response, deadline, MAX_BATCH_PAGE_BYTES)
+            .await
+            .map_err(|err| FirecrawlBatchError::Upstream {
+                operation: "batch_scrape",
+                detail: redact_secret(&err.to_string(), secret),
+            })?;
+        if !status.is_success() {
+            return Err(FirecrawlBatchError::Upstream {
+                operation: "batch_scrape",
+                detail: format!("pagination HTTP {}", status.as_u16()),
+            });
+        }
+        let page_resp: BatchScrapeStatusResponseObj =
+            serde_json::from_str(&body).map_err(|err| FirecrawlBatchError::Upstream {
+                operation: "batch_scrape",
+                detail: format!("invalid pagination JSON: {err}"),
+            })?;
+        collected.extend(extract_batch_pages(page_resp.data));
+        next_url = page_resp.next;
+        fetched_pages += 1;
+    }
+
+    Ok(collected)
 }
 
 /// Submits and polls a Firecrawl v2 `/extract` job until completion or
