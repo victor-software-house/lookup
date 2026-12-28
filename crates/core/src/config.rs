@@ -22,6 +22,7 @@
 //! # Ok::<(), lookup_core::config::ConfigError>(())
 //! ```
 
+mod github;
 mod limits;
 
 use std::collections::HashSet;
@@ -37,6 +38,7 @@ use bok::{EnumStr, With};
 use serde::Deserialize;
 use unixd::os::duration::deserialize as deserialize_duration;
 
+pub use self::github::{GitHubConfig, default_api_base_for_host, normalize_github_host};
 use self::limits::RawDecideConfig;
 pub use self::limits::{
     CacheConfig, CacheTtls, CrawlConfig, DaemonConfig, DecideConfig, HttpConfig, McpConfig,
@@ -290,6 +292,8 @@ pub struct Config {
     pub secrets: SecretsConfig,
     /// Embedded MCP server settings.
     pub mcp: McpConfig,
+    /// GitHub host, Device Flow OAuth, and `gh` CLI fallback settings.
+    pub github: GitHubConfig,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -308,6 +312,7 @@ struct RawConfig {
     daemon: DaemonConfig,
     secrets: SecretsConfig,
     mcp: McpConfig,
+    github: GitHubConfig,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -470,7 +475,8 @@ pub fn parse_config(toml_text: &str) -> Result<Config, ConfigError> {
         .with_crawl(|_| raw.crawl)
         .with_daemon(|_| raw.daemon)
         .with_secrets(|_| raw.secrets)
-        .with_mcp(|_| raw.mcp);
+        .with_mcp(|_| raw.mcp)
+        .with_github(|_| raw.github);
 
     validate_limits(&config)?;
     if let Some(list) = raw.fetch.paid {
@@ -589,6 +595,7 @@ fn validate_limits(config: &Config) -> Result<(), ConfigError> {
                 .to_owned(),
         });
     }
+    config.github.validate()?;
     for tool in &config.mcp.tools {
         if !matches!(
             tool.as_str(),

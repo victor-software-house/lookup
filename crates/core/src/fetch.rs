@@ -30,6 +30,7 @@ pub use self::probes::{derive_llms_probe_urls, derive_md_probe_url};
 use self::sites::SiteEndpoints;
 use crate::cache::CallTelemetry;
 use crate::config::HttpConfig;
+use crate::credentials::github::GitHubAuth;
 use crate::decisions::DecisionAnswer;
 use crate::http::{
     ConditionalHeaders, DEFAULT_TIMEOUT, DEFAULT_TTFB_TIMEOUT, FETCH_ACCEPT_HEADER, HttpError,
@@ -68,6 +69,8 @@ pub struct FetchOptions {
     /// Optional `fetch_policy.max_age_seconds` ceiling sent to Parallel
     /// Extract (`>= 600` seconds when set).
     pub parallel_max_age_seconds: Option<u64>,
+    /// Optional shared host-scoped GitHub authenticator used by `site:github`.
+    pub github_auth: Option<Arc<GitHubAuth>>,
 }
 
 impl Default for FetchOptions {
@@ -83,6 +86,7 @@ impl Default for FetchOptions {
             highlights_query: None,
             highlights_max_tokens: None,
             parallel_max_age_seconds: None,
+            github_auth: None,
         }
     }
 }

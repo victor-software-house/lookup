@@ -1,6 +1,5 @@
 ---
 source: crates/lookup/tests/it/surface.rs
-assertion_line: 7
 expression: __ctl_rendered
 ---
 # lookup skill: auth
@@ -16,11 +15,13 @@ Storing and checking paid provider API keys in the OS keystore or env
 | Firecrawl  | `firecrawl`   | `FIRECRAWL_API_KEY`  |
 | Parallel   | `parallel`    | `PARALLEL_API_KEY`   |
 | TypeSafe   | `typesafe`    | `TYPESAFE_API_KEY`   |
+| GitHub     | `github`      | `GITHUB_TOKEN`       |
 
 ## Safe credential management
 
 - Inspect status without printing secrets: `lookup auth status --json`.
-- Store a key in the native OS keystore via stdin (never pass secrets as CLI arguments):
+- Sign in to GitHub via GitHub App Device Flow (short-lived rotating tokens in the OS keystore): `lookup auth login github` (remove with `lookup auth logout github`).
+- Store a key or PAT in the native OS keystore via stdin (never pass secrets as CLI arguments):
 
   ```sh
   printf '%s' "$EXA_API_KEY" | lookup auth set exa

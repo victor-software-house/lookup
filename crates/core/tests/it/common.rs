@@ -35,6 +35,13 @@ pub(super) fn create_stale_socket(path: &Path) {
     drop(listener);
 }
 
+/// Writes `contents` to `dir/name` and returns the written path.
+pub(super) fn write_file(dir: &Path, name: &str, contents: &str) -> PathBuf {
+    let path = dir.join(name);
+    fs::write(&path, contents).unwrap();
+    path
+}
+
 /// Writes an executable `0o700` script inside `dir` and returns its path.
 pub(super) fn write_executable_script(dir: &Path, name: &str, body: &str) -> PathBuf {
     let path = dir.join(name);

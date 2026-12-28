@@ -36,5 +36,6 @@ pub mod quality;
 pub mod ssrf;
 
 pub use crate::client::render;
+pub use crate::credentials::github as github_auth;
 pub use crate::fetch::{crawl, map, sites};
 pub use crate::providers::{answer, decisions, search};

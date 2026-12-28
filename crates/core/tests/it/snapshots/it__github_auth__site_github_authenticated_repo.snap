@@ -1,0 +1,14 @@
+---
+source: crates/core/tests/it/github_auth.rs
+expression: fetched.body
+---
+# acme/demo
+
+Synthetic repository fixture for authenticated site:github verification
+
+- Language: Rust
+- Stars: 42
+- Forks: 5
+- Default branch: main
+
+This synthetic repository README contains enough content to pass the site handler quality gate cleanly.

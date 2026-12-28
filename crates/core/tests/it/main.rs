@@ -12,6 +12,7 @@ mod daemon;
 mod decisions;
 mod decisions_serde;
 mod fast_fallback;
+mod github_auth;
 mod map_crawl;
 mod sites;
 
@@ -287,6 +288,10 @@ fn enum_from_str_trims_case_insensitively_and_formats_errors() {
         " Parallel ".parse::<ProviderKey>().unwrap(),
         ProviderKey::Parallel
     );
+    assert_eq!(
+        " GitHub ".parse::<ProviderKey>().unwrap(),
+        ProviderKey::GitHub
+    );
 
     let errors = [
         "  Bogus "
@@ -320,6 +325,6 @@ fn enum_from_str_trims_case_insensitively_and_formats_errors() {
     unknown decide provider `bogus` (expected one of: typesafe, perplexity)
     unknown exa.search provider `bogus` (expected one of: lite, auto, deep)
     unknown parallel.search provider `bogus` (expected one of: turbo, fast, basic, advanced)
-    unknown provider `bogus` (expected one of: exa, perplexity, firecrawl, typesafe, parallel)
+    unknown provider `bogus` (expected one of: exa, perplexity, firecrawl, typesafe, parallel, github)
     ");
 }

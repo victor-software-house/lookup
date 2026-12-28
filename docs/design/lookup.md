@@ -169,6 +169,13 @@ max_session_bytes = 33554432       # 32 MiB LRU session store
 retain_artifacts = true
 max_session_artifacts = 64
 max_session_artifact_bytes = 16777216 # 16 MiB LRU session artifact store
+
+[github]
+host = "github.com"
+oauth_client_id = ""               # overridable via LOOKUP_GITHUB_CLIENT_ID or --client-id
+oauth_client_id_url = "https://raw.githubusercontent.com/victor-software-house/lookup/main/config/github-app.json"
+gh_cli_fallback = true
+gh_cli_timeout = "2s"
 ```
 
 Provider ordering rules:
@@ -264,9 +271,10 @@ When a dense input under `96 KiB` still hits TypeSafe's HTTP 400 `max_tokens_exc
 
 Credentials resolve in strict precedence so both interactive shells and socket-activated background daemons work with zero plaintext keys on disk:
 
-1. **Process environment:** `EXA_API_KEY`, `PERPLEXITY_API_KEY`, `FIRECRAWL_API_KEY`, `TYPESAFE_API_KEY`, `PARALLEL_API_KEY` (and optional `GITHUB_TOKEN`).
+1. **Process environment:** `EXA_API_KEY`, `PERPLEXITY_API_KEY`, `FIRECRAWL_API_KEY`, `TYPESAFE_API_KEY`, `PARALLEL_API_KEY` (and host-scoped GitHub tokens: `LOOKUP_GITHUB_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN`).
 2. **Configured secret command (`secrets.command`):** Spawns an operator-supplied command (such as `op read` or a local secret helper) with bounded timeout and single-flight coalescing so a burst of requests calls the broker once.
-3. **Native OS credential store (`lookup auth set|status|delete`):**
+3. **Native OS credential store (`lookup auth set|status|delete|login|logout`):**
+   - **GitHub App Device Flow (`lookup auth login github` / `logout github`):** Implements RFC 8628 Device Flow against the configured GitHub host, persisting short-lived access and rotating refresh tokens as JSON inside `SecretBroker` (`unixd-secrets`) with single-flight refresh before expiry. When no env/keystore token exists, `GitHubAuth` also reads host-scoped `gh` `hosts.yml` and optional bounded `gh auth token --hostname <host>`, enforcing `RedirectPolicy::none()`, strict API origin matching, and `X-RateLimit-*` tracking.
    - **macOS:** Uses the shared [`unixd-secrets`](https://crates.io/crates/unixd-secrets) Data Protection Keychain backend (`kSecUseDataProtectionKeychain`, `kSecAttrSynchronizable` iCloud Keychain sync, `kSecAttrAccessibleAfterFirstUnlock`, Developer ID signature verification) on signed Tier 2 `.app`/`.pkg` builds carrying the `keychain-access-groups` entitlement, with zero Legacy Login Keychain or ad-hoc signing fallbacks. Tier 1 signed tarballs (no provisioning profile) and unsigned builds expose no native macOS store: `lookup auth` returns an explicit error, leaving process environment and `secrets.command` as the credential sources.
    - **Linux:** Checks `$CREDENTIALS_DIRECTORY` (`systemd` `LoadCredential` / `LoadCredentialEncrypted`), then pure-Rust D-Bus Secret Service ([`oo7`](https://crates.io/crates/oo7), zero `libdbus`/`openssl-sys` C link dependencies so static musl builds stay clean), then Linux kernel `keyutils` (`unixd-secrets`) on headless hosts without D-Bus.
 

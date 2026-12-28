@@ -250,6 +250,256 @@ expression: __ctl_rendered
     },
     {
       "path": [
+        "auth",
+        "login"
+      ],
+      "about": "Authenticate interactively with an OAuth provider (for example GitHub App Device Flow)",
+      "hidden": false,
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ]
+    },
+    {
+      "path": [
+        "auth",
+        "logout"
+      ],
+      "about": "Remove a stored OAuth session from the native OS keystore",
+      "hidden": false,
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ]
+    },
+    {
+      "path": [
         "cache"
       ],
       "about": "Inspect or clean the on-disk `unixd-cache` store",
@@ -3409,7 +3659,7 @@ expression: __ctl_rendered
         "auth",
         "set"
       ],
-      "about": "Store a provider API key in the native OS keystore (reads the key from stdin so secrets never appear on the command line)",
+      "about": "Store a provider API key or GitHub PAT in the native OS keystore (reads the key from stdin so secrets never appear on the command line)",
       "hidden": false,
       "aliases": [],
       "arguments": [
@@ -3419,7 +3669,7 @@ expression: __ctl_rendered
           "value_names": [
             "PROVIDER"
           ],
-          "help": "Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, or `typesafe`)",
+          "help": "Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, `typesafe`, or `github`)",
           "requirement": "required",
           "scope": "local",
           "hidden": false,
@@ -3552,7 +3802,7 @@ expression: __ctl_rendered
             "x-ctl-flag": "--config"
           },
           "provider": {
-            "description": "Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, or `typesafe`)",
+            "description": "Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, `typesafe`, or `github`)",
             "type": "string",
             "x-ctl-positional": 0
           },
@@ -3597,9 +3847,24 @@ expression: __ctl_rendered
         "auth",
         "status"
       ],
-      "about": "Show configured status and credential source for every paid provider without revealing any secret values",
+      "about": "Show configured status and credential source for every provider and GitHub without revealing any secret values",
       "hidden": false,
       "aliases": [],
+      "arguments": [
+        {
+          "id": "host",
+          "long": "host",
+          "value_names": [
+            "HOST"
+          ],
+          "help": "Optional GitHub hostname to inspect (defaults to `[github].host`)",
+          "env": "LOOKUP_HOST",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
       "inherited_arguments": [
         {
           "id": "format",
@@ -3725,6 +3990,11 @@ expression: __ctl_rendered
             "type": "string",
             "x-ctl-flag": "--config"
           },
+          "host": {
+            "description": "Optional GitHub hostname to inspect (defaults to `[github].host`)",
+            "type": "string",
+            "x-ctl-flag": "--host"
+          },
           "quiet": {
             "default": false,
             "description": "Suppress successful pretty output",
@@ -3764,7 +4034,7 @@ expression: __ctl_rendered
         "auth",
         "delete"
       ],
-      "about": "Remove a stored provider API key from the native OS keystore",
+      "about": "Remove a stored provider API key or GitHub PAT from the native OS keystore",
       "hidden": false,
       "aliases": [],
       "arguments": [
@@ -3774,7 +4044,7 @@ expression: __ctl_rendered
           "value_names": [
             "PROVIDER"
           ],
-          "help": "Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, or `typesafe`)",
+          "help": "Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, `typesafe`, or `github`)",
           "requirement": "required",
           "scope": "local",
           "hidden": false,
@@ -3907,7 +4177,7 @@ expression: __ctl_rendered
             "x-ctl-flag": "--config"
           },
           "provider": {
-            "description": "Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, or `typesafe`)",
+            "description": "Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, `typesafe`, or `github`)",
             "type": "string",
             "x-ctl-positional": 0
           },
@@ -3945,6 +4215,400 @@ expression: __ctl_rendered
         "mcp": true
       },
       "mcp_name": "auth_delete",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "auth",
+        "login",
+        "github"
+      ],
+      "about": "Sign in to GitHub via GitHub App OAuth Device Flow (`RFC 8628`)",
+      "hidden": false,
+      "aliases": [],
+      "arguments": [
+        {
+          "id": "host",
+          "long": "host",
+          "value_names": [
+            "HOST"
+          ],
+          "help": "GitHub hostname (defaults to `[github].host`, typically `github.com`)",
+          "env": "LOOKUP_HOST",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "client_id",
+          "long": "client-id",
+          "value_names": [
+            "CLIENT_ID"
+          ],
+          "help": "Override GitHub App `client_id` (overrides `LOOKUP_GITHUB_CLIENT_ID` and `[github].oauth_client_id`)",
+          "env": "LOOKUP_CLIENT_ID",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "client-id": {
+            "description": "Override GitHub App `client_id` (overrides `LOOKUP_GITHUB_CLIENT_ID` and `[github].oauth_client_id`)",
+            "type": "string",
+            "x-ctl-flag": "--client-id"
+          },
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "host": {
+            "description": "GitHub hostname (defaults to `[github].host`, typically `github.com`)",
+            "type": "string",
+            "x-ctl-flag": "--host"
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": false,
+        "destructive": false,
+        "idempotent": false,
+        "open_world": true
+      },
+      "errors": [
+        {
+          "kind": "auth_error",
+          "exit_code": 1,
+          "description": "OS keystore operation failed"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "auth_login_github",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "auth",
+        "logout",
+        "github"
+      ],
+      "about": "Remove the stored GitHub App OAuth session from the OS keystore",
+      "hidden": false,
+      "aliases": [],
+      "arguments": [
+        {
+          "id": "host",
+          "long": "host",
+          "value_names": [
+            "HOST"
+          ],
+          "help": "GitHub hostname (defaults to `[github].host`, typically `github.com`)",
+          "env": "LOOKUP_HOST",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "host": {
+            "description": "GitHub hostname (defaults to `[github].host`, typically `github.com`)",
+            "type": "string",
+            "x-ctl-flag": "--host"
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": false,
+        "destructive": true,
+        "idempotent": true,
+        "open_world": false
+      },
+      "errors": [
+        {
+          "kind": "auth_error",
+          "exit_code": 1,
+          "description": "OS keystore operation failed"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "auth_logout_github",
       "as_resource": false
     },
     {

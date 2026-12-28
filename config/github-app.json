@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "app_slug": "lookup",
+  "owner": "victor-software-house",
+  "client_id": "",
+  "device_code_url": "https://github.com/login/device/code",
+  "access_token_url": "https://github.com/login/oauth/access_token"
+}

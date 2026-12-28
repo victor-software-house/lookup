@@ -1,12 +1,19 @@
 ---
 source: crates/lookup/tests/it/surface.rs
-assertion_line: 7
 expression: __ctl_rendered
 ---
 Usage: lookup auth status [OPTIONS]
 
-Show configured status and credential source for every paid provider without
-revealing any secret values
+Show configured status and credential source for every provider and GitHub
+without revealing any secret values
+
+Options
+┌──┬──────────┬────────┬──────────────────────────────────────────────────┐
+│  ┆ --host   ┆ HOST   ┆ Optional GitHub hostname to inspect (defaults to │
+│  ┆          ┆        ┆ `[github].host`) [env: LOOKUP_HOST]              │
+│  ┆ --config ┆ CONFIG ┆ Optional TOML configuration file path (overrides │
+│  ┆          ┆        ┆ `LOOKUP_CONFIG`) [env: LOOKUP_CONFIG]            │
+└──┴──────────┴────────┴──────────────────────────────────────────────────┘
 
 Output
 ┌────┬────────────┬──────────────────────┬─────────────────────────────────────┐
@@ -24,12 +31,6 @@ Output
 │    ┆ --json     ┆                      ┆ Shorthand for `--format json` [env: │
 │    ┆            ┆                      ┆ LOOKUP_JSON]                        │
 └────┴────────────┴──────────────────────┴─────────────────────────────────────┘
-
-Options
-┌──┬──────────┬────────┬──────────────────────────────────────────────────┐
-│  ┆ --config ┆ CONFIG ┆ Optional TOML configuration file path (overrides │
-│  ┆          ┆        ┆ `LOOKUP_CONFIG`) [env: LOOKUP_CONFIG]            │
-└──┴──────────┴────────┴──────────────────────────────────────────────────┘
 
 Help
 ┌────┬────────┬──┬──────────────────────────────────────┐

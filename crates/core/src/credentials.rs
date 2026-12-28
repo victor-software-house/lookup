@@ -15,6 +15,11 @@
 //! 5. Native OS keystore via [`KeystoreBackend`] (macOS Data Protection / Login
 //!    Keychain; Linux pure-Rust Secret Service / `keyutils`).
 
+mod gh_cli;
+pub mod github;
+mod github_error;
+pub mod github_oauth;
+mod github_rate_limit;
 pub mod native;
 
 use std::collections::HashMap;
@@ -70,16 +75,19 @@ pub enum ProviderKey {
     Typesafe,
     /// Parallel Search and Extract (`PARALLEL_API_KEY`).
     Parallel,
+    /// GitHub personal access token (`GITHUB_TOKEN`).
+    GitHub,
 }
 
 impl ProviderKey {
-    /// All supported paid providers in canonical display order.
-    pub const ALL: [Self; 5] = [
+    /// All supported providers in canonical display order.
+    pub const ALL: [Self; 6] = [
         Self::Exa,
         Self::Perplexity,
         Self::Firecrawl,
         Self::Typesafe,
         Self::Parallel,
+        Self::GitHub,
     ];
 
     /// Environment variable and keystore account name for this provider.
@@ -91,6 +99,7 @@ impl ProviderKey {
             Self::Firecrawl => "FIRECRAWL_API_KEY",
             Self::Typesafe => "TYPESAFE_API_KEY",
             Self::Parallel => "PARALLEL_API_KEY",
+            Self::GitHub => "GITHUB_TOKEN",
         }
     }
 }
@@ -102,7 +111,7 @@ impl FromStr for ProviderKey {
         Self::parse_str(raw).ok_or_else(|| {
             let other = raw.trim().to_ascii_lowercase();
             format!(
-                "unknown provider `{other}` (expected one of: exa, perplexity, firecrawl, typesafe, parallel)"
+                "unknown provider `{other}` (expected one of: exa, perplexity, firecrawl, typesafe, parallel, github)"
             )
         })
     }
@@ -309,44 +318,7 @@ impl SecretBroker {
             return Some(val);
         }
 
-        // 2. Zeroized in-memory `unixd-secrets` hot store.
-        if let Some(store) = &self.store
-            && let Some(cached) = store.get(account, Clone::clone)
-        {
-            return Some(cached);
-        }
-
-        // 2b. Short-TTL negative cache skips repeated command/keystore misses.
-        if self.is_negatively_cached(account) {
-            return None;
-        }
-
-        let epoch = self.store.as_ref().map(|store| store.epoch());
-
-        // 3. Single-flighted `[secrets].command`.
-        if let Some(val) = self.resolve_via_command(account).await {
-            self.cache_secret(account, &val, epoch);
-            return Some(val);
-        }
-
-        // 4. `$CREDENTIALS_DIRECTORY/<ENV_VAR>` (systemd `LoadCredential`).
-        if let Some(val) = self.read_credentials_dir(account) {
-            self.cache_secret(account, &val, epoch);
-            return Some(val);
-        }
-
-        // 5. Native OS keystore.
-        if let Ok(Some(mut read)) = self.backend.get(SERVICE_NAME, account).await {
-            let trimmed = read.secret.trim().to_owned();
-            read.secret.zeroize();
-            if !trimmed.is_empty() {
-                self.cache_secret(account, &trimmed, epoch);
-                return Some(trimmed);
-            }
-        }
-
-        self.record_negative(account);
-        None
+        self.resolve_non_env_key(provider).await
     }
 
     /// Resolves all configured provider keys into [`PaidKeys`].
@@ -417,12 +389,148 @@ impl SecretBroker {
     ///
     /// Returns [`CredentialError`] if the OS keystore delete operation fails.
     pub async fn delete_secret(&self, provider: ProviderKey) -> Result<bool, CredentialError> {
-        let account = provider.env_var();
+        self.delete_stored_account(provider.env_var()).await
+    }
+
+    /// Reads an arbitrary named secret account (such as a GitHub OAuth session)
+    /// from the zeroized `unixd-secrets` memory cache or configured
+    /// [`KeystoreBackend`] without consulting process environment variables.
+    pub async fn get_stored_account(&self, account: &str) -> Option<String> {
+        if let Some(store) = &self.store
+            && let Some(cached) = store.get(account, Clone::clone)
+        {
+            return Some(cached);
+        }
+        if self.is_negatively_cached(account) {
+            return None;
+        }
+        let epoch = self.store.as_ref().map(|store| store.epoch());
+        if let Ok(Some(mut read)) = self.backend.get(SERVICE_NAME, account).await {
+            let trimmed = read.secret.trim().to_owned();
+            read.secret.zeroize();
+            if !trimmed.is_empty() {
+                self.cache_secret(account, &trimmed, epoch);
+                return Some(trimmed);
+            }
+        }
+        self.record_negative(account);
+        None
+    }
+
+    /// Stores an arbitrary named secret account in the configured
+    /// [`KeystoreBackend`] and updates the zeroized `unixd-secrets` memory
+    /// cache.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CredentialError::EmptySecret`] for blank input or a backend
+    /// error if the OS keystore refuses the write.
+    pub async fn set_stored_account(
+        &self,
+        account: &str,
+        secret: &str,
+    ) -> Result<&'static str, CredentialError> {
+        let trimmed = secret.trim();
+        if trimmed.is_empty() {
+            return Err(CredentialError::EmptySecret);
+        }
+        let backend_label = self.backend.set(SERVICE_NAME, account, trimmed).await?;
+        self.clear_negative(account);
+        let epoch = self.store.as_ref().map(|store| store.epoch());
+        self.cache_secret(account, trimmed, epoch);
+        Ok(backend_label)
+    }
+
+    /// Removes an arbitrary named secret account from the configured
+    /// [`KeystoreBackend`] and invalidates any cached copy in `unixd-secrets`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CredentialError`] if the OS keystore delete operation fails.
+    pub async fn delete_stored_account(&self, account: &str) -> Result<bool, CredentialError> {
         self.clear_negative(account);
         if let Some(store) = &self.store {
             let _ = store.remove(account);
         }
         self.backend.delete(SERVICE_NAME, account).await
+    }
+
+    /// Resolves a provider secret from `[secrets].command`,
+    /// `$CREDENTIALS_DIRECTORY`, or the OS keystore without reading process
+    /// environment variables (useful when callers apply custom env precedence).
+    pub async fn resolve_non_env_key(&self, provider: ProviderKey) -> Option<String> {
+        let account = provider.env_var();
+        if let Some(store) = &self.store
+            && let Some(cached) = store.get(account, Clone::clone)
+        {
+            return Some(cached);
+        }
+        if self.is_negatively_cached(account) {
+            return None;
+        }
+        let epoch = self.store.as_ref().map(|store| store.epoch());
+        if let Some(val) = self.resolve_via_command(account).await {
+            self.cache_secret(account, &val, epoch);
+            return Some(val);
+        }
+        if let Some(val) = self.read_credentials_dir(account) {
+            self.cache_secret(account, &val, epoch);
+            return Some(val);
+        }
+        if let Ok(Some(mut read)) = self.backend.get(SERVICE_NAME, account).await {
+            let trimmed = read.secret.trim().to_owned();
+            read.secret.zeroize();
+            if !trimmed.is_empty() {
+                self.cache_secret(account, &trimmed, epoch);
+                return Some(trimmed);
+            }
+        }
+        self.record_negative(account);
+        None
+    }
+
+    /// Reports whether process environment variables are enabled on this
+    /// broker.
+    #[must_use]
+    pub const fn reads_process_env(&self) -> bool {
+        self.read_process_env
+    }
+
+    /// Inspects non-env source availability (`command`, `credentials-dir`, or
+    /// keystore backend label) for `account`.
+    pub async fn inspect_non_env_source(&self, account: &str) -> Option<String> {
+        if self
+            .config
+            .command
+            .as_ref()
+            .is_some_and(|argv| !argv.is_empty())
+        {
+            return Some("command".to_owned());
+        }
+        if self.read_credentials_dir(account).is_some() {
+            return Some("credentials-dir".to_owned());
+        }
+        if let Ok(Some(mut read)) = self.backend.get(SERVICE_NAME, account).await {
+            let non_empty = !read.secret.trim().is_empty();
+            read.secret.zeroize();
+            if non_empty {
+                return Some(read.backend.to_owned());
+            }
+        }
+        None
+    }
+
+    /// Inspects whether a stored keystore account (such as an OAuth session)
+    /// exists and returns its backend label without returning secret bytes.
+    pub async fn inspect_stored_account(&self, account: &str) -> Option<String> {
+        if let Ok(Some(mut read)) = self.backend.get(SERVICE_NAME, account).await {
+            let non_empty = !read.secret.trim().is_empty();
+            read.secret.zeroize();
+            if non_empty {
+                return Some(read.backend.to_owned());
+            }
+        }
+        None
     }
 
     /// Reports non-sensitive credential availability and active source for
@@ -484,25 +592,9 @@ impl SecretBroker {
         if self.read_process_env && non_empty_env(account).is_some() {
             return (true, "env".to_owned());
         }
-        if self
-            .config
-            .command
-            .as_ref()
-            .is_some_and(|argv| !argv.is_empty())
-        {
-            return (true, "command".to_owned());
-        }
-        if self.read_credentials_dir(account).is_some() {
-            return (true, "credentials-dir".to_owned());
-        }
-        if let Ok(Some(mut read)) = self.backend.get(SERVICE_NAME, account).await {
-            let non_empty = !read.secret.trim().is_empty();
-            read.secret.zeroize();
-            if non_empty {
-                return (true, read.backend.to_owned());
-            }
-        }
-        (false, "missing".to_owned())
+        self.inspect_non_env_source(account)
+            .await
+            .map_or_else(|| (false, "missing".to_owned()), |source| (true, source))
     }
 
     async fn resolve_via_command(&self, account: &str) -> Option<String> {

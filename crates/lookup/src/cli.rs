@@ -1,14 +1,15 @@
 //! Clap parser and `ctl-core` `App` entry point for `lookup`.
 
+mod auth;
 mod daemon;
 mod decide;
 pub mod output;
 mod skill;
 
+use std::env;
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::time::Duration;
-use std::{env, io};
 
 use anyhow::{Error, Result};
 use ctl_core::completion::CompletionCommand;
@@ -23,19 +24,20 @@ use lookup_core::config::{
     AnswerProvider, Config, DecideProvider, ExaSearchMode, PaidFetchProvider, SearchProvider,
     load_config,
 };
-use lookup_core::credentials::{ProviderKey, SecretBroker};
 use lookup_core::daemon::{DaemonFetchError, default_socket_path};
 use lookup_core::fetch::FetchError;
 use tokio::runtime::Builder;
 
+use self::auth::run_auth;
+pub use self::auth::{AuthAction, AuthLoginProvider, AuthLogoutProvider};
 pub use self::daemon::DaemonAction;
 use self::daemon::run_daemon;
 pub use self::decide::DecideArgs;
 use self::decide::run_decide_cmd;
 use crate::format::formats;
 use crate::output::{
-    AnswerOutput, AuthStatusOutput, CachePathOutput, CachePruneOutput, CommandOutput, CrawlOutput,
-    FetchOutput, MapOutput, SearchOutput, StatusOutput,
+    AnswerOutput, CachePathOutput, CachePruneOutput, CommandOutput, CrawlOutput, FetchOutput,
+    MapOutput, SearchOutput, StatusOutput,
 };
 
 /// Command-line interface for `lookup`.
@@ -361,27 +363,6 @@ pub struct McpArgs {
     pub no_artifacts: bool,
 }
 
-/// Subcommands under `lookup auth`.
-#[derive(Debug, Subcommand)]
-pub enum AuthAction {
-    /// Store a provider API key in the native OS keystore (reads the key from
-    /// stdin so secrets never appear on the command line).
-    Set {
-        /// Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, or
-        /// `typesafe`).
-        provider: ProviderKey,
-    },
-    /// Show configured status and credential source for every paid provider
-    /// without revealing any secret values.
-    Status,
-    /// Remove a stored provider API key from the native OS keystore.
-    Delete {
-        /// Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, or
-        /// `typesafe`).
-        provider: ProviderKey,
-    },
-}
-
 /// Builds the configured `ctl-core` [`App`] for `lookup` (for contract tests).
 #[must_use]
 pub fn app() -> App<Cli> {
@@ -654,42 +635,6 @@ fn run_mcp_cmd(args: &McpArgs, config: &Config, daemon: DaemonRouting) -> Result
             .map_err(|err| command_error("mcp_error".to_owned(), err.to_string()))
     })?;
     Ok(CommandOutput::Empty)
-}
-
-fn run_auth(action: &AuthAction, config: &Config) -> Result<CommandOutput> {
-    let broker = SecretBroker::new(&config.secrets);
-    match action {
-        AuthAction::Set { provider } => {
-            let backend = run_async(async {
-                broker
-                    .set_secret_from_reader(*provider, io::stdin().lock())
-                    .await
-                    .map_err(|err| command_error("auth_error".to_owned(), err.to_string()))
-            })?;
-            Ok(CommandOutput::Message(StatusOutput {
-                status: format!("stored {} key in {backend}", provider.as_str()),
-                path: None,
-            }))
-        }
-        AuthAction::Status => {
-            let providers = run_async(async { Ok(broker.status().await) })?;
-            Ok(CommandOutput::AuthStatus(AuthStatusOutput { providers }))
-        }
-        AuthAction::Delete { provider } => {
-            let deleted = run_async(async {
-                broker
-                    .delete_secret(*provider)
-                    .await
-                    .map_err(|err| command_error("auth_error".to_owned(), err.to_string()))
-            })?;
-            let status = if deleted {
-                format!("deleted {} key", provider.as_str())
-            } else {
-                format!("no stored {} key found", provider.as_str())
-            };
-            Ok(CommandOutput::Message(StatusOutput { status, path: None }))
-        }
-    }
 }
 
 fn run_cache(action: &CacheAction, config: &Config) -> Result<CommandOutput> {

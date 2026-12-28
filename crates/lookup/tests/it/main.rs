@@ -13,6 +13,7 @@ mod config;
 mod decisions;
 mod exa_additional_queries;
 mod fetch;
+mod github_auth;
 mod paid_fetch;
 mod search_answer;
 mod surface;

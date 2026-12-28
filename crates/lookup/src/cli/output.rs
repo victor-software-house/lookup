@@ -6,6 +6,7 @@ use ctl_core::prelude::*;
 use ctl_core::shell::Script;
 use lookup_core::crawl::CrawlResult;
 use lookup_core::credentials::ProviderStatus;
+use lookup_core::credentials::github::GitHubAuthStatus;
 use lookup_core::decisions::DecideResult;
 use lookup_core::map::MapResult;
 use lookup_core::render::{
@@ -359,6 +360,9 @@ impl Present for CrawlOutput {
 pub struct AuthStatusOutput {
     /// Per-provider availability and non-sensitive source metadata.
     pub providers: Vec<ProviderStatus>,
+    /// Host-scoped GitHub authentication status (env, OAuth, PAT, `gh` CLI).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub github: Option<GitHubAuthStatus>,
 }
 
 impl Present for AuthStatusOutput {
@@ -369,6 +373,13 @@ impl Present for AuthStatusOutput {
             fields = fields.row(
                 entry.provider.as_str(),
                 format!("{state} ({}, {})", entry.source, entry.env_var),
+            );
+        }
+        if let Some(gh) = &self.github {
+            let state = if gh.configured { "configured" } else { "missing" };
+            fields = fields.row(
+                "github_auth",
+                format!("{state} ({}, host={})", gh.source, gh.host),
             );
         }
         Document::new().fields(fields)

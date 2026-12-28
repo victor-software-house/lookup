@@ -225,12 +225,33 @@ cmd mcp display_order=14 args_override_self=#false help="Serve the Model Context
     flag --no-artifacts help="Disable bounded session `lookup://artifacts/{id}` JSON snapshots"
 }
 cmd auth display_order=15 subcommand_required=#true arg_required_else_help=#true args_override_self=#false help="Manage provider API keys in the native OS keystore" unknown_flags=error {
-    cmd set display_order=0 args_override_self=#false help="Store a provider API key in the native OS keystore (reads the key from stdin so secrets never appear on the command line)" unknown_flags=error {
-        arg <PROVIDER> help="Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, or `typesafe`)"
+    cmd set display_order=0 args_override_self=#false help="Store a provider API key or GitHub PAT in the native OS keystore (reads the key from stdin so secrets never appear on the command line)" unknown_flags=error {
+        arg <PROVIDER> help="Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, `typesafe`, or `github`)"
     }
-    cmd status display_order=1 args_override_self=#false help="Show configured status and credential source for every paid provider without revealing any secret values" unknown_flags=error
-    cmd delete display_order=2 args_override_self=#false help="Remove a stored provider API key from the native OS keystore" unknown_flags=error {
-        arg <PROVIDER> help="Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, or `typesafe`)"
+    cmd status display_order=1 args_override_self=#false help="Show configured status and credential source for every provider and GitHub without revealing any secret values" unknown_flags=error {
+        flag --host help="Optional GitHub hostname to inspect (defaults to `[github].host`)" {
+            arg <HOST>
+        }
+    }
+    cmd delete display_order=2 args_override_self=#false help="Remove a stored provider API key or GitHub PAT from the native OS keystore" unknown_flags=error {
+        arg <PROVIDER> help="Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, `typesafe`, or `github`)"
+    }
+    cmd login display_order=3 subcommand_required=#true arg_required_else_help=#true args_override_self=#false help="Authenticate interactively with an OAuth provider (for example GitHub App Device Flow)" unknown_flags=error {
+        cmd github display_order=0 args_override_self=#false help="Sign in to GitHub via GitHub App OAuth Device Flow (`RFC 8628`)" unknown_flags=error {
+            flag --host help="GitHub hostname (defaults to `[github].host`, typically `github.com`)" {
+                arg <HOST>
+            }
+            flag --client-id help="Override GitHub App `client_id` (overrides `LOOKUP_GITHUB_CLIENT_ID` and `[github].oauth_client_id`)" {
+                arg <CLIENT_ID>
+            }
+        }
+    }
+    cmd logout display_order=4 subcommand_required=#true arg_required_else_help=#true args_override_self=#false help="Remove a stored OAuth session from the native OS keystore" unknown_flags=error {
+        cmd github display_order=0 args_override_self=#false help="Remove the stored GitHub App OAuth session from the OS keystore" unknown_flags=error {
+            flag --host help="GitHub hostname (defaults to `[github].host`, typically `github.com`)" {
+                arg <HOST>
+            }
+        }
     }
 }
 cmd cache display_order=16 subcommand_required=#true arg_required_else_help=#true args_override_self=#false help="Inspect or clean the on-disk `unixd-cache` store" unknown_flags=error {

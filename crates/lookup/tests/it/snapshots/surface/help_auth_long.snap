@@ -1,6 +1,5 @@
 ---
 source: crates/lookup/tests/it/surface.rs
-assertion_line: 7
 expression: __ctl_rendered
 ---
 Usage: lookup auth [OPTIONS] <COMMAND>
@@ -8,14 +7,19 @@ Usage: lookup auth [OPTIONS] <COMMAND>
 Manage provider API keys in the native OS keystore
 
 Commands
-┌────────┬───────────────────────────────────────────────────────────────────┐
-│ set    ┆ Store a provider API key in the native OS keystore (reads the key │
-│        ┆ from stdin so secrets never appear on the command line)           │
-│ status ┆ Show configured status and credential source for every paid       │
-│        ┆ provider without revealing any secret values                      │
-│ delete ┆ Remove a stored provider API key from the native OS keystore      │
-│ help   ┆ Print this message or the help of the given subcommand(s)         │
-└────────┴───────────────────────────────────────────────────────────────────┘
+┌────────┬─────────────────────────────────────────────────────────────────────┐
+│ set    ┆ Store a provider API key or GitHub PAT in the native OS keystore    │
+│        ┆ (reads the key from stdin so secrets never appear on the command    │
+│        ┆ line)                                                               │
+│ status ┆ Show configured status and credential source for every provider and │
+│        ┆ GitHub without revealing any secret values                          │
+│ delete ┆ Remove a stored provider API key or GitHub PAT from the native OS   │
+│        ┆ keystore                                                            │
+│ login  ┆ Authenticate interactively with an OAuth provider (for example      │
+│        ┆ GitHub App Device Flow)                                             │
+│ logout ┆ Remove a stored OAuth session from the native OS keystore           │
+│ help   ┆ Print this message or the help of the given subcommand(s)           │
+└────────┴─────────────────────────────────────────────────────────────────────┘
 
 Output
 ┌────┬────────────┬──────────────────────┬─────────────────────────────────────┐

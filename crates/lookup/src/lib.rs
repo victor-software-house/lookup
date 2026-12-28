@@ -15,8 +15,8 @@ pub mod cli;
 pub mod format;
 
 pub use lookup_core::{
-    answer, cache, client, config, crawl, credentials, daemon, decisions, fetch, http, map,
-    paid_fetch, providers, quality, render, search, sites, ssrf,
+    answer, cache, client, config, crawl, credentials, daemon, decisions, fetch, github_auth, http,
+    map, paid_fetch, providers, quality, render, search, sites, ssrf,
 };
 #[cfg(feature = "mcp")]
 #[cfg_attr(docsrs, doc(cfg(feature = "mcp")))]

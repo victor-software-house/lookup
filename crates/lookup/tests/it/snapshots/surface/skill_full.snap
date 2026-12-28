@@ -17,26 +17,28 @@ Search, fetch, scrape, crawl, map, answer, and evaluate web content from the ter
 
 ## Commands
 
-| Command                   | Summary                                                                                                                    | Hints                             |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| `lookup fetch`            | Fetch a URL through the free source order, then optional paid fallbacks                                                    | read-only, idempotent, open-world |
-| `lookup map`              | Discover candidate URLs on a host (`llms.txt`, `sitemap.xml`, 1-hop HTML links, and optional Firecrawl `/v2/map` fallback) | read-only, idempotent, open-world |
-| `lookup crawl`            | Fetch a seed URL and bounded child pages through the free-first fetch pipeline and cache                                   | read-only, idempotent, open-world |
-| `lookup search`           | Search the web (default order: Exa `lite`, Perplexity `fast`, `DuckDuckGo` HTML)                                           | read-only, idempotent, open-world |
-| `lookup synthesize`       | Synthesize a grounded Markdown brief across Exa deep (or auto) search results                                              | read-only, idempotent, open-world |
-| `lookup answer`           | Synthesize a cited web answer (default order: Perplexity Agent, Exa `/answer`)                                             | read-only, idempotent, open-world |
-| `lookup decide`           | Evaluate typed System-1 decision questions (`noul`, `choice`, `score`) over text, a file, stdin, or a fetched URL          | read-only, idempotent, open-world |
-| `lookup mcp`              | Serve the Model Context Protocol (MCP) server over stdin/stdout                                                            | none                              |
-| `lookup auth set`         | Store a provider API key in the native OS keystore (reads the key from stdin so secrets never appear on the command line)  | idempotent                        |
-| `lookup auth status`      | Show configured status and credential source for every paid provider without revealing any secret values                   | read-only, idempotent             |
-| `lookup auth delete`      | Remove a stored provider API key from the native OS keystore                                                               | destructive, idempotent           |
-| `lookup cache path`       | Print the cache root path and current entry count and size                                                                 | read-only, idempotent             |
-| `lookup cache prune`      | Remove expired, unused, and over-cap cache entries                                                                         | destructive, idempotent           |
-| `lookup cache clear`      | Remove every entry from the local cache                                                                                    | destructive, idempotent           |
-| `lookup daemon serve`     | Serve `lookup` RPC requests over a per-user Unix socket                                                                    | none                              |
-| `lookup daemon install`   | Install the user service unit (`launchd` or `systemd --user`)                                                              | none                              |
-| `lookup daemon uninstall` | Remove the user service unit                                                                                               | none                              |
-| `lookup completion`       | Print the script that loads shell completion for this command                                                              | none                              |
+| Command                     | Summary                                                                                                                                 | Hints                             |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `lookup fetch`              | Fetch a URL through the free source order, then optional paid fallbacks                                                                 | read-only, idempotent, open-world |
+| `lookup map`                | Discover candidate URLs on a host (`llms.txt`, `sitemap.xml`, 1-hop HTML links, and optional Firecrawl `/v2/map` fallback)              | read-only, idempotent, open-world |
+| `lookup crawl`              | Fetch a seed URL and bounded child pages through the free-first fetch pipeline and cache                                                | read-only, idempotent, open-world |
+| `lookup search`             | Search the web (default order: Exa `lite`, Perplexity `fast`, `DuckDuckGo` HTML)                                                        | read-only, idempotent, open-world |
+| `lookup synthesize`         | Synthesize a grounded Markdown brief across Exa deep (or auto) search results                                                           | read-only, idempotent, open-world |
+| `lookup answer`             | Synthesize a cited web answer (default order: Perplexity Agent, Exa `/answer`)                                                          | read-only, idempotent, open-world |
+| `lookup decide`             | Evaluate typed System-1 decision questions (`noul`, `choice`, `score`) over text, a file, stdin, or a fetched URL                       | read-only, idempotent, open-world |
+| `lookup mcp`                | Serve the Model Context Protocol (MCP) server over stdin/stdout                                                                         | none                              |
+| `lookup auth set`           | Store a provider API key or GitHub PAT in the native OS keystore (reads the key from stdin so secrets never appear on the command line) | idempotent                        |
+| `lookup auth status`        | Show configured status and credential source for every provider and GitHub without revealing any secret values                          | read-only, idempotent             |
+| `lookup auth delete`        | Remove a stored provider API key or GitHub PAT from the native OS keystore                                                              | destructive, idempotent           |
+| `lookup auth login github`  | Sign in to GitHub via GitHub App OAuth Device Flow (`RFC 8628`)                                                                         | open-world                        |
+| `lookup auth logout github` | Remove the stored GitHub App OAuth session from the OS keystore                                                                         | destructive, idempotent           |
+| `lookup cache path`         | Print the cache root path and current entry count and size                                                                              | read-only, idempotent             |
+| `lookup cache prune`        | Remove expired, unused, and over-cap cache entries                                                                                      | destructive, idempotent           |
+| `lookup cache clear`        | Remove every entry from the local cache                                                                                                 | destructive, idempotent           |
+| `lookup daemon serve`       | Serve `lookup` RPC requests over a per-user Unix socket                                                                                 | none                              |
+| `lookup daemon install`     | Install the user service unit (`launchd` or `systemd --user`)                                                                           | none                              |
+| `lookup daemon uninstall`   | Remove the user service unit                                                                                                            | none                              |
+| `lookup completion`         | Print the script that loads shell completion for this command                                                                           | none                              |
 
 Run `lookup describe <command> --json` or `lookup <command> --help` for exact flags, defaults, and input schemas.
 
@@ -176,26 +178,44 @@ Run `lookup describe <command> --json` or `lookup <command> --help` for exact fl
 
 #### `lookup auth set`
 
-| Key        | Type      | Required | Details                                                                     |
-| ---------- | --------- | -------- | --------------------------------------------------------------------------- |
-| `config`   | `string`  | no       | Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)           |
-| `provider` | `string`  | yes      | Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, or `typesafe`) |
-| `quiet`    | `boolean` | no       | Suppress successful pretty output; default: false                           |
+| Key        | Type      | Required | Details                                                                               |
+| ---------- | --------- | -------- | ------------------------------------------------------------------------------------- |
+| `config`   | `string`  | no       | Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)                     |
+| `provider` | `string`  | yes      | Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, `typesafe`, or `github`) |
+| `quiet`    | `boolean` | no       | Suppress successful pretty output; default: false                                     |
 
 #### `lookup auth status`
 
 | Key      | Type      | Required | Details                                                           |
 | -------- | --------- | -------- | ----------------------------------------------------------------- |
 | `config` | `string`  | no       | Optional TOML configuration file path (overrides `LOOKUP_CONFIG`) |
+| `host`   | `string`  | no       | Optional GitHub hostname to inspect (defaults to `[github].host`) |
 | `quiet`  | `boolean` | no       | Suppress successful pretty output; default: false                 |
 
 #### `lookup auth delete`
 
-| Key        | Type      | Required | Details                                                                     |
-| ---------- | --------- | -------- | --------------------------------------------------------------------------- |
-| `config`   | `string`  | no       | Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)           |
-| `provider` | `string`  | yes      | Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, or `typesafe`) |
-| `quiet`    | `boolean` | no       | Suppress successful pretty output; default: false                           |
+| Key        | Type      | Required | Details                                                                               |
+| ---------- | --------- | -------- | ------------------------------------------------------------------------------------- |
+| `config`   | `string`  | no       | Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)                     |
+| `provider` | `string`  | yes      | Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, `typesafe`, or `github`) |
+| `quiet`    | `boolean` | no       | Suppress successful pretty output; default: false                                     |
+
+#### `lookup auth login github`
+
+| Key         | Type      | Required | Details                                                                                              |
+| ----------- | --------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| `client-id` | `string`  | no       | Override GitHub App `client_id` (overrides `LOOKUP_GITHUB_CLIENT_ID` and `[github].oauth_client_id`) |
+| `config`    | `string`  | no       | Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)                                    |
+| `host`      | `string`  | no       | GitHub hostname (defaults to `[github].host`, typically `github.com`)                                |
+| `quiet`     | `boolean` | no       | Suppress successful pretty output; default: false                                                    |
+
+#### `lookup auth logout github`
+
+| Key      | Type      | Required | Details                                                               |
+| -------- | --------- | -------- | --------------------------------------------------------------------- |
+| `config` | `string`  | no       | Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)     |
+| `host`   | `string`  | no       | GitHub hostname (defaults to `[github].host`, typically `github.com`) |
+| `quiet`  | `boolean` | no       | Suppress successful pretty output; default: false                     |
 
 #### `lookup cache path`
 
@@ -311,11 +331,13 @@ Storing and checking paid provider API keys in the OS keystore or env
 | Firecrawl  | `firecrawl`   | `FIRECRAWL_API_KEY`  |
 | Parallel   | `parallel`    | `PARALLEL_API_KEY`   |
 | TypeSafe   | `typesafe`    | `TYPESAFE_API_KEY`   |
+| GitHub     | `github`      | `GITHUB_TOKEN`       |
 
 ### Safe credential management
 
 - Inspect status without printing secrets: `lookup auth status --json`.
-- Store a key in the native OS keystore via stdin (never pass secrets as CLI arguments):
+- Sign in to GitHub via GitHub App Device Flow (short-lived rotating tokens in the OS keystore): `lookup auth login github` (remove with `lookup auth logout github`).
+- Store a key or PAT in the native OS keystore via stdin (never pass secrets as CLI arguments):
 
   ```sh
   printf '%s' "$EXA_API_KEY" | lookup auth set exa

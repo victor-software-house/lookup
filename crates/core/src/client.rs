@@ -36,6 +36,7 @@ use crate::cache::{
 };
 use crate::config::{Config, ExaSearchMode, SearchProvider, load_config};
 use crate::credentials::SecretBroker;
+use crate::credentials::github::GitHubAuth;
 use crate::daemon::{DaemonRequest, default_socket_path, try_daemon_fetch};
 use crate::decisions::{
     DecideEndpoints, DecideError, DecideQuery, DecideResult, DecisionCalibration, DecisionQuestion,
@@ -80,6 +81,7 @@ struct ClientSettings {
 struct LookupClientInner {
     settings: ClientSettings,
     secrets: Arc<SecretBroker>,
+    github_auth: Arc<GitHubAuth>,
     free_client: Client,
     cache: Option<Cache>,
     host_cache: Arc<HostCapabilityCache>,
@@ -120,6 +122,13 @@ impl LookupClient {
         &self.inner.settings.config
     }
 
+    /// Returns the shared host-scoped [`GitHubAuth`] resolver and rate-limit
+    /// tracker.
+    #[must_use]
+    pub fn github_auth(&self) -> &GitHubAuth {
+        &self.inner.github_auth
+    }
+
     /// Fetches `raw_url` enforcing SSRF host policy
     /// (`http.allow_private_hosts`), free-first fetch steps, paid fallbacks,
     /// and configured `unixd-cache` TTL.
@@ -151,6 +160,7 @@ impl LookupClient {
             .clone_from(&options.highlights_query);
         fetch_opts.highlights_max_tokens = options.highlights_max_tokens;
         fetch_opts.parallel_max_age_seconds = config.parallel.max_age_seconds;
+        fetch_opts.github_auth = Some(Arc::clone(&self.inner.github_auth));
         let post_decide = if options.decide.is_empty() {
             None
         } else {

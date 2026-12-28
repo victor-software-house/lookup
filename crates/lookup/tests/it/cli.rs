@@ -180,9 +180,10 @@ fn auth_status_json_has_no_ansi_and_never_leaks_secret_values() {
     );
     let parsed: Value = serde_json::from_str(&stdout).unwrap();
     let providers = parsed["providers"].as_array().unwrap();
-    assert_eq!(providers.len(), 5);
+    assert_eq!(providers.len(), 6);
     assert!(providers.iter().any(|row| row["provider"] == "typesafe"));
     assert!(providers.iter().any(|row| row["provider"] == "parallel"));
+    assert!(providers.iter().any(|row| row["provider"] == "github"));
     let exa = providers
         .iter()
         .find(|row| row["provider"] == "exa")
@@ -416,6 +417,7 @@ fn command_output_present_covers_search_answer_decide_auth_cache_and_status() {
                 source: "missing".to_owned(),
             },
         ],
+        github: None,
     });
     assert_ne!(auth_out.present().blocks().len(), 0);
     assert!(serde_json::to_value(&auth_out).unwrap().is_object());

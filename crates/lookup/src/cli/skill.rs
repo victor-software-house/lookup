@@ -130,6 +130,7 @@ fn auth_topic() -> SkillTopic {
                 row { "Firecrawl", "firecrawl", "FIRECRAWL_API_KEY" }
                 row { "Parallel", "parallel", "PARALLEL_API_KEY" }
                 row { "TypeSafe", "typesafe", "TYPESAFE_API_KEY" }
+                row { "GitHub", "github", "GITHUB_TOKEN" }
             }
         }
         section("Safe credential management") {
@@ -139,7 +140,12 @@ fn auth_topic() -> SkillTopic {
                     code("lookup auth status --json") "."
                 }
                 li {
-                    "Store a key in the native OS keystore via stdin (never pass secrets as CLI arguments):"
+                    "Sign in to GitHub via GitHub App Device Flow (short-lived rotating tokens in the OS keystore): "
+                    code("lookup auth login github") " (remove with "
+                    code("lookup auth logout github") ")."
+                }
+                li {
+                    "Store a key or PAT in the native OS keystore via stdin (never pass secrets as CLI arguments):"
                     code_block("sh") { r#"printf '%s' "$EXA_API_KEY" | lookup auth set exa"# }
                 }
                 li {
@@ -280,6 +286,12 @@ pub(crate) fn command_meta() -> Vec<CommandMeta> {
             .hints(CommandHints::new().idempotent())
             .error(auth_error.clone()),
         CommandMeta::new(["auth", "delete"])
+            .hints(CommandHints::new().destructive().idempotent())
+            .error(auth_error.clone()),
+        CommandMeta::new(["auth", "login", "github"])
+            .hints(CommandHints::new().open_world())
+            .error(auth_error.clone()),
+        CommandMeta::new(["auth", "logout", "github"])
             .hints(CommandHints::new().destructive().idempotent())
             .error(auth_error),
         CommandMeta::new(["cache", "path"])
