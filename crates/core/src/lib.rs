@@ -39,4 +39,6 @@ pub use crate::client::render;
 pub use crate::credentials::github as github_auth;
 pub use crate::fetch::{crawl, map, sites};
 pub use crate::paid_fetch::firecrawl_batch;
-pub use crate::providers::{answer, code, decisions, firecrawl_search, research, search};
+pub use crate::providers::{
+    answer, code, decisions, docs, firecrawl_search, pkg, research, search,
+};

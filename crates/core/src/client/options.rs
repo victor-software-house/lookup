@@ -8,10 +8,13 @@ use bok::With;
 use crate::cache::{CachePolicy, PaidMode};
 use crate::code::CodeQuery;
 use crate::config::{
-    AnswerProvider, CodeProvider, DecideProvider, ExaSearchMode, PaidFetchProvider, SearchProvider,
+    AnswerProvider, CodeProvider, DecideProvider, DocsProvider, ExaSearchMode, PaidFetchProvider,
+    PkgProvider, SearchProvider,
 };
 use crate::decisions::DecisionQuestion;
+use crate::docs::DocsQuery;
 use crate::fetch::map::DEFAULT_MAP_LIMIT;
+use crate::pkg::PkgQuery;
 use crate::providers::exa_search::ExaCategory;
 use crate::providers::firecrawl_search::FirecrawlSearchOptions;
 use crate::providers::perplexity_search::PerplexitySearchOptions;
@@ -145,6 +148,57 @@ impl CodeCallOptions {
     pub fn new(query: impl Into<String>) -> Self {
         Self {
             query: CodeQuery::new(query),
+            provider: None,
+            paid: PaidMode::Allowed,
+            cache_policy: CachePolicy::Normal,
+        }
+    }
+}
+
+/// Per-call options for [`super::LookupClient::pkg`].
+#[derive(Clone, Debug, With)]
+pub struct PkgCallOptions {
+    /// Package registry query and filter parameters.
+    #[bok(nested)]
+    pub query: PkgQuery,
+    /// Optional explicit package provider (disables fallback).
+    pub provider: Option<PkgProvider>,
+    /// Local disk cache policy.
+    pub cache_policy: CachePolicy,
+}
+
+impl PkgCallOptions {
+    /// Creates default package lookup options for `query`.
+    #[must_use]
+    pub fn new(query: impl Into<String>) -> Self {
+        Self {
+            query: PkgQuery::new(query),
+            provider: None,
+            cache_policy: CachePolicy::Normal,
+        }
+    }
+}
+
+/// Per-call options for [`super::LookupClient::docs`].
+#[derive(Clone, Debug, With)]
+pub struct DocsCallOptions {
+    /// Documentation lookup query and filter parameters.
+    #[bok(nested)]
+    pub query: DocsQuery,
+    /// Optional explicit documentation provider (disables fallback).
+    pub provider: Option<DocsProvider>,
+    /// Paid provider policy (affects Firecrawl `alexandria`).
+    pub paid: PaidMode,
+    /// Local disk cache policy.
+    pub cache_policy: CachePolicy,
+}
+
+impl DocsCallOptions {
+    /// Creates default documentation lookup options for `query`.
+    #[must_use]
+    pub fn new(query: impl Into<String>) -> Self {
+        Self {
+            query: DocsQuery::new(query),
             provider: None,
             paid: PaidMode::Allowed,
             cache_policy: CachePolicy::Normal,

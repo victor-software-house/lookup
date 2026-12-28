@@ -76,3 +76,8 @@ reason = "GitHub auth and site:github tests verify default github.com host norma
 paths = ["crates/lookup/tests/it/github_auth.rs"]
 hosts = ["api.github.com"]
 reason = "CLI auth status test asserts the default api.github.com API base URL."
+
+[[allow]]
+paths = ["crates/core/tests/it/dev_indexes.rs"]
+hosts = ["pkg.go.dev", "docs.rs"]
+reason = "Developer index tests verify pkg.go.dev site-handler dispatch and canonical docs.rs item URL generation."

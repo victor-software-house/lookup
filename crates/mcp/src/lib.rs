@@ -9,7 +9,9 @@
 
 pub mod code;
 pub mod decide;
+pub mod docs;
 mod handler;
+pub mod pkg;
 pub mod render;
 pub mod schema;
 pub mod store;
@@ -35,14 +37,16 @@ use serde_json::{Value, json};
 
 pub use self::code::CodeToolParams;
 pub use self::decide::DecideToolParams;
+pub use self::docs::DocsToolParams;
 pub use self::handler::{McpServeError, serve_stdio};
+pub use self::pkg::PkgToolParams;
 use self::render::{
     artifact_resource, page_resource, render_answer_markdown, render_fetch_markdown,
     render_search_markdown,
 };
 use self::schema::{
-    AnswerToolOutput, CodeToolOutput, CrawlToolOutput, DecideToolOutput, FetchOutputSchema,
-    FetchToolOutput, MapToolOutput, SearchToolOutput,
+    AnswerToolOutput, CodeToolOutput, CrawlToolOutput, DecideToolOutput, DocsToolOutput,
+    FetchOutputSchema, FetchToolOutput, MapToolOutput, PkgToolOutput, SearchToolOutput,
 };
 pub use self::store::{
     ARTIFACT_URI_PREFIX, ArtifactMeta, LEGACY_PAGE_URI_PREFIX, PAGE_URI_PREFIX, PageSlice,
@@ -333,6 +337,22 @@ impl LookupMcpServer {
                 ToolBehavior::IdempotentWeb,
             ));
         }
+        if self.enabled_tools.contains("pkg") {
+            tools.push(build_tool::<PkgToolParams, PkgToolOutput>(
+                "pkg",
+                "Package & Advisory Search",
+                "Search free developer package registries (crates-io, npm, pkg-go-dev, deps-dev) and OSV.dev security advisories.",
+                ToolBehavior::IdempotentWeb,
+            ));
+        }
+        if self.enabled_tools.contains("docs") {
+            tools.push(build_tool::<DocsToolParams, DocsToolOutput>(
+                "docs",
+                "Library Documentation Lookup",
+                "Look up versioned library docs, docs.rs rustdoc JSON, DeepWiki repo wikis, and optional Firecrawl Alexandria developer docsets.",
+                ToolBehavior::IdempotentWeb,
+            ));
+        }
         if self.enabled_tools.contains("synthesize") {
             tools.push(build_tool::<SynthesizeToolParams, SearchToolOutput>(
                 "synthesize",
@@ -593,6 +613,24 @@ impl LookupMcpServer {
     /// Returns [`McpError`] on invalid scope or provider names.
     pub async fn execute_code(&self, params: CodeToolParams) -> Result<CallToolResult, McpError> {
         code::run_code_tool(&self.client, &self.artifacts, params).await
+    }
+
+    /// Executes the MCP `pkg` tool.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`McpError`] on invalid ecosystem or provider names.
+    pub async fn execute_pkg(&self, params: PkgToolParams) -> Result<CallToolResult, McpError> {
+        pkg::run_pkg_tool(&self.client, &self.artifacts, params).await
+    }
+
+    /// Executes the MCP `docs` tool.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`McpError`] on invalid provider names.
+    pub async fn execute_docs(&self, params: DocsToolParams) -> Result<CallToolResult, McpError> {
+        docs::run_docs_tool(&self.client, &self.artifacts, params).await
     }
 
     async fn apply_page_decisions(

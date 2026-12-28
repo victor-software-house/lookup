@@ -23,6 +23,7 @@
 //! ```
 
 mod code;
+mod dev_indexes;
 mod firecrawl;
 mod github;
 mod limits;
@@ -45,6 +46,13 @@ pub use self::code::{
     CodeConfig, DEFAULT_CODE_LIMIT, DEFAULT_GITLAB_BASE_URL, DEFAULT_GREP_APP_MCP_URL,
     DEFAULT_SOURCEGRAPH_ENDPOINT, MAX_CODE_LIMIT, default_code_order,
 };
+pub use self::dev_indexes::{
+    DEFAULT_CONTEXT7_URL, DEFAULT_CRATES_IO_URL, DEFAULT_DEEPWIKI_MCP_URL, DEFAULT_DEPS_DEV_URL,
+    DEFAULT_DOCS_RS_URL, DEFAULT_INDEX_LIMIT, DEFAULT_NPM_REGISTRY_URL, DEFAULT_OSV_URL,
+    DEFAULT_PKG_GO_DEV_URL, DocsConfig, MAX_INDEX_LIMIT, PkgConfig, default_docs_order,
+    default_pkg_order,
+};
+use self::dev_indexes::{RawDocsConfig, RawPkgConfig};
 pub use self::firecrawl::{
     DEFAULT_FIRECRAWL_BATCH_POLL_INTERVAL, DEFAULT_FIRECRAWL_BATCH_TIMEOUT, FirecrawlConfig,
     FirecrawlSearchLane,
@@ -57,8 +65,9 @@ pub use self::limits::{
     default_decide_short_order,
 };
 pub use crate::providers::{
-    AnswerProvider, CodeProvider, DecideProvider, PaidFetchProvider, ParseProviderError,
-    ProviderSpec, SearchProvider, WalkError, WalkSuccess, env_key_present, walk_providers,
+    AnswerProvider, CodeProvider, DecideProvider, DocsProvider, PaidFetchProvider,
+    ParseProviderError, PkgProvider, ProviderSpec, SearchProvider, WalkError, WalkSuccess,
+    env_key_present, walk_providers,
 };
 
 /// Exa `/search` mode.
@@ -338,6 +347,10 @@ pub struct Config {
     pub github: GitHubConfig,
     /// Multi-engine public code search settings.
     pub code: CodeConfig,
+    /// Package registry and security advisory index settings.
+    pub pkg: PkgConfig,
+    /// Library documentation index settings.
+    pub docs: DocsConfig,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -359,6 +372,8 @@ struct RawConfig {
     mcp: McpConfig,
     github: GitHubConfig,
     code: RawCodeConfig,
+    pkg: RawPkgConfig,
+    docs: RawDocsConfig,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -547,6 +562,8 @@ pub fn parse_config(toml_text: &str) -> Result<Config, ConfigError> {
     }
     config.decide = raw.decide.resolve()?;
     config.code = raw.code.resolve()?;
+    config.pkg = raw.pkg.resolve()?;
+    config.docs = raw.docs.resolve()?;
     let perplexity_search = raw.perplexity.search.unwrap_or_default();
     let perplexity_max_age_seconds = raw.perplexity.max_age_seconds;
     if perplexity_max_age_seconds == Some(0) {
@@ -657,12 +674,21 @@ fn validate_limits(config: &Config) -> Result<(), ConfigError> {
     for tool in &config.mcp.tools {
         if !matches!(
             tool.as_str(),
-            "fetch" | "search" | "synthesize" | "answer" | "decide" | "map" | "crawl" | "code"
+            "fetch"
+                | "search"
+                | "synthesize"
+                | "answer"
+                | "decide"
+                | "map"
+                | "crawl"
+                | "code"
+                | "pkg"
+                | "docs"
         ) {
             return Err(ConfigError::Invalid {
                 key: "mcp.tools",
                 message: format!(
-                    "unknown MCP tool `{tool}`; expected fetch, search, synthesize, answer, decide, map, crawl, or code"
+                    "unknown MCP tool `{tool}`; expected fetch, search, synthesize, answer, decide, map, crawl, code, pkg, or docs"
                 ),
             });
         }

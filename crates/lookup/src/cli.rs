@@ -4,7 +4,9 @@ mod auth;
 mod code;
 mod daemon;
 mod decide;
+mod docs;
 pub mod output;
+mod pkg;
 mod search_args;
 mod skill;
 
@@ -40,6 +42,10 @@ pub use self::daemon::DaemonAction;
 use self::daemon::run_daemon;
 pub use self::decide::DecideArgs;
 use self::decide::run_decide_cmd;
+pub use self::docs::DocsArgs;
+use self::docs::run_docs_cmd;
+pub use self::pkg::PkgArgs;
+use self::pkg::run_pkg_cmd;
 pub use self::search_args::{
     ExaExpansionArgs, FirecrawlSearchArgs, PerplexitySearchArgs, SearchFilterArgs,
 };
@@ -87,6 +93,12 @@ pub enum Command {
     /// Search public source code, repositories, issues, and commits across
     /// `grep-app`, GitHub, Sourcegraph, GitLab, and Firecrawl developer index.
     Code(CodeArgs),
+    /// Search free developer package registries (`crates.io`, `npm`,
+    /// `pkg.go.dev`, `deps.dev`) and `OSV.dev` security advisories.
+    Pkg(PkgArgs),
+    /// Look up library and crate documentation across Context7, `docs.rs`
+    /// rustdoc JSON, `DeepWiki` MCP, and Firecrawl Alexandria.
+    Docs(DocsArgs),
     /// Synthesize a grounded Markdown brief across Exa deep (or auto) search
     /// results.
     Synthesize(SynthesizeArgs),
@@ -425,6 +437,8 @@ fn dispatch(cli: Cli) -> Result<CommandOutput> {
         Command::Crawl(args) => run_crawl_cmd(&args, &load()?, daemon).map(CommandOutput::Crawl),
         Command::Search(args) => run_search_cmd(&args, &load()?).map(CommandOutput::Search),
         Command::Code(args) => run_code_cmd(&args, &load()?).map(CommandOutput::Code),
+        Command::Pkg(args) => run_pkg_cmd(&args, &load()?).map(CommandOutput::Pkg),
+        Command::Docs(args) => run_docs_cmd(&args, &load()?).map(CommandOutput::Docs),
         Command::Synthesize(args) => run_synthesize_cmd(&args, &load()?).map(CommandOutput::Search),
         Command::Answer(args) => run_answer_cmd(&args, &load()?).map(CommandOutput::Answer),
         Command::Decide(args) => run_decide_cmd(&args, &load()?, daemon).map(CommandOutput::Decide),

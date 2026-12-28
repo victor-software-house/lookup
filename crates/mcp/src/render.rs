@@ -9,10 +9,13 @@ use lookup_core::cache::CallTelemetry;
 use lookup_core::code::CodeResult;
 use lookup_core::crawl::CrawlResult;
 use lookup_core::decisions::{DecideResult, DecisionAnswer};
+use lookup_core::docs::DocsResult;
 use lookup_core::map::MapResult;
+use lookup_core::pkg::PkgResult;
 use lookup_core::render::{
     append_decisions_section, render_alexandria_tools_markdown, render_answer_body_markdown,
-    render_code_body_markdown, render_decide_body_markdown, render_search_body_markdown,
+    render_code_body_markdown, render_decide_body_markdown, render_docs_body_markdown,
+    render_pkg_body_markdown, render_search_body_markdown,
 };
 use lookup_core::search::SearchResult;
 use rmcp::model::{Annotations, Resource, ResourceTemplate, Role};
@@ -400,6 +403,58 @@ pub(crate) fn render_code_markdown(result: &CodeResult, artifact_uri: Option<&st
         lines.push(format!("notes: {}", result.notes.join("; ")));
     }
     let body = render_code_body_markdown(&result.results);
+    if !body.is_empty() {
+        lines.push(String::new());
+        lines.push(body);
+    }
+    lines.join("\n")
+}
+
+/// Renders a `pkg` result into clean Markdown with provider metadata,
+/// telemetry, notes, and structured package/advisory entries.
+#[must_use]
+pub(crate) fn render_pkg_markdown(result: &PkgResult, artifact_uri: Option<&str>) -> String {
+    let mut lines = vec![format!(
+        "method: {} ({} results)",
+        result.method,
+        result.results.len()
+    )];
+    if let Some(line) = format_core_telemetry(result.telemetry) {
+        lines.push(line);
+    }
+    if let Some(uri) = artifact_uri {
+        lines.push(format!("artifact: {uri}"));
+    }
+    if !result.notes.is_empty() {
+        lines.push(format!("notes: {}", result.notes.join("; ")));
+    }
+    let body = render_pkg_body_markdown(&result.results);
+    if !body.is_empty() {
+        lines.push(String::new());
+        lines.push(body);
+    }
+    lines.join("\n")
+}
+
+/// Renders a `docs` result into clean Markdown with provider metadata,
+/// telemetry, notes, and documentation snippets.
+#[must_use]
+pub(crate) fn render_docs_markdown(result: &DocsResult, artifact_uri: Option<&str>) -> String {
+    let mut lines = vec![format!(
+        "method: {} ({} results)",
+        result.method,
+        result.results.len()
+    )];
+    if let Some(line) = format_core_telemetry(result.telemetry) {
+        lines.push(line);
+    }
+    if let Some(uri) = artifact_uri {
+        lines.push(format!("artifact: {uri}"));
+    }
+    if !result.notes.is_empty() {
+        lines.push(format!("notes: {}", result.notes.join("; ")));
+    }
+    let body = render_docs_body_markdown(&result.results);
     if !body.is_empty() {
         lines.push(String::new());
         lines.push(body);

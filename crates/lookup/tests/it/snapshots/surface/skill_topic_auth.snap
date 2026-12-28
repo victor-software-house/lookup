@@ -18,6 +18,7 @@ Storing and checking paid provider API keys in the OS keystore or env
 | GitHub      | `github`      | `GITHUB_TOKEN`       |
 | Sourcegraph | `sourcegraph` | `SRC_ACCESS_TOKEN`   |
 | GitLab      | `gitlab`      | `GITLAB_TOKEN`       |
+| Context7    | `context7`    | `CONTEXT7_API_KEY`   |
 
 ## Safe credential management
 

@@ -40,6 +40,7 @@ reqwest = { workspace = true, features = [
   "rustls",
   "stream",
 ] }
+ruzstd.workspace = true
 schemars = { workspace = true, optional = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true

@@ -4,11 +4,13 @@
 pub mod answer;
 pub mod code;
 pub mod decisions;
+pub mod docs;
 mod duckduckgo;
 pub mod exa_search;
 pub mod firecrawl_search;
 mod parallel_search;
 pub mod perplexity_search;
+pub mod pkg;
 pub mod research;
 pub mod search;
 
@@ -227,6 +229,101 @@ impl FromStr for CodeProvider {
     }
 }
 
+/// Providers supported by `lookup pkg`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
+#[bok(copy, trim, case_insensitive, no_from_str)]
+pub enum PkgProvider {
+    /// `crates.io` Rust package registry (`GET /api/v1/crates`).
+    #[bok(rename = "crates-io")]
+    #[serde(rename = "crates-io")]
+    CratesIo,
+    /// `npm` JavaScript/TypeScript registry (`GET /-/v1/search`).
+    #[bok(rename = "npm")]
+    #[serde(rename = "npm")]
+    Npm,
+    /// `pkg.go.dev` Go module search (`GET /search`).
+    #[bok(rename = "pkg-go-dev")]
+    #[serde(rename = "pkg-go-dev")]
+    PkgGoDev,
+    /// Google Open Source Insights (`deps.dev` v3 API).
+    #[bok(rename = "deps-dev")]
+    #[serde(rename = "deps-dev")]
+    DepsDev,
+    /// Open Source Vulnerabilities (`OSV.dev` v1 API).
+    #[bok(rename = "osv")]
+    #[serde(rename = "osv")]
+    Osv,
+}
+
+impl PkgProvider {
+    /// Environment variable carrying a required paid API key (`None` — all
+    /// package/security indexes are free and keyless).
+    #[must_use]
+    pub const fn env_var(self) -> Option<&'static str> {
+        let _ = self;
+        None
+    }
+}
+
+impl FromStr for PkgProvider {
+    type Err = ParseProviderError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::parse_str(s).ok_or_else(|| ParseProviderError {
+            command: "pkg",
+            rejected: s.trim().to_ascii_lowercase(),
+            allowed: "crates-io, npm, pkg-go-dev, deps-dev, osv",
+        })
+    }
+}
+
+/// Providers supported by `lookup docs`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
+#[bok(copy, trim, case_insensitive, no_from_str)]
+pub enum DocsProvider {
+    /// Context7 versioned library docs API (optional `CONTEXT7_API_KEY`,
+    /// keyless fallback when unset).
+    #[bok(rename = "context7")]
+    #[serde(rename = "context7")]
+    Context7,
+    /// `docs.rs` machine-readable rustdoc JSON (`.json.zst` via `ruzstd`).
+    #[bok(rename = "docs-rs")]
+    #[serde(rename = "docs-rs")]
+    DocsRs,
+    /// Official `DeepWiki` MCP Streamable HTTP server for public GitHub repos.
+    #[bok(rename = "deepwiki")]
+    #[serde(rename = "deepwiki")]
+    DeepWiki,
+    /// Paid Firecrawl Alexandria developer documentation search.
+    #[bok(rename = "alexandria")]
+    #[serde(rename = "alexandria")]
+    Alexandria,
+}
+
+impl DocsProvider {
+    /// Environment variable carrying a required paid API key, or `None` when
+    /// free/keyless (`context7` uses `CONTEXT7_API_KEY` optionally).
+    #[must_use]
+    pub const fn env_var(self) -> Option<&'static str> {
+        match self {
+            Self::Context7 | Self::DocsRs | Self::DeepWiki => None,
+            Self::Alexandria => Some("FIRECRAWL_API_KEY"),
+        }
+    }
+}
+
+impl FromStr for DocsProvider {
+    type Err = ParseProviderError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::parse_str(s).ok_or_else(|| ParseProviderError {
+            command: "docs",
+            rejected: s.trim().to_ascii_lowercase(),
+            allowed: "context7, docs-rs, deepwiki, alexandria",
+        })
+    }
+}
+
 /// Error returned when `--provider` names a provider a command does not
 /// support.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -310,6 +407,26 @@ impl ProviderSpec for DecideProvider {
 }
 
 impl ProviderSpec for CodeProvider {
+    fn name(self) -> &'static str {
+        self.as_str()
+    }
+
+    fn env_var(self) -> Option<&'static str> {
+        self.env_var()
+    }
+}
+
+impl ProviderSpec for PkgProvider {
+    fn name(self) -> &'static str {
+        self.as_str()
+    }
+
+    fn env_var(self) -> Option<&'static str> {
+        self.env_var()
+    }
+}
+
+impl ProviderSpec for DocsProvider {
     fn name(self) -> &'static str {
         self.as_str()
     }

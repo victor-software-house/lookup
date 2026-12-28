@@ -5,6 +5,7 @@
 mod code;
 mod daemon;
 mod decide;
+mod dev_indexes;
 mod firecrawl;
 mod protocol;
 mod provider_parity;
@@ -221,6 +222,8 @@ async fn mcp_map_and_crawl_tools_advertise_and_execute() {
             "fetch",
             "search",
             "code",
+            "pkg",
+            "docs",
             "synthesize",
             "answer",
             "map",

@@ -116,7 +116,7 @@ impl RawCodeConfig {
     }
 }
 
-fn validate_endpoint_url(
+pub(super) fn validate_endpoint_url(
     key: &'static str,
     raw: Option<String>,
     default: String,

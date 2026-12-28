@@ -1,0 +1,21 @@
+---
+source: crates/lookup/tests/it/surface.rs
+expression: __ctl_rendered
+---
+# lookup skill: indexes
+
+Free developer package, security advisory, and library documentation indexes
+
+## Package and advisory lookup
+
+`lookup pkg <query>` queries free public registries (`crates-io`, `npm`, `pkg-go-dev`, `deps-dev`, `osv`) honoring `[http].user_agent` and caching results in `unixd-cache`.
+
+- Pin an ecosystem with `--ecosystem cargo|npm|pypi|go|maven|nuget` or prioritize vulnerability checks with `--advisories` and optional `--version <ver>`.
+
+## Library documentation lookup
+
+`lookup docs <query>` walks `context7`, `docs-rs`, `deepwiki`, `alexandria` to retrieve focused API docs, rustdoc JSON (`.json.zst`), repository wikis, and optional paid Firecrawl docsets.
+
+- `context7` uses `CONTEXT7_API_KEY` when configured and falls back to keyless access when unset; `--no-paid` skips `alexandria`.
+
+[lookup:skill:indexes] end of topic v<VERSION>

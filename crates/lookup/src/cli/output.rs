@@ -9,11 +9,14 @@ use lookup_core::crawl::CrawlResult;
 use lookup_core::credentials::ProviderStatus;
 use lookup_core::credentials::github::GitHubAuthStatus;
 use lookup_core::decisions::DecideResult;
+use lookup_core::docs::DocsResult;
 use lookup_core::map::MapResult;
+use lookup_core::pkg::PkgResult;
 use lookup_core::render::{
     append_decisions_section, format_markdown_link, join_paragraphs,
     render_alexandria_tools_markdown, render_answer_body_markdown, render_code_body_markdown,
-    render_decide_body_markdown, render_search_body_markdown,
+    render_decide_body_markdown, render_docs_body_markdown, render_pkg_body_markdown,
+    render_search_body_markdown,
 };
 use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};
@@ -37,6 +40,10 @@ pub enum CommandOutput {
     Search(SearchOutput),
     /// Result of `lookup code`.
     Code(CodeOutput),
+    /// Result of `lookup pkg`.
+    Pkg(PkgOutput),
+    /// Result of `lookup docs`.
+    Docs(DocsOutput),
     /// Result of `lookup answer`.
     Answer(AnswerOutput),
     /// Result of `lookup decide`.
@@ -63,6 +70,8 @@ impl Present for CommandOutput {
             Self::Crawl(out) => out.present(),
             Self::Search(out) => out.present(),
             Self::Code(out) => out.present(),
+            Self::Pkg(out) => out.present(),
+            Self::Docs(out) => out.present(),
             Self::Answer(out) => out.present(),
             Self::Decide(out) => out.present(),
             Self::AuthStatus(out) => out.present(),
@@ -185,6 +194,58 @@ impl Present for CodeOutput {
             fields = fields.row("notes", res.notes.join("; "));
         }
         let body = render_code_body_markdown(&res.results);
+        Document::new().fields(fields).verbatim(body)
+    }
+}
+
+/// Output payload for `lookup pkg`.
+#[derive(Debug, Serialize)]
+#[serde(transparent)]
+pub struct PkgOutput(pub PkgResult);
+
+impl From<PkgResult> for PkgOutput {
+    fn from(result: PkgResult) -> Self {
+        Self(result)
+    }
+}
+
+impl Present for PkgOutput {
+    fn present(&self) -> Document {
+        let res = &self.0;
+        let mut fields = Fields::new()
+            .row("query", res.query.as_str())
+            .row("method", res.method.as_str())
+            .row("results", res.results.len().to_string());
+        if !res.notes.is_empty() {
+            fields = fields.row("notes", res.notes.join("; "));
+        }
+        let body = render_pkg_body_markdown(&res.results);
+        Document::new().fields(fields).verbatim(body)
+    }
+}
+
+/// Output payload for `lookup docs`.
+#[derive(Debug, Serialize)]
+#[serde(transparent)]
+pub struct DocsOutput(pub DocsResult);
+
+impl From<DocsResult> for DocsOutput {
+    fn from(result: DocsResult) -> Self {
+        Self(result)
+    }
+}
+
+impl Present for DocsOutput {
+    fn present(&self) -> Document {
+        let res = &self.0;
+        let mut fields = Fields::new()
+            .row("query", res.query.as_str())
+            .row("method", res.method.as_str())
+            .row("results", res.results.len().to_string());
+        if !res.notes.is_empty() {
+            fields = fields.row("notes", res.notes.join("; "));
+        }
+        let body = render_docs_body_markdown(&res.results);
         Document::new().fields(fields).verbatim(body)
     }
 }
