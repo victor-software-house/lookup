@@ -35,7 +35,8 @@ pub struct DecideToolParams {
     /// question names to typed `{ "type": "noul"|"choice"|"score", ... }`
     /// definitions, or an array of shorthand spec strings.
     pub questions: Value,
-    /// Optional explicit decider provider (`typesafe`, `perplexity`).
+    /// Optional explicit decider provider (`typesafe`, `perplexity`,
+    /// `parallel`).
     #[serde(default)]
     pub provider: Option<String>,
     /// Optional explicit model override.

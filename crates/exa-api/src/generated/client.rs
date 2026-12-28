@@ -130,6 +130,31 @@ impl Client {
         &self.inner
     }
     #[must_use]
+    pub fn list_agent_runs(
+        &self,
+        params: ListAgentRunsParams,
+    ) -> ListAgentRunsRequest<'_> {
+        ListAgentRunsRequest::new(self, params)
+    }
+    #[must_use]
+    pub fn create_agent_run(
+        &self,
+        params: CreateAgentRunParams,
+    ) -> CreateAgentRunRequest<'_> {
+        CreateAgentRunRequest::new(self, params)
+    }
+    #[must_use]
+    pub fn get_agent_run(&self, params: GetAgentRunParams) -> GetAgentRunRequest<'_> {
+        GetAgentRunRequest::new(self, params)
+    }
+    #[must_use]
+    pub fn delete_agent_run(
+        &self,
+        params: DeleteAgentRunParams,
+    ) -> DeleteAgentRunRequest<'_> {
+        DeleteAgentRunRequest::new(self, params)
+    }
+    #[must_use]
     pub fn answer(&self, params: AnswerParams) -> AnswerRequest<'_> {
         AnswerRequest::new(self, params)
     }
@@ -159,6 +184,853 @@ pub fn http_method(method: operations::Method) -> ::reqwest::Method {
         operations::Method::Head => ::reqwest::Method::HEAD,
         operations::Method::Patch => ::reqwest::Method::PATCH,
         operations::Method::Trace => ::reqwest::Method::TRACE,
+    }
+}
+/// The failures [`Client::list_agent_runs`] declares.
+#[derive(Debug, Clone)]
+pub enum ListAgentRunsError {
+    BadRequest(Box<super::types::AgentErrorResponse>),
+    Unauthorized(Box<super::types::AgentErrorResponse>),
+    Status402(Box<super::types::ListAgentRunsResponse402>),
+    Forbidden(Box<super::types::ErrorResponse>),
+    InternalServerError(Box<super::types::AgentErrorResponse>),
+}
+///
+/// The parameters of [`Client::list_agent_runs`]: `GET /agent/runs`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct ListAgentRunsParams {
+    ///
+    /// Sent as the `cursor` query parameter.
+    pub cursor: ::std::option::Option<super::types::AgentRunId>,
+    ///
+    /// Sent as the `limit` query parameter.
+    pub limit: ::std::option::Option<u64>,
+}
+///
+/// The prepared request for [`Client::list_agent_runs`]: `GET /agent/runs`.
+///
+/// Holds the client and the operation's [`ListAgentRunsParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct ListAgentRunsRequest<'a> {
+    client: &'a Client,
+    params: ListAgentRunsParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+impl<'a> ListAgentRunsRequest<'a> {
+    fn new(client: &'a Client, params: ListAgentRunsParams) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::AgentRunList>,
+        Error<ListAgentRunsError>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("agent");
+            url.push('/');
+            url.push_str("runs");
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::GET, url);
+        let mut query: ::std::vec::Vec<(::std::string::String, ::std::string::String)> = ::std::vec::Vec::new();
+        if let ::std::option::Option::Some(value) = &self.params.cursor {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "cursor",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if let ::std::option::Option::Some(value) = &self.params.limit {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "limit",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if !query.is_empty() {
+            request = request.query(&query);
+        }
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self
+            .client
+            .credentials
+            .send(request, &[&[0usize], &[1usize]])
+            .await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            400u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(ListAgentRunsError::BadRequest),
+                        ),
+                    ),
+                )
+            }
+            401u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(ListAgentRunsError::Unauthorized),
+                        ),
+                    ),
+                )
+            }
+            402u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(ListAgentRunsError::Status402),
+                        ),
+                    ),
+                )
+            }
+            403u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(ListAgentRunsError::Forbidden),
+                        ),
+                    ),
+                )
+            }
+            500u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(ListAgentRunsError::InternalServerError),
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
+    }
+}
+/// The failures [`Client::create_agent_run`] declares.
+#[derive(Debug, Clone)]
+pub enum CreateAgentRunError {
+    BadRequest(Box<super::types::AgentErrorResponse>),
+    Unauthorized(Box<super::types::AgentErrorResponse>),
+    Status402(Box<super::types::ListAgentRunsResponse402>),
+    Forbidden(Box<super::types::ErrorResponse>),
+    TooManyRequests(Box<super::types::AgentErrorResponse>),
+    InternalServerError(Box<super::types::AgentErrorResponse>),
+}
+///
+/// The parameters of [`Client::create_agent_run`]: `POST /agent/runs`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct CreateAgentRunParams {
+    ///
+    /// Sent as the `Accept` header parameter.
+    pub accept: ::std::option::Option<super::types::AcceptHeader>,
+    ///
+    /// Sent as the `Exa-Beta` header parameter.
+    pub exa_beta: ::std::option::Option<String>,
+    /// The request body. Required.
+    pub body: super::types::CreateAgentRunRequest,
+}
+///
+/// The prepared request for [`Client::create_agent_run`]: `POST /agent/runs`.
+///
+/// Holds the client and the operation's [`CreateAgentRunParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct CreateAgentRunRequest<'a> {
+    client: &'a Client,
+    params: CreateAgentRunParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+impl<'a> CreateAgentRunRequest<'a> {
+    fn new(client: &'a Client, params: CreateAgentRunParams) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::AgentRun>,
+        Error<CreateAgentRunError>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("agent");
+            url.push('/');
+            url.push_str("runs");
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::POST, url);
+        if let ::std::option::Option::Some(value) = &self.params.accept {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            request = request
+                .header("Accept", support::style::header_value(&value, false));
+        }
+        if let ::std::option::Option::Some(value) = &self.params.exa_beta {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            request = request
+                .header("Exa-Beta", support::style::header_value(&value, false));
+        }
+        {
+            let body = &self.params.body;
+            request = request.json(body);
+        }
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self
+            .client
+            .credentials
+            .send(request, &[&[0usize], &[1usize]])
+            .await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            400u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(CreateAgentRunError::BadRequest),
+                        ),
+                    ),
+                )
+            }
+            401u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(CreateAgentRunError::Unauthorized),
+                        ),
+                    ),
+                )
+            }
+            402u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(CreateAgentRunError::Status402),
+                        ),
+                    ),
+                )
+            }
+            403u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(CreateAgentRunError::Forbidden),
+                        ),
+                    ),
+                )
+            }
+            429u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(CreateAgentRunError::TooManyRequests),
+                        ),
+                    ),
+                )
+            }
+            500u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(CreateAgentRunError::InternalServerError),
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
+    }
+}
+/// The failures [`Client::get_agent_run`] declares.
+#[derive(Debug, Clone)]
+pub enum GetAgentRunError {
+    BadRequest(Box<super::types::AgentErrorResponse>),
+    Unauthorized(Box<super::types::AgentErrorResponse>),
+    Status402(Box<super::types::ListAgentRunsResponse402>),
+    Forbidden(Box<super::types::ErrorResponse>),
+    NotFound(Box<super::types::AgentErrorResponse>),
+    TooManyRequests(Box<super::types::AgentErrorResponse>),
+    InternalServerError(Box<super::types::AgentErrorResponse>),
+}
+///
+/// The parameters of [`Client::get_agent_run`]: `GET /agent/runs/{id}`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct GetAgentRunParams {
+    ///
+    /// Required. Sent as the `id` path parameter.
+    pub id: super::types::AgentRunId,
+}
+///
+/// The prepared request for [`Client::get_agent_run`]: `GET /agent/runs/{id}`.
+///
+/// Holds the client and the operation's [`GetAgentRunParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct GetAgentRunRequest<'a> {
+    client: &'a Client,
+    params: GetAgentRunParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+impl<'a> GetAgentRunRequest<'a> {
+    fn new(client: &'a Client, params: GetAgentRunParams) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::AgentRun>,
+        Error<GetAgentRunError>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("agent");
+            url.push('/');
+            url.push_str("runs");
+            {
+                let mut segment = ::std::string::String::new();
+                {
+                    let value = &self.params.id;
+                    let value = ::serde_json::to_value(value)
+                        .unwrap_or(::serde_json::Value::Null);
+                    segment
+                        .push_str(
+                            &support::style::path_segment(
+                                &value,
+                                support::style::Style::Simple,
+                                false,
+                            ),
+                        );
+                }
+                if matches!(segment.as_str(), "" | "." | "..") {
+                    return ::std::result::Result::Err(Error::UnsendablePath {
+                        parameter: "id",
+                        rendered: segment,
+                    });
+                }
+                url.push('/');
+                url.push_str(&segment);
+            }
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::GET, url);
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self
+            .client
+            .credentials
+            .send(request, &[&[0usize], &[1usize]])
+            .await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            400u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(GetAgentRunError::BadRequest),
+                        ),
+                    ),
+                )
+            }
+            401u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(GetAgentRunError::Unauthorized),
+                        ),
+                    ),
+                )
+            }
+            402u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(GetAgentRunError::Status402),
+                        ),
+                    ),
+                )
+            }
+            403u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(GetAgentRunError::Forbidden),
+                        ),
+                    ),
+                )
+            }
+            404u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(GetAgentRunError::NotFound),
+                        ),
+                    ),
+                )
+            }
+            429u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(GetAgentRunError::TooManyRequests),
+                        ),
+                    ),
+                )
+            }
+            500u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(GetAgentRunError::InternalServerError),
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
+    }
+}
+/// The failures [`Client::delete_agent_run`] declares.
+#[derive(Debug, Clone)]
+pub enum DeleteAgentRunError {
+    BadRequest(Box<super::types::AgentErrorResponse>),
+    Unauthorized(Box<super::types::AgentErrorResponse>),
+    Status402(Box<super::types::ListAgentRunsResponse402>),
+    Forbidden(Box<super::types::ErrorResponse>),
+    NotFound(Box<super::types::AgentErrorResponse>),
+    TooManyRequests(Box<super::types::AgentErrorResponse>),
+    InternalServerError(Box<super::types::AgentErrorResponse>),
+}
+///
+/// The parameters of [`Client::delete_agent_run`]: `DELETE /agent/runs/{id}`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct DeleteAgentRunParams {
+    ///
+    /// Required. Sent as the `id` path parameter.
+    pub id: super::types::AgentRunId,
+}
+///
+/// The prepared request for [`Client::delete_agent_run`]: `DELETE /agent/runs/{id}`.
+///
+/// Holds the client and the operation's [`DeleteAgentRunParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct DeleteAgentRunRequest<'a> {
+    client: &'a Client,
+    params: DeleteAgentRunParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+impl<'a> DeleteAgentRunRequest<'a> {
+    fn new(client: &'a Client, params: DeleteAgentRunParams) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::DeleteAgentRunResponse>,
+        Error<DeleteAgentRunError>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("agent");
+            url.push('/');
+            url.push_str("runs");
+            {
+                let mut segment = ::std::string::String::new();
+                {
+                    let value = &self.params.id;
+                    let value = ::serde_json::to_value(value)
+                        .unwrap_or(::serde_json::Value::Null);
+                    segment
+                        .push_str(
+                            &support::style::path_segment(
+                                &value,
+                                support::style::Style::Simple,
+                                false,
+                            ),
+                        );
+                }
+                if matches!(segment.as_str(), "" | "." | "..") {
+                    return ::std::result::Result::Err(Error::UnsendablePath {
+                        parameter: "id",
+                        rendered: segment,
+                    });
+                }
+                url.push('/');
+                url.push_str(&segment);
+            }
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::DELETE, url);
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self
+            .client
+            .credentials
+            .send(request, &[&[0usize], &[1usize]])
+            .await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            400u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(DeleteAgentRunError::BadRequest),
+                        ),
+                    ),
+                )
+            }
+            401u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(DeleteAgentRunError::Unauthorized),
+                        ),
+                    ),
+                )
+            }
+            402u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(DeleteAgentRunError::Status402),
+                        ),
+                    ),
+                )
+            }
+            403u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(DeleteAgentRunError::Forbidden),
+                        ),
+                    ),
+                )
+            }
+            404u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(DeleteAgentRunError::NotFound),
+                        ),
+                    ),
+                )
+            }
+            429u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(DeleteAgentRunError::TooManyRequests),
+                        ),
+                    ),
+                )
+            }
+            500u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(DeleteAgentRunError::InternalServerError),
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
     }
 }
 /// The failures [`Client::answer`] declares.

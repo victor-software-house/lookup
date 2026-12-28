@@ -8,6 +8,7 @@
 mod builder;
 mod options;
 pub mod render;
+mod research;
 mod site;
 
 use std::collections::BTreeMap;
@@ -38,7 +39,7 @@ use crate::code::{
     CodeCredentials, CodeEndpoints, CodeError, CodeResult, CodeRunContext, code_cache_key,
     run_code_search,
 };
-use crate::config::{Config, ExaSearchMode, SearchProvider, load_config};
+use crate::config::{Config, SearchProvider, load_config};
 use crate::credentials::SecretBroker;
 use crate::credentials::github::GitHubAuth;
 use crate::daemon::{DaemonRequest, default_socket_path, try_daemon_fetch};
@@ -169,6 +170,11 @@ impl LookupClient {
             .highlights_query
             .clone_from(&options.highlights_query);
         fetch_opts.highlights_max_tokens = options.highlights_max_tokens;
+        fetch_opts
+            .context_criteria
+            .clone_from(&options.context_criteria);
+        fetch_opts.perplexity_max_age_seconds = config.perplexity.max_age_seconds;
+        fetch_opts.calibration = DecisionCalibration::from_config(&config.decide);
         fetch_opts.parallel_max_age_seconds = config.parallel.max_age_seconds;
         fetch_opts.github_auth = Some(Arc::clone(&self.inner.github_auth));
         fetch_opts.firecrawl_keyless = KeylessPolicy::from_config(&config.firecrawl);
@@ -342,10 +348,14 @@ impl LookupClient {
             .with_include_domains(options.include_domains)
             .with_exclude_domains(options.exclude_domains)
             .maybe_since(options.since)
+            .maybe_until(options.until)
             .with_exa_mode(options.search_mode.unwrap_or(config.exa.search))
             .maybe_explicit_exa_mode(options.search_mode)
+            .maybe_exa_category(options.exa_category)
+            .maybe_exa_output_schema(options.exa_output_schema)
             .with_additional_queries(options.additional_queries)
             .with_perplexity_mode(config.perplexity.search)
+            .with_perplexity(options.perplexity)
             .with_parallel_mode(config.parallel.search)
             .maybe_parallel_max_age_seconds(config.parallel.max_age_seconds)
             .with_firecrawl(firecrawl_opts)
@@ -441,7 +451,10 @@ impl LookupClient {
             .with_include_domains(options.include_domains)
             .with_exclude_domains(options.exclude_domains)
             .maybe_since(options.since)
+            .maybe_until(options.until)
             .with_search_mode(options.search_mode)
+            .maybe_exa_category(options.exa_category)
+            .maybe_exa_output_schema(options.exa_output_schema)
             .with_additional_queries(options.additional_queries)
             .with_decisions(options.decisions)
             .with_synthesize()
@@ -465,7 +478,7 @@ impl LookupClient {
         let uncached_status = self.uncached_cache_status(options.cache_policy);
         if options.model.is_some() && options.provider.is_none() {
             return Err(DecideError::InvalidInput(
-                "`--model` requires an explicit `--provider` (`typesafe` or `perplexity`)"
+                "`--model` requires an explicit `--provider` (`typesafe`, `perplexity`, or `parallel`)"
                     .to_owned(),
             ));
         }
@@ -595,6 +608,7 @@ impl LookupClient {
         let settings = &self.inner.settings;
         if options.cache_policy == CachePolicy::Bypass
             || options.highlights_query.is_some()
+            || !options.context_criteria.is_empty()
             || settings.explicit_keys.is_some()
             || self.inner.cache.is_none()
             || settings.endpoints.paid != PaidEndpoints::default()
@@ -694,7 +708,7 @@ impl LookupClient {
         Ok(result)
     }
 
-    async fn resolve_paid_keys(&self, paid: PaidMode) -> PaidKeys {
+    pub(super) async fn resolve_paid_keys(&self, paid: PaidMode) -> PaidKeys {
         if paid == PaidMode::Disabled {
             return PaidKeys::default();
         }
@@ -728,7 +742,7 @@ fn effective_search_timeout(
                 | SearchProvider::DuckDuckGo,
             ) => false,
         };
-        if may_use_exa && resolved_exa_search_mode(query).0 == ExaSearchMode::Deep {
+        if may_use_exa && resolved_exa_search_mode(query).0.is_deep() {
             default_timeout.max(EXA_DEEP_DEFAULT_TIMEOUT)
         } else {
             default_timeout

@@ -17,7 +17,7 @@ format = "yaml"
 spec_path = "crates/exa-api/openapi/exa.yaml"
 generated_path = "crates/exa-api/src/generated.rs"
 auth_method = "with_api_key"
-required_paths = ["/search", "/contents", "/answer"]
+required_paths = ["/search", "/contents", "/answer", "/agent/runs", "/agent/runs/{id}"]
 
 [[providers]]
 name = "perplexity"
@@ -26,7 +26,14 @@ format = "json"
 spec_path = "crates/perplexity-api/openapi/perplexity.json"
 generated_path = "crates/perplexity-api/src/generated.rs"
 auth_method = "with_http_bearer"
-required_paths = ["/search", "/v1/context", "/v1/agent", "/v1/decisions"]
+required_paths = [
+  "/search",
+  "/v1/context",
+  "/v1/agent",
+  "/v1/decisions",
+  "/v1/async/sonar",
+  "/v1/async/sonar/{api_request}",
+]
 
 [[providers]]
 name = "firecrawl"
@@ -65,4 +72,12 @@ format = "json"
 spec_path = "crates/parallel-api/openapi/parallel.json"
 generated_path = "crates/parallel-api/src/generated.rs"
 auth_method = "with_api_key_auth"
-required_paths = ["/v1/search", "/v1/extract"]
+required_paths = [
+  "/v1/search",
+  "/v1/extract",
+  "/v1/decisions",
+  "/v1/tasks/runs",
+  "/v1/tasks/runs/{run_id}",
+  "/v1/tasks/runs/{run_id}/result",
+  "/v1/responses",
+]

@@ -9,9 +9,9 @@ use lookup_perplexity_api::client::{
     ContextParams, CreateAgentParams, DecisionsV1DecisionsPostParams, SearchSearchPostParams,
 };
 use lookup_perplexity_api::types::{
-    Answer, ApiSearchRequest, ApiSearchRequestQuery, ApiSearchRequestSearchType, ContextRequest,
-    ContextStatusType, DecisionsRequest, Input, NoulQuestion, Question, ResponsesRequest,
-    ScoreAnswerLegendValue, Status,
+    Answer, ApiChatCompletionsRequestStop, ApiSearchRequest, ApiSearchRequestSearchType,
+    ContextRequest, ContextStatusType, DecisionsRequest, Input, NoulQuestion, Question,
+    ResponsesRequest, ScoreAnswerLegendValue, Status,
 };
 use lookup_perplexity_api::{ApiKey, Client, Error, InvalidApiKey};
 use reqwest::Client as HttpClient;
@@ -68,7 +68,7 @@ async fn search_deserializes_recorded_response_and_sends_bearer_header() {
         .unwrap()
         .search_search_post(SearchSearchPostParams {
             body: ApiSearchRequest {
-                query: ApiSearchRequestQuery::Text(Box::new("widget crate".to_owned())),
+                query: ApiChatCompletionsRequestStop::Text(Box::new("widget crate".to_owned())),
                 search_type: Some(ApiSearchRequestSearchType::Fast),
                 country: None,
                 display_server_time: None,
@@ -328,7 +328,7 @@ async fn an_unauthorized_error_leaves_the_key_out(
     let error = client
         .search_search_post(SearchSearchPostParams {
             body: ApiSearchRequest {
-                query: ApiSearchRequestQuery::Text(Box::new("rust".to_owned())),
+                query: ApiChatCompletionsRequestStop::Text(Box::new("rust".to_owned())),
                 country: None,
                 display_server_time: None,
                 last_updated_after_filter: None,

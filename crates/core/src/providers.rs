@@ -5,10 +5,11 @@ pub mod answer;
 pub mod code;
 pub mod decisions;
 mod duckduckgo;
-mod exa_search;
+pub mod exa_search;
 pub mod firecrawl_search;
 mod parallel_search;
-mod perplexity_search;
+pub mod perplexity_search;
+pub mod research;
 pub mod search;
 
 use std::error::Error;
@@ -147,6 +148,8 @@ pub enum DecideProvider {
     Typesafe,
     /// Perplexity Decisions (`POST /v1/decisions`).
     Perplexity,
+    /// Parallel Grounded Decisions (`POST /v1/decisions`).
+    Parallel,
 }
 
 impl DecideProvider {
@@ -156,6 +159,7 @@ impl DecideProvider {
         match self {
             Self::Typesafe => "TYPESAFE_API_KEY",
             Self::Perplexity => "PERPLEXITY_API_KEY",
+            Self::Parallel => "PARALLEL_API_KEY",
         }
     }
 }
@@ -167,7 +171,7 @@ impl FromStr for DecideProvider {
         Self::parse_str(s).ok_or_else(|| ParseProviderError {
             command: "decide",
             rejected: s.trim().to_ascii_lowercase(),
-            allowed: "typesafe, perplexity",
+            allowed: "typesafe, perplexity, parallel",
         })
     }
 }

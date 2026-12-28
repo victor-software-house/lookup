@@ -25,21 +25,51 @@ Options
 │  ┆ --since            ┆ SINCE              ┆ Inclusive lower bound on        │
 │  ┆                    ┆                    ┆ publication date (`YYYY-MM-DD`) │
 │  ┆                    ┆                    ┆ [env: LOOKUP_SINCE]             │
-│  ┆ --type             ┆ search_type        ┆ Exa search type (`lite`,        │
-│  ┆                    ┆                    ┆ `auto`, `deep`), overriding     │
+│  ┆ --until            ┆ UNTIL              ┆ Inclusive upper bound on        │
+│  ┆                    ┆                    ┆ publication date (`YYYY-MM-DD`; │
+│  ┆                    ┆                    ┆ Exa and Perplexity) [env:       │
+│  ┆                    ┆                    ┆ LOOKUP_UNTIL]                   │
+│  ┆ --type             ┆ search_type        ┆ Exa search type (`instant`,     │
+│  ┆                    ┆                    ┆ `fast`, `lite`, `auto`,         │
+│  ┆                    ┆                    ┆ `deep-lite`, `deep`,            │
+│  ┆                    ┆                    ┆ `deep-reasoning`), overriding   │
 │  ┆                    ┆                    ┆ `[exa].search` [env:            │
 │  ┆                    ┆                    ┆ LOOKUP_TYPE]                    │
-│  ┆ --additional-query ┆ ADDITIONAL_QUERIES ┆ Extra Exa query variants        │
-│  ┆                    ┆                    ┆ (`additionalQueries`, up to 10; │
-│  ┆                    ┆                    ┆ repeatable; Exa `deep` only —   │
-│  ┆                    ┆                    ┆ auto-routes to `deep` when      │
-│  ┆                    ┆                    ┆ `--type` is omitted) [env:      │
+│  ┆ --additional-query ┆ ADDITIONAL_QUERIES ┆ Extra query variants (up to 10; │
+│  ┆                    ┆                    ┆ repeatable; Exa deep modes      │
+│  ┆                    ┆                    ┆ auto-route to `deep` when       │
+│  ┆                    ┆                    ┆ `--type` is omitted; also       │
+│  ┆                    ┆                    ┆ forwarded as Parallel           │
+│  ┆                    ┆                    ┆ `search_queries`) [env:         │
 │  ┆                    ┆                    ┆ LOOKUP_ADDITIONAL_QUERY]        │
+│  ┆ --exa-category     ┆ EXA_CATEGORY       ┆ Exa category filter (`company`, │
+│  ┆                    ┆                    ┆ `publication`, `news`,          │
+│  ┆                    ┆                    ┆ `personal-site`,                │
+│  ┆                    ┆                    ┆ `financial-report`, `people`;   │
+│  ┆                    ┆                    ┆ Exa only) [env:                 │
+│  ┆                    ┆                    ┆ LOOKUP_EXA_CATEGORY]            │
+│  ┆ --output-schema    ┆ OUTPUT_SCHEMA      ┆ Custom JSON object              │
+│  ┆                    ┆                    ┆ `outputSchema` for Exa          │
+│  ┆                    ┆                    ┆ synthesis (enforces `<= 8`      │
+│  ┆                    ┆                    ┆ properties, depth `<= 5`, and   │
+│  ┆                    ┆                    ┆ no `format` key; Exa only)      │
+│  ┆                    ┆                    ┆ [env: LOOKUP_OUTPUT_SCHEMA]     │
 │  ┆ --decision         ┆ DECISIONS          ┆ Attach an Exa Decisions         │
 │  ┆                    ┆                    ┆ question (`[NAME=]QUESTION`,    │
 │  ┆                    ┆                    ┆ `noul:`, `choice:`, `score:`,   │
 │  ┆                    ┆                    ┆ or JSON; repeatable; Exa only)  │
 │  ┆                    ┆                    ┆ [env: LOOKUP_DECISION]          │
+│  ┆ --recency          ┆ RECENCY            ┆ Perplexity recency window       │
+│  ┆                    ┆                    ┆ (`hour`, `day`, `week`,         │
+│  ┆                    ┆                    ┆ `month`, `year`; Perplexity     │
+│  ┆                    ┆                    ┆ only) [env: LOOKUP_RECENCY]     │
+│  ┆ --lang             ┆ LANGUAGES          ┆ ISO-639-1 language code filter  │
+│  ┆                    ┆                    ┆ (repeatable; Perplexity only)   │
+│  ┆                    ┆                    ┆ [env: LOOKUP_LANG]              │
+│  ┆ --country          ┆ COUNTRY            ┆ ISO-3166-1 alpha-2 country code │
+│  ┆                    ┆                    ┆ filter (for example `US`;       │
+│  ┆                    ┆                    ┆ Perplexity only) [env:          │
+│  ┆                    ┆                    ┆ LOOKUP_COUNTRY]                 │
 │  ┆ --source           ┆ SOURCES            ┆ Firecrawl search sources        │
 │  ┆                    ┆                    ┆ (`web`, `news`, `images`,       │
 │  ┆                    ┆                    ┆ `papers`, `alexandria`;         │
@@ -84,11 +114,13 @@ Options
 │  ┆                    ┆                    ┆ decision specs against the      │
 │  ┆                    ┆                    ┆ returned search hits via        │
 │  ┆                    ┆                    ┆ standalone decider providers    │
-│  ┆                    ┆                    ┆ (`typesafe`, `perplexity`)      │
-│  ┆                    ┆                    ┆ [env: LOOKUP_DECIDE]            │
+│  ┆                    ┆                    ┆ (`typesafe`, `perplexity`,      │
+│  ┆                    ┆                    ┆ `parallel`) [env:               │
+│  ┆                    ┆                    ┆ LOOKUP_DECIDE]                  │
 │  ┆ --decide-provider  ┆ DECIDE_PROVIDER    ┆ Explicit decider provider       │
-│  ┆                    ┆                    ┆ (`typesafe`, `perplexity`) used │
-│  ┆                    ┆                    ┆ with `--decide` [env:           │
+│  ┆                    ┆                    ┆ (`typesafe`, `perplexity`,      │
+│  ┆                    ┆                    ┆ `parallel`) used with           │
+│  ┆                    ┆                    ┆ `--decide` [env:                │
 │  ┆                    ┆                    ┆ LOOKUP_DECIDE_PROVIDER]         │
 │  ┆ --provider         ┆ PROVIDER           ┆ Run one explicit search         │
 │  ┆                    ┆                    ┆ provider (`exa`, `perplexity`,  │

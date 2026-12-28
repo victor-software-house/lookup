@@ -25,16 +25,33 @@ Options
 │  ┆ --since            ┆ SINCE              ┆ Inclusive lower bound on        │
 │  ┆                    ┆                    ┆ publication date (`YYYY-MM-DD`) │
 │  ┆                    ┆                    ┆ [env: LOOKUP_SINCE]             │
+│  ┆ --until            ┆ UNTIL              ┆ Inclusive upper bound on        │
+│  ┆                    ┆                    ┆ publication date (`YYYY-MM-DD`; │
+│  ┆                    ┆                    ┆ Exa and Perplexity) [env:       │
+│  ┆                    ┆                    ┆ LOOKUP_UNTIL]                   │
 │  ┆ --type             ┆ search_type        ┆ Exa search type (`deep`         │
 │  ┆                    ┆                    ┆ default, or `auto`; `lite` is   │
 │  ┆                    ┆                    ┆ rejected) [default: deep] [env: │
 │  ┆                    ┆                    ┆ LOOKUP_TYPE]                    │
-│  ┆ --additional-query ┆ ADDITIONAL_QUERIES ┆ Extra Exa query variants        │
-│  ┆                    ┆                    ┆ (`additionalQueries`, up to 10; │
-│  ┆                    ┆                    ┆ repeatable; Exa `deep` only —   │
-│  ┆                    ┆                    ┆ auto-routes to `deep` when      │
-│  ┆                    ┆                    ┆ `--type` is omitted) [env:      │
+│  ┆ --additional-query ┆ ADDITIONAL_QUERIES ┆ Extra query variants (up to 10; │
+│  ┆                    ┆                    ┆ repeatable; Exa deep modes      │
+│  ┆                    ┆                    ┆ auto-route to `deep` when       │
+│  ┆                    ┆                    ┆ `--type` is omitted; also       │
+│  ┆                    ┆                    ┆ forwarded as Parallel           │
+│  ┆                    ┆                    ┆ `search_queries`) [env:         │
 │  ┆                    ┆                    ┆ LOOKUP_ADDITIONAL_QUERY]        │
+│  ┆ --exa-category     ┆ EXA_CATEGORY       ┆ Exa category filter (`company`, │
+│  ┆                    ┆                    ┆ `publication`, `news`,          │
+│  ┆                    ┆                    ┆ `personal-site`,                │
+│  ┆                    ┆                    ┆ `financial-report`, `people`;   │
+│  ┆                    ┆                    ┆ Exa only) [env:                 │
+│  ┆                    ┆                    ┆ LOOKUP_EXA_CATEGORY]            │
+│  ┆ --output-schema    ┆ OUTPUT_SCHEMA      ┆ Custom JSON object              │
+│  ┆                    ┆                    ┆ `outputSchema` for Exa          │
+│  ┆                    ┆                    ┆ synthesis (enforces `<= 8`      │
+│  ┆                    ┆                    ┆ properties, depth `<= 5`, and   │
+│  ┆                    ┆                    ┆ no `format` key; Exa only)      │
+│  ┆                    ┆                    ┆ [env: LOOKUP_OUTPUT_SCHEMA]     │
 │  ┆ --decision         ┆ DECISIONS          ┆ Attach an Exa Decisions         │
 │  ┆                    ┆                    ┆ question (`[NAME=]QUESTION`,    │
 │  ┆                    ┆                    ┆ `noul:`, `choice:`, `score:`,   │

@@ -16,6 +16,7 @@ mod fast_fallback;
 mod firecrawl_search;
 mod github_auth;
 mod map_crawl;
+mod provider_parity;
 mod sites;
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
@@ -324,8 +325,8 @@ fn enum_from_str_trims_case_insensitively_and_formats_errors() {
     unknown fetch provider `bogus` (expected one of: exa, perplexity, firecrawl, parallel)
     unknown search provider `bogus` (expected one of: exa, perplexity, parallel, firecrawl, duckduckgo)
     unknown answer provider `bogus` (expected one of: perplexity, exa)
-    unknown decide provider `bogus` (expected one of: typesafe, perplexity)
-    unknown exa.search provider `bogus` (expected one of: lite, auto, deep)
+    unknown decide provider `bogus` (expected one of: typesafe, perplexity, parallel)
+    unknown exa.search provider `bogus` (expected one of: instant, fast, lite, auto, deep-lite, deep, deep-reasoning)
     unknown parallel.search provider `bogus` (expected one of: turbo, fast, basic, advanced)
     unknown provider `bogus` (expected one of: exa, perplexity, firecrawl, typesafe, parallel, github, sourcegraph, gitlab)
     ");

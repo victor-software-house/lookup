@@ -11,6 +11,9 @@
 pub enum Operation {
     SearchSearchPost,
     CreateAgent,
+    ListAsyncChatCompletionsAsyncChatCompletionsGet,
+    CreateAsyncChatCompletionsAsyncChatCompletionsPost,
+    GetAsyncChatCompletionResponseAsyncChatCompletionsApiRequestGet,
     Context,
     DecisionsV1DecisionsPost,
 }
@@ -19,6 +22,9 @@ pub enum Operation {
 pub enum Route {
     SearchSearchPost,
     CreateAgent,
+    ListAsyncChatCompletionsAsyncChatCompletionsGet,
+    CreateAsyncChatCompletionsAsyncChatCompletionsPost,
+    GetAsyncChatCompletionResponseAsyncChatCompletionsApiRequestGet,
     Context,
     DecisionsV1DecisionsPost,
 }
@@ -75,7 +81,7 @@ struct Entry {
     route: ::std::option::Option<Route>,
 }
 /// The facts of every operation, indexed by its discriminant.
-static TABLE: [Entry; 4] = [
+static TABLE: [Entry; 7] = [
     Entry {
         rust_name: "search_search_post",
         method: Method::Post,
@@ -87,6 +93,30 @@ static TABLE: [Entry; 4] = [
         method: Method::Post,
         path: "/v1/agent",
         route: ::std::option::Option::Some(Route::CreateAgent),
+    },
+    Entry {
+        rust_name: "list_async_chat_completions_async_chat_completions_get",
+        method: Method::Get,
+        path: "/v1/async/sonar",
+        route: ::std::option::Option::Some(
+            Route::ListAsyncChatCompletionsAsyncChatCompletionsGet,
+        ),
+    },
+    Entry {
+        rust_name: "create_async_chat_completions_async_chat_completions_post",
+        method: Method::Post,
+        path: "/v1/async/sonar",
+        route: ::std::option::Option::Some(
+            Route::CreateAsyncChatCompletionsAsyncChatCompletionsPost,
+        ),
+    },
+    Entry {
+        rust_name: "get_async_chat_completion_response_async_chat_completions_api_request_get",
+        method: Method::Get,
+        path: "/v1/async/sonar/{api_request}",
+        route: ::std::option::Option::Some(
+            Route::GetAsyncChatCompletionResponseAsyncChatCompletionsApiRequestGet,
+        ),
     },
     Entry {
         rust_name: "context",
@@ -102,9 +132,12 @@ static TABLE: [Entry; 4] = [
     },
 ];
 /// The operation behind every route, indexed by the route's discriminant.
-static ROUTES: [Operation; 4] = [
+static ROUTES: [Operation; 7] = [
     Operation::SearchSearchPost,
     Operation::CreateAgent,
+    Operation::ListAsyncChatCompletionsAsyncChatCompletionsGet,
+    Operation::CreateAsyncChatCompletionsAsyncChatCompletionsPost,
+    Operation::GetAsyncChatCompletionResponseAsyncChatCompletionsApiRequestGet,
     Operation::Context,
     Operation::DecisionsV1DecisionsPost,
 ];
@@ -114,6 +147,9 @@ impl Operation {
     pub const ALL: &[Self] = &[
         Self::SearchSearchPost,
         Self::CreateAgent,
+        Self::ListAsyncChatCompletionsAsyncChatCompletionsGet,
+        Self::CreateAsyncChatCompletionsAsyncChatCompletionsPost,
+        Self::GetAsyncChatCompletionResponseAsyncChatCompletionsApiRequestGet,
         Self::Context,
         Self::DecisionsV1DecisionsPost,
     ];
@@ -147,6 +183,9 @@ impl Route {
     pub const ALL: &[Self] = &[
         Self::SearchSearchPost,
         Self::CreateAgent,
+        Self::ListAsyncChatCompletionsAsyncChatCompletionsGet,
+        Self::CreateAsyncChatCompletionsAsyncChatCompletionsPost,
+        Self::GetAsyncChatCompletionResponseAsyncChatCompletionsApiRequestGet,
         Self::Context,
         Self::DecisionsV1DecisionsPost,
     ];

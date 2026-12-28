@@ -9,6 +9,10 @@
 /// compiling when the description gains, loses, or renames an operation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Operation {
+    ListAgentRuns,
+    CreateAgentRun,
+    GetAgentRun,
+    DeleteAgentRun,
     Answer,
     GetContents,
     Search,
@@ -16,6 +20,10 @@ pub enum Operation {
 /// One route `server::router()` registers: the operations a real router accepted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Route {
+    ListAgentRuns,
+    CreateAgentRun,
+    GetAgentRun,
+    DeleteAgentRun,
     Answer,
     GetContents,
     Search,
@@ -73,7 +81,31 @@ struct Entry {
     route: ::std::option::Option<Route>,
 }
 /// The facts of every operation, indexed by its discriminant.
-static TABLE: [Entry; 3] = [
+static TABLE: [Entry; 7] = [
+    Entry {
+        rust_name: "list_agent_runs",
+        method: Method::Get,
+        path: "/agent/runs",
+        route: ::std::option::Option::Some(Route::ListAgentRuns),
+    },
+    Entry {
+        rust_name: "create_agent_run",
+        method: Method::Post,
+        path: "/agent/runs",
+        route: ::std::option::Option::Some(Route::CreateAgentRun),
+    },
+    Entry {
+        rust_name: "get_agent_run",
+        method: Method::Get,
+        path: "/agent/runs/{id}",
+        route: ::std::option::Option::Some(Route::GetAgentRun),
+    },
+    Entry {
+        rust_name: "delete_agent_run",
+        method: Method::Delete,
+        path: "/agent/runs/{id}",
+        route: ::std::option::Option::Some(Route::DeleteAgentRun),
+    },
     Entry {
         rust_name: "answer",
         method: Method::Post,
@@ -94,7 +126,11 @@ static TABLE: [Entry; 3] = [
     },
 ];
 /// The operation behind every route, indexed by the route's discriminant.
-static ROUTES: [Operation; 3] = [
+static ROUTES: [Operation; 7] = [
+    Operation::ListAgentRuns,
+    Operation::CreateAgentRun,
+    Operation::GetAgentRun,
+    Operation::DeleteAgentRun,
     Operation::Answer,
     Operation::GetContents,
     Operation::Search,
@@ -102,7 +138,15 @@ static ROUTES: [Operation; 3] = [
 impl Operation {
     /// Every operation, in the model's order: by path template, then by method in the
     /// order a path item lists them. Stable across runs of the same description.
-    pub const ALL: &[Self] = &[Self::Answer, Self::GetContents, Self::Search];
+    pub const ALL: &[Self] = &[
+        Self::ListAgentRuns,
+        Self::CreateAgentRun,
+        Self::GetAgentRun,
+        Self::DeleteAgentRun,
+        Self::Answer,
+        Self::GetContents,
+        Self::Search,
+    ];
     /// The Rust name progeny gave the operation: the client method, the server trait
     /// method, the `pagination` configuration key, and the label a server `Rejection`
     /// carries. Derived from `operationId` with collision suffixes, so not stable across
@@ -130,7 +174,15 @@ impl Operation {
 }
 impl Route {
     /// Every registered route, in the order of [`Operation::ALL`].
-    pub const ALL: &[Self] = &[Self::Answer, Self::GetContents, Self::Search];
+    pub const ALL: &[Self] = &[
+        Self::ListAgentRuns,
+        Self::CreateAgentRun,
+        Self::GetAgentRun,
+        Self::DeleteAgentRun,
+        Self::Answer,
+        Self::GetContents,
+        Self::Search,
+    ];
     /// The operation this route serves.
     #[must_use]
     pub const fn operation(self) -> Operation {

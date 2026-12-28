@@ -20,12 +20,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lookup_core::cache::{CachePolicy, CacheStatus, CallTelemetry, PaidMode};
-use lookup_core::client::{
-    AnswerCallOptions, DecideCallOptions, FetchCallOptions, LookupClient, SearchCallOptions,
-};
-use lookup_core::config::{
-    AnswerProvider, DecideProvider, ExaSearchMode, PaidFetchProvider, SearchProvider,
-};
+use lookup_core::client::{AnswerCallOptions, DecideCallOptions, FetchCallOptions, LookupClient};
+use lookup_core::config::{AnswerProvider, DecideProvider, PaidFetchProvider};
 use lookup_core::decisions::parse_decision_specs;
 use rmcp::ErrorData as McpError;
 use rmcp::handler::server::common::schema_for_type;
@@ -117,12 +113,15 @@ pub struct FetchToolParams {
     /// Optional per-URL token budget for highlight extraction.
     #[serde(default)]
     pub highlights_max_tokens: Option<u64>,
+    /// Optional inline `noul` criteria evaluated by Perplexity `/v1/context`.
+    #[serde(default)]
+    pub context_criteria: Vec<String>,
     /// Optional post-fetch typed decision specs (`noul`, `choice`, `score`, or
     /// JSON) evaluated against the full page body in one batched call.
     #[serde(default)]
     pub decide: Vec<String>,
-    /// Optional explicit decider provider (`typesafe`, `perplexity`) for
-    /// `decide`.
+    /// Optional explicit decider provider (`typesafe`, `perplexity`,
+    /// `parallel`) for `decide`.
     #[serde(default)]
     pub decide_provider: Option<String>,
     /// Optional explicit paid provider (`exa`, `perplexity`, `firecrawl`,
@@ -159,13 +158,35 @@ pub struct SearchToolParams {
     /// Inclusive publication date floor (`YYYY-MM-DD`).
     #[serde(default)]
     pub since: Option<String>,
-    /// Exa search type (`lite`, `auto`, `deep`).
+    /// Inclusive publication date ceiling (`YYYY-MM-DD`; Exa and Perplexity).
+    #[serde(default)]
+    pub until: Option<String>,
+    /// Exa search type (`instant`, `fast`, `lite`, `auto`, `deep-lite`,
+    /// `deep`, `deep-reasoning`).
     #[serde(default, rename = "type")]
     pub search_mode: Option<String>,
-    /// Extra Exa query variants (`additionalQueries`, up to 10; Exa `deep`
-    /// only — auto-routes to `deep` when `type` is omitted).
+    /// Optional Exa category filter (`company`, `publication`, `news`,
+    /// `personal-site`, `financial-report`, `people`).
+    #[serde(default)]
+    pub exa_category: Option<String>,
+    /// Optional custom JSON object `outputSchema` for Exa synthesis (<= 8
+    /// properties, depth <= 5).
+    #[serde(default)]
+    pub output_schema: Option<String>,
+    /// Extra query variants (up to 10; Exa deep modes or Parallel
+    /// `search_queries`).
     #[serde(default)]
     pub additional_queries: Vec<String>,
+    /// Optional Perplexity recency window (`hour`, `day`, `week`, `month`,
+    /// `year`).
+    #[serde(default)]
+    pub recency: Option<String>,
+    /// Optional Perplexity ISO-639-1 language filters.
+    #[serde(default)]
+    pub languages: Vec<String>,
+    /// Optional Perplexity ISO-3166-1 country filter.
+    #[serde(default)]
+    pub country: Option<String>,
     /// Exa inline Decisions questions (`noul`, `choice`, `score`, or JSON).
     #[serde(default)]
     pub decisions: Vec<String>,
@@ -472,36 +493,7 @@ impl LookupMcpServer {
         &self,
         params: SearchToolParams,
     ) -> Result<CallToolResult, McpError> {
-        let provider = match params.provider.as_deref() {
-            Some(raw) => Some(
-                raw.parse::<SearchProvider>()
-                    .map_err(|err| McpError::invalid_params(err.to_string(), None))?,
-            ),
-            None => None,
-        };
-        let search_mode = match params.search_mode.as_deref() {
-            Some(raw) => Some(
-                raw.parse::<ExaSearchMode>()
-                    .map_err(|err| McpError::invalid_params(err.to_string(), None))?,
-            ),
-            None => None,
-        };
-        let decide_provider = parse_optional_decide_provider(params.decide_provider.as_deref())?;
-        let firecrawl = tools::parse_firecrawl_search_opts(&params)?;
-        let mut opts = SearchCallOptions::new(params.query);
-        opts.limit = params.limit.unwrap_or(10).clamp(1, 20);
-        opts.include_domains = params.include_domains;
-        opts.exclude_domains = params.exclude_domains;
-        opts.since = params.since;
-        opts.search_mode = search_mode;
-        opts.additional_queries = params.additional_queries;
-        opts.decisions = params.decisions;
-        opts.decide = params.decide;
-        opts.decide_provider = decide_provider;
-        opts.firecrawl = firecrawl;
-        opts.provider = provider;
-        opts.paid = if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed };
-        opts.cache_policy = if params.refresh { CachePolicy::Refresh } else { CachePolicy::Normal };
+        let opts = tools::build_search_call_opts(params)?;
 
         match self.client.search(opts).await {
             Ok(result) => {
@@ -662,6 +654,7 @@ fn build_fetch_call_opts(params: &FetchToolParams) -> Result<FetchCallOptions, M
         .with_cache_policy(if params.refresh { CachePolicy::Refresh } else { CachePolicy::Normal })
         .maybe_highlights_query(params.highlights_query.clone())
         .maybe_highlights_max_tokens(params.highlights_max_tokens)
+        .with_context_criteria(params.context_criteria.clone())
         .with_decide(params.decide.clone())
         .maybe_decide_provider(decide_provider))
 }

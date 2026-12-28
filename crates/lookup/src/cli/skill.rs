@@ -87,10 +87,15 @@ fn providers_topic() -> SkillTopic {
                 }
                 li {
                     strong("Search") " (" code("lookup search <query>")
-                    "): default order is " code("exa") " (" code("lite") "), "
-                    code("perplexity") " (" code("fast") "), then free "
-                    code("duckduckgo") " HTML. Optional " code(["parallel", "firecrawl"])
-                    " are supported via " code("--provider <name>") " or config."
+                    "): default order is " code("exa") " (" code("lite")
+                    "; also " code(["instant", "fast", "auto", "deep-lite", "deep", "deep-reasoning"])
+                    "), " code("perplexity") " (" code("fast")
+                    " with optional " code(["--until", "--recency", "--lang", "--country"])
+                    "), then free " code("duckduckgo") " HTML. Optional "
+                    code(["parallel", "firecrawl"]) " are supported via "
+                    code("--provider <name>")
+                    " or config; " code("--additional-query")
+                    " expands both Exa deep modes and Parallel multi-query search."
                 }
                 li {
                     strong("Firecrawl search and Alexandria") ": pass "
@@ -103,10 +108,12 @@ fn providers_topic() -> SkillTopic {
                 }
                 li {
                     strong("Deep synthesis") " (" code("lookup synthesize <query>")
-                    "): defaults to Exa " code("deep") " (or " code("--type auto")
-                    "); passing " code("--additional-query")
-                    " (up to 10 variants) automatically routes to Exa " code("deep")
-                    ", and inline " code("--decision") " evaluates structured checks."
+                    "): defaults to Exa " code("deep") " (also "
+                    code(["auto", "deep-lite", "deep-reasoning"])
+                    "); accepts " code(["--exa-category", "--until", "--output-schema"])
+                    " (client-validated to <= 8 properties and depth <= 5), "
+                    code("--additional-query") " (up to 10 variants), and inline "
+                    code("--decision") "."
                 }
                 li {
                     strong("Cited answers") " (" code("lookup answer <question>")
@@ -114,12 +121,14 @@ fn providers_topic() -> SkillTopic {
                     code("exa") " " code("/answer") "."
                 }
                 li {
-                    strong("Subpages and highlights") ": use "
+                    strong("Subpages, highlights, and criteria") ": use "
                     code("lookup fetch <url> --subpages <n>")
-                    " for depth-1 child fetches, or "
+                    " for depth-1 child fetches, "
                     code("--highlights-query <prompt>")
-                    " (mutually exclusive with " code("--subpages")
-                    ") for focused passages."
+                    " for focused passages, or "
+                    code("--context-criteria <spec>")
+                    " for inline Perplexity " code("/v1/context") " " code("noul")
+                    " checks (mutually exclusive with " code("--subpages") ")."
                 }
             }
         }
@@ -241,7 +250,9 @@ fn decisions_topic() -> SkillTopic {
                 li {
                     "Long context (" code("> 96 KiB") ") routes to "
                     code("perplexity") " (" code("pplx-decider-latest")
-                    "), then optional " code("typesafe") "."
+                    "), then optional " code("typesafe")
+                    ". Parallel Grounded Decisions (" code("--provider parallel")
+                    ") is also available when " code("PARALLEL_API_KEY") " is set."
                 }
                 li {
                     "Attach decisions directly to " code("lookup fetch") " or "

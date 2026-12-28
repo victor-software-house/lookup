@@ -315,7 +315,7 @@ async fn search_rejects_unsupported_flags_and_preserves_fallback_errors() {
     )
     .await
     .unwrap_err();
-    assert!(matches!(ddg_err, SearchError::UnsupportedFlag(_)));
+    assert!(ddg_err.is_unsupported_flag());
 
     let mut pplx_type = base_search_query("rust");
     pplx_type.explicit_exa_mode = Some(ExaSearchMode::Deep);

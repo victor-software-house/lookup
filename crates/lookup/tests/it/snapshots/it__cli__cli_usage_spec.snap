@@ -53,10 +53,13 @@ cmd fetch display_order=7 args_override_self=#false help="Fetch a URL through th
     flag --highlights-max-tokens help="Optional per-URL token budget for highlight extraction (1 to 16,384)" conflicts=--subpages {
         arg <HIGHLIGHTS_MAX_TOKENS>
     }
+    flag --context-criteria help="Optional inline `noul` criteria evaluated by Perplexity `/v1/context` (`[NAME=]QUESTION`; repeatable)" var=#true conflicts=--subpages {
+        arg <CONTEXT_CRITERIA>… var=#true
+    }
     flag --decide help="Evaluate one or more typed decision specs (`noul`, `choice`, `score`, or JSON) against the full fetched page body in one batched call" var=#true conflicts=--subpages {
         arg <DECIDE>… var=#true
     }
-    flag --decide-provider help="Explicit decider provider (`typesafe`, `perplexity`) used with `--decide`" conflicts=--subpages {
+    flag --decide-provider help="Explicit decider provider (`typesafe`, `perplexity`, `parallel`) used with `--decide`" conflicts=--subpages {
         arg <DECIDE_PROVIDER>
     }
     flag --no-paid help="Disable paid provider steps"
@@ -113,14 +116,32 @@ cmd search display_order=10 args_override_self=#false help="Search the web (defa
     flag --since help="Inclusive lower bound on publication date (`YYYY-MM-DD`)" {
         arg <SINCE>
     }
-    flag --type help="Exa search type (`lite`, `auto`, `deep`), overriding `[exa].search`" {
+    flag --until help="Inclusive upper bound on publication date (`YYYY-MM-DD`; Exa and Perplexity)" {
+        arg <UNTIL>
+    }
+    flag --type help="Exa search type (`instant`, `fast`, `lite`, `auto`, `deep-lite`, `deep`, `deep-reasoning`), overriding `[exa].search`" {
         arg <search_type>
     }
-    flag --additional-query help="Extra Exa query variants (`additionalQueries`, up to 10; repeatable; Exa `deep` only — auto-routes to `deep` when `--type` is omitted)" var=#true {
+    flag --additional-query help="Extra query variants (up to 10; repeatable; Exa deep modes auto-route to `deep` when `--type` is omitted; also forwarded as Parallel `search_queries`)" var=#true {
         arg <ADDITIONAL_QUERIES>… var=#true
+    }
+    flag --exa-category help="Exa category filter (`company`, `publication`, `news`, `personal-site`, `financial-report`, `people`; Exa only)" {
+        arg <EXA_CATEGORY>
+    }
+    flag --output-schema help="Custom JSON object `outputSchema` for Exa synthesis (enforces `<= 8` properties, depth `<= 5`, and no `format` key; Exa only)" {
+        arg <OUTPUT_SCHEMA>
     }
     flag --decision help="Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`, `score:`, or JSON; repeatable; Exa only)" var=#true {
         arg <DECISIONS>… var=#true
+    }
+    flag --recency help="Perplexity recency window (`hour`, `day`, `week`, `month`, `year`; Perplexity only)" {
+        arg <RECENCY>
+    }
+    flag --lang help="ISO-639-1 language code filter (repeatable; Perplexity only)" var=#true {
+        arg <LANGUAGES>… var=#true
+    }
+    flag --country help="ISO-3166-1 alpha-2 country code filter (for example `US`; Perplexity only)" {
+        arg <COUNTRY>
     }
     flag --source help="Firecrawl search sources (`web`, `news`, `images`, `papers`, `alexandria`; repeatable; Firecrawl only)" var=#true {
         arg <SOURCES>… var=#true
@@ -144,10 +165,10 @@ cmd search display_order=10 args_override_self=#false help="Search the web (defa
     flag --paper-category help="Filter Firecrawl `/search/research/papers` by arXiv category (for example `cs.LG`; repeatable; Firecrawl only)" var=#true {
         arg <PAPER_CATEGORIES>… var=#true
     }
-    flag --decide help="Evaluate one or more typed decision specs against the returned search hits via standalone decider providers (`typesafe`, `perplexity`)" var=#true {
+    flag --decide help="Evaluate one or more typed decision specs against the returned search hits via standalone decider providers (`typesafe`, `perplexity`, `parallel`)" var=#true {
         arg <DECIDE>… var=#true
     }
-    flag --decide-provider help="Explicit decider provider (`typesafe`, `perplexity`) used with `--decide`" {
+    flag --decide-provider help="Explicit decider provider (`typesafe`, `perplexity`, `parallel`) used with `--decide`" {
         arg <DECIDE_PROVIDER>
     }
     flag --provider help="Run one explicit search provider (`exa`, `perplexity`, `parallel`, `firecrawl`, `duckduckgo`) with no fallback" {
@@ -207,11 +228,20 @@ cmd synthesize display_order=12 args_override_self=#false help="Synthesize a gro
     flag --since help="Inclusive lower bound on publication date (`YYYY-MM-DD`)" {
         arg <SINCE>
     }
+    flag --until help="Inclusive upper bound on publication date (`YYYY-MM-DD`; Exa and Perplexity)" {
+        arg <UNTIL>
+    }
     flag --type help="Exa search type (`deep` default, or `auto`; `lite` is rejected)" default=deep {
         arg <search_type>
     }
-    flag --additional-query help="Extra Exa query variants (`additionalQueries`, up to 10; repeatable; Exa `deep` only — auto-routes to `deep` when `--type` is omitted)" var=#true {
+    flag --additional-query help="Extra query variants (up to 10; repeatable; Exa deep modes auto-route to `deep` when `--type` is omitted; also forwarded as Parallel `search_queries`)" var=#true {
         arg <ADDITIONAL_QUERIES>… var=#true
+    }
+    flag --exa-category help="Exa category filter (`company`, `publication`, `news`, `personal-site`, `financial-report`, `people`; Exa only)" {
+        arg <EXA_CATEGORY>
+    }
+    flag --output-schema help="Custom JSON object `outputSchema` for Exa synthesis (enforces `<= 8` properties, depth `<= 5`, and no `format` key; Exa only)" {
+        arg <OUTPUT_SCHEMA>
     }
     flag --decision help="Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`, `score:`, or JSON; repeatable; Exa only)" var=#true {
         arg <DECISIONS>… var=#true
@@ -255,7 +285,7 @@ cmd decide display_order=14 args_override_self=#false help="Evaluate typed Syste
     flag --questions-file help="Path to a JSON file containing a `{ \"name\": { \"type\": ... } }` question map" {
         arg <QUESTIONS_FILE>
     }
-    flag --provider help="Run one explicit decider provider (`typesafe`, `perplexity`) with no fallback" {
+    flag --provider help="Run one explicit decider provider (`typesafe`, `perplexity`, `parallel`) with no fallback" {
         arg <PROVIDER>
     }
     flag --model help="Override the decider model name (defaults to `[decide]` settings)" {

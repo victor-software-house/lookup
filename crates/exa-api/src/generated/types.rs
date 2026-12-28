@@ -39,6 +39,1550 @@ pub(crate) mod __progeny_deprecated {
     #[doc(hidden)]
     pub(crate) type SearchRequestContext0 = super::SearchRequestContext0;
 }
+/// Generated from `/components/schemas/AgentApiKeyBudgetExceededResponse`.
+#[derive(Clone, Debug)]
+pub struct AgentApiKeyBudgetExceededResponse {
+    pub error: AgentApiKeyBudgetExceededResponseError,
+    pub message: String,
+    pub path: String,
+    pub request_id: String,
+    pub status_code: i64,
+    pub timestamp: jiff::Timestamp,
+}
+impl<'de> super::support::Assemble<'de> for AgentApiKeyBudgetExceededResponse {
+    const NAME: &'static str = "AgentApiKeyBudgetExceededResponse";
+    const FIELDS: &'static [&'static str] = &[
+        "error",
+        "message",
+        "path",
+        "requestId",
+        "statusCode",
+        "timestamp",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            error: buffer.take("error")?,
+            message: buffer.take("message")?,
+            path: buffer.take("path")?,
+            request_id: buffer.take("requestId")?,
+            status_code: buffer.take("statusCode")?,
+            timestamp: buffer.take("timestamp")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentApiKeyBudgetExceededResponse {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for AgentApiKeyBudgetExceededResponse {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 6usize;
+        let mut state = serializer
+            .serialize_struct("AgentApiKeyBudgetExceededResponse", count)?;
+        state.serialize_field("error", &self.error)?;
+        state.serialize_field("message", &self.message)?;
+        state.serialize_field("path", &self.path)?;
+        state.serialize_field("requestId", &self.request_id)?;
+        state.serialize_field("statusCode", &self.status_code)?;
+        state.serialize_field("timestamp", &self.timestamp)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/AgentApiKeyBudgetExceededResponse/properties/error`.
+#[derive(Clone, Debug)]
+pub enum AgentApiKeyBudgetExceededResponseError {
+    ApiKeyBudgetExceeded,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl AgentApiKeyBudgetExceededResponseError {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::ApiKeyBudgetExceeded => "API_KEY_BUDGET_EXCEEDED",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentApiKeyBudgetExceededResponseError {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "AgentApiKeyBudgetExceededResponseError",
+                |name| match name {
+                    "API_KEY_BUDGET_EXCEEDED" => Some(Self::ApiKeyBudgetExceeded),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for AgentApiKeyBudgetExceededResponseError {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/AgentBudget`.
+#[derive(Clone, Debug, Default)]
+pub struct AgentBudget {
+    pub max_cost_dollars: Option<f64>,
+    pub max_duration_seconds: Option<i64>,
+}
+impl<'de> super::support::Assemble<'de> for AgentBudget {
+    const NAME: &'static str = "AgentBudget";
+    const FIELDS: &'static [&'static str] = &["maxCostDollars", "maxDurationSeconds"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            max_cost_dollars: buffer.take("maxCostDollars")?,
+            max_duration_seconds: buffer.take("maxDurationSeconds")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentBudget {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for AgentBudget {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.max_cost_dollars.is_some() {
+            count += 1;
+        }
+        if self.max_duration_seconds.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("AgentBudget", count)?;
+        if self.max_cost_dollars.is_some() {
+            state.serialize_field("maxCostDollars", &self.max_cost_dollars)?;
+        } else {
+            state.skip_field("maxCostDollars")?;
+        }
+        if self.max_duration_seconds.is_some() {
+            state.serialize_field("maxDurationSeconds", &self.max_duration_seconds)?;
+        } else {
+            state.skip_field("maxDurationSeconds")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/AgentBudgetOutput`.
+#[derive(Clone, Debug, Default)]
+pub struct AgentBudgetOutput {
+    pub max_cost_dollars: Option<f64>,
+    pub max_duration_seconds: Option<i64>,
+}
+impl<'de> super::support::Assemble<'de> for AgentBudgetOutput {
+    const NAME: &'static str = "AgentBudgetOutput";
+    const FIELDS: &'static [&'static str] = &["maxCostDollars", "maxDurationSeconds"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            max_cost_dollars: buffer.take("maxCostDollars")?,
+            max_duration_seconds: buffer.take("maxDurationSeconds")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentBudgetOutput {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for AgentBudgetOutput {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.max_cost_dollars.is_some() {
+            count += 1;
+        }
+        if self.max_duration_seconds.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("AgentBudgetOutput", count)?;
+        if self.max_cost_dollars.is_some() {
+            state.serialize_field("maxCostDollars", &self.max_cost_dollars)?;
+        } else {
+            state.skip_field("maxCostDollars")?;
+        }
+        if self.max_duration_seconds.is_some() {
+            state.serialize_field("maxDurationSeconds", &self.max_duration_seconds)?;
+        } else {
+            state.skip_field("maxDurationSeconds")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/AgentCitation`.
+#[derive(Clone, Debug, Default)]
+pub struct AgentCitation {
+    pub title: Option<String>,
+    pub url: String,
+}
+impl<'de> super::support::Assemble<'de> for AgentCitation {
+    const NAME: &'static str = "AgentCitation";
+    const FIELDS: &'static [&'static str] = &["title", "url"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            title: buffer.take("title")?,
+            url: buffer.take("url")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentCitation {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for AgentCitation {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 1usize;
+        if self.title.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("AgentCitation", count)?;
+        if self.title.is_some() {
+            state.serialize_field("title", &self.title)?;
+        } else {
+            state.skip_field("title")?;
+        }
+        state.serialize_field("url", &self.url)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/AgentCostDollars`.
+#[derive(Clone, Debug, Default)]
+pub struct AgentCostDollars {
+    pub agent_compute: f64,
+    pub browse: Option<f64>,
+    pub data_sources: Option<AgentDataSourceCost>,
+    pub emails: f64,
+    pub phone_numbers: f64,
+    pub search: f64,
+    pub total: f64,
+}
+impl<'de> super::support::Assemble<'de> for AgentCostDollars {
+    const NAME: &'static str = "AgentCostDollars";
+    const FIELDS: &'static [&'static str] = &[
+        "agentCompute",
+        "browse",
+        "dataSources",
+        "emails",
+        "phoneNumbers",
+        "search",
+        "total",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            agent_compute: buffer.take("agentCompute")?,
+            browse: buffer.take("browse")?,
+            data_sources: buffer.take("dataSources")?,
+            emails: buffer.take("emails")?,
+            phone_numbers: buffer.take("phoneNumbers")?,
+            search: buffer.take("search")?,
+            total: buffer.take("total")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentCostDollars {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for AgentCostDollars {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 5usize;
+        if self.browse.is_some() {
+            count += 1;
+        }
+        if self.data_sources.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("AgentCostDollars", count)?;
+        state.serialize_field("agentCompute", &self.agent_compute)?;
+        if self.browse.is_some() {
+            state.serialize_field("browse", &self.browse)?;
+        } else {
+            state.skip_field("browse")?;
+        }
+        if self.data_sources.is_some() {
+            state.serialize_field("dataSources", &self.data_sources)?;
+        } else {
+            state.skip_field("dataSources")?;
+        }
+        state.serialize_field("emails", &self.emails)?;
+        state.serialize_field("phoneNumbers", &self.phone_numbers)?;
+        state.serialize_field("search", &self.search)?;
+        state.serialize_field("total", &self.total)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/AgentDataSourceCost`.
+pub type AgentDataSourceCost = std::collections::BTreeMap<String, f64>;
+/// Generated from `/components/schemas/AgentDataSource`.
+#[derive(Clone, Debug, Default)]
+pub struct AgentDataSource {
+    pub provider: AgentDataSourceProvider,
+}
+impl<'de> super::support::Assemble<'de> for AgentDataSource {
+    const NAME: &'static str = "AgentDataSource";
+    const FIELDS: &'static [&'static str] = &["provider"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            provider: buffer.take("provider")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentDataSource {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for AgentDataSource {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 1usize;
+        let mut state = serializer.serialize_struct("AgentDataSource", count)?;
+        state.serialize_field("provider", &self.provider)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/AgentDataSourceProvider`.
+pub type AgentDataSourceProvider = String;
+/// Generated from `/components/schemas/AgentDataSourceOutput`.
+#[derive(Clone, Debug, Default)]
+pub struct AgentDataSourceOutput {
+    pub provider: AgentDataSourceProvider,
+}
+impl<'de> super::support::Assemble<'de> for AgentDataSourceOutput {
+    const NAME: &'static str = "AgentDataSourceOutput";
+    const FIELDS: &'static [&'static str] = &["provider"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            provider: buffer.take("provider")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentDataSourceOutput {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for AgentDataSourceOutput {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 1usize;
+        let mut state = serializer.serialize_struct("AgentDataSourceOutput", count)?;
+        state.serialize_field("provider", &self.provider)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/AgentDataSourceUsage`.
+pub type AgentDataSourceUsage = std::collections::BTreeMap<String, u64>;
+/// Generated from `/components/schemas/AgentEffort`.
+#[derive(Clone, Debug)]
+pub enum AgentEffort {
+    Minimal,
+    Low,
+    Medium,
+    High,
+    Xhigh,
+    Auto,
+    Ultra,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl AgentEffort {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Minimal => "minimal",
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
+            Self::Xhigh => "xhigh",
+            Self::Auto => "auto",
+            Self::Ultra => "ultra",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentEffort {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "AgentEffort",
+                |name| match name {
+                    "minimal" => Some(Self::Minimal),
+                    "low" => Some(Self::Low),
+                    "medium" => Some(Self::Medium),
+                    "high" => Some(Self::High),
+                    "xhigh" => Some(Self::Xhigh),
+                    "auto" => Some(Self::Auto),
+                    "ultra" => Some(Self::Ultra),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for AgentEffort {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/AgentError`.
+#[derive(Clone, Debug)]
+pub struct AgentError {
+    pub code: AgentErrorCode,
+    pub message: String,
+    pub type_: AgentErrorType,
+    /// Members the description did not declare, kept verbatim.
+    pub extra: std::collections::BTreeMap<String, Option<JsonValue>>,
+}
+impl<'de> super::support::Assemble<'de> for AgentError {
+    const NAME: &'static str = "AgentError";
+    const FIELDS: &'static [&'static str] = &["code", "message", "type"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            code: buffer.take("code")?,
+            message: buffer.take("message")?,
+            type_: buffer.take("type")?,
+            extra: buffer.take_rest()?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentError {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Capture),
+        )
+    }
+}
+impl serde::Serialize for AgentError {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeMap as _;
+        const DECLARED: &[&str] = &["code", "message", "type"];
+        let mut state = serializer.serialize_map(None)?;
+        state.serialize_entry("code", &self.code)?;
+        state.serialize_entry("message", &self.message)?;
+        state.serialize_entry("type", &self.type_)?;
+        for (key, value) in &self.extra {
+            if !DECLARED.contains(&key.as_str()) {
+                state.serialize_entry(key, value)?;
+            }
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/AgentError/properties/code`.
+#[derive(Clone, Debug)]
+pub enum AgentErrorCode {
+    InvalidRequest,
+    TeamNotFound,
+    RunNotFound,
+    PreviousRunNotFound,
+    PreviousRunNotCompleted,
+    ConcurrencyLimitReached,
+    InvalidOutputSchema,
+    InvalidDataSource,
+    FeatureUnavailableInRegion,
+    Timeout,
+    ServerError,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl AgentErrorCode {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::InvalidRequest => "INVALID_REQUEST",
+            Self::TeamNotFound => "TEAM_NOT_FOUND",
+            Self::RunNotFound => "RUN_NOT_FOUND",
+            Self::PreviousRunNotFound => "PREVIOUS_RUN_NOT_FOUND",
+            Self::PreviousRunNotCompleted => "PREVIOUS_RUN_NOT_COMPLETED",
+            Self::ConcurrencyLimitReached => "CONCURRENCY_LIMIT_REACHED",
+            Self::InvalidOutputSchema => "INVALID_OUTPUT_SCHEMA",
+            Self::InvalidDataSource => "INVALID_DATA_SOURCE",
+            Self::FeatureUnavailableInRegion => "FEATURE_UNAVAILABLE_IN_REGION",
+            Self::Timeout => "TIMEOUT",
+            Self::ServerError => "SERVER_ERROR",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentErrorCode {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "AgentErrorCode",
+                |name| match name {
+                    "INVALID_REQUEST" => Some(Self::InvalidRequest),
+                    "TEAM_NOT_FOUND" => Some(Self::TeamNotFound),
+                    "RUN_NOT_FOUND" => Some(Self::RunNotFound),
+                    "PREVIOUS_RUN_NOT_FOUND" => Some(Self::PreviousRunNotFound),
+                    "PREVIOUS_RUN_NOT_COMPLETED" => Some(Self::PreviousRunNotCompleted),
+                    "CONCURRENCY_LIMIT_REACHED" => Some(Self::ConcurrencyLimitReached),
+                    "INVALID_OUTPUT_SCHEMA" => Some(Self::InvalidOutputSchema),
+                    "INVALID_DATA_SOURCE" => Some(Self::InvalidDataSource),
+                    "FEATURE_UNAVAILABLE_IN_REGION" => {
+                        Some(Self::FeatureUnavailableInRegion)
+                    }
+                    "TIMEOUT" => Some(Self::Timeout),
+                    "SERVER_ERROR" => Some(Self::ServerError),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for AgentErrorCode {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/AgentError/properties/type`.
+#[derive(Clone, Debug)]
+pub enum AgentErrorType {
+    InvalidRequest,
+    AuthenticationError,
+    RateLimitError,
+    NotFound,
+    ServerError,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl AgentErrorType {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::InvalidRequest => "INVALID_REQUEST",
+            Self::AuthenticationError => "AUTHENTICATION_ERROR",
+            Self::RateLimitError => "RATE_LIMIT_ERROR",
+            Self::NotFound => "NOT_FOUND",
+            Self::ServerError => "SERVER_ERROR",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentErrorType {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "AgentErrorType",
+                |name| match name {
+                    "INVALID_REQUEST" => Some(Self::InvalidRequest),
+                    "AUTHENTICATION_ERROR" => Some(Self::AuthenticationError),
+                    "RATE_LIMIT_ERROR" => Some(Self::RateLimitError),
+                    "NOT_FOUND" => Some(Self::NotFound),
+                    "SERVER_ERROR" => Some(Self::ServerError),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for AgentErrorType {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/JsonValue`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum JsonValue {
+    Boolean(Box<bool>),
+    Number(Box<f64>),
+    Text(Box<String>),
+    JsonValueList(Box<Vec<Option<JsonValue>>>),
+    JsonValueMap(Box<std::collections::BTreeMap<String, Option<JsonValue>>>),
+    /// A payload that fits no variant's shape, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
+    Unknown(Box<serde_json::Value>),
+}
+/// Generated from `/components/schemas/AgentErrorResponse`.
+#[derive(Clone, Debug)]
+pub struct AgentErrorResponse {
+    pub error: AgentError,
+}
+impl<'de> super::support::Assemble<'de> for AgentErrorResponse {
+    const NAME: &'static str = "AgentErrorResponse";
+    const FIELDS: &'static [&'static str] = &["error"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            error: buffer.take("error")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentErrorResponse {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for AgentErrorResponse {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 1usize;
+        let mut state = serializer.serialize_struct("AgentErrorResponse", count)?;
+        state.serialize_field("error", &self.error)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/AgentGrounding`.
+#[derive(Clone, Debug, Default)]
+pub struct AgentGrounding {
+    pub citations: Vec<AgentCitation>,
+    pub confidence: Option<AgentGroundingConfidence0>,
+    pub field: String,
+}
+impl<'de> super::support::Assemble<'de> for AgentGrounding {
+    const NAME: &'static str = "AgentGrounding";
+    const FIELDS: &'static [&'static str] = &["citations", "confidence", "field"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            citations: buffer.take("citations")?,
+            confidence: buffer.take("confidence")?,
+            field: buffer.take("field")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentGrounding {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for AgentGrounding {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 2usize;
+        if self.confidence.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("AgentGrounding", count)?;
+        state.serialize_field("citations", &self.citations)?;
+        if self.confidence.is_some() {
+            state.serialize_field("confidence", &self.confidence)?;
+        } else {
+            state.skip_field("confidence")?;
+        }
+        state.serialize_field("field", &self.field)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/AgentGrounding/properties/confidence/anyOf/0`.
+#[derive(Clone, Debug)]
+pub enum AgentGroundingConfidence0 {
+    Low,
+    Medium,
+    High,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl AgentGroundingConfidence0 {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentGroundingConfidence0 {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "AgentGroundingConfidence0",
+                |name| match name {
+                    "low" => Some(Self::Low),
+                    "medium" => Some(Self::Medium),
+                    "high" => Some(Self::High),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for AgentGroundingConfidence0 {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/AgentRun`.
+#[derive(Clone, Debug)]
+pub struct AgentRun {
+    pub completed_at: Option<jiff::Timestamp>,
+    pub cost_dollars: AgentCostDollars,
+    pub created_at: jiff::Timestamp,
+    pub error: Option<AgentError>,
+    pub id: AgentRunId,
+    pub object: AgentRunObject,
+    pub output: AgentRunOutput,
+    pub request: Option<AgentRunRequest>,
+    pub status: AgentRunStatus,
+    pub stop_reason: Option<AgentStopReason>,
+    pub usage: AgentUsage,
+}
+impl<'de> super::support::Assemble<'de> for AgentRun {
+    const NAME: &'static str = "AgentRun";
+    const FIELDS: &'static [&'static str] = &[
+        "completedAt",
+        "costDollars",
+        "createdAt",
+        "error",
+        "id",
+        "object",
+        "output",
+        "request",
+        "status",
+        "stopReason",
+        "usage",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            completed_at: buffer.take("completedAt")?,
+            cost_dollars: buffer.take("costDollars")?,
+            created_at: buffer.take("createdAt")?,
+            error: buffer.take("error")?,
+            id: buffer.take("id")?,
+            object: buffer.take("object")?,
+            output: buffer.take("output")?,
+            request: buffer.take("request")?,
+            status: buffer.take("status")?,
+            stop_reason: buffer.take("stopReason")?,
+            usage: buffer.take("usage")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentRun {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for AgentRun {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 11usize;
+        let mut state = serializer.serialize_struct("AgentRun", count)?;
+        state.serialize_field("completedAt", &self.completed_at)?;
+        state.serialize_field("costDollars", &self.cost_dollars)?;
+        state.serialize_field("createdAt", &self.created_at)?;
+        state.serialize_field("error", &self.error)?;
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("object", &self.object)?;
+        state.serialize_field("output", &self.output)?;
+        state.serialize_field("request", &self.request)?;
+        state.serialize_field("status", &self.status)?;
+        state.serialize_field("stopReason", &self.stop_reason)?;
+        state.serialize_field("usage", &self.usage)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/AgentRunId`.
+pub type AgentRunId = String;
+/// Generated from `/components/schemas/AgentRun/properties/object`.
+#[derive(Clone, Debug)]
+pub enum AgentRunObject {
+    AgentRun,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl AgentRunObject {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::AgentRun => "agent_run",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentRunObject {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "AgentRunObject",
+                |name| match name {
+                    "agent_run" => Some(Self::AgentRun),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for AgentRunObject {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/AgentRunOutput`.
+#[derive(Clone, Debug, Default)]
+pub struct AgentRunOutput {
+    pub grounding: Vec<AgentGrounding>,
+    pub structured: Option<Option<JsonValue>>,
+    pub text: String,
+}
+impl<'de> super::support::Assemble<'de> for AgentRunOutput {
+    const NAME: &'static str = "AgentRunOutput";
+    const FIELDS: &'static [&'static str] = &["grounding", "structured", "text"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            grounding: buffer.take("grounding")?,
+            structured: buffer.take("structured")?,
+            text: buffer.take("text")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentRunOutput {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for AgentRunOutput {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 3usize;
+        let mut state = serializer.serialize_struct("AgentRunOutput", count)?;
+        state.serialize_field("grounding", &self.grounding)?;
+        state.serialize_field("structured", &self.structured)?;
+        state.serialize_field("text", &self.text)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/AgentRunRequest`.
+#[derive(Clone, Debug, Default)]
+pub struct AgentRunRequest {
+    pub budget: Option<AgentBudgetOutput>,
+    pub data_sources: Option<Vec<AgentDataSourceOutput>>,
+    pub effort: Option<AgentEffort>,
+    pub input: Option<AgentRunRequestInput>,
+    pub metadata: Option<std::collections::BTreeMap<String, String>>,
+    pub output_schema: Option<std::collections::BTreeMap<String, Option<JsonValue>>>,
+    pub previous_run_id: Option<AgentRunId>,
+    pub query: Option<String>,
+    pub system_prompt: Option<String>,
+    /// Members the description did not declare, kept verbatim.
+    pub extra: std::collections::BTreeMap<String, Option<JsonValue>>,
+}
+impl<'de> super::support::Assemble<'de> for AgentRunRequest {
+    const NAME: &'static str = "AgentRunRequest";
+    const FIELDS: &'static [&'static str] = &[
+        "budget",
+        "dataSources",
+        "effort",
+        "input",
+        "metadata",
+        "outputSchema",
+        "previousRunId",
+        "query",
+        "systemPrompt",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            budget: buffer.take("budget")?,
+            data_sources: buffer.take("dataSources")?,
+            effort: buffer.take("effort")?,
+            input: buffer.take("input")?,
+            metadata: buffer.take("metadata")?,
+            output_schema: buffer.take("outputSchema")?,
+            previous_run_id: buffer.take("previousRunId")?,
+            query: buffer.take("query")?,
+            system_prompt: buffer.take("systemPrompt")?,
+            extra: buffer.take_rest()?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentRunRequest {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Capture),
+        )
+    }
+}
+impl serde::Serialize for AgentRunRequest {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeMap as _;
+        const DECLARED: &[&str] = &[
+            "budget",
+            "dataSources",
+            "effort",
+            "input",
+            "metadata",
+            "outputSchema",
+            "previousRunId",
+            "query",
+            "systemPrompt",
+        ];
+        let mut state = serializer.serialize_map(None)?;
+        if self.budget.is_some() {
+            state.serialize_entry("budget", &self.budget)?;
+        }
+        if self.data_sources.is_some() {
+            state.serialize_entry("dataSources", &self.data_sources)?;
+        }
+        if self.effort.is_some() {
+            state.serialize_entry("effort", &self.effort)?;
+        }
+        if self.input.is_some() {
+            state.serialize_entry("input", &self.input)?;
+        }
+        if self.metadata.is_some() {
+            state.serialize_entry("metadata", &self.metadata)?;
+        }
+        if self.output_schema.is_some() {
+            state.serialize_entry("outputSchema", &self.output_schema)?;
+        }
+        if self.previous_run_id.is_some() {
+            state.serialize_entry("previousRunId", &self.previous_run_id)?;
+        }
+        if self.query.is_some() {
+            state.serialize_entry("query", &self.query)?;
+        }
+        if self.system_prompt.is_some() {
+            state.serialize_entry("systemPrompt", &self.system_prompt)?;
+        }
+        for (key, value) in &self.extra {
+            if !DECLARED.contains(&key.as_str()) {
+                state.serialize_entry(key, value)?;
+            }
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/AgentRunRequest/properties/input`.
+#[derive(Clone, Debug, Default)]
+pub struct AgentRunRequestInput {
+    pub data: Option<Vec<std::collections::BTreeMap<String, Option<JsonValue>>>>,
+    pub exclusion: Option<Vec<std::collections::BTreeMap<String, Option<JsonValue>>>>,
+}
+impl<'de> super::support::Assemble<'de> for AgentRunRequestInput {
+    const NAME: &'static str = "AgentRunRequestInput";
+    const FIELDS: &'static [&'static str] = &["data", "exclusion"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            data: buffer.take("data")?,
+            exclusion: buffer.take("exclusion")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentRunRequestInput {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for AgentRunRequestInput {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.data.is_some() {
+            count += 1;
+        }
+        if self.exclusion.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("AgentRunRequestInput", count)?;
+        if self.data.is_some() {
+            state.serialize_field("data", &self.data)?;
+        } else {
+            state.skip_field("data")?;
+        }
+        if self.exclusion.is_some() {
+            state.serialize_field("exclusion", &self.exclusion)?;
+        } else {
+            state.skip_field("exclusion")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/AgentRunStatus`.
+#[derive(Clone, Debug)]
+pub enum AgentRunStatus {
+    Queued,
+    Running,
+    Completed,
+    Failed,
+    Cancelled,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl AgentRunStatus {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Queued => "queued",
+            Self::Running => "running",
+            Self::Completed => "completed",
+            Self::Failed => "failed",
+            Self::Cancelled => "cancelled",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentRunStatus {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "AgentRunStatus",
+                |name| match name {
+                    "queued" => Some(Self::Queued),
+                    "running" => Some(Self::Running),
+                    "completed" => Some(Self::Completed),
+                    "failed" => Some(Self::Failed),
+                    "cancelled" => Some(Self::Cancelled),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for AgentRunStatus {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/AgentStopReason`.
+#[derive(Clone, Debug)]
+pub enum AgentStopReason {
+    SchemaSatisfied,
+    BudgetReached,
+    TimeLimitReached,
+    IterationLimitReached,
+    TokenLimitReached,
+    Stopped,
+    Error,
+    Cancelled,
+    /// Any other value, which the description allows beside the ones it names.
+    ///
+    /// Kept exactly as it arrived and written back unchanged.
+    Unknown(String),
+}
+impl AgentStopReason {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::SchemaSatisfied => "schema_satisfied",
+            Self::BudgetReached => "budget_reached",
+            Self::TimeLimitReached => "time_limit_reached",
+            Self::IterationLimitReached => "iteration_limit_reached",
+            Self::TokenLimitReached => "token_limit_reached",
+            Self::Stopped => "stopped",
+            Self::Error => "error",
+            Self::Cancelled => "cancelled",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentStopReason {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "AgentStopReason",
+                |name| match name {
+                    "schema_satisfied" => Some(Self::SchemaSatisfied),
+                    "budget_reached" => Some(Self::BudgetReached),
+                    "time_limit_reached" => Some(Self::TimeLimitReached),
+                    "iteration_limit_reached" => Some(Self::IterationLimitReached),
+                    "token_limit_reached" => Some(Self::TokenLimitReached),
+                    "stopped" => Some(Self::Stopped),
+                    "error" => Some(Self::Error),
+                    "cancelled" => Some(Self::Cancelled),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for AgentStopReason {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/AgentUsage`.
+#[derive(Clone, Debug, Default)]
+pub struct AgentUsage {
+    pub agent_compute_units: f64,
+    pub data_sources: Option<AgentDataSourceUsage>,
+    pub emails: f64,
+    pub phone_numbers: f64,
+    pub searches: f64,
+}
+impl<'de> super::support::Assemble<'de> for AgentUsage {
+    const NAME: &'static str = "AgentUsage";
+    const FIELDS: &'static [&'static str] = &[
+        "agentComputeUnits",
+        "dataSources",
+        "emails",
+        "phoneNumbers",
+        "searches",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            agent_compute_units: buffer.take("agentComputeUnits")?,
+            data_sources: buffer.take("dataSources")?,
+            emails: buffer.take("emails")?,
+            phone_numbers: buffer.take("phoneNumbers")?,
+            searches: buffer.take("searches")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentUsage {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for AgentUsage {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 4usize;
+        if self.data_sources.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("AgentUsage", count)?;
+        state.serialize_field("agentComputeUnits", &self.agent_compute_units)?;
+        if self.data_sources.is_some() {
+            state.serialize_field("dataSources", &self.data_sources)?;
+        } else {
+            state.skip_field("dataSources")?;
+        }
+        state.serialize_field("emails", &self.emails)?;
+        state.serialize_field("phoneNumbers", &self.phone_numbers)?;
+        state.serialize_field("searches", &self.searches)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/AgentRunList`.
+#[derive(Clone, Debug)]
+pub struct AgentRunList {
+    pub data: Vec<AgentRun>,
+    pub has_more: bool,
+    pub next_cursor: Option<AgentRunId>,
+    pub object: AgentRunListObject,
+}
+impl<'de> super::support::Assemble<'de> for AgentRunList {
+    const NAME: &'static str = "AgentRunList";
+    const FIELDS: &'static [&'static str] = &["data", "hasMore", "nextCursor", "object"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            data: buffer.take("data")?,
+            has_more: buffer.take("hasMore")?,
+            next_cursor: buffer.take("nextCursor")?,
+            object: buffer.take("object")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentRunList {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for AgentRunList {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 4usize;
+        let mut state = serializer.serialize_struct("AgentRunList", count)?;
+        state.serialize_field("data", &self.data)?;
+        state.serialize_field("hasMore", &self.has_more)?;
+        state.serialize_field("nextCursor", &self.next_cursor)?;
+        state.serialize_field("object", &self.object)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/AgentRunList/properties/object`.
+#[derive(Clone, Debug)]
+pub enum AgentRunListObject {
+    List,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl AgentRunListObject {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::List => "list",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for AgentRunListObject {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "AgentRunListObject",
+                |name| match name {
+                    "list" => Some(Self::List),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for AgentRunListObject {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
 /// Generated from `/components/schemas/AnswerRequest`.
 #[derive(Clone, Debug, Default)]
 pub struct AnswerRequest {
@@ -310,20 +1854,6 @@ impl serde::Serialize for AnswerRequestOutputSchema {
         }
         state.end()
     }
-}
-/// Generated from `/components/schemas/JsonValue`.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-#[serde(untagged)]
-pub enum JsonValue {
-    Boolean(Box<bool>),
-    Number(Box<f64>),
-    Text(Box<String>),
-    JsonValueList(Box<Vec<Option<JsonValue>>>),
-    JsonValueMap(Box<std::collections::BTreeMap<String, Option<JsonValue>>>),
-    /// A payload that fits no variant's shape, kept exactly as it arrived.
-    ///
-    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
-    Unknown(Box<serde_json::Value>),
 }
 /// Generated from `/components/schemas/AnswerResponse`.
 #[derive(Clone, Debug)]
@@ -1117,7 +2647,7 @@ pub struct ContentsOptionsHighlights01 {
     pub max_characters: Option<u64>,
     pub num_sentences: Option<u64>,
     pub query: Option<String>,
-    pub verbosity: Option<ContentsOptionsHighlights01Verbosity0>,
+    pub verbosity: Option<AgentGroundingConfidence0>,
 }
 impl<'de> super::support::Assemble<'de> for ContentsOptionsHighlights01 {
     const NAME: &'static str = "ContentsOptionsHighlights01";
@@ -1215,60 +2745,6 @@ impl serde::Serialize for ContentsOptionsHighlights01 {
             state.skip_field("verbosity")?;
         }
         state.end()
-    }
-}
-/// Generated from `/components/schemas/ContentsOptions/properties/highlights/anyOf/0/oneOf/1/properties/verbosity/anyOf/0`.
-#[derive(Clone, Debug)]
-pub enum ContentsOptionsHighlights01Verbosity0 {
-    Low,
-    Medium,
-    High,
-    /// A value the description does not list, kept exactly as it arrived.
-    ///
-    /// Written back unchanged, so a value round-trips whether or not the
-    /// description knows it, and a request can carry one the description has
-    /// not caught up with.
-    Unknown(String),
-}
-impl ContentsOptionsHighlights01Verbosity0 {
-    /// The string this value puts on the wire: the `enum` value the document declares,
-    /// not the Rust variant name — or the unlisted value itself.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        match self {
-            Self::Low => "low",
-            Self::Medium => "medium",
-            Self::High => "high",
-            Self::Unknown(value) => value,
-        }
-    }
-}
-impl<'de> serde::Deserialize<'de> for ContentsOptionsHighlights01Verbosity0 {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        serde::Deserializer::deserialize_str(
-            deserializer,
-            super::support::OpenVariants::new(
-                "ContentsOptionsHighlights01Verbosity0",
-                |name| match name {
-                    "low" => Some(Self::Low),
-                    "medium" => Some(Self::Medium),
-                    "high" => Some(Self::High),
-                    _ => None,
-                },
-                Self::Unknown,
-            ),
-        )
-    }
-}
-impl serde::Serialize for ContentsOptionsHighlights01Verbosity0 {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        serializer.serialize_str(self.as_str())
     }
 }
 /// Generated from `/components/schemas/ContentsOptions/properties/livecrawl/anyOf/0`.
@@ -4273,6 +5749,161 @@ impl serde::Serialize for ContentsResponseStatusesItemStatus {
         serializer.serialize_str(self.as_str())
     }
 }
+/// Generated from `/components/schemas/CreateAgentRunRequest`.
+#[derive(Clone, Debug, Default)]
+pub struct CreateAgentRunRequest {
+    pub browse: Option<bool>,
+    pub budget: Option<AgentBudget>,
+    pub data_sources: Option<Vec<AgentDataSource>>,
+    pub effort: Option<AgentEffort>,
+    pub input: Option<AgentRunRequestInput>,
+    pub metadata: Option<std::collections::BTreeMap<String, String>>,
+    pub output_schema: Option<std::collections::BTreeMap<String, Option<JsonValue>>>,
+    pub previous_run_id: Option<AgentRunId>,
+    pub query: String,
+    pub system_prompt: Option<String>,
+    pub user_identifier: Option<String>,
+}
+impl<'de> super::support::Assemble<'de> for CreateAgentRunRequest {
+    const NAME: &'static str = "CreateAgentRunRequest";
+    const FIELDS: &'static [&'static str] = &[
+        "browse",
+        "budget",
+        "dataSources",
+        "effort",
+        "input",
+        "metadata",
+        "outputSchema",
+        "previousRunId",
+        "query",
+        "systemPrompt",
+        "userIdentifier",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            browse: buffer.take("browse")?,
+            budget: buffer.take("budget")?,
+            data_sources: buffer.take("dataSources")?,
+            effort: buffer.take("effort")?,
+            input: buffer.take("input")?,
+            metadata: buffer.take("metadata")?,
+            output_schema: buffer.take("outputSchema")?,
+            previous_run_id: buffer.take("previousRunId")?,
+            query: buffer.take("query")?,
+            system_prompt: buffer.take("systemPrompt")?,
+            user_identifier: buffer.take("userIdentifier")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for CreateAgentRunRequest {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for CreateAgentRunRequest {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 1usize;
+        if self.browse.is_some() {
+            count += 1;
+        }
+        if self.budget.is_some() {
+            count += 1;
+        }
+        if self.data_sources.is_some() {
+            count += 1;
+        }
+        if self.effort.is_some() {
+            count += 1;
+        }
+        if self.input.is_some() {
+            count += 1;
+        }
+        if self.metadata.is_some() {
+            count += 1;
+        }
+        if self.output_schema.is_some() {
+            count += 1;
+        }
+        if self.previous_run_id.is_some() {
+            count += 1;
+        }
+        if self.system_prompt.is_some() {
+            count += 1;
+        }
+        if self.user_identifier.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("CreateAgentRunRequest", count)?;
+        if self.browse.is_some() {
+            state.serialize_field("browse", &self.browse)?;
+        } else {
+            state.skip_field("browse")?;
+        }
+        if self.budget.is_some() {
+            state.serialize_field("budget", &self.budget)?;
+        } else {
+            state.skip_field("budget")?;
+        }
+        if self.data_sources.is_some() {
+            state.serialize_field("dataSources", &self.data_sources)?;
+        } else {
+            state.skip_field("dataSources")?;
+        }
+        if self.effort.is_some() {
+            state.serialize_field("effort", &self.effort)?;
+        } else {
+            state.skip_field("effort")?;
+        }
+        if self.input.is_some() {
+            state.serialize_field("input", &self.input)?;
+        } else {
+            state.skip_field("input")?;
+        }
+        if self.metadata.is_some() {
+            state.serialize_field("metadata", &self.metadata)?;
+        } else {
+            state.skip_field("metadata")?;
+        }
+        if self.output_schema.is_some() {
+            state.serialize_field("outputSchema", &self.output_schema)?;
+        } else {
+            state.skip_field("outputSchema")?;
+        }
+        if self.previous_run_id.is_some() {
+            state.serialize_field("previousRunId", &self.previous_run_id)?;
+        } else {
+            state.skip_field("previousRunId")?;
+        }
+        state.serialize_field("query", &self.query)?;
+        if self.system_prompt.is_some() {
+            state.serialize_field("systemPrompt", &self.system_prompt)?;
+        } else {
+            state.skip_field("systemPrompt")?;
+        }
+        if self.user_identifier.is_some() {
+            state.serialize_field("userIdentifier", &self.user_identifier)?;
+        } else {
+            state.skip_field("userIdentifier")?;
+        }
+        state.end()
+    }
+}
 /// Generated from `/components/schemas/DecisionAnswerOutput`.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "type")]
@@ -4736,6 +6367,103 @@ impl serde::Serialize for DecisionsInput {
         }
         state.serialize_field("questions", &self.questions)?;
         state.end()
+    }
+}
+/// Generated from `/components/schemas/DeleteAgentRunResponse`.
+#[derive(Clone, Debug)]
+pub struct DeleteAgentRunResponse {
+    pub deleted: bool,
+    pub id: AgentRunId,
+    pub object: DeleteAgentRunResponseObject,
+}
+impl<'de> super::support::Assemble<'de> for DeleteAgentRunResponse {
+    const NAME: &'static str = "DeleteAgentRunResponse";
+    const FIELDS: &'static [&'static str] = &["deleted", "id", "object"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            deleted: buffer.take("deleted")?,
+            id: buffer.take("id")?,
+            object: buffer.take("object")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for DeleteAgentRunResponse {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for DeleteAgentRunResponse {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 3usize;
+        let mut state = serializer.serialize_struct("DeleteAgentRunResponse", count)?;
+        state.serialize_field("deleted", &self.deleted)?;
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("object", &self.object)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/DeleteAgentRunResponse/properties/object`.
+#[derive(Clone, Debug)]
+pub enum DeleteAgentRunResponseObject {
+    AgentRunDeleted,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl DeleteAgentRunResponseObject {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::AgentRunDeleted => "agent_run.deleted",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for DeleteAgentRunResponseObject {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "DeleteAgentRunResponseObject",
+                |name| match name {
+                    "agent_run.deleted" => Some(Self::AgentRunDeleted),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for DeleteAgentRunResponseObject {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
     }
 }
 /// Generated from `/components/schemas/ErrorResponse`.
@@ -5721,7 +7449,7 @@ impl serde::Serialize for SearchSynthesisOutputOutput {
 #[derive(Clone, Debug)]
 pub struct SearchSynthesisOutputOutputGroundingItem {
     pub citations: Vec<SearchSynthesisOutputOutputGroundingItemCitationsItem>,
-    pub confidence: ContentsOptionsHighlights01Verbosity0,
+    pub confidence: AgentGroundingConfidence0,
     pub field: String,
 }
 impl<'de> super::support::Assemble<'de> for SearchSynthesisOutputOutputGroundingItem {
@@ -6152,6 +7880,68 @@ impl serde::Serialize for X402PaymentChallengeResource {
         state.serialize_field("url", &self.url)?;
         state.end()
     }
+}
+/// Generated from `/components/parameters/AcceptHeader/schema`.
+#[derive(Clone, Debug)]
+pub enum AcceptHeader {
+    ApplicationJson,
+    TextEventStream,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl AcceptHeader {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::ApplicationJson => "application/json",
+            Self::TextEventStream => "text/event-stream",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for AcceptHeader {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "AcceptHeader",
+                |name| match name {
+                    "application/json" => Some(Self::ApplicationJson),
+                    "text/event-stream" => Some(Self::TextEventStream),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for AcceptHeader {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/paths/~1agent~1runs/get/responses/402/content/application~1json/schema`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum ListAgentRunsResponse402 {
+    ErrorResponse(Box<ErrorResponse>),
+    AgentApiKeyBudgetExceededResponse(Box<AgentApiKeyBudgetExceededResponse>),
+    /// A payload that fits no variant's shape, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
+    Unknown(Box<serde_json::Value>),
 }
 /// Generated from `/webhooks/monitorEvent/post/parameters/1/schema`.
 #[derive(Clone, Debug)]

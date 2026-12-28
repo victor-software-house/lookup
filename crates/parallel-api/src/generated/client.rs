@@ -118,6 +118,13 @@ impl Client {
         &self.inner
     }
     #[must_use]
+    pub fn grounded_decisions_v1_decisions_post(
+        &self,
+        params: GroundedDecisionsV1DecisionsPostParams,
+    ) -> GroundedDecisionsV1DecisionsPostRequest<'_> {
+        GroundedDecisionsV1DecisionsPostRequest::new(self, params)
+    }
+    #[must_use]
     pub fn extract_v1_extract_post(
         &self,
         params: ExtractV1ExtractPostParams,
@@ -125,11 +132,39 @@ impl Client {
         ExtractV1ExtractPostRequest::new(self, params)
     }
     #[must_use]
+    pub fn create_response_v1_responses_post(
+        &self,
+        params: CreateResponseV1ResponsesPostParams,
+    ) -> CreateResponseV1ResponsesPostRequest<'_> {
+        CreateResponseV1ResponsesPostRequest::new(self, params)
+    }
+    #[must_use]
     pub fn v1_search_v1_search_post(
         &self,
         params: V1SearchV1SearchPostParams,
     ) -> V1SearchV1SearchPostRequest<'_> {
         V1SearchV1SearchPostRequest::new(self, params)
+    }
+    #[must_use]
+    pub fn tasks_runs_post_v1_tasks_runs_post(
+        &self,
+        params: TasksRunsPostV1TasksRunsPostParams,
+    ) -> TasksRunsPostV1TasksRunsPostRequest<'_> {
+        TasksRunsPostV1TasksRunsPostRequest::new(self, params)
+    }
+    #[must_use]
+    pub fn tasks_runs_get_v1_tasks_runs_run_id_get(
+        &self,
+        params: TasksRunsGetV1TasksRunsRunIdGetParams,
+    ) -> TasksRunsGetV1TasksRunsRunIdGetRequest<'_> {
+        TasksRunsGetV1TasksRunsRunIdGetRequest::new(self, params)
+    }
+    #[must_use]
+    pub fn tasks_runs_result_get_v1_tasks_runs_run_id_result_get(
+        &self,
+        params: TasksRunsResultGetV1TasksRunsRunIdResultGetParams,
+    ) -> TasksRunsResultGetV1TasksRunsRunIdResultGetRequest<'_> {
+        TasksRunsResultGetV1TasksRunsRunIdResultGetRequest::new(self, params)
     }
 }
 /// The `reqwest` method for a declared one, for a caller that builds its own request or
@@ -149,6 +184,115 @@ pub fn http_method(method: operations::Method) -> ::reqwest::Method {
         operations::Method::Head => ::reqwest::Method::HEAD,
         operations::Method::Patch => ::reqwest::Method::PATCH,
         operations::Method::Trace => ::reqwest::Method::TRACE,
+    }
+}
+///
+/// The parameters of [`Client::grounded_decisions_v1_decisions_post`]: `POST /v1/decisions`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct GroundedDecisionsV1DecisionsPostParams {
+    /// The request body. Required.
+    pub body: super::types::GroundedDecisionRequest,
+}
+///
+/// The prepared request for [`Client::grounded_decisions_v1_decisions_post`]: `POST /v1/decisions`.
+///
+/// Holds the client and the operation's [`GroundedDecisionsV1DecisionsPostParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct GroundedDecisionsV1DecisionsPostRequest<'a> {
+    client: &'a Client,
+    params: GroundedDecisionsV1DecisionsPostParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+impl<'a> GroundedDecisionsV1DecisionsPostRequest<'a> {
+    fn new(client: &'a Client, params: GroundedDecisionsV1DecisionsPostParams) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::GroundedDecisionResponse>,
+        Error<super::types::ErrorResponse>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("v1");
+            url.push('/');
+            url.push_str("decisions");
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::POST, url);
+        {
+            let body = &self.params.body;
+            request = request.json(body);
+        }
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self.client.credentials.send(request, &[&[0usize]]).await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            422u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading).await?,
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
     }
 }
 ///
@@ -260,10 +404,119 @@ impl<'a> ExtractV1ExtractPostRequest<'a> {
         }
     }
 }
+///
+/// The parameters of [`Client::create_response_v1_responses_post`]: `POST /v1/responses`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct CreateResponseV1ResponsesPostParams {
+    /// The request body. Required.
+    pub body: super::types::ResponseCreateRequest,
+}
+///
+/// The prepared request for [`Client::create_response_v1_responses_post`]: `POST /v1/responses`.
+///
+/// Holds the client and the operation's [`CreateResponseV1ResponsesPostParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct CreateResponseV1ResponsesPostRequest<'a> {
+    client: &'a Client,
+    params: CreateResponseV1ResponsesPostParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+impl<'a> CreateResponseV1ResponsesPostRequest<'a> {
+    fn new(client: &'a Client, params: CreateResponseV1ResponsesPostParams) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::Response>,
+        Error<super::types::HttpValidationError>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("v1");
+            url.push('/');
+            url.push_str("responses");
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::POST, url);
+        {
+            let body = &self.params.body;
+            request = request.json(body);
+        }
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self.client.credentials.send(request, &[&[0usize]]).await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            422u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading).await?,
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
+    }
+}
 /// The failures [`Client::v1_search_v1_search_post`] declares.
 #[derive(Debug, Clone)]
 pub enum V1SearchV1SearchPostError {
-    Unauthorized(Box<super::types::V1SearchV1SearchPostResponse401>),
+    Unauthorized(Box<super::types::HttpError>),
     UnprocessableEntity(Box<super::types::ErrorResponse>),
 }
 ///
@@ -378,6 +631,575 @@ impl<'a> V1SearchV1SearchPostRequest<'a> {
                                 .await?
                                 .map(::std::boxed::Box::new)
                                 .map(V1SearchV1SearchPostError::UnprocessableEntity),
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
+    }
+}
+/// The failures [`Client::tasks_runs_post_v1_tasks_runs_post`] declares.
+#[derive(Debug, Clone)]
+pub enum TasksRunsPostV1TasksRunsPostError {
+    Unauthorized(Box<super::types::ErrorResponse>),
+    Status402(Box<super::types::ErrorResponse>),
+    Forbidden(Box<super::types::ErrorResponse>),
+    UnprocessableEntity(Box<super::types::ErrorResponse>),
+    TooManyRequests(Box<super::types::ErrorResponse>),
+}
+///
+/// The parameters of [`Client::tasks_runs_post_v1_tasks_runs_post`]: `POST /v1/tasks/runs`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct TasksRunsPostV1TasksRunsPostParams {
+    ///
+    /// Sent as the `parallel-beta` header parameter.
+    pub parallel_beta: ::std::option::Option<Option<String>>,
+    /// The request body. Required.
+    pub body: super::types::TaskRunInput,
+}
+///
+/// The prepared request for [`Client::tasks_runs_post_v1_tasks_runs_post`]: `POST /v1/tasks/runs`.
+///
+/// Holds the client and the operation's [`TasksRunsPostV1TasksRunsPostParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct TasksRunsPostV1TasksRunsPostRequest<'a> {
+    client: &'a Client,
+    params: TasksRunsPostV1TasksRunsPostParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+impl<'a> TasksRunsPostV1TasksRunsPostRequest<'a> {
+    fn new(client: &'a Client, params: TasksRunsPostV1TasksRunsPostParams) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::TaskRun>,
+        Error<TasksRunsPostV1TasksRunsPostError>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("v1");
+            url.push('/');
+            url.push_str("tasks");
+            url.push('/');
+            url.push_str("runs");
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::POST, url);
+        if let ::std::option::Option::Some(value) = &self.params.parallel_beta {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            request = request
+                .header("parallel-beta", support::style::header_value(&value, false));
+        }
+        {
+            let body = &self.params.body;
+            request = request.json(body);
+        }
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self.client.credentials.send(request, &[&[0usize]]).await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            202u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            401u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(TasksRunsPostV1TasksRunsPostError::Unauthorized),
+                        ),
+                    ),
+                )
+            }
+            402u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(TasksRunsPostV1TasksRunsPostError::Status402),
+                        ),
+                    ),
+                )
+            }
+            403u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(TasksRunsPostV1TasksRunsPostError::Forbidden),
+                        ),
+                    ),
+                )
+            }
+            422u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(TasksRunsPostV1TasksRunsPostError::UnprocessableEntity),
+                        ),
+                    ),
+                )
+            }
+            429u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(TasksRunsPostV1TasksRunsPostError::TooManyRequests),
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
+    }
+}
+/// The failures [`Client::tasks_runs_get_v1_tasks_runs_run_id_get`] declares.
+#[derive(Debug, Clone)]
+pub enum TasksRunsGetV1TasksRunsRunIdGetError {
+    Unauthorized(Box<super::types::ErrorResponse>),
+    NotFound(Box<super::types::ErrorResponse>),
+    UnprocessableEntity(Box<super::types::ErrorResponse>),
+}
+///
+/// The parameters of [`Client::tasks_runs_get_v1_tasks_runs_run_id_get`]: `GET /v1/tasks/runs/{run_id}`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct TasksRunsGetV1TasksRunsRunIdGetParams {
+    ///
+    /// Required. Sent as the `run_id` path parameter.
+    pub run_id: String,
+}
+///
+/// The prepared request for [`Client::tasks_runs_get_v1_tasks_runs_run_id_get`]: `GET /v1/tasks/runs/{run_id}`.
+///
+/// Holds the client and the operation's [`TasksRunsGetV1TasksRunsRunIdGetParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct TasksRunsGetV1TasksRunsRunIdGetRequest<'a> {
+    client: &'a Client,
+    params: TasksRunsGetV1TasksRunsRunIdGetParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+impl<'a> TasksRunsGetV1TasksRunsRunIdGetRequest<'a> {
+    fn new(client: &'a Client, params: TasksRunsGetV1TasksRunsRunIdGetParams) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::TaskRun>,
+        Error<TasksRunsGetV1TasksRunsRunIdGetError>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("v1");
+            url.push('/');
+            url.push_str("tasks");
+            url.push('/');
+            url.push_str("runs");
+            {
+                let mut segment = ::std::string::String::new();
+                {
+                    let value = &self.params.run_id;
+                    let value = ::serde_json::to_value(value)
+                        .unwrap_or(::serde_json::Value::Null);
+                    segment
+                        .push_str(
+                            &support::style::path_segment(
+                                &value,
+                                support::style::Style::Simple,
+                                false,
+                            ),
+                        );
+                }
+                if matches!(segment.as_str(), "" | "." | "..") {
+                    return ::std::result::Result::Err(Error::UnsendablePath {
+                        parameter: "run_id",
+                        rendered: segment,
+                    });
+                }
+                url.push('/');
+                url.push_str(&segment);
+            }
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::GET, url);
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self.client.credentials.send(request, &[&[0usize]]).await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            401u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(TasksRunsGetV1TasksRunsRunIdGetError::Unauthorized),
+                        ),
+                    ),
+                )
+            }
+            404u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(TasksRunsGetV1TasksRunsRunIdGetError::NotFound),
+                        ),
+                    ),
+                )
+            }
+            422u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(
+                                    TasksRunsGetV1TasksRunsRunIdGetError::UnprocessableEntity,
+                                ),
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
+    }
+}
+/// The failures [`Client::tasks_runs_result_get_v1_tasks_runs_run_id_result_get`] declares.
+#[derive(Debug, Clone)]
+pub enum TasksRunsResultGetV1TasksRunsRunIdResultGetError {
+    Unauthorized(Box<super::types::ErrorResponse>),
+    NotFound(Box<super::types::ErrorResponse>),
+    Status408(Box<super::types::ErrorResponse>),
+    UnprocessableEntity(Box<super::types::ErrorResponse>),
+}
+///
+/// The parameters of [`Client::tasks_runs_result_get_v1_tasks_runs_run_id_result_get`]: `GET /v1/tasks/runs/{run_id}/result`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct TasksRunsResultGetV1TasksRunsRunIdResultGetParams {
+    ///
+    /// Sent as the `parallel-beta` header parameter.
+    pub parallel_beta: ::std::option::Option<Option<String>>,
+    ///
+    /// Required. Sent as the `run_id` path parameter.
+    pub run_id: String,
+    ///
+    /// Sent as the `timeout` query parameter.
+    pub timeout: ::std::option::Option<i64>,
+}
+///
+/// The prepared request for [`Client::tasks_runs_result_get_v1_tasks_runs_run_id_result_get`]: `GET /v1/tasks/runs/{run_id}/result`.
+///
+/// Holds the client and the operation's [`TasksRunsResultGetV1TasksRunsRunIdResultGetParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct TasksRunsResultGetV1TasksRunsRunIdResultGetRequest<'a> {
+    client: &'a Client,
+    params: TasksRunsResultGetV1TasksRunsRunIdResultGetParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+impl<'a> TasksRunsResultGetV1TasksRunsRunIdResultGetRequest<'a> {
+    fn new(
+        client: &'a Client,
+        params: TasksRunsResultGetV1TasksRunsRunIdResultGetParams,
+    ) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::TaskRunResult>,
+        Error<TasksRunsResultGetV1TasksRunsRunIdResultGetError>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("v1");
+            url.push('/');
+            url.push_str("tasks");
+            url.push('/');
+            url.push_str("runs");
+            {
+                let mut segment = ::std::string::String::new();
+                {
+                    let value = &self.params.run_id;
+                    let value = ::serde_json::to_value(value)
+                        .unwrap_or(::serde_json::Value::Null);
+                    segment
+                        .push_str(
+                            &support::style::path_segment(
+                                &value,
+                                support::style::Style::Simple,
+                                false,
+                            ),
+                        );
+                }
+                if matches!(segment.as_str(), "" | "." | "..") {
+                    return ::std::result::Result::Err(Error::UnsendablePath {
+                        parameter: "run_id",
+                        rendered: segment,
+                    });
+                }
+                url.push('/');
+                url.push_str(&segment);
+            }
+            url.push('/');
+            url.push_str("result");
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::GET, url);
+        let mut query: ::std::vec::Vec<(::std::string::String, ::std::string::String)> = ::std::vec::Vec::new();
+        if let ::std::option::Option::Some(value) = &self.params.timeout {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            query
+                .extend(
+                    support::style::query_pairs(
+                        "timeout",
+                        &value,
+                        support::style::Style::Form,
+                        true,
+                    ),
+                );
+        }
+        if !query.is_empty() {
+            request = request.query(&query);
+        }
+        if let ::std::option::Option::Some(value) = &self.params.parallel_beta {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            request = request
+                .header("parallel-beta", support::style::header_value(&value, false));
+        }
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self.client.credentials.send(request, &[&[0usize]]).await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            401u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(
+                                    TasksRunsResultGetV1TasksRunsRunIdResultGetError::Unauthorized,
+                                ),
+                        ),
+                    ),
+                )
+            }
+            404u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(
+                                    TasksRunsResultGetV1TasksRunsRunIdResultGetError::NotFound,
+                                ),
+                        ),
+                    ),
+                )
+            }
+            408u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(
+                                    TasksRunsResultGetV1TasksRunsRunIdResultGetError::Status408,
+                                ),
+                        ),
+                    ),
+                )
+            }
+            422u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(
+                                    TasksRunsResultGetV1TasksRunsRunIdResultGetError::UnprocessableEntity,
+                                ),
                         ),
                     ),
                 )

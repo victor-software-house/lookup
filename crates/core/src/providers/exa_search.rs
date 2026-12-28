@@ -2,7 +2,9 @@
 //! warnings, and notices).
 
 use std::collections::BTreeMap;
+use std::str::FromStr;
 
+use bok::EnumStr;
 use jiff::Timestamp;
 use jiff::civil::Date as CivilDate;
 use lookup_exa_api::client::SearchParams;
@@ -10,12 +12,15 @@ use lookup_exa_api::types::{
     AnswerResponseAnswer, ContentsOptions, ContentsOptionsHighlights0, DecisionAnswerOutput,
     DecisionChoiceQuestion, DecisionNoulQuestion, DecisionNoulQuestionCriteria,
     DecisionQuestion as ExaDecisionQuestion, DecisionScoreQuestion, DecisionsInput,
-    SearchDecisionsOutput, SearchRequest, SearchRequestOutputSchema0, SearchRequestType,
-    SearchResponse, SearchSynthesisOutputOutput,
+    OutputSchemaObject, SearchDecisionsOutput, SearchRequest, SearchRequestCategory0,
+    SearchRequestOutputSchema0, SearchRequestType, SearchResponse, SearchSynthesisOutputOutput,
 };
 use lookup_exa_api::{ApiKey as ExaKey, Client as ExaClient};
 use reqwest::Client;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
+use super::ParseProviderError;
 use super::search::{
     SearchHit, SearchQuery, SearchResult, SearchSynthesis, SynthesisCitation, SynthesisGrounding,
     resolved_exa_search_mode, validate_additional_queries,
@@ -27,20 +32,153 @@ use crate::decisions::{
 };
 use crate::paid_fetch::redact_secret;
 
+/// Conservative client-side maximum total property definitions allowed inside
+/// an Exa `outputSchema` tree (upstream rejects over 10 with undocumented
+/// nested counting semantics).
+pub const MAX_EXA_OUTPUT_SCHEMA_PROPERTIES: usize = 8;
+
+/// Conservative client-side maximum nesting depth allowed inside an Exa
+/// `outputSchema` tree.
+pub const MAX_EXA_OUTPUT_SCHEMA_DEPTH: usize = 5;
+
+const ALLOWED_EXA_SCHEMA_KEYS: &[&str] = &[
+    "type",
+    "properties",
+    "required",
+    "additionalProperties",
+    "items",
+    "description",
+    "enum",
+];
+
+/// Exa `/search` content category filter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
+#[bok(rename_all = "kebab-case", copy, trim, case_insensitive, no_from_str)]
+#[serde(rename_all = "kebab-case")]
+pub enum ExaCategory {
+    /// Company pages and corporate sites.
+    Company,
+    /// Academic papers and formal publications.
+    Publication,
+    /// News articles.
+    News,
+    /// Personal blogs and sites.
+    PersonalSite,
+    /// Financial filings and earnings reports.
+    FinancialReport,
+    /// People profiles and biographies.
+    People,
+}
+
+impl FromStr for ExaCategory {
+    type Err = ParseProviderError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::parse_str(s).ok_or_else(|| ParseProviderError {
+            command: "exa.category",
+            rejected: s.trim().to_ascii_lowercase(),
+            allowed: "company, publication, news, personal-site, financial-report, people",
+        })
+    }
+}
+
+impl ExaCategory {
+    const fn to_api(self) -> SearchRequestCategory0 {
+        match self {
+            Self::Company => SearchRequestCategory0::Company,
+            Self::Publication => SearchRequestCategory0::Publication,
+            Self::News => SearchRequestCategory0::News,
+            Self::PersonalSite => SearchRequestCategory0::PersonalSite,
+            Self::FinancialReport => SearchRequestCategory0::FinancialReport,
+            Self::People => SearchRequestCategory0::People,
+        }
+    }
+}
+
+/// Validates a caller-supplied JSON `outputSchema` against `lookup`'s
+/// conservative Exa client guard (root object schema, at most 8 total property
+/// definitions, max nesting depth 5, and only supported schema keywords —
+/// rejecting `format` and other unsupported keys).
+///
+/// # Errors
+///
+/// Returns a descriptive error string when the JSON is malformed or violates
+/// any schema guard rule.
+pub fn validate_exa_output_schema(raw: &str) -> Result<OutputSchemaObject, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("Exa `--output-schema` must not be empty".to_owned());
+    }
+    let parsed: Value = serde_json::from_str(trimmed)
+        .map_err(|err| format!("invalid Exa `--output-schema` JSON: {err}"))?;
+    let Some(root) = parsed.as_object() else {
+        return Err("Exa `--output-schema` must be a JSON object".to_owned());
+    };
+    if root.get("type").and_then(Value::as_str) != Some("object") {
+        return Err(r#"Exa `--output-schema` root must set `"type": "object"`"#.to_owned());
+    }
+    let mut total_props = 0usize;
+    validate_schema_node(&parsed, 1, &mut total_props)?;
+    serde_json::from_value::<OutputSchemaObject>(parsed)
+        .map_err(|err| format!("invalid Exa `--output-schema` shape: {err}"))
+}
+
+fn validate_schema_node(node: &Value, depth: usize, total_props: &mut usize) -> Result<(), String> {
+    if depth > MAX_EXA_OUTPUT_SCHEMA_DEPTH {
+        return Err(format!(
+            "Exa `--output-schema` exceeds maximum nesting depth of {MAX_EXA_OUTPUT_SCHEMA_DEPTH}"
+        ));
+    }
+    let Some(obj) = node.as_object() else {
+        return Err("Exa `--output-schema` nodes must be JSON objects".to_owned());
+    };
+    for key in obj.keys() {
+        if !ALLOWED_EXA_SCHEMA_KEYS.contains(&key.as_str()) {
+            return Err(format!(
+                "Exa `--output-schema` does not allow keyword `{key}` (allowed: {})",
+                ALLOWED_EXA_SCHEMA_KEYS.join(", ")
+            ));
+        }
+    }
+    if let Some(props_val) = obj.get("properties") {
+        let Some(props) = props_val.as_object() else {
+            return Err("Exa `--output-schema` `properties` must be a JSON object".to_owned());
+        };
+        *total_props = total_props.saturating_add(props.len());
+        if *total_props > MAX_EXA_OUTPUT_SCHEMA_PROPERTIES {
+            return Err(format!(
+                "Exa `--output-schema` exceeds maximum of {MAX_EXA_OUTPUT_SCHEMA_PROPERTIES} total properties (got {total_props})"
+            ));
+        }
+        for child in props.values() {
+            validate_schema_node(child, depth + 1, total_props)?;
+        }
+    }
+    if let Some(items) = obj.get("items") {
+        validate_schema_node(items, depth + 1, total_props)?;
+    }
+    Ok(())
+}
+
 pub(crate) async fn search_exa(
     http: &Client,
     base_url: &str,
     key: &str,
     request: &SearchQuery,
     since_date: Option<CivilDate>,
+    until_date: Option<CivilDate>,
 ) -> Result<SearchResult, String> {
     let api_key = ExaKey::new(key).map_err(|err| err.to_string())?;
     let client = ExaClient::new_with_client(base_url, http.clone(), api_key);
     let (effective_mode, routing_note) = resolved_exa_search_mode(request);
     let mode = match effective_mode {
+        ExaSearchMode::Instant => SearchRequestType::Instant,
+        ExaSearchMode::Fast => SearchRequestType::Fast,
         ExaSearchMode::Lite => SearchRequestType::Lite,
         ExaSearchMode::Auto => SearchRequestType::Auto,
+        ExaSearchMode::DeepLite => SearchRequestType::DeepLite,
         ExaSearchMode::Deep => SearchRequestType::Deep,
+        ExaSearchMode::DeepReasoning => SearchRequestType::DeepReasoning,
     };
     let extra_queries =
         validate_additional_queries(&request.additional_queries).map_err(|err| err.to_string())?;
@@ -53,20 +191,34 @@ pub(crate) async fn search_exa(
         ),
         None => None,
     };
+    let end_ts = match until_date {
+        Some(date) => Some(
+            format!("{date}T23:59:59Z")
+                .parse::<Timestamp>()
+                .map_err(|err| format!("failed to format `--until` timestamp: {err}"))?,
+        ),
+        None => None,
+    };
     let contents = ContentsOptions {
         highlights: Some(ContentsOptionsHighlights0::Boolean(Box::new(true))),
         ..ContentsOptions::default()
     };
     let decisions_input = build_exa_decisions(&request.decisions)?;
-    let output_schema = request
-        .synthesize
-        .then(|| SearchRequestOutputSchema0::Text(Box::default()));
+    let output_schema = match request.exa_output_schema.as_deref() {
+        Some(raw) => Some(SearchRequestOutputSchema0::Object(Box::new(
+            validate_exa_output_schema(raw)?,
+        ))),
+        None => request
+            .synthesize
+            .then(|| SearchRequestOutputSchema0::Text(Box::default())),
+    };
 
     let response = client
         .search(SearchParams {
             body: SearchRequest {
                 query: request.query.clone(),
                 type_: Some(mode),
+                category: request.exa_category.map(ExaCategory::to_api),
                 num_results: Some(num),
                 contents: Some(contents),
                 additional_queries: (!extra_queries.is_empty()).then_some(extra_queries),
@@ -75,6 +227,7 @@ pub(crate) async fn search_exa(
                 exclude_domains: (!request.exclude_domains.is_empty())
                     .then(|| request.exclude_domains.clone()),
                 start_published_date: start_ts,
+                end_published_date: end_ts,
                 decisions: decisions_input,
                 output_schema,
                 ..SearchRequest::default()
@@ -130,7 +283,8 @@ fn decode_exa_search_response(
     for notice in raw_notices {
         notes.push(format!("exa notice ({}): {}", notice.code, notice.message));
     }
-    if request.synthesize && synthesis.is_none() {
+    let wants_synthesis = request.synthesize || request.exa_output_schema.is_some();
+    if wants_synthesis && synthesis.is_none() {
         notes.push("exa returned ranked results without synthesis output".to_owned());
     }
     if request.decisions.len() >= 2 && request.limit <= request.exa_dilution_limit {
@@ -174,7 +328,7 @@ fn decode_exa_search_response(
             }
         })
         .collect();
-    let method = if request.synthesize {
+    let method = if wants_synthesis {
         format!("exa-{effective_mode}-synthesis")
     } else {
         format!("exa-{effective_mode}")

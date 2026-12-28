@@ -23,6 +23,7 @@ use lookup_typesafe_api::{
 use reqwest::Client;
 use serde_json::Value;
 
+use super::parallel::call_parallel;
 use super::{
     DecideEndpoints, DecideError, DecideQuery, DecideResult, DecideRoute, DecideUsage,
     DecisionAnswer, DecisionCalibration, DecisionQuestion, DecisionWarning, validate_question,
@@ -45,13 +46,13 @@ enum TypesafeFailure {
     Other(String),
 }
 
-struct ProviderCallContext<'a> {
-    http: &'a Client,
-    query: &'a DecideQuery,
-    config: &'a DecideConfig,
-    calibration: DecisionCalibration,
-    keys: &'a PaidKeys,
-    endpoints: &'a DecideEndpoints,
+pub(super) struct ProviderCallContext<'a> {
+    pub(super) http: &'a Client,
+    pub(super) query: &'a DecideQuery,
+    pub(super) config: &'a DecideConfig,
+    pub(super) calibration: DecisionCalibration,
+    pub(super) keys: &'a PaidKeys,
+    pub(super) endpoints: &'a DecideEndpoints,
 }
 
 /// Evaluates `request.questions` against `request.state` in one batched
@@ -74,7 +75,8 @@ pub async fn run_decide(
     validate_query(request)?;
     if request.model.is_some() && only.is_none() {
         return Err(DecideError::InvalidInput(
-            "`--model` requires an explicit `--provider` (`typesafe` or `perplexity`)".to_owned(),
+            "`--model` requires an explicit `--provider` (`typesafe`, `perplexity`, or `parallel`)"
+                .to_owned(),
         ));
     }
     let http = build_paid_client(request.timeout).map_err(|err| DecideError::HttpClientInit {
@@ -141,6 +143,14 @@ async fn run_explicit_provider(
                 .await
                 .map_err(|detail| DecideError::ProviderFailed {
                     provider: "perplexity",
+                    detail,
+                })
+        }
+        DecideProvider::Parallel => {
+            call_parallel(ctx, route)
+                .await
+                .map_err(|detail| DecideError::ProviderFailed {
+                    provider: "parallel",
                     detail,
                 })
         }
@@ -286,6 +296,20 @@ async fn run_auto_routed(
                     Err(msg) => {
                         notes.push(format!("skipped perplexity: {msg}"));
                         last_error = Some(format!("perplexity: {msg}"));
+                    }
+                }
+            }
+            DecideProvider::Parallel => {
+                let effective_route =
+                    if typesafe_hit_token_cap { DecideRoute::Long } else { initial_route };
+                match call_parallel(ctx, effective_route).await {
+                    Ok(mut res) => {
+                        res.notes.splice(0..0, notes);
+                        return Ok(res);
+                    }
+                    Err(msg) => {
+                        notes.push(format!("skipped parallel: {msg}"));
+                        last_error = Some(format!("parallel: {msg}"));
                     }
                 }
             }

@@ -48,6 +48,8 @@ pub struct DecideConfig {
     /// Perplexity Decisions model used on long states (default
     /// `pplx-decider-latest`).
     pub perplexity_long_model: String,
+    /// Parallel Grounded Decisions mode/model name (default `fast`).
+    pub parallel_model: String,
     /// Allow sending `TypeSafe-Danger-Zone-Long-Context: true` when `TypeSafe`
     /// serves a long-context or `400 max_tokens_exceeded` retry (default
     /// `true`).
@@ -68,6 +70,7 @@ impl Default for DecideConfig {
             typesafe_model: "jev-latest".to_owned(),
             perplexity_short_model: "pplx-decider-flash-latest".to_owned(),
             perplexity_long_model: "pplx-decider-latest".to_owned(),
+            parallel_model: "fast".to_owned(),
             allow_typesafe_long_context: true,
             calibration: DecisionCalibration::default(),
             exa_dilution_limit: 5,
@@ -85,6 +88,7 @@ pub(super) struct RawDecideConfig {
     pub typesafe_model: Option<String>,
     pub perplexity_short_model: Option<String>,
     pub perplexity_long_model: Option<String>,
+    pub parallel_model: Option<String>,
     pub allow_typesafe_long_context: Option<bool>,
     pub noul_unsettled_low: Option<f64>,
     pub noul_unsettled_high: Option<f64>,
@@ -135,6 +139,11 @@ impl RawDecideConfig {
             self.perplexity_long_model,
             defaults.perplexity_long_model,
         )?;
+        let parallel_model = non_empty_model(
+            "decide.parallel_model",
+            self.parallel_model,
+            defaults.parallel_model,
+        )?;
         let noul_unsettled_low = self
             .noul_unsettled_low
             .unwrap_or(defaults.calibration.noul_unsettled_low);
@@ -178,6 +187,7 @@ impl RawDecideConfig {
             typesafe_model,
             perplexity_short_model,
             perplexity_long_model,
+            parallel_model,
             allow_typesafe_long_context: self
                 .allow_typesafe_long_context
                 .unwrap_or(defaults.allow_typesafe_long_context),

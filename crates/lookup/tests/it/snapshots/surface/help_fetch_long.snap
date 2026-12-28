@@ -1,6 +1,5 @@
 ---
 source: crates/lookup/tests/it/surface.rs
-assertion_line: 7
 expression: __ctl_rendered
 ---
 Usage: lookup fetch [OPTIONS] <URL>
@@ -46,6 +45,14 @@ Options
 │  ┆                         ┆                       ┆ 16,384) [env:           │
 │  ┆                         ┆                       ┆ LOOKUP_HIGHLIGHTS_MAX_T │
 │  ┆                         ┆                       ┆ OKENS]                  │
+│  ┆ --context-criteria      ┆ CONTEXT_CRITERIA      ┆ Optional inline `noul`  │
+│  ┆                         ┆                       ┆ criteria evaluated by   │
+│  ┆                         ┆                       ┆ Perplexity              │
+│  ┆                         ┆                       ┆ `/v1/context`           │
+│  ┆                         ┆                       ┆ (`[NAME=]QUESTION`;     │
+│  ┆                         ┆                       ┆ repeatable) [env:       │
+│  ┆                         ┆                       ┆ LOOKUP_CONTEXT_CRITERIA │
+│  ┆                         ┆                       ┆ ]                       │
 │  ┆ --decide                ┆ DECIDE                ┆ Evaluate one or more    │
 │  ┆                         ┆                       ┆ typed decision specs    │
 │  ┆                         ┆                       ┆ (`noul`, `choice`,      │
@@ -56,7 +63,8 @@ Options
 │  ┆                         ┆                       ┆ LOOKUP_DECIDE]          │
 │  ┆ --decide-provider       ┆ DECIDE_PROVIDER       ┆ Explicit decider        │
 │  ┆                         ┆                       ┆ provider (`typesafe`,   │
-│  ┆                         ┆                       ┆ `perplexity`) used with │
+│  ┆                         ┆                       ┆ `perplexity`,           │
+│  ┆                         ┆                       ┆ `parallel`) used with   │
 │  ┆                         ┆                       ┆ `--decide` [env:        │
 │  ┆                         ┆                       ┆ LOOKUP_DECIDE_PROVIDER] │
 │  ┆ --no-paid               ┆                       ┆ Disable paid provider   │

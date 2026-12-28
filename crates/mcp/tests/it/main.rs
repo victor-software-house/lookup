@@ -7,6 +7,7 @@ mod daemon;
 mod decide;
 mod firecrawl;
 mod protocol;
+mod provider_parity;
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -497,14 +498,8 @@ async fn mcp_synthesize_renders_grounding_markdown_and_rejects_lite() {
         .execute_synthesize(SynthesizeToolParams {
             query: "rust 1.100 workspace lints".to_owned(),
             limit: Some(5),
-            include_domains: Vec::new(),
-            exclude_domains: Vec::new(),
-            since: None,
             search_mode: Some("deep".to_owned()),
-            additional_queries: Vec::new(),
-            decisions: Vec::new(),
-            no_paid: false,
-            refresh: false,
+            ..SynthesizeToolParams::default()
         })
         .await
         .unwrap();
@@ -518,15 +513,8 @@ async fn mcp_synthesize_renders_grounding_markdown_and_rejects_lite() {
     let lite = mcp
         .execute_synthesize(SynthesizeToolParams {
             query: "rust 1.100 workspace lints".to_owned(),
-            limit: None,
-            include_domains: Vec::new(),
-            exclude_domains: Vec::new(),
-            since: None,
             search_mode: Some("lite".to_owned()),
-            additional_queries: Vec::new(),
-            decisions: Vec::new(),
-            no_paid: false,
-            refresh: false,
+            ..SynthesizeToolParams::default()
         })
         .await
         .unwrap();

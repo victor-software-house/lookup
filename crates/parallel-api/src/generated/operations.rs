@@ -9,14 +9,24 @@
 /// compiling when the description gains, loses, or renames an operation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Operation {
+    GroundedDecisionsV1DecisionsPost,
     ExtractV1ExtractPost,
+    CreateResponseV1ResponsesPost,
     V1SearchV1SearchPost,
+    TasksRunsPostV1TasksRunsPost,
+    TasksRunsGetV1TasksRunsRunIdGet,
+    TasksRunsResultGetV1TasksRunsRunIdResultGet,
 }
 /// One route `server::router()` registers: the operations a real router accepted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Route {
+    GroundedDecisionsV1DecisionsPost,
     ExtractV1ExtractPost,
+    CreateResponseV1ResponsesPost,
     V1SearchV1SearchPost,
+    TasksRunsPostV1TasksRunsPost,
+    TasksRunsGetV1TasksRunsRunIdGet,
+    TasksRunsResultGetV1TasksRunsRunIdResultGet,
 }
 /// The HTTP method an operation is declared under: the eight path-item methods progeny
 /// supports. A method a later specification adds is a new variant, and therefore a
@@ -71,7 +81,13 @@ struct Entry {
     route: ::std::option::Option<Route>,
 }
 /// The facts of every operation, indexed by its discriminant.
-static TABLE: [Entry; 2] = [
+static TABLE: [Entry; 7] = [
+    Entry {
+        rust_name: "grounded_decisions_v1_decisions_post",
+        method: Method::Post,
+        path: "/v1/decisions",
+        route: ::std::option::Option::Some(Route::GroundedDecisionsV1DecisionsPost),
+    },
     Entry {
         rust_name: "extract_v1_extract_post",
         method: Method::Post,
@@ -79,21 +95,60 @@ static TABLE: [Entry; 2] = [
         route: ::std::option::Option::Some(Route::ExtractV1ExtractPost),
     },
     Entry {
+        rust_name: "create_response_v1_responses_post",
+        method: Method::Post,
+        path: "/v1/responses",
+        route: ::std::option::Option::Some(Route::CreateResponseV1ResponsesPost),
+    },
+    Entry {
         rust_name: "v1_search_v1_search_post",
         method: Method::Post,
         path: "/v1/search",
         route: ::std::option::Option::Some(Route::V1SearchV1SearchPost),
     },
+    Entry {
+        rust_name: "tasks_runs_post_v1_tasks_runs_post",
+        method: Method::Post,
+        path: "/v1/tasks/runs",
+        route: ::std::option::Option::Some(Route::TasksRunsPostV1TasksRunsPost),
+    },
+    Entry {
+        rust_name: "tasks_runs_get_v1_tasks_runs_run_id_get",
+        method: Method::Get,
+        path: "/v1/tasks/runs/{run_id}",
+        route: ::std::option::Option::Some(Route::TasksRunsGetV1TasksRunsRunIdGet),
+    },
+    Entry {
+        rust_name: "tasks_runs_result_get_v1_tasks_runs_run_id_result_get",
+        method: Method::Get,
+        path: "/v1/tasks/runs/{run_id}/result",
+        route: ::std::option::Option::Some(
+            Route::TasksRunsResultGetV1TasksRunsRunIdResultGet,
+        ),
+    },
 ];
 /// The operation behind every route, indexed by the route's discriminant.
-static ROUTES: [Operation; 2] = [
+static ROUTES: [Operation; 7] = [
+    Operation::GroundedDecisionsV1DecisionsPost,
     Operation::ExtractV1ExtractPost,
+    Operation::CreateResponseV1ResponsesPost,
     Operation::V1SearchV1SearchPost,
+    Operation::TasksRunsPostV1TasksRunsPost,
+    Operation::TasksRunsGetV1TasksRunsRunIdGet,
+    Operation::TasksRunsResultGetV1TasksRunsRunIdResultGet,
 ];
 impl Operation {
     /// Every operation, in the model's order: by path template, then by method in the
     /// order a path item lists them. Stable across runs of the same description.
-    pub const ALL: &[Self] = &[Self::ExtractV1ExtractPost, Self::V1SearchV1SearchPost];
+    pub const ALL: &[Self] = &[
+        Self::GroundedDecisionsV1DecisionsPost,
+        Self::ExtractV1ExtractPost,
+        Self::CreateResponseV1ResponsesPost,
+        Self::V1SearchV1SearchPost,
+        Self::TasksRunsPostV1TasksRunsPost,
+        Self::TasksRunsGetV1TasksRunsRunIdGet,
+        Self::TasksRunsResultGetV1TasksRunsRunIdResultGet,
+    ];
     /// The Rust name progeny gave the operation: the client method, the server trait
     /// method, the `pagination` configuration key, and the label a server `Rejection`
     /// carries. Derived from `operationId` with collision suffixes, so not stable across
@@ -121,7 +176,15 @@ impl Operation {
 }
 impl Route {
     /// Every registered route, in the order of [`Operation::ALL`].
-    pub const ALL: &[Self] = &[Self::ExtractV1ExtractPost, Self::V1SearchV1SearchPost];
+    pub const ALL: &[Self] = &[
+        Self::GroundedDecisionsV1DecisionsPost,
+        Self::ExtractV1ExtractPost,
+        Self::CreateResponseV1ResponsesPost,
+        Self::V1SearchV1SearchPost,
+        Self::TasksRunsPostV1TasksRunsPost,
+        Self::TasksRunsGetV1TasksRunsRunIdGet,
+        Self::TasksRunsResultGetV1TasksRunsRunIdResultGet,
+    ];
     /// The operation this route serves.
     #[must_use]
     pub const fn operation(self) -> Operation {

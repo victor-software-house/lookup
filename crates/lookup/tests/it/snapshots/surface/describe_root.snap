@@ -834,6 +834,19 @@ expression: __ctl_rendered
           "takes_values": true
         },
         {
+          "id": "context_criteria",
+          "long": "context-criteria",
+          "value_names": [
+            "CONTEXT_CRITERIA"
+          ],
+          "help": "Optional inline `noul` criteria evaluated by Perplexity `/v1/context` (`[NAME=]QUESTION`; repeatable)",
+          "env": "LOOKUP_CONTEXT_CRITERIA",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
           "id": "decide",
           "long": "decide",
           "value_names": [
@@ -852,7 +865,7 @@ expression: __ctl_rendered
           "value_names": [
             "DECIDE_PROVIDER"
           ],
-          "help": "Explicit decider provider (`typesafe`, `perplexity`) used with `--decide`",
+          "help": "Explicit decider provider (`typesafe`, `perplexity`, `parallel`) used with `--decide`",
           "env": "LOOKUP_DECIDE_PROVIDER",
           "requirement": "optional",
           "scope": "local",
@@ -1031,6 +1044,14 @@ expression: __ctl_rendered
             "type": "string",
             "x-ctl-flag": "--config"
           },
+          "context-criteria": {
+            "description": "Optional inline `noul` criteria evaluated by Perplexity `/v1/context` (`[NAME=]QUESTION`; repeatable)",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-flag": "--context-criteria"
+          },
           "decide": {
             "description": "Evaluate one or more typed decision specs (`noul`, `choice`, `score`, or JSON) against the full fetched page body in one batched call",
             "items": {
@@ -1040,7 +1061,7 @@ expression: __ctl_rendered
             "x-ctl-flag": "--decide"
           },
           "decide-provider": {
-            "description": "Explicit decider provider (`typesafe`, `perplexity`) used with `--decide`",
+            "description": "Explicit decider provider (`typesafe`, `perplexity`, `parallel`) used with `--decide`",
             "type": "string",
             "x-ctl-flag": "--decide-provider"
           },
@@ -1107,6 +1128,10 @@ expression: __ctl_rendered
         ],
         "type": "object",
         "x-ctl-conflicts": [
+          [
+            "context-criteria",
+            "subpages"
+          ],
           [
             "decide",
             "subpages"
@@ -1934,12 +1959,25 @@ expression: __ctl_rendered
           "takes_values": true
         },
         {
+          "id": "until",
+          "long": "until",
+          "value_names": [
+            "UNTIL"
+          ],
+          "help": "Inclusive upper bound on publication date (`YYYY-MM-DD`; Exa and Perplexity)",
+          "env": "LOOKUP_UNTIL",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
           "id": "search_type",
           "long": "type",
           "value_names": [
             "search_type"
           ],
-          "help": "Exa search type (`lite`, `auto`, `deep`), overriding `[exa].search`",
+          "help": "Exa search type (`instant`, `fast`, `lite`, `auto`, `deep-lite`, `deep`, `deep-reasoning`), overriding `[exa].search`",
           "env": "LOOKUP_TYPE",
           "requirement": "optional",
           "scope": "local",
@@ -1952,8 +1990,34 @@ expression: __ctl_rendered
           "value_names": [
             "ADDITIONAL_QUERIES"
           ],
-          "help": "Extra Exa query variants (`additionalQueries`, up to 10; repeatable; Exa `deep` only — auto-routes to `deep` when `--type` is omitted)",
+          "help": "Extra query variants (up to 10; repeatable; Exa deep modes auto-route to `deep` when `--type` is omitted; also forwarded as Parallel `search_queries`)",
           "env": "LOOKUP_ADDITIONAL_QUERY",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "exa_category",
+          "long": "exa-category",
+          "value_names": [
+            "EXA_CATEGORY"
+          ],
+          "help": "Exa category filter (`company`, `publication`, `news`, `personal-site`, `financial-report`, `people`; Exa only)",
+          "env": "LOOKUP_EXA_CATEGORY",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "output_schema",
+          "long": "output-schema",
+          "value_names": [
+            "OUTPUT_SCHEMA"
+          ],
+          "help": "Custom JSON object `outputSchema` for Exa synthesis (enforces `<= 8` properties, depth `<= 5`, and no `format` key; Exa only)",
+          "env": "LOOKUP_OUTPUT_SCHEMA",
           "requirement": "optional",
           "scope": "local",
           "hidden": false,
@@ -1967,6 +2031,45 @@ expression: __ctl_rendered
           ],
           "help": "Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`, `score:`, or JSON; repeatable; Exa only)",
           "env": "LOOKUP_DECISION",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "recency",
+          "long": "recency",
+          "value_names": [
+            "RECENCY"
+          ],
+          "help": "Perplexity recency window (`hour`, `day`, `week`, `month`, `year`; Perplexity only)",
+          "env": "LOOKUP_RECENCY",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "languages",
+          "long": "lang",
+          "value_names": [
+            "LANGUAGES"
+          ],
+          "help": "ISO-639-1 language code filter (repeatable; Perplexity only)",
+          "env": "LOOKUP_LANG",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "country",
+          "long": "country",
+          "value_names": [
+            "COUNTRY"
+          ],
+          "help": "ISO-3166-1 alpha-2 country code filter (for example `US`; Perplexity only)",
+          "env": "LOOKUP_COUNTRY",
           "requirement": "optional",
           "scope": "local",
           "hidden": false,
@@ -2085,7 +2188,7 @@ expression: __ctl_rendered
           "value_names": [
             "DECIDE"
           ],
-          "help": "Evaluate one or more typed decision specs against the returned search hits via standalone decider providers (`typesafe`, `perplexity`)",
+          "help": "Evaluate one or more typed decision specs against the returned search hits via standalone decider providers (`typesafe`, `perplexity`, `parallel`)",
           "env": "LOOKUP_DECIDE",
           "requirement": "optional",
           "scope": "local",
@@ -2098,7 +2201,7 @@ expression: __ctl_rendered
           "value_names": [
             "DECIDE_PROVIDER"
           ],
-          "help": "Explicit decider provider (`typesafe`, `perplexity`) used with `--decide`",
+          "help": "Explicit decider provider (`typesafe`, `perplexity`, `parallel`) used with `--decide`",
           "env": "LOOKUP_DECIDE_PROVIDER",
           "requirement": "optional",
           "scope": "local",
@@ -2299,7 +2402,7 @@ expression: __ctl_rendered
         "additionalProperties": false,
         "properties": {
           "additional-query": {
-            "description": "Extra Exa query variants (`additionalQueries`, up to 10; repeatable; Exa `deep` only — auto-routes to `deep` when `--type` is omitted)",
+            "description": "Extra query variants (up to 10; repeatable; Exa deep modes auto-route to `deep` when `--type` is omitted; also forwarded as Parallel `search_queries`)",
             "items": {
               "type": "string"
             },
@@ -2319,8 +2422,13 @@ expression: __ctl_rendered
             "type": "string",
             "x-ctl-flag": "--config"
           },
+          "country": {
+            "description": "ISO-3166-1 alpha-2 country code filter (for example `US`; Perplexity only)",
+            "type": "string",
+            "x-ctl-flag": "--country"
+          },
           "decide": {
-            "description": "Evaluate one or more typed decision specs against the returned search hits via standalone decider providers (`typesafe`, `perplexity`)",
+            "description": "Evaluate one or more typed decision specs against the returned search hits via standalone decider providers (`typesafe`, `perplexity`, `parallel`)",
             "items": {
               "type": "string"
             },
@@ -2328,7 +2436,7 @@ expression: __ctl_rendered
             "x-ctl-flag": "--decide"
           },
           "decide-provider": {
-            "description": "Explicit decider provider (`typesafe`, `perplexity`) used with `--decide`",
+            "description": "Explicit decider provider (`typesafe`, `perplexity`, `parallel`) used with `--decide`",
             "type": "string",
             "x-ctl-flag": "--decide-provider"
           },
@@ -2345,6 +2453,11 @@ expression: __ctl_rendered
             "description": "Include 0-credit Alexandria tool contracts matched by returned web result domains (Firecrawl only)",
             "type": "boolean",
             "x-ctl-flag": "--domain-tools"
+          },
+          "exa-category": {
+            "description": "Exa category filter (`company`, `publication`, `news`, `personal-site`, `financial-report`, `people`; Exa only)",
+            "type": "string",
+            "x-ctl-flag": "--exa-category"
           },
           "exclude-domain": {
             "description": "Exclude results from one or more domains",
@@ -2377,6 +2490,14 @@ expression: __ctl_rendered
             "type": "string",
             "x-ctl-flag": "--lane"
           },
+          "lang": {
+            "description": "ISO-639-1 language code filter (repeatable; Perplexity only)",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-flag": "--lang"
+          },
           "limit": {
             "default": 10,
             "description": "Maximum number of hits to return (1 to 20)",
@@ -2395,6 +2516,11 @@ expression: __ctl_rendered
             "description": "Disable paid provider steps",
             "type": "boolean",
             "x-ctl-flag": "--no-paid"
+          },
+          "output-schema": {
+            "description": "Custom JSON object `outputSchema` for Exa synthesis (enforces `<= 8` properties, depth `<= 5`, and no `format` key; Exa only)",
+            "type": "string",
+            "x-ctl-flag": "--output-schema"
           },
           "paper-author": {
             "description": "Filter Firecrawl `/search/research/papers` by author substring (repeatable; Firecrawl only)",
@@ -2428,6 +2554,11 @@ expression: __ctl_rendered
             "type": "boolean",
             "x-ctl-flag": "--quiet"
           },
+          "recency": {
+            "description": "Perplexity recency window (`hour`, `day`, `week`, `month`, `year`; Perplexity only)",
+            "type": "string",
+            "x-ctl-flag": "--recency"
+          },
           "refresh": {
             "default": false,
             "description": "Bypass fresh cached entries and write the refreshed result",
@@ -2454,9 +2585,14 @@ expression: __ctl_rendered
             "x-ctl-flag": "--timeout"
           },
           "type": {
-            "description": "Exa search type (`lite`, `auto`, `deep`), overriding `[exa].search`",
+            "description": "Exa search type (`instant`, `fast`, `lite`, `auto`, `deep-lite`, `deep`, `deep-reasoning`), overriding `[exa].search`",
             "type": "string",
             "x-ctl-flag": "--type"
+          },
+          "until": {
+            "description": "Inclusive upper bound on publication date (`YYYY-MM-DD`; Exa and Perplexity)",
+            "type": "string",
+            "x-ctl-flag": "--until"
           }
         },
         "required": [
@@ -3031,6 +3167,19 @@ expression: __ctl_rendered
           "takes_values": true
         },
         {
+          "id": "until",
+          "long": "until",
+          "value_names": [
+            "UNTIL"
+          ],
+          "help": "Inclusive upper bound on publication date (`YYYY-MM-DD`; Exa and Perplexity)",
+          "env": "LOOKUP_UNTIL",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
           "id": "search_type",
           "long": "type",
           "value_names": [
@@ -3052,8 +3201,34 @@ expression: __ctl_rendered
           "value_names": [
             "ADDITIONAL_QUERIES"
           ],
-          "help": "Extra Exa query variants (`additionalQueries`, up to 10; repeatable; Exa `deep` only — auto-routes to `deep` when `--type` is omitted)",
+          "help": "Extra query variants (up to 10; repeatable; Exa deep modes auto-route to `deep` when `--type` is omitted; also forwarded as Parallel `search_queries`)",
           "env": "LOOKUP_ADDITIONAL_QUERY",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "exa_category",
+          "long": "exa-category",
+          "value_names": [
+            "EXA_CATEGORY"
+          ],
+          "help": "Exa category filter (`company`, `publication`, `news`, `personal-site`, `financial-report`, `people`; Exa only)",
+          "env": "LOOKUP_EXA_CATEGORY",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "output_schema",
+          "long": "output-schema",
+          "value_names": [
+            "OUTPUT_SCHEMA"
+          ],
+          "help": "Custom JSON object `outputSchema` for Exa synthesis (enforces `<= 8` properties, depth `<= 5`, and no `format` key; Exa only)",
+          "env": "LOOKUP_OUTPUT_SCHEMA",
           "requirement": "optional",
           "scope": "local",
           "hidden": false,
@@ -3253,7 +3428,7 @@ expression: __ctl_rendered
         "additionalProperties": false,
         "properties": {
           "additional-query": {
-            "description": "Extra Exa query variants (`additionalQueries`, up to 10; repeatable; Exa `deep` only — auto-routes to `deep` when `--type` is omitted)",
+            "description": "Extra query variants (up to 10; repeatable; Exa deep modes auto-route to `deep` when `--type` is omitted; also forwarded as Parallel `search_queries`)",
             "items": {
               "type": "string"
             },
@@ -3272,6 +3447,11 @@ expression: __ctl_rendered
             },
             "type": "array",
             "x-ctl-flag": "--decision"
+          },
+          "exa-category": {
+            "description": "Exa category filter (`company`, `publication`, `news`, `personal-site`, `financial-report`, `people`; Exa only)",
+            "type": "string",
+            "x-ctl-flag": "--exa-category"
           },
           "exclude-domain": {
             "description": "Exclude results from one or more domains",
@@ -3308,6 +3488,11 @@ expression: __ctl_rendered
             "type": "boolean",
             "x-ctl-flag": "--no-paid"
           },
+          "output-schema": {
+            "description": "Custom JSON object `outputSchema` for Exa synthesis (enforces `<= 8` properties, depth `<= 5`, and no `format` key; Exa only)",
+            "type": "string",
+            "x-ctl-flag": "--output-schema"
+          },
           "query": {
             "description": "Research query to synthesize via Exa deep search",
             "type": "string",
@@ -3341,6 +3526,11 @@ expression: __ctl_rendered
             "description": "Exa search type (`deep` default, or `auto`; `lite` is rejected)",
             "type": "string",
             "x-ctl-flag": "--type"
+          },
+          "until": {
+            "description": "Inclusive upper bound on publication date (`YYYY-MM-DD`; Exa and Perplexity)",
+            "type": "string",
+            "x-ctl-flag": "--until"
           }
         },
         "required": [
@@ -3739,7 +3929,7 @@ expression: __ctl_rendered
           "value_names": [
             "PROVIDER"
           ],
-          "help": "Run one explicit decider provider (`typesafe`, `perplexity`) with no fallback",
+          "help": "Run one explicit decider provider (`typesafe`, `perplexity`, `parallel`) with no fallback",
           "env": "LOOKUP_PROVIDER",
           "requirement": "optional",
           "scope": "local",
@@ -3967,7 +4157,7 @@ expression: __ctl_rendered
             "x-ctl-flag": "--no-paid"
           },
           "provider": {
-            "description": "Run one explicit decider provider (`typesafe`, `perplexity`) with no fallback",
+            "description": "Run one explicit decider provider (`typesafe`, `perplexity`, `parallel`) with no fallback",
             "type": "string",
             "x-ctl-flag": "--provider"
           },

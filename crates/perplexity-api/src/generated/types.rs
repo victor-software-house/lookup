@@ -437,6 +437,1690 @@ impl serde::Serialize for LocateSpan {
         state.end()
     }
 }
+/// Generated from `/components/schemas/ApiChatCompletionsRequest`.
+#[derive(Clone, Debug)]
+pub struct ApiChatCompletionsRequest {
+    pub disable_search: Option<bool>,
+    pub enable_search_classifier: Option<bool>,
+    pub image_domain_filter: Option<Vec<String>>,
+    pub image_format_filter: Option<Vec<String>>,
+    pub language_preference: Option<String>,
+    pub last_updated_after_filter: Option<String>,
+    pub last_updated_before_filter: Option<String>,
+    pub max_tokens: Option<u64>,
+    pub messages: Vec<ChatMessageInput>,
+    pub model: ApiChatCompletionsRequestModel,
+    pub reasoning_effort: Option<ApiChatCompletionsRequestReasoningEffort0>,
+    pub response_format: Option<ApiChatCompletionsRequestResponseFormat>,
+    pub return_images: Option<bool>,
+    pub return_related_questions: Option<bool>,
+    pub search_after_date_filter: Option<String>,
+    pub search_before_date_filter: Option<String>,
+    pub search_domain_filter: Option<Vec<String>>,
+    pub search_language_filter: Option<Vec<String>>,
+    pub search_mode: Option<ApiChatCompletionsRequestSearchMode0>,
+    pub search_recency_filter: Option<SearchRecencyFilter>,
+    pub stop: Option<ApiChatCompletionsRequestStop>,
+    ///
+    /// The server assumes `false` when this member is absent.
+    pub stream: Option<bool>,
+    ///
+    /// The server assumes `"full"` when this member is absent.
+    pub stream_mode: Option<ApiChatCompletionsRequestStreamMode>,
+    pub temperature: Option<f64>,
+    pub top_p: Option<f64>,
+    pub web_search_options: Option<WebSearchOptions>,
+}
+impl<'de> super::support::Assemble<'de> for ApiChatCompletionsRequest {
+    const NAME: &'static str = "ApiChatCompletionsRequest";
+    const FIELDS: &'static [&'static str] = &[
+        "disable_search",
+        "enable_search_classifier",
+        "image_domain_filter",
+        "image_format_filter",
+        "language_preference",
+        "last_updated_after_filter",
+        "last_updated_before_filter",
+        "max_tokens",
+        "messages",
+        "model",
+        "reasoning_effort",
+        "response_format",
+        "return_images",
+        "return_related_questions",
+        "search_after_date_filter",
+        "search_before_date_filter",
+        "search_domain_filter",
+        "search_language_filter",
+        "search_mode",
+        "search_recency_filter",
+        "stop",
+        "stream",
+        "stream_mode",
+        "temperature",
+        "top_p",
+        "web_search_options",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            disable_search: buffer.take("disable_search")?,
+            enable_search_classifier: buffer.take("enable_search_classifier")?,
+            image_domain_filter: buffer.take("image_domain_filter")?,
+            image_format_filter: buffer.take("image_format_filter")?,
+            language_preference: buffer.take("language_preference")?,
+            last_updated_after_filter: buffer.take("last_updated_after_filter")?,
+            last_updated_before_filter: buffer.take("last_updated_before_filter")?,
+            max_tokens: buffer.take("max_tokens")?,
+            messages: buffer.take("messages")?,
+            model: buffer.take("model")?,
+            reasoning_effort: buffer.take("reasoning_effort")?,
+            response_format: buffer.take("response_format")?,
+            return_images: buffer.take("return_images")?,
+            return_related_questions: buffer.take("return_related_questions")?,
+            search_after_date_filter: buffer.take("search_after_date_filter")?,
+            search_before_date_filter: buffer.take("search_before_date_filter")?,
+            search_domain_filter: buffer.take("search_domain_filter")?,
+            search_language_filter: buffer.take("search_language_filter")?,
+            search_mode: buffer.take("search_mode")?,
+            search_recency_filter: buffer.take("search_recency_filter")?,
+            stop: buffer.take("stop")?,
+            stream: buffer.take("stream")?,
+            stream_mode: buffer.take("stream_mode")?,
+            temperature: buffer.take("temperature")?,
+            top_p: buffer.take("top_p")?,
+            web_search_options: buffer.take("web_search_options")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ApiChatCompletionsRequest {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ApiChatCompletionsRequest {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 2usize;
+        if self.disable_search.is_some() {
+            count += 1;
+        }
+        if self.enable_search_classifier.is_some() {
+            count += 1;
+        }
+        if self.image_domain_filter.is_some() {
+            count += 1;
+        }
+        if self.image_format_filter.is_some() {
+            count += 1;
+        }
+        if self.language_preference.is_some() {
+            count += 1;
+        }
+        if self.last_updated_after_filter.is_some() {
+            count += 1;
+        }
+        if self.last_updated_before_filter.is_some() {
+            count += 1;
+        }
+        if self.max_tokens.is_some() {
+            count += 1;
+        }
+        if self.reasoning_effort.is_some() {
+            count += 1;
+        }
+        if self.response_format.is_some() {
+            count += 1;
+        }
+        if self.return_images.is_some() {
+            count += 1;
+        }
+        if self.return_related_questions.is_some() {
+            count += 1;
+        }
+        if self.search_after_date_filter.is_some() {
+            count += 1;
+        }
+        if self.search_before_date_filter.is_some() {
+            count += 1;
+        }
+        if self.search_domain_filter.is_some() {
+            count += 1;
+        }
+        if self.search_language_filter.is_some() {
+            count += 1;
+        }
+        if self.search_mode.is_some() {
+            count += 1;
+        }
+        if self.search_recency_filter.is_some() {
+            count += 1;
+        }
+        if self.stop.is_some() {
+            count += 1;
+        }
+        if self.stream.is_some() {
+            count += 1;
+        }
+        if self.stream_mode.is_some() {
+            count += 1;
+        }
+        if self.temperature.is_some() {
+            count += 1;
+        }
+        if self.top_p.is_some() {
+            count += 1;
+        }
+        if self.web_search_options.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("ApiChatCompletionsRequest", count)?;
+        if self.disable_search.is_some() {
+            state.serialize_field("disable_search", &self.disable_search)?;
+        } else {
+            state.skip_field("disable_search")?;
+        }
+        if self.enable_search_classifier.is_some() {
+            state
+                .serialize_field(
+                    "enable_search_classifier",
+                    &self.enable_search_classifier,
+                )?;
+        } else {
+            state.skip_field("enable_search_classifier")?;
+        }
+        if self.image_domain_filter.is_some() {
+            state.serialize_field("image_domain_filter", &self.image_domain_filter)?;
+        } else {
+            state.skip_field("image_domain_filter")?;
+        }
+        if self.image_format_filter.is_some() {
+            state.serialize_field("image_format_filter", &self.image_format_filter)?;
+        } else {
+            state.skip_field("image_format_filter")?;
+        }
+        if self.language_preference.is_some() {
+            state.serialize_field("language_preference", &self.language_preference)?;
+        } else {
+            state.skip_field("language_preference")?;
+        }
+        if self.last_updated_after_filter.is_some() {
+            state
+                .serialize_field(
+                    "last_updated_after_filter",
+                    &self.last_updated_after_filter,
+                )?;
+        } else {
+            state.skip_field("last_updated_after_filter")?;
+        }
+        if self.last_updated_before_filter.is_some() {
+            state
+                .serialize_field(
+                    "last_updated_before_filter",
+                    &self.last_updated_before_filter,
+                )?;
+        } else {
+            state.skip_field("last_updated_before_filter")?;
+        }
+        if self.max_tokens.is_some() {
+            state.serialize_field("max_tokens", &self.max_tokens)?;
+        } else {
+            state.skip_field("max_tokens")?;
+        }
+        state.serialize_field("messages", &self.messages)?;
+        state.serialize_field("model", &self.model)?;
+        if self.reasoning_effort.is_some() {
+            state.serialize_field("reasoning_effort", &self.reasoning_effort)?;
+        } else {
+            state.skip_field("reasoning_effort")?;
+        }
+        if self.response_format.is_some() {
+            state.serialize_field("response_format", &self.response_format)?;
+        } else {
+            state.skip_field("response_format")?;
+        }
+        if self.return_images.is_some() {
+            state.serialize_field("return_images", &self.return_images)?;
+        } else {
+            state.skip_field("return_images")?;
+        }
+        if self.return_related_questions.is_some() {
+            state
+                .serialize_field(
+                    "return_related_questions",
+                    &self.return_related_questions,
+                )?;
+        } else {
+            state.skip_field("return_related_questions")?;
+        }
+        if self.search_after_date_filter.is_some() {
+            state
+                .serialize_field(
+                    "search_after_date_filter",
+                    &self.search_after_date_filter,
+                )?;
+        } else {
+            state.skip_field("search_after_date_filter")?;
+        }
+        if self.search_before_date_filter.is_some() {
+            state
+                .serialize_field(
+                    "search_before_date_filter",
+                    &self.search_before_date_filter,
+                )?;
+        } else {
+            state.skip_field("search_before_date_filter")?;
+        }
+        if self.search_domain_filter.is_some() {
+            state.serialize_field("search_domain_filter", &self.search_domain_filter)?;
+        } else {
+            state.skip_field("search_domain_filter")?;
+        }
+        if self.search_language_filter.is_some() {
+            state
+                .serialize_field(
+                    "search_language_filter",
+                    &self.search_language_filter,
+                )?;
+        } else {
+            state.skip_field("search_language_filter")?;
+        }
+        if self.search_mode.is_some() {
+            state.serialize_field("search_mode", &self.search_mode)?;
+        } else {
+            state.skip_field("search_mode")?;
+        }
+        if self.search_recency_filter.is_some() {
+            state.serialize_field("search_recency_filter", &self.search_recency_filter)?;
+        } else {
+            state.skip_field("search_recency_filter")?;
+        }
+        if self.stop.is_some() {
+            state.serialize_field("stop", &self.stop)?;
+        } else {
+            state.skip_field("stop")?;
+        }
+        if self.stream.is_some() {
+            state.serialize_field("stream", &self.stream)?;
+        } else {
+            state.skip_field("stream")?;
+        }
+        if self.stream_mode.is_some() {
+            state.serialize_field("stream_mode", &self.stream_mode)?;
+        } else {
+            state.skip_field("stream_mode")?;
+        }
+        if self.temperature.is_some() {
+            state.serialize_field("temperature", &self.temperature)?;
+        } else {
+            state.skip_field("temperature")?;
+        }
+        if self.top_p.is_some() {
+            state.serialize_field("top_p", &self.top_p)?;
+        } else {
+            state.skip_field("top_p")?;
+        }
+        if self.web_search_options.is_some() {
+            state.serialize_field("web_search_options", &self.web_search_options)?;
+        } else {
+            state.skip_field("web_search_options")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ChatMessage-Input`.
+#[derive(Clone, Debug)]
+pub struct ChatMessageInput {
+    pub content: Option<ChatMessageInputContent>,
+    pub role: ChatMessageRole,
+}
+impl<'de> super::support::Assemble<'de> for ChatMessageInput {
+    const NAME: &'static str = "ChatMessageInput";
+    const FIELDS: &'static [&'static str] = &["content", "role"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            content: buffer.take("content")?,
+            role: buffer.take("role")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ChatMessageInput {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ChatMessageInput {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 2usize;
+        let mut state = serializer.serialize_struct("ChatMessageInput", count)?;
+        state.serialize_field("content", &self.content)?;
+        state.serialize_field("role", &self.role)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ChatMessage-Input/properties/content`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum ChatMessageInputContent {
+    Text(Box<String>),
+    ChatMessageInputContent1ItemList(Box<Vec<ChatMessageInputContent1Item>>),
+    /// A payload that fits no variant's shape, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
+    Unknown(Box<serde_json::Value>),
+}
+/// Generated from `/components/schemas/ChatMessage-Input/properties/content/anyOf/1/items`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "type")]
+pub enum ChatMessageInputContent1Item {
+    #[serde(rename = "text")]
+    Text(Box<ChatMessageContentTextChunk>),
+    #[serde(rename = "image_url")]
+    ImageUrl(Box<ChatMessageContentImageChunk>),
+    #[serde(rename = "file_url")]
+    FileUrl(Box<ChatMessageContentFileChunk>),
+    #[serde(rename = "pdf_url")]
+    PdfUrl(Box<ChatMessageContentPdfChunk>),
+    #[serde(rename = "video_url")]
+    VideoUrl(Box<ChatMessageContentVideoChunk>),
+    #[serde(untagged)]
+    /// A payload that names no variant in its tag, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
+    Unknown(Box<serde_json::Value>),
+}
+/// Generated from `/components/schemas/ChatMessageContentTextChunk`.
+#[derive(Clone, Debug, Default)]
+pub struct ChatMessageContentTextChunk {
+    pub text: String,
+}
+impl<'de> super::support::Assemble<'de> for ChatMessageContentTextChunk {
+    const NAME: &'static str = "ChatMessageContentTextChunk";
+    const FIELDS: &'static [&'static str] = &["text"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self { text: buffer.take("text")? })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ChatMessageContentTextChunk {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ChatMessageContentTextChunk {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 1usize;
+        let mut state = serializer
+            .serialize_struct("ChatMessageContentTextChunk", count)?;
+        state.serialize_field("text", &self.text)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ChatMessageContentImageChunk`.
+#[derive(Clone, Debug)]
+pub struct ChatMessageContentImageChunk {
+    pub image_url: ChatMessageContentImageChunkImageUrl,
+}
+impl<'de> super::support::Assemble<'de> for ChatMessageContentImageChunk {
+    const NAME: &'static str = "ChatMessageContentImageChunk";
+    const FIELDS: &'static [&'static str] = &["image_url"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            image_url: buffer.take("image_url")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ChatMessageContentImageChunk {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ChatMessageContentImageChunk {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 1usize;
+        let mut state = serializer
+            .serialize_struct("ChatMessageContentImageChunk", count)?;
+        state.serialize_field("image_url", &self.image_url)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ChatMessageContentImageChunk/properties/image_url`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum ChatMessageContentImageChunkImageUrl {
+    Url(Box<Url>),
+    Text(Box<String>),
+    /// A payload that fits no variant's shape, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
+    Unknown(Box<serde_json::Value>),
+}
+/// Generated from `/components/schemas/URL`.
+#[derive(Clone, Debug, Default)]
+pub struct Url {
+    pub url: String,
+}
+impl<'de> super::support::Assemble<'de> for Url {
+    const NAME: &'static str = "Url";
+    const FIELDS: &'static [&'static str] = &["url"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self { url: buffer.take("url")? })
+    }
+}
+impl<'de> serde::Deserialize<'de> for Url {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for Url {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 1usize;
+        let mut state = serializer.serialize_struct("Url", count)?;
+        state.serialize_field("url", &self.url)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ChatMessageContentFileChunk`.
+#[derive(Clone, Debug)]
+pub struct ChatMessageContentFileChunk {
+    pub file_name: Option<String>,
+    pub file_url: ChatMessageContentImageChunkImageUrl,
+}
+impl<'de> super::support::Assemble<'de> for ChatMessageContentFileChunk {
+    const NAME: &'static str = "ChatMessageContentFileChunk";
+    const FIELDS: &'static [&'static str] = &["file_name", "file_url"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            file_name: buffer.take("file_name")?,
+            file_url: buffer.take("file_url")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ChatMessageContentFileChunk {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ChatMessageContentFileChunk {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 1usize;
+        if self.file_name.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("ChatMessageContentFileChunk", count)?;
+        if self.file_name.is_some() {
+            state.serialize_field("file_name", &self.file_name)?;
+        } else {
+            state.skip_field("file_name")?;
+        }
+        state.serialize_field("file_url", &self.file_url)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ChatMessageContentPDFChunk`.
+#[derive(Clone, Debug)]
+pub struct ChatMessageContentPdfChunk {
+    pub pdf_url: ChatMessageContentImageChunkImageUrl,
+}
+impl<'de> super::support::Assemble<'de> for ChatMessageContentPdfChunk {
+    const NAME: &'static str = "ChatMessageContentPdfChunk";
+    const FIELDS: &'static [&'static str] = &["pdf_url"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            pdf_url: buffer.take("pdf_url")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ChatMessageContentPdfChunk {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ChatMessageContentPdfChunk {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 1usize;
+        let mut state = serializer
+            .serialize_struct("ChatMessageContentPdfChunk", count)?;
+        state.serialize_field("pdf_url", &self.pdf_url)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ChatMessageContentVideoChunk`.
+#[derive(Clone, Debug)]
+pub struct ChatMessageContentVideoChunk {
+    pub video_url: ChatMessageContentVideoChunkVideoUrl,
+}
+impl<'de> super::support::Assemble<'de> for ChatMessageContentVideoChunk {
+    const NAME: &'static str = "ChatMessageContentVideoChunk";
+    const FIELDS: &'static [&'static str] = &["video_url"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            video_url: buffer.take("video_url")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ChatMessageContentVideoChunk {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ChatMessageContentVideoChunk {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 1usize;
+        let mut state = serializer
+            .serialize_struct("ChatMessageContentVideoChunk", count)?;
+        state.serialize_field("video_url", &self.video_url)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ChatMessageContentVideoChunk/properties/video_url`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum ChatMessageContentVideoChunkVideoUrl {
+    VideoUrl(Box<VideoUrl>),
+    Text(Box<String>),
+    /// A payload that fits no variant's shape, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
+    Unknown(Box<serde_json::Value>),
+}
+/// Generated from `/components/schemas/VideoURL`.
+#[derive(Clone, Debug, Default)]
+pub struct VideoUrl {
+    ///
+    /// The server assumes `25` when this member is absent.
+    pub frame_interval: Option<VideoUrlFrameInterval>,
+    pub url: String,
+}
+impl<'de> super::support::Assemble<'de> for VideoUrl {
+    const NAME: &'static str = "VideoUrl";
+    const FIELDS: &'static [&'static str] = &["frame_interval", "url"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            frame_interval: buffer.take("frame_interval")?,
+            url: buffer.take("url")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for VideoUrl {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for VideoUrl {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 1usize;
+        if self.frame_interval.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("VideoUrl", count)?;
+        if self.frame_interval.is_some() {
+            state.serialize_field("frame_interval", &self.frame_interval)?;
+        } else {
+            state.skip_field("frame_interval")?;
+        }
+        state.serialize_field("url", &self.url)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/VideoURL/properties/frame_interval`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum VideoUrlFrameInterval {
+    Text(Box<String>),
+    Integer(Box<i64>),
+    /// A payload that fits no variant's shape, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
+    Unknown(Box<serde_json::Value>),
+}
+/// Generated from `/components/schemas/ChatMessageRole`.
+#[derive(Clone, Debug)]
+pub enum ChatMessageRole {
+    System,
+    User,
+    Assistant,
+    Tool,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl ChatMessageRole {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::System => "system",
+            Self::User => "user",
+            Self::Assistant => "assistant",
+            Self::Tool => "tool",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for ChatMessageRole {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "ChatMessageRole",
+                |name| match name {
+                    "system" => Some(Self::System),
+                    "user" => Some(Self::User),
+                    "assistant" => Some(Self::Assistant),
+                    "tool" => Some(Self::Tool),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for ChatMessageRole {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/ApiChatCompletionsRequest/properties/model`.
+#[derive(Clone, Debug)]
+pub enum ApiChatCompletionsRequestModel {
+    Sonar,
+    SonarPro,
+    SonarDeepResearch,
+    SonarReasoningPro,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl ApiChatCompletionsRequestModel {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Sonar => "sonar",
+            Self::SonarPro => "sonar-pro",
+            Self::SonarDeepResearch => "sonar-deep-research",
+            Self::SonarReasoningPro => "sonar-reasoning-pro",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for ApiChatCompletionsRequestModel {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "ApiChatCompletionsRequestModel",
+                |name| match name {
+                    "sonar" => Some(Self::Sonar),
+                    "sonar-pro" => Some(Self::SonarPro),
+                    "sonar-deep-research" => Some(Self::SonarDeepResearch),
+                    "sonar-reasoning-pro" => Some(Self::SonarReasoningPro),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for ApiChatCompletionsRequestModel {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/ApiChatCompletionsRequest/properties/reasoning_effort/anyOf/0`.
+#[derive(Clone, Debug)]
+pub enum ApiChatCompletionsRequestReasoningEffort0 {
+    Minimal,
+    Low,
+    Medium,
+    High,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl ApiChatCompletionsRequestReasoningEffort0 {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Minimal => "minimal",
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for ApiChatCompletionsRequestReasoningEffort0 {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "ApiChatCompletionsRequestReasoningEffort0",
+                |name| match name {
+                    "minimal" => Some(Self::Minimal),
+                    "low" => Some(Self::Low),
+                    "medium" => Some(Self::Medium),
+                    "high" => Some(Self::High),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for ApiChatCompletionsRequestReasoningEffort0 {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/ApiChatCompletionsRequest/properties/response_format`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "type")]
+pub enum ApiChatCompletionsRequestResponseFormat {
+    #[serde(rename = "text")]
+    Text(Box<ResponseFormatText>),
+    #[serde(rename = "json_schema")]
+    JsonSchema(Box<ResponseFormatJsonSchema>),
+    #[serde(untagged)]
+    /// A payload that names no variant in its tag, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
+    Unknown(Box<serde_json::Value>),
+}
+/// Generated from `/components/schemas/ResponseFormatText`.
+#[derive(Clone, Debug, Default)]
+pub struct ResponseFormatText {}
+impl<'de> super::support::Assemble<'de> for ResponseFormatText {
+    const NAME: &'static str = "ResponseFormatText";
+    const FIELDS: &'static [&'static str] = &[];
+    fn assemble<E>(_buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {})
+    }
+}
+impl<'de> serde::Deserialize<'de> for ResponseFormatText {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ResponseFormatText {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 0usize;
+        let state = serializer.serialize_struct("ResponseFormatText", count)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ResponseFormatJSONSchema`.
+#[derive(Clone, Debug, Default)]
+pub struct ResponseFormatJsonSchema {
+    pub json_schema: JsonSchema,
+}
+impl<'de> super::support::Assemble<'de> for ResponseFormatJsonSchema {
+    const NAME: &'static str = "ResponseFormatJsonSchema";
+    const FIELDS: &'static [&'static str] = &["json_schema"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            json_schema: buffer.take("json_schema")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ResponseFormatJsonSchema {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ResponseFormatJsonSchema {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 1usize;
+        let mut state = serializer.serialize_struct("ResponseFormatJsonSchema", count)?;
+        state.serialize_field("json_schema", &self.json_schema)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/JSONSchema`.
+#[derive(Clone, Debug, Default)]
+pub struct JsonSchema {
+    pub description: Option<String>,
+    ///
+    /// The server assumes `"schema"` when this member is absent.
+    pub name: Option<String>,
+    pub schema: std::collections::BTreeMap<String, serde_json::Value>,
+    ///
+    /// The server assumes `true` when this member is absent.
+    pub strict: Option<bool>,
+}
+impl<'de> super::support::Assemble<'de> for JsonSchema {
+    const NAME: &'static str = "JsonSchema";
+    const FIELDS: &'static [&'static str] = &["description", "name", "schema", "strict"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            description: buffer.take("description")?,
+            name: buffer.take("name")?,
+            schema: buffer.take("schema")?,
+            strict: buffer.take("strict")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for JsonSchema {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for JsonSchema {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 1usize;
+        if self.description.is_some() {
+            count += 1;
+        }
+        if self.name.is_some() {
+            count += 1;
+        }
+        if self.strict.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("JsonSchema", count)?;
+        if self.description.is_some() {
+            state.serialize_field("description", &self.description)?;
+        } else {
+            state.skip_field("description")?;
+        }
+        if self.name.is_some() {
+            state.serialize_field("name", &self.name)?;
+        } else {
+            state.skip_field("name")?;
+        }
+        state.serialize_field("schema", &self.schema)?;
+        if self.strict.is_some() {
+            state.serialize_field("strict", &self.strict)?;
+        } else {
+            state.skip_field("strict")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ApiChatCompletionsRequest/properties/search_mode/anyOf/0`.
+#[derive(Clone, Debug)]
+pub enum ApiChatCompletionsRequestSearchMode0 {
+    Web,
+    Academic,
+    Sec,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl ApiChatCompletionsRequestSearchMode0 {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Web => "web",
+            Self::Academic => "academic",
+            Self::Sec => "sec",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for ApiChatCompletionsRequestSearchMode0 {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "ApiChatCompletionsRequestSearchMode0",
+                |name| match name {
+                    "web" => Some(Self::Web),
+                    "academic" => Some(Self::Academic),
+                    "sec" => Some(Self::Sec),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for ApiChatCompletionsRequestSearchMode0 {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/ApiChatCompletionsRequest/properties/stop`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum ApiChatCompletionsRequestStop {
+    Text(Box<String>),
+    TextList(Box<Vec<String>>),
+    /// A payload that fits no variant's shape, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
+    Unknown(Box<serde_json::Value>),
+}
+/// Generated from `/components/schemas/ApiChatCompletionsRequest/properties/stream_mode`.
+#[derive(Clone, Debug)]
+pub enum ApiChatCompletionsRequestStreamMode {
+    Full,
+    Concise,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl ApiChatCompletionsRequestStreamMode {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Full => "full",
+            Self::Concise => "concise",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for ApiChatCompletionsRequestStreamMode {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "ApiChatCompletionsRequestStreamMode",
+                |name| match name {
+                    "full" => Some(Self::Full),
+                    "concise" => Some(Self::Concise),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for ApiChatCompletionsRequestStreamMode {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/WebSearchOptions`.
+#[derive(Clone, Debug, Default)]
+pub struct WebSearchOptions {
+    ///
+    /// The server assumes `false` when this member is absent.
+    pub image_results_enhanced_relevance: Option<bool>,
+    ///
+    /// The server assumes `"low"` when this member is absent.
+    pub search_context_size: Option<WebSearchOptionsSearchContextSize>,
+    pub search_type: Option<WebSearchOptionsSearchType0>,
+    pub user_location: Option<UserLocation>,
+}
+impl<'de> super::support::Assemble<'de> for WebSearchOptions {
+    const NAME: &'static str = "WebSearchOptions";
+    const FIELDS: &'static [&'static str] = &[
+        "image_results_enhanced_relevance",
+        "search_context_size",
+        "search_type",
+        "user_location",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            image_results_enhanced_relevance: buffer
+                .take("image_results_enhanced_relevance")?,
+            search_context_size: buffer.take("search_context_size")?,
+            search_type: buffer.take("search_type")?,
+            user_location: buffer.take("user_location")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for WebSearchOptions {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for WebSearchOptions {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.image_results_enhanced_relevance.is_some() {
+            count += 1;
+        }
+        if self.search_context_size.is_some() {
+            count += 1;
+        }
+        if self.search_type.is_some() {
+            count += 1;
+        }
+        if self.user_location.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("WebSearchOptions", count)?;
+        if self.image_results_enhanced_relevance.is_some() {
+            state
+                .serialize_field(
+                    "image_results_enhanced_relevance",
+                    &self.image_results_enhanced_relevance,
+                )?;
+        } else {
+            state.skip_field("image_results_enhanced_relevance")?;
+        }
+        if self.search_context_size.is_some() {
+            state.serialize_field("search_context_size", &self.search_context_size)?;
+        } else {
+            state.skip_field("search_context_size")?;
+        }
+        if self.search_type.is_some() {
+            state.serialize_field("search_type", &self.search_type)?;
+        } else {
+            state.skip_field("search_type")?;
+        }
+        if self.user_location.is_some() {
+            state.serialize_field("user_location", &self.user_location)?;
+        } else {
+            state.skip_field("user_location")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/WebSearchOptions/properties/search_context_size`.
+#[derive(Clone, Debug)]
+pub enum WebSearchOptionsSearchContextSize {
+    Low,
+    Medium,
+    High,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl WebSearchOptionsSearchContextSize {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for WebSearchOptionsSearchContextSize {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "WebSearchOptionsSearchContextSize",
+                |name| match name {
+                    "low" => Some(Self::Low),
+                    "medium" => Some(Self::Medium),
+                    "high" => Some(Self::High),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for WebSearchOptionsSearchContextSize {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/WebSearchOptions/properties/search_type/anyOf/0`.
+#[derive(Clone, Debug)]
+pub enum WebSearchOptionsSearchType0 {
+    Fast,
+    Pro,
+    Auto,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl WebSearchOptionsSearchType0 {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Fast => "fast",
+            Self::Pro => "pro",
+            Self::Auto => "auto",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for WebSearchOptionsSearchType0 {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "WebSearchOptionsSearchType0",
+                |name| match name {
+                    "fast" => Some(Self::Fast),
+                    "pro" => Some(Self::Pro),
+                    "auto" => Some(Self::Auto),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for WebSearchOptionsSearchType0 {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/UserLocation`.
+#[derive(Clone, Debug, Default)]
+pub struct UserLocation {
+    pub city: Option<String>,
+    pub country: Option<String>,
+    pub latitude: Option<f64>,
+    pub longitude: Option<f64>,
+    pub region: Option<String>,
+}
+impl<'de> super::support::Assemble<'de> for UserLocation {
+    const NAME: &'static str = "UserLocation";
+    const FIELDS: &'static [&'static str] = &[
+        "city",
+        "country",
+        "latitude",
+        "longitude",
+        "region",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            city: buffer.take("city")?,
+            country: buffer.take("country")?,
+            latitude: buffer.take("latitude")?,
+            longitude: buffer.take("longitude")?,
+            region: buffer.take("region")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for UserLocation {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for UserLocation {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.city.is_some() {
+            count += 1;
+        }
+        if self.country.is_some() {
+            count += 1;
+        }
+        if self.latitude.is_some() {
+            count += 1;
+        }
+        if self.longitude.is_some() {
+            count += 1;
+        }
+        if self.region.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("UserLocation", count)?;
+        if self.city.is_some() {
+            state.serialize_field("city", &self.city)?;
+        } else {
+            state.skip_field("city")?;
+        }
+        if self.country.is_some() {
+            state.serialize_field("country", &self.country)?;
+        } else {
+            state.skip_field("country")?;
+        }
+        if self.latitude.is_some() {
+            state.serialize_field("latitude", &self.latitude)?;
+        } else {
+            state.skip_field("latitude")?;
+        }
+        if self.longitude.is_some() {
+            state.serialize_field("longitude", &self.longitude)?;
+        } else {
+            state.skip_field("longitude")?;
+        }
+        if self.region.is_some() {
+            state.serialize_field("region", &self.region)?;
+        } else {
+            state.skip_field("region")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ApiPublicSearchResult`.
+#[derive(Clone, Debug, Default)]
+pub struct ApiPublicSearchResult {
+    pub date: Option<String>,
+    pub last_updated: Option<String>,
+    ///
+    /// The server assumes `""` when this member is absent.
+    pub snippet: Option<String>,
+    ///
+    /// The server assumes `"web"` when this member is absent.
+    pub source: Option<ApiPublicSearchResultSource>,
+    pub title: String,
+    pub url: String,
+}
+impl<'de> super::support::Assemble<'de> for ApiPublicSearchResult {
+    const NAME: &'static str = "ApiPublicSearchResult";
+    const FIELDS: &'static [&'static str] = &[
+        "date",
+        "last_updated",
+        "snippet",
+        "source",
+        "title",
+        "url",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            date: buffer.take("date")?,
+            last_updated: buffer.take("last_updated")?,
+            snippet: buffer.take("snippet")?,
+            source: buffer.take("source")?,
+            title: buffer.take("title")?,
+            url: buffer.take("url")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ApiPublicSearchResult {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ApiPublicSearchResult {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 2usize;
+        if self.date.is_some() {
+            count += 1;
+        }
+        if self.last_updated.is_some() {
+            count += 1;
+        }
+        if self.snippet.is_some() {
+            count += 1;
+        }
+        if self.source.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("ApiPublicSearchResult", count)?;
+        if self.date.is_some() {
+            state.serialize_field("date", &self.date)?;
+        } else {
+            state.skip_field("date")?;
+        }
+        if self.last_updated.is_some() {
+            state.serialize_field("last_updated", &self.last_updated)?;
+        } else {
+            state.skip_field("last_updated")?;
+        }
+        if self.snippet.is_some() {
+            state.serialize_field("snippet", &self.snippet)?;
+        } else {
+            state.skip_field("snippet")?;
+        }
+        if self.source.is_some() {
+            state.serialize_field("source", &self.source)?;
+        } else {
+            state.skip_field("source")?;
+        }
+        state.serialize_field("title", &self.title)?;
+        state.serialize_field("url", &self.url)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ApiPublicSearchResult/properties/source`.
+#[derive(Clone, Debug)]
+pub enum ApiPublicSearchResultSource {
+    Web,
+    Attachment,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl ApiPublicSearchResultSource {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Web => "web",
+            Self::Attachment => "attachment",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for ApiPublicSearchResultSource {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "ApiPublicSearchResultSource",
+                |name| match name {
+                    "web" => Some(Self::Web),
+                    "attachment" => Some(Self::Attachment),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for ApiPublicSearchResultSource {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
 /// Generated from `/components/schemas/ApiSearchErrorResponse`.
 #[derive(Clone, Debug, Default)]
 pub struct ApiSearchErrorResponse {
@@ -620,7 +2304,7 @@ pub struct ApiSearchRequest {
     /// The server assumes `10` when this member is absent.
     pub max_results: Option<u64>,
     pub max_tokens_per_page: Option<u64>,
-    pub query: ApiSearchRequestQuery,
+    pub query: ApiChatCompletionsRequestStop,
     pub search_after_date_filter: Option<Date>,
     pub search_before_date_filter: Option<Date>,
     pub search_domain_filter: Option<Vec<String>>,
@@ -843,17 +2527,6 @@ impl serde::Serialize for ApiSearchRequest {
 }
 /// Generated from `/components/schemas/Date`.
 pub type Date = String;
-/// Generated from `/components/schemas/ApiSearchRequest/allOf/0/properties/query`.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-#[serde(untagged)]
-pub enum ApiSearchRequestQuery {
-    Text(Box<String>),
-    TextList(Box<Vec<String>>),
-    /// A payload that fits no variant's shape, kept exactly as it arrived.
-    ///
-    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
-    Unknown(Box<serde_json::Value>),
-}
 /// Generated from `/components/schemas/SearchRecencyFilter`.
 #[derive(Clone, Debug)]
 pub enum SearchRecencyFilter {
@@ -1141,6 +2814,884 @@ impl serde::Serialize for ApprovalFilters {
         } else {
             state.skip_field("never")?;
         }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/AsyncApiChatCompletionsRequest`.
+#[derive(Clone, Debug)]
+pub struct AsyncApiChatCompletionsRequest {
+    pub idempotency_key: Option<String>,
+    pub request: ApiChatCompletionsRequest,
+}
+impl<'de> super::support::Assemble<'de> for AsyncApiChatCompletionsRequest {
+    const NAME: &'static str = "AsyncApiChatCompletionsRequest";
+    const FIELDS: &'static [&'static str] = &["idempotency_key", "request"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            idempotency_key: buffer.take("idempotency_key")?,
+            request: buffer.take("request")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for AsyncApiChatCompletionsRequest {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for AsyncApiChatCompletionsRequest {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 1usize;
+        if self.idempotency_key.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("AsyncApiChatCompletionsRequest", count)?;
+        if self.idempotency_key.is_some() {
+            state.serialize_field("idempotency_key", &self.idempotency_key)?;
+        } else {
+            state.skip_field("idempotency_key")?;
+        }
+        state.serialize_field("request", &self.request)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/AsyncApiChatCompletionsResponse`.
+#[derive(Clone, Debug)]
+pub struct AsyncApiChatCompletionsResponse {
+    pub completed_at: Option<i64>,
+    pub created_at: i64,
+    pub error_message: Option<String>,
+    pub failed_at: Option<i64>,
+    pub id: String,
+    pub model: String,
+    pub response: Option<CompletionResponse>,
+    pub started_at: Option<i64>,
+    pub status: AsyncProcessingStatus,
+}
+impl<'de> super::support::Assemble<'de> for AsyncApiChatCompletionsResponse {
+    const NAME: &'static str = "AsyncApiChatCompletionsResponse";
+    const FIELDS: &'static [&'static str] = &[
+        "completed_at",
+        "created_at",
+        "error_message",
+        "failed_at",
+        "id",
+        "model",
+        "response",
+        "started_at",
+        "status",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            completed_at: buffer.take("completed_at")?,
+            created_at: buffer.take("created_at")?,
+            error_message: buffer.take("error_message")?,
+            failed_at: buffer.take("failed_at")?,
+            id: buffer.take("id")?,
+            model: buffer.take("model")?,
+            response: buffer.take("response")?,
+            started_at: buffer.take("started_at")?,
+            status: buffer.take("status")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for AsyncApiChatCompletionsResponse {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for AsyncApiChatCompletionsResponse {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 4usize;
+        if self.completed_at.is_some() {
+            count += 1;
+        }
+        if self.error_message.is_some() {
+            count += 1;
+        }
+        if self.failed_at.is_some() {
+            count += 1;
+        }
+        if self.response.is_some() {
+            count += 1;
+        }
+        if self.started_at.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("AsyncApiChatCompletionsResponse", count)?;
+        if self.completed_at.is_some() {
+            state.serialize_field("completed_at", &self.completed_at)?;
+        } else {
+            state.skip_field("completed_at")?;
+        }
+        state.serialize_field("created_at", &self.created_at)?;
+        if self.error_message.is_some() {
+            state.serialize_field("error_message", &self.error_message)?;
+        } else {
+            state.skip_field("error_message")?;
+        }
+        if self.failed_at.is_some() {
+            state.serialize_field("failed_at", &self.failed_at)?;
+        } else {
+            state.skip_field("failed_at")?;
+        }
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("model", &self.model)?;
+        if self.response.is_some() {
+            state.serialize_field("response", &self.response)?;
+        } else {
+            state.skip_field("response")?;
+        }
+        if self.started_at.is_some() {
+            state.serialize_field("started_at", &self.started_at)?;
+        } else {
+            state.skip_field("started_at")?;
+        }
+        state.serialize_field("status", &self.status)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/CompletionResponse`.
+#[derive(Clone, Debug, Default)]
+pub struct CompletionResponse {
+    pub choices: Vec<Choice>,
+    pub citations: Option<Vec<String>>,
+    pub created: i64,
+    pub id: String,
+    pub images: Option<Vec<ImageResult>>,
+    pub model: String,
+    ///
+    /// The server assumes `"chat.completion"` when this member is absent.
+    pub object: Option<String>,
+    pub related_questions: Option<Vec<String>>,
+    pub search_results: Option<Vec<ApiPublicSearchResult>>,
+    pub usage: Option<UsageInfo>,
+}
+impl<'de> super::support::Assemble<'de> for CompletionResponse {
+    const NAME: &'static str = "CompletionResponse";
+    const FIELDS: &'static [&'static str] = &[
+        "choices",
+        "citations",
+        "created",
+        "id",
+        "images",
+        "model",
+        "object",
+        "related_questions",
+        "search_results",
+        "usage",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            choices: buffer.take("choices")?,
+            citations: buffer.take("citations")?,
+            created: buffer.take("created")?,
+            id: buffer.take("id")?,
+            images: buffer.take("images")?,
+            model: buffer.take("model")?,
+            object: buffer.take("object")?,
+            related_questions: buffer.take("related_questions")?,
+            search_results: buffer.take("search_results")?,
+            usage: buffer.take("usage")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for CompletionResponse {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for CompletionResponse {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 4usize;
+        if self.citations.is_some() {
+            count += 1;
+        }
+        if self.images.is_some() {
+            count += 1;
+        }
+        if self.object.is_some() {
+            count += 1;
+        }
+        if self.related_questions.is_some() {
+            count += 1;
+        }
+        if self.search_results.is_some() {
+            count += 1;
+        }
+        if self.usage.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("CompletionResponse", count)?;
+        state.serialize_field("choices", &self.choices)?;
+        if self.citations.is_some() {
+            state.serialize_field("citations", &self.citations)?;
+        } else {
+            state.skip_field("citations")?;
+        }
+        state.serialize_field("created", &self.created)?;
+        state.serialize_field("id", &self.id)?;
+        if self.images.is_some() {
+            state.serialize_field("images", &self.images)?;
+        } else {
+            state.skip_field("images")?;
+        }
+        state.serialize_field("model", &self.model)?;
+        if self.object.is_some() {
+            state.serialize_field("object", &self.object)?;
+        } else {
+            state.skip_field("object")?;
+        }
+        if self.related_questions.is_some() {
+            state.serialize_field("related_questions", &self.related_questions)?;
+        } else {
+            state.skip_field("related_questions")?;
+        }
+        if self.search_results.is_some() {
+            state.serialize_field("search_results", &self.search_results)?;
+        } else {
+            state.skip_field("search_results")?;
+        }
+        if self.usage.is_some() {
+            state.serialize_field("usage", &self.usage)?;
+        } else {
+            state.skip_field("usage")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/Choice`.
+#[derive(Clone, Debug)]
+pub struct Choice {
+    pub delta: ChatMessageOutput,
+    pub finish_reason: Option<ChoiceFinishReason0>,
+    pub index: i64,
+    pub message: ChatMessageOutput,
+}
+impl<'de> super::support::Assemble<'de> for Choice {
+    const NAME: &'static str = "Choice";
+    const FIELDS: &'static [&'static str] = &[
+        "delta",
+        "finish_reason",
+        "index",
+        "message",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            delta: buffer.take("delta")?,
+            finish_reason: buffer.take("finish_reason")?,
+            index: buffer.take("index")?,
+            message: buffer.take("message")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for Choice {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for Choice {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 3usize;
+        if self.finish_reason.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("Choice", count)?;
+        state.serialize_field("delta", &self.delta)?;
+        if self.finish_reason.is_some() {
+            state.serialize_field("finish_reason", &self.finish_reason)?;
+        } else {
+            state.skip_field("finish_reason")?;
+        }
+        state.serialize_field("index", &self.index)?;
+        state.serialize_field("message", &self.message)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ChatMessage-Output`.
+#[derive(Clone, Debug)]
+pub struct ChatMessageOutput {
+    pub content: Option<ChatMessageOutputContent>,
+    pub role: ChatMessageRole,
+}
+impl<'de> super::support::Assemble<'de> for ChatMessageOutput {
+    const NAME: &'static str = "ChatMessageOutput";
+    const FIELDS: &'static [&'static str] = &["content", "role"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            content: buffer.take("content")?,
+            role: buffer.take("role")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ChatMessageOutput {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ChatMessageOutput {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 2usize;
+        let mut state = serializer.serialize_struct("ChatMessageOutput", count)?;
+        state.serialize_field("content", &self.content)?;
+        state.serialize_field("role", &self.role)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ChatMessage-Output/properties/content`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum ChatMessageOutputContent {
+    Text(Box<String>),
+    ChatMessageOutputContent1ItemList(Box<Vec<ChatMessageInputContent1Item>>),
+    /// A payload that fits no variant's shape, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
+    Unknown(Box<serde_json::Value>),
+}
+/// Generated from `/components/schemas/Choice/properties/finish_reason/anyOf/0`.
+#[derive(Clone, Debug)]
+pub enum ChoiceFinishReason0 {
+    Stop,
+    Length,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl ChoiceFinishReason0 {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Stop => "stop",
+            Self::Length => "length",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for ChoiceFinishReason0 {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "ChoiceFinishReason0",
+                |name| match name {
+                    "stop" => Some(Self::Stop),
+                    "length" => Some(Self::Length),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for ChoiceFinishReason0 {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/ImageResult`.
+#[derive(Clone, Debug, Default)]
+pub struct ImageResult {
+    pub height: i64,
+    pub image_url: String,
+    pub origin_url: String,
+    pub title: Option<String>,
+    pub width: i64,
+}
+impl<'de> super::support::Assemble<'de> for ImageResult {
+    const NAME: &'static str = "ImageResult";
+    const FIELDS: &'static [&'static str] = &[
+        "height",
+        "image_url",
+        "origin_url",
+        "title",
+        "width",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            height: buffer.take("height")?,
+            image_url: buffer.take("image_url")?,
+            origin_url: buffer.take("origin_url")?,
+            title: buffer.take("title")?,
+            width: buffer.take("width")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ImageResult {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ImageResult {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 4usize;
+        if self.title.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("ImageResult", count)?;
+        state.serialize_field("height", &self.height)?;
+        state.serialize_field("image_url", &self.image_url)?;
+        state.serialize_field("origin_url", &self.origin_url)?;
+        if self.title.is_some() {
+            state.serialize_field("title", &self.title)?;
+        } else {
+            state.skip_field("title")?;
+        }
+        state.serialize_field("width", &self.width)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/UsageInfo`.
+#[derive(Clone, Debug, Default)]
+pub struct UsageInfo {
+    pub citation_tokens: Option<i64>,
+    pub completion_tokens: i64,
+    pub cost: Cost,
+    pub num_search_queries: Option<i64>,
+    pub prompt_tokens: i64,
+    pub reasoning_tokens: Option<i64>,
+    pub search_context_size: Option<String>,
+    pub total_tokens: i64,
+}
+impl<'de> super::support::Assemble<'de> for UsageInfo {
+    const NAME: &'static str = "UsageInfo";
+    const FIELDS: &'static [&'static str] = &[
+        "citation_tokens",
+        "completion_tokens",
+        "cost",
+        "num_search_queries",
+        "prompt_tokens",
+        "reasoning_tokens",
+        "search_context_size",
+        "total_tokens",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            citation_tokens: buffer.take("citation_tokens")?,
+            completion_tokens: buffer.take("completion_tokens")?,
+            cost: buffer.take("cost")?,
+            num_search_queries: buffer.take("num_search_queries")?,
+            prompt_tokens: buffer.take("prompt_tokens")?,
+            reasoning_tokens: buffer.take("reasoning_tokens")?,
+            search_context_size: buffer.take("search_context_size")?,
+            total_tokens: buffer.take("total_tokens")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for UsageInfo {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for UsageInfo {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 4usize;
+        if self.citation_tokens.is_some() {
+            count += 1;
+        }
+        if self.num_search_queries.is_some() {
+            count += 1;
+        }
+        if self.reasoning_tokens.is_some() {
+            count += 1;
+        }
+        if self.search_context_size.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("UsageInfo", count)?;
+        if self.citation_tokens.is_some() {
+            state.serialize_field("citation_tokens", &self.citation_tokens)?;
+        } else {
+            state.skip_field("citation_tokens")?;
+        }
+        state.serialize_field("completion_tokens", &self.completion_tokens)?;
+        state.serialize_field("cost", &self.cost)?;
+        if self.num_search_queries.is_some() {
+            state.serialize_field("num_search_queries", &self.num_search_queries)?;
+        } else {
+            state.skip_field("num_search_queries")?;
+        }
+        state.serialize_field("prompt_tokens", &self.prompt_tokens)?;
+        if self.reasoning_tokens.is_some() {
+            state.serialize_field("reasoning_tokens", &self.reasoning_tokens)?;
+        } else {
+            state.skip_field("reasoning_tokens")?;
+        }
+        if self.search_context_size.is_some() {
+            state.serialize_field("search_context_size", &self.search_context_size)?;
+        } else {
+            state.skip_field("search_context_size")?;
+        }
+        state.serialize_field("total_tokens", &self.total_tokens)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/Cost`.
+#[derive(Clone, Debug, Default)]
+pub struct Cost {
+    pub citation_tokens_cost: Option<f64>,
+    pub input_tokens_cost: f64,
+    pub output_tokens_cost: f64,
+    pub reasoning_tokens_cost: Option<f64>,
+    pub request_cost: Option<f64>,
+    pub search_queries_cost: Option<f64>,
+    pub total_cost: f64,
+}
+impl<'de> super::support::Assemble<'de> for Cost {
+    const NAME: &'static str = "Cost";
+    const FIELDS: &'static [&'static str] = &[
+        "citation_tokens_cost",
+        "input_tokens_cost",
+        "output_tokens_cost",
+        "reasoning_tokens_cost",
+        "request_cost",
+        "search_queries_cost",
+        "total_cost",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            citation_tokens_cost: buffer.take("citation_tokens_cost")?,
+            input_tokens_cost: buffer.take("input_tokens_cost")?,
+            output_tokens_cost: buffer.take("output_tokens_cost")?,
+            reasoning_tokens_cost: buffer.take("reasoning_tokens_cost")?,
+            request_cost: buffer.take("request_cost")?,
+            search_queries_cost: buffer.take("search_queries_cost")?,
+            total_cost: buffer.take("total_cost")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for Cost {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for Cost {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 3usize;
+        if self.citation_tokens_cost.is_some() {
+            count += 1;
+        }
+        if self.reasoning_tokens_cost.is_some() {
+            count += 1;
+        }
+        if self.request_cost.is_some() {
+            count += 1;
+        }
+        if self.search_queries_cost.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("Cost", count)?;
+        if self.citation_tokens_cost.is_some() {
+            state.serialize_field("citation_tokens_cost", &self.citation_tokens_cost)?;
+        } else {
+            state.skip_field("citation_tokens_cost")?;
+        }
+        state.serialize_field("input_tokens_cost", &self.input_tokens_cost)?;
+        state.serialize_field("output_tokens_cost", &self.output_tokens_cost)?;
+        if self.reasoning_tokens_cost.is_some() {
+            state.serialize_field("reasoning_tokens_cost", &self.reasoning_tokens_cost)?;
+        } else {
+            state.skip_field("reasoning_tokens_cost")?;
+        }
+        if self.request_cost.is_some() {
+            state.serialize_field("request_cost", &self.request_cost)?;
+        } else {
+            state.skip_field("request_cost")?;
+        }
+        if self.search_queries_cost.is_some() {
+            state.serialize_field("search_queries_cost", &self.search_queries_cost)?;
+        } else {
+            state.skip_field("search_queries_cost")?;
+        }
+        state.serialize_field("total_cost", &self.total_cost)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/AsyncProcessingStatus`.
+#[derive(Clone, Debug)]
+pub enum AsyncProcessingStatus {
+    Created,
+    InProgress,
+    Completed,
+    Failed,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl AsyncProcessingStatus {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Created => "CREATED",
+            Self::InProgress => "IN_PROGRESS",
+            Self::Completed => "COMPLETED",
+            Self::Failed => "FAILED",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for AsyncProcessingStatus {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "AsyncProcessingStatus",
+                |name| match name {
+                    "CREATED" => Some(Self::Created),
+                    "IN_PROGRESS" => Some(Self::InProgress),
+                    "COMPLETED" => Some(Self::Completed),
+                    "FAILED" => Some(Self::Failed),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for AsyncProcessingStatus {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/AsyncApiChatCompletionsResponseSummary`.
+#[derive(Clone, Debug)]
+pub struct AsyncApiChatCompletionsResponseSummary {
+    pub completed_at: Option<i64>,
+    pub created_at: i64,
+    pub failed_at: Option<i64>,
+    pub id: String,
+    pub model: String,
+    pub started_at: Option<i64>,
+    pub status: AsyncProcessingStatus,
+}
+impl<'de> super::support::Assemble<'de> for AsyncApiChatCompletionsResponseSummary {
+    const NAME: &'static str = "AsyncApiChatCompletionsResponseSummary";
+    const FIELDS: &'static [&'static str] = &[
+        "completed_at",
+        "created_at",
+        "failed_at",
+        "id",
+        "model",
+        "started_at",
+        "status",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            completed_at: buffer.take("completed_at")?,
+            created_at: buffer.take("created_at")?,
+            failed_at: buffer.take("failed_at")?,
+            id: buffer.take("id")?,
+            model: buffer.take("model")?,
+            started_at: buffer.take("started_at")?,
+            status: buffer.take("status")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for AsyncApiChatCompletionsResponseSummary {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for AsyncApiChatCompletionsResponseSummary {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 4usize;
+        if self.completed_at.is_some() {
+            count += 1;
+        }
+        if self.failed_at.is_some() {
+            count += 1;
+        }
+        if self.started_at.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("AsyncApiChatCompletionsResponseSummary", count)?;
+        if self.completed_at.is_some() {
+            state.serialize_field("completed_at", &self.completed_at)?;
+        } else {
+            state.skip_field("completed_at")?;
+        }
+        state.serialize_field("created_at", &self.created_at)?;
+        if self.failed_at.is_some() {
+            state.serialize_field("failed_at", &self.failed_at)?;
+        } else {
+            state.skip_field("failed_at")?;
+        }
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("model", &self.model)?;
+        if self.started_at.is_some() {
+            state.serialize_field("started_at", &self.started_at)?;
+        } else {
+            state.skip_field("started_at")?;
+        }
+        state.serialize_field("status", &self.status)?;
         state.end()
     }
 }
@@ -2302,7 +4853,7 @@ pub struct ContextMetadata {
     pub source_url: String,
     pub title: Option<String>,
     /// Members the description did not declare, kept verbatim.
-    pub extra: std::collections::BTreeMap<String, ApiSearchRequestQuery>,
+    pub extra: std::collections::BTreeMap<String, ApiChatCompletionsRequestStop>,
 }
 impl<'de> super::support::Assemble<'de> for ContextMetadata {
     const NAME: &'static str = "ContextMetadata";
@@ -4124,7 +6675,7 @@ impl serde::Serialize for Usage {
 /// Generated from `/components/schemas/Error`.
 #[derive(Clone, Debug, Default)]
 pub struct Error {
-    pub code: Option<ErrorCode>,
+    pub code: Option<VideoUrlFrameInterval>,
     pub message: String,
     pub param: Option<String>,
     pub type_: String,
@@ -4186,17 +6737,6 @@ impl serde::Serialize for Error {
         state.serialize_field("type", &self.type_)?;
         state.end()
     }
-}
-/// Generated from `/components/schemas/Error/properties/code`.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-#[serde(untagged)]
-pub enum ErrorCode {
-    Text(Box<String>),
-    Integer(Box<i64>),
-    /// A payload that fits no variant's shape, kept exactly as it arrived.
-    ///
-    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
-    Unknown(Box<serde_json::Value>),
 }
 /// Generated from `/components/schemas/ErrorInfo`.
 #[derive(Clone, Debug, Default)]
@@ -6160,38 +8700,24 @@ impl serde::Serialize for FunctionTool {
         state.end()
     }
 }
-/// Generated from `/components/schemas/ImageResult`.
+/// Generated from `/components/schemas/HTTPValidationError`.
 #[derive(Clone, Debug, Default)]
-pub struct ImageResult {
-    pub height: i64,
-    pub image_url: String,
-    pub origin_url: String,
-    pub title: Option<String>,
-    pub width: i64,
+pub struct HttpValidationError {
+    pub detail: Option<Vec<ValidationError>>,
 }
-impl<'de> super::support::Assemble<'de> for ImageResult {
-    const NAME: &'static str = "ImageResult";
-    const FIELDS: &'static [&'static str] = &[
-        "height",
-        "image_url",
-        "origin_url",
-        "title",
-        "width",
-    ];
+impl<'de> super::support::Assemble<'de> for HttpValidationError {
+    const NAME: &'static str = "HttpValidationError";
+    const FIELDS: &'static [&'static str] = &["detail"];
     fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
     where
         E: serde::de::Error,
     {
         Ok(Self {
-            height: buffer.take("height")?,
-            image_url: buffer.take("image_url")?,
-            origin_url: buffer.take("origin_url")?,
-            title: buffer.take("title")?,
-            width: buffer.take("width")?,
+            detail: buffer.take("detail")?,
         })
     }
 }
-impl<'de> serde::Deserialize<'de> for ImageResult {
+impl<'de> serde::Deserialize<'de> for HttpValidationError {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
@@ -6205,26 +8731,71 @@ impl<'de> serde::Deserialize<'de> for ImageResult {
         )
     }
 }
-impl serde::Serialize for ImageResult {
+impl serde::Serialize for HttpValidationError {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: serde::Serializer,
     {
         use serde::ser::SerializeStruct as _;
-        let mut count = 4usize;
-        if self.title.is_some() {
+        let mut count = 0usize;
+        if self.detail.is_some() {
             count += 1;
         }
-        let mut state = serializer.serialize_struct("ImageResult", count)?;
-        state.serialize_field("height", &self.height)?;
-        state.serialize_field("image_url", &self.image_url)?;
-        state.serialize_field("origin_url", &self.origin_url)?;
-        if self.title.is_some() {
-            state.serialize_field("title", &self.title)?;
+        let mut state = serializer.serialize_struct("HttpValidationError", count)?;
+        if self.detail.is_some() {
+            state.serialize_field("detail", &self.detail)?;
         } else {
-            state.skip_field("title")?;
+            state.skip_field("detail")?;
         }
-        state.serialize_field("width", &self.width)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ValidationError`.
+#[derive(Clone, Debug, Default)]
+pub struct ValidationError {
+    pub loc: Vec<VideoUrlFrameInterval>,
+    pub msg: String,
+    pub type_: String,
+}
+impl<'de> super::support::Assemble<'de> for ValidationError {
+    const NAME: &'static str = "ValidationError";
+    const FIELDS: &'static [&'static str] = &["loc", "msg", "type"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            loc: buffer.take("loc")?,
+            msg: buffer.take("msg")?,
+            type_: buffer.take("type")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ValidationError {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ValidationError {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 3usize;
+        let mut state = serializer.serialize_struct("ValidationError", count)?;
+        state.serialize_field("loc", &self.loc)?;
+        state.serialize_field("msg", &self.msg)?;
+        state.serialize_field("type", &self.type_)?;
         state.end()
     }
 }
@@ -7762,6 +10333,60 @@ impl serde::Serialize for JsonSchemaFormat {
         } else {
             state.skip_field("strict")?;
         }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/ListAsyncApiChatCompletionsResponse`.
+#[derive(Clone, Debug, Default)]
+pub struct ListAsyncApiChatCompletionsResponse {
+    pub next_token: Option<String>,
+    pub requests: Vec<AsyncApiChatCompletionsResponseSummary>,
+}
+impl<'de> super::support::Assemble<'de> for ListAsyncApiChatCompletionsResponse {
+    const NAME: &'static str = "ListAsyncApiChatCompletionsResponse";
+    const FIELDS: &'static [&'static str] = &["next_token", "requests"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            next_token: buffer.take("next_token")?,
+            requests: buffer.take("requests")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ListAsyncApiChatCompletionsResponse {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ListAsyncApiChatCompletionsResponse {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 1usize;
+        if self.next_token.is_some() {
+            count += 1;
+        }
+        let mut state = serializer
+            .serialize_struct("ListAsyncApiChatCompletionsResponse", count)?;
+        if self.next_token.is_some() {
+            state.serialize_field("next_token", &self.next_token)?;
+        } else {
+            state.skip_field("next_token")?;
+        }
+        state.serialize_field("requests", &self.requests)?;
         state.end()
     }
 }
