@@ -107,6 +107,7 @@ impl ServerHandler for LookupMcpServer {
                 .await
             }
             "decide" => self.execute_decide(decode_args(request.arguments)?).await?,
+            "code" => self.execute_code(decode_args(request.arguments)?).await?,
             other => {
                 return Err(McpError::invalid_params(
                     format!("unknown tool `{other}`"),

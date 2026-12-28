@@ -4,6 +4,7 @@ use std::fmt::Write as _;
 
 use ctl_core::prelude::*;
 use ctl_core::shell::Script;
+use lookup_core::code::CodeResult;
 use lookup_core::crawl::CrawlResult;
 use lookup_core::credentials::ProviderStatus;
 use lookup_core::credentials::github::GitHubAuthStatus;
@@ -11,7 +12,7 @@ use lookup_core::decisions::DecideResult;
 use lookup_core::map::MapResult;
 use lookup_core::render::{
     append_decisions_section, format_markdown_link, render_answer_body_markdown,
-    render_decide_body_markdown, render_search_body_markdown,
+    render_code_body_markdown, render_decide_body_markdown, render_search_body_markdown,
 };
 use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};
@@ -33,6 +34,8 @@ pub enum CommandOutput {
     Crawl(CrawlOutput),
     /// Result of `lookup search` or `lookup synthesize`.
     Search(SearchOutput),
+    /// Result of `lookup code`.
+    Code(CodeOutput),
     /// Result of `lookup answer`.
     Answer(AnswerOutput),
     /// Result of `lookup decide`.
@@ -58,6 +61,7 @@ impl Present for CommandOutput {
             Self::Map(out) => out.present(),
             Self::Crawl(out) => out.present(),
             Self::Search(out) => out.present(),
+            Self::Code(out) => out.present(),
             Self::Answer(out) => out.present(),
             Self::Decide(out) => out.present(),
             Self::AuthStatus(out) => out.present(),
@@ -143,6 +147,33 @@ impl Present for SearchOutput {
         }
         let body =
             render_search_body_markdown(&res.results, &res.decisions, res.synthesis.as_ref());
+        Document::new().fields(fields).verbatim(body)
+    }
+}
+
+/// Output payload for `lookup code`.
+#[derive(Debug, Serialize)]
+#[serde(transparent)]
+pub struct CodeOutput(pub CodeResult);
+
+impl From<CodeResult> for CodeOutput {
+    fn from(result: CodeResult) -> Self {
+        Self(result)
+    }
+}
+
+impl Present for CodeOutput {
+    fn present(&self) -> Document {
+        let res = &self.0;
+        let mut fields = Fields::new()
+            .row("query", res.query.as_str())
+            .row("kind", res.scope.as_str())
+            .row("method", res.method.as_str())
+            .row("results", res.results.len().to_string());
+        if !res.notes.is_empty() {
+            fields = fields.row("notes", res.notes.join("; "));
+        }
+        let body = render_code_body_markdown(&res.results);
         Document::new().fields(fields).verbatim(body)
     }
 }

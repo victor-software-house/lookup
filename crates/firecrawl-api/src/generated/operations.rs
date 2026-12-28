@@ -11,12 +11,16 @@
 pub enum Operation {
     MapUrls,
     ScrapeAndExtractFromUrl,
+    DeveloperSearch,
+    DeveloperSearchPost,
 }
 /// One route `server::router()` registers: the operations a real router accepted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Route {
     MapUrls,
     ScrapeAndExtractFromUrl,
+    DeveloperSearch,
+    DeveloperSearchPost,
 }
 /// The HTTP method an operation is declared under: the eight path-item methods progeny
 /// supports. A method a later specification adds is a new variant, and therefore a
@@ -71,7 +75,7 @@ struct Entry {
     route: ::std::option::Option<Route>,
 }
 /// The facts of every operation, indexed by its discriminant.
-static TABLE: [Entry; 2] = [
+static TABLE: [Entry; 4] = [
     Entry {
         rust_name: "map_urls",
         method: Method::Post,
@@ -84,13 +88,35 @@ static TABLE: [Entry; 2] = [
         path: "/scrape",
         route: ::std::option::Option::Some(Route::ScrapeAndExtractFromUrl),
     },
+    Entry {
+        rust_name: "developer_search",
+        method: Method::Get,
+        path: "/search/developer",
+        route: ::std::option::Option::Some(Route::DeveloperSearch),
+    },
+    Entry {
+        rust_name: "developer_search_post",
+        method: Method::Post,
+        path: "/search/developer",
+        route: ::std::option::Option::Some(Route::DeveloperSearchPost),
+    },
 ];
 /// The operation behind every route, indexed by the route's discriminant.
-static ROUTES: [Operation; 2] = [Operation::MapUrls, Operation::ScrapeAndExtractFromUrl];
+static ROUTES: [Operation; 4] = [
+    Operation::MapUrls,
+    Operation::ScrapeAndExtractFromUrl,
+    Operation::DeveloperSearch,
+    Operation::DeveloperSearchPost,
+];
 impl Operation {
     /// Every operation, in the model's order: by path template, then by method in the
     /// order a path item lists them. Stable across runs of the same description.
-    pub const ALL: &[Self] = &[Self::MapUrls, Self::ScrapeAndExtractFromUrl];
+    pub const ALL: &[Self] = &[
+        Self::MapUrls,
+        Self::ScrapeAndExtractFromUrl,
+        Self::DeveloperSearch,
+        Self::DeveloperSearchPost,
+    ];
     /// The Rust name progeny gave the operation: the client method, the server trait
     /// method, the `pagination` configuration key, and the label a server `Rejection`
     /// carries. Derived from `operationId` with collision suffixes, so not stable across
@@ -118,7 +144,12 @@ impl Operation {
 }
 impl Route {
     /// Every registered route, in the order of [`Operation::ALL`].
-    pub const ALL: &[Self] = &[Self::MapUrls, Self::ScrapeAndExtractFromUrl];
+    pub const ALL: &[Self] = &[
+        Self::MapUrls,
+        Self::ScrapeAndExtractFromUrl,
+        Self::DeveloperSearch,
+        Self::DeveloperSearchPost,
+    ];
     /// The operation this route serves.
     #[must_use]
     pub const fn operation(self) -> Operation {

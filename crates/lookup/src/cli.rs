@@ -1,6 +1,7 @@
 //! Clap parser and `ctl-core` `App` entry point for `lookup`.
 
 mod auth;
+mod code;
 mod daemon;
 mod decide;
 pub mod output;
@@ -30,6 +31,8 @@ use tokio::runtime::Builder;
 
 use self::auth::run_auth;
 pub use self::auth::{AuthAction, AuthLoginProvider, AuthLogoutProvider};
+pub use self::code::CodeArgs;
+use self::code::run_code_cmd;
 pub use self::daemon::DaemonAction;
 use self::daemon::run_daemon;
 pub use self::decide::DecideArgs;
@@ -75,6 +78,9 @@ pub enum Command {
     /// Search the web (default order: Exa `lite`, Perplexity `fast`,
     /// `DuckDuckGo` HTML).
     Search(SearchArgs),
+    /// Search public source code, repositories, issues, and commits across
+    /// `grep-app`, GitHub, Sourcegraph, GitLab, and Firecrawl developer index.
+    Code(CodeArgs),
     /// Synthesize a grounded Markdown brief across Exa deep (or auto) search
     /// results.
     Synthesize(SynthesizeArgs),
@@ -431,6 +437,7 @@ fn dispatch(cli: Cli) -> Result<CommandOutput> {
         Command::Map(args) => run_map_cmd(&args, &load()?).map(CommandOutput::Map),
         Command::Crawl(args) => run_crawl_cmd(&args, &load()?, daemon).map(CommandOutput::Crawl),
         Command::Search(args) => run_search_cmd(&args, &load()?).map(CommandOutput::Search),
+        Command::Code(args) => run_code_cmd(&args, &load()?).map(CommandOutput::Code),
         Command::Synthesize(args) => run_synthesize_cmd(&args, &load()?).map(CommandOutput::Search),
         Command::Answer(args) => run_answer_cmd(&args, &load()?).map(CommandOutput::Answer),
         Command::Decide(args) => run_decide_cmd(&args, &load()?, daemon).map(CommandOutput::Decide),

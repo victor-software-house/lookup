@@ -6,8 +6,9 @@ use std::time::Duration;
 use bok::With;
 
 use crate::cache::{CachePolicy, PaidMode};
+use crate::code::CodeQuery;
 use crate::config::{
-    AnswerProvider, DecideProvider, ExaSearchMode, PaidFetchProvider, SearchProvider,
+    AnswerProvider, CodeProvider, DecideProvider, ExaSearchMode, PaidFetchProvider, SearchProvider,
 };
 use crate::decisions::DecisionQuestion;
 use crate::fetch::map::DEFAULT_MAP_LIMIT;
@@ -93,6 +94,33 @@ impl SearchCallOptions {
             synthesize: false,
             provider: None,
             timeout: None,
+            paid: PaidMode::Allowed,
+            cache_policy: CachePolicy::Normal,
+        }
+    }
+}
+
+/// Per-call options for [`super::LookupClient::code`].
+#[derive(Clone, Debug, With)]
+pub struct CodeCallOptions {
+    /// Code search query and filter parameters.
+    #[bok(nested)]
+    pub query: CodeQuery,
+    /// Optional explicit code search engine (disables fallback).
+    pub provider: Option<CodeProvider>,
+    /// Paid provider policy (affects Firecrawl developer search).
+    pub paid: PaidMode,
+    /// Local disk cache policy.
+    pub cache_policy: CachePolicy,
+}
+
+impl CodeCallOptions {
+    /// Creates default code search options for `query`.
+    #[must_use]
+    pub fn new(query: impl Into<String>) -> Self {
+        Self {
+            query: CodeQuery::new(query),
+            provider: None,
             paid: PaidMode::Allowed,
             cache_policy: CachePolicy::Normal,
         }

@@ -45,6 +45,7 @@ pub(crate) fn doc() -> SkillDoc {
         examples {
             "Fetch a page as clean Markdown (free sources first)" => "lookup fetch https://docs.rs/clap --format markdown",
             "Search the web and emit structured JSON" => r#"lookup search "rust clap subcommand examples" --json"#,
+            "Search public source code (free grep.app MCP first, then GitHub/Sourcegraph/GitLab)" => r#"lookup code "AsyncSingleFlight" --lang Rust --json"#,
             "Get a cited web answer" => r#"lookup answer "How does cargo workspace inheritance work?""#,
             "Synthesize a deep research brief with Exa" => r#"lookup synthesize "Rust async runtime comparison""#,
             { "Discover site URLs via " code("llms.txt") " and sitemap" } => "lookup map https://docs.rs/clap --no-paid --json",
@@ -53,6 +54,7 @@ pub(crate) fn doc() -> SkillDoc {
 
         topics [
             providers_topic(),
+            code_topic(),
             auth_topic(),
             decisions_topic(),
             config_topic(),
@@ -115,6 +117,43 @@ fn providers_topic() -> SkillTopic {
     }
 }
 
+fn code_topic() -> SkillTopic {
+    topic! {
+        slug: "code",
+        summary: "Multi-engine public code search across grep-app, GitHub, Sourcegraph, GitLab, and Firecrawl",
+        aliases: ["code-search"],
+        keywords: ["grep-app", "github", "sourcegraph", "gitlab", "regex"],
+
+        section("Default fallback order") {
+            p {
+                code("lookup code <query>")
+                " walks " code(["grep-app", "github", "sourcegraph", "gitlab", "firecrawl"])
+                " in order, skipping rate-limited, unconfigured, or unsupported engines and continuing when an earlier engine returns zero hits."
+            }
+        }
+        section("Flags and engine capabilities") {
+            ul {
+                li {
+                    strong("Scopes") ": pass " code("--kind code|repos|issues|commits")
+                    " alongside " code(["--lang", "--repo", "--org", "--path"]) "."
+                }
+                li {
+                    strong("Regex") ": pass " code("--regex")
+                    " to route to regex-capable engines (" code(["grep-app", "sourcegraph", "gitlab"])
+                    "); GitHub REST skips automatically in walk mode."
+                }
+                li {
+                    strong("Free vs paid") ": " code("grep-app")
+                    " uses the official public MCP endpoint, " code("github")
+                    " reuses " code("lookup auth login github")
+                    " or " code("GITHUB_TOKEN") ", and paid " code("firecrawl")
+                    " developer search is skipped when " code("--no-paid") " is passed."
+                }
+            }
+        }
+    }
+}
+
 fn auth_topic() -> SkillTopic {
     topic! {
         slug: "auth",
@@ -131,6 +170,8 @@ fn auth_topic() -> SkillTopic {
                 row { "Parallel", "parallel", "PARALLEL_API_KEY" }
                 row { "TypeSafe", "typesafe", "TYPESAFE_API_KEY" }
                 row { "GitHub", "github", "GITHUB_TOKEN" }
+                row { "Sourcegraph", "sourcegraph", "SRC_ACCESS_TOKEN" }
+                row { "GitLab", "gitlab", "GITLAB_TOKEN" }
             }
         }
         section("Safe credential management") {
@@ -268,6 +309,9 @@ pub(crate) fn command_meta() -> Vec<CommandMeta> {
             .hints(network_read)
             .error(invalid_config.clone()),
         CommandMeta::new(["search"])
+            .hints(network_read)
+            .error(invalid_config.clone()),
+        CommandMeta::new(["code"])
             .hints(network_read)
             .error(invalid_config.clone()),
         CommandMeta::new(["synthesize"])

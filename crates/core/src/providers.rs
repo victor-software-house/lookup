@@ -2,6 +2,7 @@
 //! `lookup fetch`, `lookup search`, and `lookup answer` (`LKP-009`).
 
 pub mod answer;
+pub mod code;
 pub mod decisions;
 mod duckduckgo;
 mod exa_search;
@@ -167,6 +168,57 @@ impl FromStr for DecideProvider {
     }
 }
 
+/// Providers supported by `lookup code`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
+#[bok(copy, trim, case_insensitive, no_from_str)]
+pub enum CodeProvider {
+    /// Official `grep.app` MCP Streamable HTTP server (`https://mcp.grep.app`).
+    #[bok(rename = "grep-app")]
+    #[serde(rename = "grep-app")]
+    GrepApp,
+    /// GitHub REST search API (`/search/code`, `/search/repositories`,
+    /// `/search/issues`, `/search/commits`).
+    #[bok(rename = "github")]
+    #[serde(rename = "github")]
+    GitHub,
+    /// Sourcegraph streaming search API (`/.api/search/stream`).
+    #[bok(rename = "sourcegraph")]
+    #[serde(rename = "sourcegraph")]
+    Sourcegraph,
+    /// GitLab v4 search API (`/api/v4/search`).
+    #[bok(rename = "gitlab")]
+    #[serde(rename = "gitlab")]
+    GitLab,
+    /// Paid Firecrawl semantic developer index (`POST /search/developer`).
+    #[bok(rename = "firecrawl")]
+    #[serde(rename = "firecrawl")]
+    Firecrawl,
+}
+
+impl CodeProvider {
+    /// Environment variable carrying this provider's required paid API key,
+    /// or `None` when free or resolved through host-scoped auth.
+    #[must_use]
+    pub const fn env_var(self) -> Option<&'static str> {
+        match self {
+            Self::GrepApp | Self::GitHub | Self::Sourcegraph | Self::GitLab => None,
+            Self::Firecrawl => Some("FIRECRAWL_API_KEY"),
+        }
+    }
+}
+
+impl FromStr for CodeProvider {
+    type Err = ParseProviderError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::parse_str(s).ok_or_else(|| ParseProviderError {
+            command: "code",
+            rejected: s.trim().to_ascii_lowercase(),
+            allowed: "grep-app, github, sourcegraph, gitlab, firecrawl",
+        })
+    }
+}
+
 /// Error returned when `--provider` names a provider a command does not
 /// support.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -246,6 +298,16 @@ impl ProviderSpec for DecideProvider {
 
     fn env_var(self) -> Option<&'static str> {
         Some(self.env_var())
+    }
+}
+
+impl ProviderSpec for CodeProvider {
+    fn name(self) -> &'static str {
+        self.as_str()
+    }
+
+    fn env_var(self) -> Option<&'static str> {
+        self.env_var()
     }
 }
 

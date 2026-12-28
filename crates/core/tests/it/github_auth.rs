@@ -674,3 +674,42 @@ async fn github_auth_blocks_untrusted_origins_redirects_and_reports_rate_limits(
         @"GitHub search rate limit reached on github.com (resets at unix 1900000999)"
     );
 }
+
+#[rstest]
+#[case::empty_api_base(indoc! {r#"
+    [github]
+    api_base = "   "
+"#})]
+#[case::malformed_api_base(indoc! {r#"
+    [github]
+    api_base = "://not-a-url"
+"#})]
+#[case::ftp_api_base(indoc! {r#"
+    [github]
+    api_base = "ftp://api.github.test"
+"#})]
+#[case::malformed_manifest_url(indoc! {r#"
+    [github]
+    oauth_client_id_url = "://not-a-url"
+"#})]
+#[case::http_manifest_url(indoc! {r#"
+    [github]
+    oauth_client_id_url = "http://insecure.example.test/app.json"
+"#})]
+#[case::zero_gh_timeout(indoc! {r#"
+    [github]
+    gh_cli_timeout = "0s"
+"#})]
+fn github_config_validation_rejects_invalid_fields(#[case] raw: &str) {
+    assert!(parse_config(raw).is_err(), "expected invalid config: {raw}");
+}
+
+#[test]
+fn github_config_validation_accepts_https_endpoints() {
+    let valid = parse_config(indoc! {r#"
+        [github]
+        api_base = "https://api.github.test"
+        oauth_client_id_url = "https://config.example.test/github-app.json"
+    "#});
+    assert!(valid.is_ok(), "expected valid config, got: {valid:?}");
+}

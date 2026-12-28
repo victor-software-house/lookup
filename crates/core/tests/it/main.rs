@@ -6,6 +6,7 @@
     reason = "integration test helpers panic on setup failure like tests do"
 )]
 
+mod code_search;
 mod common;
 mod credentials;
 mod daemon;
@@ -325,6 +326,6 @@ fn enum_from_str_trims_case_insensitively_and_formats_errors() {
     unknown decide provider `bogus` (expected one of: typesafe, perplexity)
     unknown exa.search provider `bogus` (expected one of: lite, auto, deep)
     unknown parallel.search provider `bogus` (expected one of: turbo, fast, basic, advanced)
-    unknown provider `bogus` (expected one of: exa, perplexity, firecrawl, typesafe, parallel, github)
+    unknown provider `bogus` (expected one of: exa, perplexity, firecrawl, typesafe, parallel, github, sourcegraph, gitlab)
     ");
 }

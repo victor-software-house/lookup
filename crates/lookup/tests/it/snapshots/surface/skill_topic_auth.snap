@@ -8,14 +8,16 @@ Storing and checking paid provider API keys in the OS keystore or env
 
 ## Supported providers and environment variables
 
-| Provider   | Keystore name | Environment variable |
-| ---------- | ------------- | -------------------- |
-| Exa        | `exa`         | `EXA_API_KEY`        |
-| Perplexity | `perplexity`  | `PERPLEXITY_API_KEY` |
-| Firecrawl  | `firecrawl`   | `FIRECRAWL_API_KEY`  |
-| Parallel   | `parallel`    | `PARALLEL_API_KEY`   |
-| TypeSafe   | `typesafe`    | `TYPESAFE_API_KEY`   |
-| GitHub     | `github`      | `GITHUB_TOKEN`       |
+| Provider    | Keystore name | Environment variable |
+| ----------- | ------------- | -------------------- |
+| Exa         | `exa`         | `EXA_API_KEY`        |
+| Perplexity  | `perplexity`  | `PERPLEXITY_API_KEY` |
+| Firecrawl   | `firecrawl`   | `FIRECRAWL_API_KEY`  |
+| Parallel    | `parallel`    | `PARALLEL_API_KEY`   |
+| TypeSafe    | `typesafe`    | `TYPESAFE_API_KEY`   |
+| GitHub      | `github`      | `GITHUB_TOKEN`       |
+| Sourcegraph | `sourcegraph` | `SRC_ACCESS_TOKEN`   |
+| GitLab      | `gitlab`      | `GITLAB_TOKEN`       |
 
 ## Safe credential management
 

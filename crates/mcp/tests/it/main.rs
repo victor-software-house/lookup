@@ -2,6 +2,7 @@
 //! pagination, `[mcp].tools` filtering, SSRF refusal, `fetch`/`search`/`answer`
 //! tool calls, and `lookup://pages/<id>` resources.
 
+mod code;
 mod daemon;
 mod decide;
 mod protocol;
@@ -226,6 +227,7 @@ async fn mcp_map_and_crawl_tools_advertise_and_execute() {
         vec![
             "fetch",
             "search",
+            "code",
             "synthesize",
             "answer",
             "map",

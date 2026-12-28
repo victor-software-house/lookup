@@ -154,7 +154,7 @@ fn custom_toml_overrides_providers_caches_http_crawl_daemon_secrets_and_mcp() {
           |
         1 | mystery = 1
           | ^^^^^^^
-        unknown field `mystery`, expected one of `fetch`, `search`, `answer`, `decide`, `exa`, `parallel`, `perplexity`, `http`, `cache`, `crawl`, `daemon`, `secrets`, `mcp`, `github`
+        unknown field `mystery`, expected one of `fetch`, `search`, `answer`, `decide`, `exa`, `parallel`, `perplexity`, `http`, `cache`, `crawl`, `daemon`, `secrets`, `mcp`, `github`, `code`
     "},
 )]
 #[case::bad_duration(
@@ -210,7 +210,7 @@ fn custom_toml_overrides_providers_caches_http_crawl_daemon_secrets_and_mcp() {
         [mcp]
         tools = ["shell"]
     "#},
-    "invalid config key `mcp.tools`: unknown MCP tool `shell`; expected fetch, search, synthesize, answer, decide, map, or crawl",
+    "invalid config key `mcp.tools`: unknown MCP tool `shell`; expected fetch, search, synthesize, answer, decide, map, crawl, or code",
 )]
 #[case::zero_timeout(
     indoc! {r#"

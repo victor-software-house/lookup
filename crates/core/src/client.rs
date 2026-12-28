@@ -23,8 +23,8 @@ use url::Url;
 
 pub use self::builder::{ClientBuildError, LookupClientBuilder};
 pub use self::options::{
-    AnswerCallOptions, CrawlCallOptions, DecideCallOptions, FetchCallOptions, MapCallOptions,
-    SearchCallOptions, SynthesizeCallOptions,
+    AnswerCallOptions, CodeCallOptions, CrawlCallOptions, DecideCallOptions, FetchCallOptions,
+    MapCallOptions, SearchCallOptions, SynthesizeCallOptions,
 };
 use crate::answer::{
     AnswerEndpoints, AnswerError, AnswerQuery, AnswerResult, AnswerRetryPolicy, answer_cache_key,
@@ -33,6 +33,10 @@ use crate::answer::{
 use crate::cache::{
     CachePolicy, CacheSpec, CacheStatus, CallTelemetry, PaidMode, cached_request,
     fetch_cached_with_ttl_lazy,
+};
+use crate::code::{
+    CodeCredentials, CodeEndpoints, CodeError, CodeResult, CodeRunContext, code_cache_key,
+    run_code_search,
 };
 use crate::config::{Config, ExaSearchMode, SearchProvider, load_config};
 use crate::credentials::SecretBroker;
@@ -67,6 +71,7 @@ struct ClientEndpoints {
     search: SearchEndpoints,
     answer: AnswerEndpoints,
     decide: DecideEndpoints,
+    code: Option<CodeEndpoints>,
 }
 
 #[derive(Clone, Debug)]
@@ -553,6 +558,74 @@ impl LookupClient {
                 message: other.to_string(),
             }),
         }
+    }
+
+    /// Executes a multi-engine public code search walking `config.code.order`
+    /// (or `options.provider` alone) with configured TTL caching.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CodeError`] on empty query, invalid limit, or when every
+    /// candidate engine is skipped or fails.
+    pub async fn code(&self, mut options: CodeCallOptions) -> Result<CodeResult, CodeError> {
+        let started = Instant::now();
+        let uncached_status = self.uncached_cache_status(options.cache_policy);
+        let settings = &self.inner.settings;
+        if options.query.timeout.is_zero() {
+            options.query.timeout = settings.config.http.timeout;
+        }
+        let endpoints = settings.endpoints.code.clone().unwrap_or_else(|| {
+            let host = settings.config.github.normalized_host();
+            let github_api = settings.config.github.effective_api_base(&host);
+            CodeEndpoints::from_config(&settings.config.code, github_api)
+        });
+        let order = &settings.config.code.order;
+        let ttl = Policy::new(
+            settings.config.cache.ttl.code.fresh,
+            settings.config.cache.ttl.code.stale,
+        );
+        let run_fresh = || async {
+            let mut credentials = CodeCredentials::resolve(&self.inner.secrets, options.paid).await;
+            if let Some(explicit) = &settings.explicit_keys
+                && options.paid == PaidMode::Allowed
+                && explicit.firecrawl.is_some()
+            {
+                credentials.firecrawl_key.clone_from(&explicit.firecrawl);
+            }
+            let ctx = CodeRunContext {
+                order,
+                only: options.provider,
+                paid: options.paid,
+                github_auth: &self.inner.github_auth,
+                credentials: &credentials,
+                endpoints: &endpoints,
+            };
+            run_code_search(&options.query, &ctx).await
+        };
+
+        let mut result = if options.cache_policy != CachePolicy::Bypass
+            && let Some(cache) = &self.inner.cache
+        {
+            let key = code_cache_key(&options.query, order, options.paid, options.provider);
+            cached_request(
+                CacheSpec {
+                    cache,
+                    policy: options.cache_policy,
+                    ttl,
+                    stale_note: "served stale cached code search results after provider failure",
+                },
+                key,
+                CodeError::is_failed,
+                run_fresh,
+            )
+            .await?
+        } else {
+            let mut fresh = run_fresh().await?;
+            CallTelemetry::apply_cache_outcome(&mut fresh.telemetry, uncached_status);
+            fresh
+        };
+        CallTelemetry::set_duration(&mut result.telemetry, started.elapsed(), uncached_status);
+        Ok(result)
     }
 
     async fn resolve_paid_keys(&self, paid: PaidMode) -> PaidKeys {

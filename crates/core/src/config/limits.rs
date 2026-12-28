@@ -269,6 +269,8 @@ pub struct CacheTtls {
     pub answer: TtlWindow,
     /// `lookup decide` TTL (default `24h` fresh, `168h` stale).
     pub decide: TtlWindow,
+    /// `lookup code` TTL (default `1h` fresh, `24h` stale).
+    pub code: TtlWindow,
 }
 
 impl Default for CacheTtls {
@@ -289,6 +291,10 @@ impl Default for CacheTtls {
             decide: TtlWindow {
                 fresh: Duration::from_hours(24),
                 stale: Duration::from_hours(168),
+            },
+            code: TtlWindow {
+                fresh: Duration::from_hours(1),
+                stale: Duration::from_hours(24),
             },
         }
     }

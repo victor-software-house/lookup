@@ -7,6 +7,7 @@
 //! real upstream cost/cache/latency telemetry, and `notifications/progress` on
 //! multi-page `fetch` and `crawl` operations.
 
+pub mod code;
 pub mod decide;
 mod handler;
 pub mod render;
@@ -36,6 +37,7 @@ use rmcp::service::{Peer, RequestContext, RoleServer};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+pub use self::code::CodeToolParams;
 pub use self::decide::DecideToolParams;
 pub use self::handler::{McpServeError, serve_stdio};
 use self::render::{
@@ -43,8 +45,8 @@ use self::render::{
     render_search_markdown,
 };
 use self::schema::{
-    AnswerToolOutput, CrawlToolOutput, DecideToolOutput, FetchOutputSchema, FetchToolOutput,
-    MapToolOutput, SearchToolOutput,
+    AnswerToolOutput, CodeToolOutput, CrawlToolOutput, DecideToolOutput, FetchOutputSchema,
+    FetchToolOutput, MapToolOutput, SearchToolOutput,
 };
 pub use self::store::{
     ARTIFACT_URI_PREFIX, ArtifactMeta, LEGACY_PAGE_URI_PREFIX, PAGE_URI_PREFIX, PageSlice,
@@ -272,6 +274,14 @@ impl LookupMcpServer {
                 "search",
                 "Web Search",
                 "Search the web using Exa (lite/auto/deep + additional_queries + decisions; multi-claim decisions and additional_queries auto-route Exa to type=deep unless type is explicit), Perplexity (fast/web), Parallel, or DuckDuckGo fallback, returning ranked hits, decisions, telemetry, notes, and warnings.",
+                ToolBehavior::IdempotentWeb,
+            ));
+        }
+        if self.enabled_tools.contains("code") {
+            tools.push(build_tool::<CodeToolParams, CodeToolOutput>(
+                "code",
+                "Public Code Search",
+                "Search public source code, repositories, issues, and commits trying free grep.app MCP first, then GitHub REST, Sourcegraph SSE, GitLab v4, and optional Firecrawl developer search.",
                 ToolBehavior::IdempotentWeb,
             ));
         }
@@ -553,6 +563,15 @@ impl LookupMcpServer {
         params: DecideToolParams,
     ) -> Result<CallToolResult, McpError> {
         decide::run_decide_tool(&self.client, &self.pages, &self.artifacts, params).await
+    }
+
+    /// Executes the MCP `code` tool.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`McpError`] on invalid scope or provider names.
+    pub async fn execute_code(&self, params: CodeToolParams) -> Result<CallToolResult, McpError> {
+        code::run_code_tool(&self.client, &self.artifacts, params).await
     }
 
     async fn apply_page_decisions(
