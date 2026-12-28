@@ -9,6 +9,7 @@
 //! keys.
 
 pub mod firecrawl_batch;
+mod perplexity_context;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -24,15 +25,11 @@ use lookup_parallel_api::types::{
     AdvancedExtractSettings, AdvancedExtractSettingsFullContent, FetchPolicy, V1ExtractRequest,
 };
 use lookup_parallel_api::{ApiKey as ParallelKey, Client as ParallelClient};
-use lookup_perplexity_api::client::ContextParams;
-use lookup_perplexity_api::types::{
-    ContextHighlights, ContextRequest, ContextRequestFormatsItem, ContextStatusType,
-};
-use lookup_perplexity_api::{ApiKey as PerplexityKey, Client as PerplexityClient};
 use reqwest::redirect::Policy as RedirectPolicy;
 use reqwest::{Client, StatusCode};
 use url::Url;
 
+use self::perplexity_context::fetch_via_perplexity;
 use crate::cache::{CallTelemetry, PaidMode, classify_failure};
 use crate::client::render::join_paragraphs;
 use crate::config::{PaidFetchProvider, walk_providers};
@@ -491,15 +488,7 @@ async fn call_paid_provider(
         }
         PaidFetchProvider::Perplexity => {
             let key = keys.require(provider.env_var())?;
-            fetch_via_perplexity(
-                client,
-                &endpoints.perplexity,
-                key,
-                url,
-                options.highlights_query.as_deref(),
-                options.highlights_max_tokens,
-            )
-            .await
+            fetch_via_perplexity(client, &endpoints.perplexity, key, url, options).await
         }
         PaidFetchProvider::Parallel => {
             let key = keys.require(provider.env_var())?;
@@ -556,82 +545,6 @@ async fn fetch_via_exa(
         notes: Vec::new(),
         body,
         highlights: None,
-        decisions: BTreeMap::new(),
-        etag: None,
-        last_modified: None,
-        telemetry: CallTelemetry::from_upstream_cost(cost_usd),
-    })
-}
-
-async fn fetch_via_perplexity(
-    http: &Client,
-    base_url: &str,
-    key: &str,
-    url: &Url,
-    highlights_query: Option<&str>,
-    highlights_max_tokens: Option<u64>,
-) -> Result<FetchResult, String> {
-    let api_key = PerplexityKey::new(key).map_err(|err| err.to_string())?;
-    let client = PerplexityClient::new_with_client(base_url, http.clone(), api_key);
-    let highlights_cfg = match highlights_query.map(str::trim).filter(|q| !q.is_empty()) {
-        Some(raw_query) => {
-            if highlights_max_tokens == Some(0) {
-                return Err("highlights_max_tokens must be at least 1".to_owned());
-            }
-            Some(ContextHighlights {
-                query: raw_query.to_owned(),
-                max_tokens_per_url: highlights_max_tokens,
-                subqueries: None,
-            })
-        }
-        None => None,
-    };
-    let formats = highlights_cfg.as_ref().map(|_| {
-        vec![
-            ContextRequestFormatsItem::Markdown,
-            ContextRequestFormatsItem::Highlights,
-        ]
-    });
-    let response = client
-        .context(ContextParams {
-            body: ContextRequest {
-                urls: vec![url.to_string()],
-                formats,
-                highlights: highlights_cfg,
-                ..ContextRequest::default()
-            },
-        })
-        .send()
-        .await
-        .map_err(|err| sanitize_error(&err.to_string(), key))?
-        .into_value();
-    let cost_usd = Some(response.usage.cost.total_cost);
-    let first = response
-        .results
-        .into_iter()
-        .next()
-        .ok_or_else(|| "Perplexity Context returned no results".to_owned())?;
-    if !matches!(first.status.type_, ContextStatusType::Ok) {
-        let msg = first
-            .status
-            .message
-            .unwrap_or_else(|| first.status.type_.as_str().to_owned());
-        return Err(format!("Perplexity Context status: {msg}"));
-    }
-    let body = first
-        .markdown
-        .filter(|text| !text.trim().is_empty())
-        .ok_or_else(|| "Perplexity Context returned an empty body".to_owned())?;
-    let highlights = first.highlights.filter(|text| !text.trim().is_empty());
-    Ok(FetchResult {
-        url: url.to_string(),
-        final_url: first.url,
-        mime: "text/markdown".to_owned(),
-        method: "perplexity-context".to_owned(),
-        truncated: false,
-        notes: Vec::new(),
-        body,
-        highlights,
         decisions: BTreeMap::new(),
         etag: None,
         last_modified: None,

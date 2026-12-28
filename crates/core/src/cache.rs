@@ -145,17 +145,10 @@ pub fn fetch_cache_key_with_highlights(
     highlights_query: Option<&str>,
     highlights_max_tokens: Option<u64>,
 ) -> Result<Key, CacheError> {
-    build_fetch_cache_key(
-        normalized_url,
-        paid,
-        provider,
-        order,
-        FetchKeyExtras {
-            highlights_query,
-            highlights_max_tokens,
-            parallel_max_age_seconds: None,
-        },
-    )
+    let options = FetchOptions::default()
+        .maybe_highlights_query(highlights_query.map(ToOwned::to_owned))
+        .maybe_highlights_max_tokens(highlights_max_tokens);
+    build_fetch_cache_key(normalized_url, paid, provider, order, &options)
 }
 
 /// Builds the deterministic cache key for a `fetch` request from the full
@@ -172,24 +165,7 @@ pub fn fetch_cache_key_for_options(
     order: &[PaidFetchProvider],
     options: &FetchOptions,
 ) -> Result<Key, CacheError> {
-    build_fetch_cache_key(
-        normalized_url,
-        paid,
-        provider,
-        order,
-        FetchKeyExtras {
-            highlights_query: options.highlights_query.as_deref(),
-            highlights_max_tokens: options.highlights_max_tokens,
-            parallel_max_age_seconds: options.parallel_max_age_seconds,
-        },
-    )
-}
-
-#[derive(Clone, Copy)]
-struct FetchKeyExtras<'a> {
-    highlights_query: Option<&'a str>,
-    highlights_max_tokens: Option<u64>,
-    parallel_max_age_seconds: Option<u64>,
+    build_fetch_cache_key(normalized_url, paid, provider, order, options)
 }
 
 fn build_fetch_cache_key(
@@ -197,7 +173,7 @@ fn build_fetch_cache_key(
     paid: PaidMode,
     provider: Option<PaidFetchProvider>,
     order: &[PaidFetchProvider],
-    extras: FetchKeyExtras<'_>,
+    options: &FetchOptions,
 ) -> Result<Key, CacheError> {
     let default_order = default_fetch_paid_order();
     let mode = match (paid, provider) {
@@ -218,20 +194,35 @@ fn build_fetch_cache_key(
     let mut builder = Key::builder("fetch")
         .part("url", normalized_url.as_str())?
         .part("mode", mode)?;
-    if let Some(query) = extras
+    if let Some(query) = options
         .highlights_query
+        .as_deref()
         .map(str::trim)
         .filter(|q| !q.is_empty())
     {
         builder = builder.part("highlights_query", query)?;
-        if let Some(tokens) = extras.highlights_max_tokens {
+        if let Some(tokens) = options.highlights_max_tokens {
             builder = builder.part("highlights_max_tokens", tokens.to_string())?;
         }
+    }
+    if !options.context_criteria.is_empty() {
+        builder = builder.part("context_criteria", options.context_criteria.join("\u{1f}"))?;
     }
     let paid_enabled = match paid {
         PaidMode::Disabled => false,
         PaidMode::Allowed => true,
     };
+    let perplexity_participates = paid_enabled
+        && provider.map_or_else(
+            || {
+                let effective = if order.is_empty() { default_order.as_slice() } else { order };
+                effective.contains(&PaidFetchProvider::Perplexity)
+            },
+            |p| p == PaidFetchProvider::Perplexity,
+        );
+    if perplexity_participates && let Some(max_age) = options.perplexity_max_age_seconds {
+        builder = builder.part("perplexity_max_age", max_age.to_string())?;
+    }
     let parallel_participates = paid_enabled
         && provider.map_or_else(
             || {
@@ -240,7 +231,7 @@ fn build_fetch_cache_key(
             },
             |p| p == PaidFetchProvider::Parallel,
         );
-    if parallel_participates && let Some(max_age) = extras.parallel_max_age_seconds {
+    if parallel_participates && let Some(max_age) = options.parallel_max_age_seconds {
         builder = builder.part("parallel_max_age", max_age.to_string())?;
     }
     Ok(builder.build())

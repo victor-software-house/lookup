@@ -1,6 +1,5 @@
 ---
 source: crates/lookup/tests/it/surface.rs
-assertion_line: 7
 expression: __ctl_rendered
 ---
 Usage: lookup decide [OPTIONS]
@@ -32,8 +31,9 @@ Options
 │  ┆                  ┆                ┆ "name": { "type": ... } }` question   │
 │  ┆                  ┆                ┆ map [env: LOOKUP_QUESTIONS_FILE]      │
 │  ┆ --provider       ┆ PROVIDER       ┆ Run one explicit decider provider     │
-│  ┆                  ┆                ┆ (`typesafe`, `perplexity`) with no    │
-│  ┆                  ┆                ┆ fallback [env: LOOKUP_PROVIDER]       │
+│  ┆                  ┆                ┆ (`typesafe`, `perplexity`,            │
+│  ┆                  ┆                ┆ `parallel`) with no fallback [env:    │
+│  ┆                  ┆                ┆ LOOKUP_PROVIDER]                      │
 │  ┆ --model          ┆ MODEL          ┆ Override the decider model name       │
 │  ┆                  ┆                ┆ (defaults to `[decide]` settings)     │
 │  ┆                  ┆                ┆ [env: LOOKUP_MODEL]                   │

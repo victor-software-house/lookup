@@ -77,12 +77,13 @@ retry_429_max_retries = 2          # max Perplexity HTTP 429 retries before fall
 retry_429_max_wait = "5s"          # total Retry-After wait budget before fallback
 
 [decide]
-short_order = ["typesafe", "perplexity"]
+short_order = ["typesafe", "perplexity"]   # parallel is also supported
 long_order = ["perplexity", "typesafe"]
 long_context_bytes = 98304         # 96 KiB cutoff between short and long routes
 typesafe_model = "jev-latest"
 perplexity_short_model = "pplx-decider-flash-latest"
 perplexity_long_model = "pplx-decider-latest"
+parallel_model = "fast"
 allow_typesafe_long_context = true # opt-in for TypeSafe-Danger-Zone-Long-Context
 noul_unsettled_low = 0.15
 noul_unsettled_high = 0.85
@@ -90,7 +91,7 @@ min_confidence = 0.75
 exa_dilution_limit = 5             # warn when Exa inline --decision runs with limit > 5
 
 [exa]
-search = "lite"                    # lite, auto, or deep
+search = "lite"                    # instant, fast, lite, auto, deep-lite, deep, or deep-reasoning
 
 [parallel]
 search = "fast"                    # turbo, fast, basic, or advanced
@@ -99,6 +100,7 @@ search = "fast"                    # turbo, fast, basic, or advanced
 [perplexity]
 effort = "fast"                    # fast, low, medium, or high; or profile = "ID"
 search = "fast"                    # fast or web
+# max_age_seconds = 3600           # optional /v1/context freshness ceiling (>= 1)
 
 [http]
 connect_timeout = "3s"

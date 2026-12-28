@@ -6,6 +6,8 @@
 //! Flags a chosen provider cannot honour return an explicit error instead of
 //! being silently dropped.
 
+mod validation;
+
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -16,12 +18,20 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error as ThisError;
 use unixd::cache::{Cache, Error as CacheError, Key, Policy};
 
+pub(crate) use self::validation::{
+    resolved_exa_search_mode, validate_additional_queries, validate_provider_flags,
+};
 use super::duckduckgo::search_duckduckgo;
 pub use super::duckduckgo::{DUCKDUCKGO_URL, parse_duckduckgo_html};
-use super::exa_search::{search_exa, validate_decisions};
+use super::exa_search::search_exa;
+pub use super::exa_search::{
+    ExaCategory, MAX_EXA_OUTPUT_SCHEMA_DEPTH, MAX_EXA_OUTPUT_SCHEMA_PROPERTIES,
+    validate_exa_output_schema,
+};
 use super::firecrawl_search::{AlexandriaToolContract, FirecrawlSearchOptions, search_firecrawl};
 use super::parallel_search::search_parallel;
 use super::perplexity_search::search_perplexity;
+pub use super::perplexity_search::{PerplexityRecency, PerplexitySearchOptions};
 use super::provider_cache_part;
 use crate::cache::{
     CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheStatus, CacheableResult, CallTelemetry,
@@ -85,16 +95,27 @@ pub struct SearchQuery {
     pub exclude_domains: Vec<String>,
     /// Inclusive lower bound on publication date (`YYYY-MM-DD`).
     pub since: Option<String>,
-    /// Exa search type (`lite`, `auto`, `deep`).
+    /// Inclusive upper bound on publication date (`YYYY-MM-DD`; Exa and
+    /// Perplexity).
+    pub until: Option<String>,
+    /// Exa search type (`instant`, `fast`, `lite`, `auto`, `deep-lite`,
+    /// `deep`, `deep-reasoning`).
     pub exa_mode: ExaSearchMode,
     /// Explicit `--type` CLI override when set by the caller (rejected on
     /// non-Exa providers).
     pub explicit_exa_mode: Option<ExaSearchMode>,
-    /// Additional Exa query variations for deep-search variants (1 to 10
-    /// non-empty strings; Exa only).
+    /// Optional Exa category filter (`company`, `publication`, `news`,
+    /// `personal-site`, `financial-report`, `people`).
+    pub exa_category: Option<ExaCategory>,
+    /// Optional validated custom JSON `outputSchema` for Exa synthesis.
+    pub exa_output_schema: Option<String>,
+    /// Additional query variations (1 to 10 non-empty strings; Exa deep
+    /// variants and Parallel multi-query search).
     pub additional_queries: Vec<String>,
     /// Perplexity search type (`fast`, `web`).
     pub perplexity_mode: PerplexitySearchMode,
+    /// Perplexity-specific recency, language, and country filters.
+    pub perplexity: PerplexitySearchOptions,
     /// Parallel search mode (`turbo`, `fast`, `basic`, `advanced`).
     pub parallel_mode: ParallelSearchMode,
     /// Optional Parallel `fetch_policy.max_age_seconds` freshness ceiling.
@@ -125,10 +146,14 @@ impl SearchQuery {
             include_domains: Vec::new(),
             exclude_domains: Vec::new(),
             since: None,
+            until: None,
             exa_mode: ExaSearchMode::default(),
             explicit_exa_mode: None,
+            exa_category: None,
+            exa_output_schema: None,
             additional_queries: Vec::new(),
             perplexity_mode: PerplexitySearchMode::default(),
+            perplexity: PerplexitySearchOptions::default(),
             parallel_mode: ParallelSearchMode::default(),
             parallel_max_age_seconds: None,
             firecrawl: FirecrawlSearchOptions::default(),
@@ -263,6 +288,30 @@ pub enum SearchError {
         /// Date parse error detail.
         detail: String,
     },
+    /// `--until` did not parse as `YYYY-MM-DD`.
+    #[error("invalid `--until` date `{raw}` (expected YYYY-MM-DD): {detail}")]
+    InvalidUntil {
+        /// Raw `--until` input value.
+        raw: String,
+        /// Date parse error detail.
+        detail: String,
+    },
+    /// `--since` was chronologically after `--until`.
+    #[error("`--since` ({since}) must be on or before `--until` ({until})")]
+    InvalidDateRange {
+        /// Parsed `--since` date.
+        since: String,
+        /// Parsed `--until` date.
+        until: String,
+    },
+    /// Exa synthesis was requested with a non-synthesis mode.
+    #[error(
+        "Exa synthesis requires `auto`, `deep-lite`, `deep`, or `deep-reasoning` (not `{mode}`)"
+    )]
+    SynthesisUnsupportedMode {
+        /// Rejected Exa search mode.
+        mode: ExaSearchMode,
+    },
     /// Too many `--additional-query` values were supplied.
     #[error("Exa `--additional-query` accepts at most {max} query variations (got {got})")]
     TooManyAdditionalQueries {
@@ -324,6 +373,9 @@ impl SearchError {
         match self {
             Self::UnsupportedFlag(_)
             | Self::InvalidSince { raw: _, detail: _ }
+            | Self::InvalidUntil { raw: _, detail: _ }
+            | Self::InvalidDateRange { since: _, until: _ }
+            | Self::SynthesisUnsupportedMode { mode: _ }
             | Self::TooManyAdditionalQueries { max: _, got: _ }
             | Self::AdditionalQueryRequiresDeep { mode: _ }
             | Self::ProviderUnsupportedFlag {
@@ -377,6 +429,18 @@ pub fn search_cache_key(
         .part("decisions", request.decisions.join("\u{1f}"))?
         .part("paid", paid_part)?
         .part("only", provider_part)?;
+    if let Some(until) = &request.until {
+        builder = builder.part("until", until.as_str())?;
+    }
+    if let Some(category) = request.exa_category {
+        builder = builder.part("exa_category", category.as_str())?;
+    }
+    if let Some(schema) = &request.exa_output_schema {
+        builder = builder.part("exa_output_schema", schema.trim())?;
+    }
+    if request.perplexity.first_exclusive_flag().is_some() {
+        builder = builder.part("perplexity", request.perplexity.cache_part())?;
+    }
     if !request.additional_queries.is_empty() {
         let joined = request
             .additional_queries
@@ -511,11 +575,29 @@ pub async fn run_search(
         ),
         None => None,
     };
+    let until_date = match request.until.as_deref() {
+        Some(raw) => Some(
+            raw.parse::<CivilDate>()
+                .map_err(|err| SearchError::InvalidUntil {
+                    raw: raw.to_owned(),
+                    detail: err.to_string(),
+                })?,
+        ),
+        None => None,
+    };
+    if let (Some(since), Some(until)) = (since_date, until_date)
+        && since > until
+    {
+        return Err(SearchError::InvalidDateRange {
+            since: since.to_string(),
+            until: until.to_string(),
+        });
+    }
     if let Some(chosen) = only {
         validate_provider_flags(chosen, request)?;
     } else if !request.additional_queries.is_empty()
         && let Some(explicit) = request.explicit_exa_mode
-        && explicit != ExaSearchMode::Deep
+        && !explicit.is_deep()
     {
         return Err(SearchError::AdditionalQueryRequiresDeep { mode: explicit });
     }
@@ -546,6 +628,7 @@ pub async fn run_search(
                 provider,
                 request,
                 since_date,
+                until_date,
                 keys,
                 endpoints,
             )
@@ -569,174 +652,17 @@ pub async fn run_search(
     }
 }
 
-/// Validates and trims Exa `additionalQueries` entries (1 to 10 non-empty
-/// strings when set).
-pub(crate) fn validate_additional_queries(raw: &[String]) -> Result<Vec<String>, SearchError> {
-    if raw.len() > MAX_EXA_ADDITIONAL_QUERIES {
-        return Err(SearchError::TooManyAdditionalQueries {
-            max: MAX_EXA_ADDITIONAL_QUERIES,
-            got: raw.len(),
-        });
-    }
-    let mut trimmed = Vec::with_capacity(raw.len());
-    for entry in raw {
-        let cleaned = entry.trim();
-        if cleaned.is_empty() {
-            return Err(SearchError::UnsupportedFlag(
-                "Exa `--additional-query` entries must not be empty".to_owned(),
-            ));
-        }
-        trimmed.push(cleaned.to_owned());
-    }
-    Ok(trimmed)
-}
-
-/// Resolves the effective Exa search mode and optional routing note for
-/// `request`.
-///
-/// Explicit `--type` overrides are always respected (after validation). When
-/// `--type` is omitted, requests carrying `additional_queries` or multi-claim
-/// inline Decisions (`>= 2` questions) route to `ExaSearchMode::Deep` so
-/// evidence is gathered across iterative deep passes rather than truncated by
-/// a single `lite` highlight pass.
-#[must_use]
-pub(crate) fn resolved_exa_search_mode(request: &SearchQuery) -> (ExaSearchMode, Option<String>) {
-    if let Some(explicit) = request.explicit_exa_mode {
-        return (explicit, None);
-    }
-    if !request.additional_queries.is_empty() && request.exa_mode != ExaSearchMode::Deep {
-        return (
-            ExaSearchMode::Deep,
-            Some("routed Exa search to type=deep for additionalQueries".to_owned()),
-        );
-    }
-    if request.decisions.len() >= 2 && request.exa_mode != ExaSearchMode::Deep {
-        return (
-            ExaSearchMode::Deep,
-            Some(format!(
-                "routed Exa search to type=deep for multi-claim decisions ({} questions)",
-                request.decisions.len()
-            )),
-        );
-    }
-    (request.exa_mode, None)
-}
-
-fn validate_non_exa_flags(
-    provider_name: &'static str,
-    request: &SearchQuery,
-) -> Result<(), SearchError> {
-    if request.synthesize {
-        return Err(SearchError::ProviderUnsupportedSynthesis {
-            provider: provider_name,
-        });
-    }
-    if request.explicit_exa_mode.is_some() {
-        return Err(SearchError::ProviderUnsupportedFlag {
-            provider: provider_name,
-            flag: "--type",
-        });
-    }
-    if !request.additional_queries.is_empty() {
-        return Err(SearchError::ProviderUnsupportedFlag {
-            provider: provider_name,
-            flag: "--additional-query",
-        });
-    }
-    if !request.decisions.is_empty() {
-        return Err(SearchError::ProviderUnsupportedFlag {
-            provider: provider_name,
-            flag: "--decision",
-        });
-    }
-    Ok(())
-}
-
-pub(crate) fn validate_provider_flags(
-    provider: SearchProvider,
-    request: &SearchQuery,
-) -> Result<(), SearchError> {
-    match provider {
-        SearchProvider::Exa => {
-            if let Some(flag) = request.firecrawl.first_exclusive_flag() {
-                return Err(SearchError::ProviderUnsupportedFlag {
-                    provider: "exa",
-                    flag,
-                });
-            }
-            validate_additional_queries(&request.additional_queries)?;
-            if !request.additional_queries.is_empty()
-                && let Some(explicit) = request.explicit_exa_mode
-                && explicit != ExaSearchMode::Deep
-            {
-                return Err(SearchError::AdditionalQueryRequiresDeep { mode: explicit });
-            }
-            let (effective_mode, _) = resolved_exa_search_mode(request);
-            if request.synthesize && effective_mode == ExaSearchMode::Lite {
-                return Err(SearchError::UnsupportedFlag(
-                    "Exa synthesis requires `--type deep` or `--type auto` (not `lite`)".to_owned(),
-                ));
-            }
-            validate_decisions(&request.decisions).map_err(SearchError::UnsupportedFlag)
-        }
-        SearchProvider::Perplexity => {
-            if let Some(flag) = request.firecrawl.first_exclusive_flag() {
-                return Err(SearchError::ProviderUnsupportedFlag {
-                    provider: "perplexity",
-                    flag,
-                });
-            }
-            validate_non_exa_flags("perplexity", request)
-        }
-        SearchProvider::Parallel => {
-            if let Some(flag) = request.firecrawl.first_exclusive_flag() {
-                return Err(SearchError::ProviderUnsupportedFlag {
-                    provider: "parallel",
-                    flag,
-                });
-            }
-            validate_non_exa_flags("parallel", request)
-        }
-        SearchProvider::Firecrawl => validate_non_exa_flags("firecrawl", request),
-        SearchProvider::DuckDuckGo => {
-            if let Some(flag) = request.firecrawl.first_exclusive_flag() {
-                return Err(SearchError::ProviderUnsupportedFlag {
-                    provider: "duckduckgo",
-                    flag,
-                });
-            }
-            if request.synthesize {
-                return Err(SearchError::UnsupportedFlag(
-                    "provider `duckduckgo` does not support synthesis".to_owned(),
-                ));
-            }
-            validate_non_exa_flags("duckduckgo", request)?;
-            if !request.include_domains.is_empty() {
-                return Err(SearchError::UnsupportedFlag(
-                    "provider `duckduckgo` does not support `--include-domain`".to_owned(),
-                ));
-            }
-            if !request.exclude_domains.is_empty() {
-                return Err(SearchError::UnsupportedFlag(
-                    "provider `duckduckgo` does not support `--exclude-domain`".to_owned(),
-                ));
-            }
-            if request.since.is_some() {
-                return Err(SearchError::UnsupportedFlag(
-                    "provider `duckduckgo` does not support `--since`".to_owned(),
-                ));
-            }
-            Ok(())
-        }
-    }
-}
-
+#[expect(
+    clippy::too_many_arguments,
+    reason = "internal dispatch forwards shared HTTP clients, parsed dates, keys, and endpoints"
+)]
 async fn call_search_provider(
     paid_client: &Client,
     free_client: &Client,
     provider: SearchProvider,
     request: &SearchQuery,
     since_date: Option<CivilDate>,
+    until_date: Option<CivilDate>,
     keys: &PaidKeys,
     endpoints: &SearchEndpoints,
 ) -> Result<SearchResult, String> {
@@ -744,11 +670,27 @@ async fn call_search_provider(
     match provider {
         SearchProvider::Exa => {
             let key = keys.require("EXA_API_KEY")?;
-            search_exa(paid_client, &endpoints.exa, key, request, since_date).await
+            search_exa(
+                paid_client,
+                &endpoints.exa,
+                key,
+                request,
+                since_date,
+                until_date,
+            )
+            .await
         }
         SearchProvider::Perplexity => {
             let key = keys.require("PERPLEXITY_API_KEY")?;
-            search_perplexity(paid_client, &endpoints.perplexity, key, request, since_date).await
+            search_perplexity(
+                paid_client,
+                &endpoints.perplexity,
+                key,
+                request,
+                since_date,
+                until_date,
+            )
+            .await
         }
         SearchProvider::Parallel => {
             let key = keys.require("PARALLEL_API_KEY")?;

@@ -6,15 +6,17 @@ use std::sync::Arc;
 
 use lookup_core::cache::{CachePolicy, PaidMode};
 use lookup_core::client::{
-    CrawlCallOptions, FetchCallOptions, LookupClient, MapCallOptions, SynthesizeCallOptions,
+    CrawlCallOptions, FetchCallOptions, LookupClient, MapCallOptions, SearchCallOptions,
+    SynthesizeCallOptions,
 };
-use lookup_core::config::{ExaSearchMode, FirecrawlSearchLane};
+use lookup_core::config::{DecideProvider, ExaSearchMode, FirecrawlSearchLane, SearchProvider};
 use lookup_core::crawl::CrawlProgress;
 use lookup_core::decisions::DecisionAnswer;
 use lookup_core::fetch::FetchResult;
 use lookup_core::firecrawl_search::{
     FirecrawlSearchCategory, FirecrawlSearchOptions, FirecrawlSearchSource,
 };
+use lookup_core::search::{ExaCategory, PerplexityRecency, PerplexitySearchOptions};
 use rmcp::ErrorData as McpError;
 use rmcp::model::{CallToolResult, ContentBlock};
 use rmcp::schemars::JsonSchema;
@@ -36,6 +38,56 @@ use crate::{
     ProgressReporter, SearchToolParams, record_artifact_block, structured_success_with_blocks,
     tool_error,
 };
+
+/// Builds [`SearchCallOptions`] from MCP [`SearchToolParams`].
+pub(crate) fn build_search_call_opts(
+    params: SearchToolParams,
+) -> Result<SearchCallOptions, McpError> {
+    let provider = match params.provider.as_deref() {
+        Some(raw) => Some(
+            raw.parse::<SearchProvider>()
+                .map_err(|err| McpError::invalid_params(err.to_string(), None))?,
+        ),
+        None => None,
+    };
+    let search_mode = match params.search_mode.as_deref() {
+        Some(raw) => Some(
+            raw.parse::<ExaSearchMode>()
+                .map_err(|err| McpError::invalid_params(err.to_string(), None))?,
+        ),
+        None => None,
+    };
+    let decide_provider = match params.decide_provider.as_deref() {
+        Some(raw) => Some(
+            raw.parse::<DecideProvider>()
+                .map_err(|err| McpError::invalid_params(err.to_string(), None))?,
+        ),
+        None => None,
+    };
+    let exa_category = parse_optional_exa_category(params.exa_category.as_deref())?;
+    let perplexity = parse_perplexity_search_opts(&params)?;
+    let firecrawl = parse_firecrawl_search_opts(&params)?;
+    let mut opts = SearchCallOptions::new(params.query)
+        .with_limit(params.limit.unwrap_or(10).clamp(1, 20))
+        .with_include_domains(params.include_domains)
+        .with_exclude_domains(params.exclude_domains)
+        .maybe_since(params.since)
+        .maybe_until(params.until)
+        .maybe_search_mode(search_mode)
+        .maybe_exa_category(exa_category)
+        .maybe_exa_output_schema(params.output_schema)
+        .with_additional_queries(params.additional_queries)
+        .with_decisions(params.decisions)
+        .with_decide(params.decide)
+        .maybe_decide_provider(decide_provider)
+        .with_perplexity(|_| perplexity)
+        .with_firecrawl(|_| firecrawl)
+        .maybe_provider(provider)
+        .with_paid(if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed })
+        .with_cache_policy(if params.refresh { CachePolicy::Refresh } else { CachePolicy::Normal });
+    opts.synthesize = false;
+    Ok(opts)
+}
 
 /// Parses Firecrawl-specific MCP `search` parameters into
 /// [`FirecrawlSearchOptions`].
@@ -77,6 +129,36 @@ pub(crate) fn parse_firecrawl_search_opts(
     Ok(fc)
 }
 
+/// Parses Perplexity-specific MCP `search` parameters into
+/// [`PerplexitySearchOptions`].
+pub(crate) fn parse_perplexity_search_opts(
+    params: &SearchToolParams,
+) -> Result<PerplexitySearchOptions, McpError> {
+    let recency = match params.recency.as_deref() {
+        Some(raw) => Some(
+            raw.parse::<PerplexityRecency>()
+                .map_err(|err| McpError::invalid_params(err.to_string(), None))?,
+        ),
+        None => None,
+    };
+    Ok(PerplexitySearchOptions::default()
+        .maybe_recency(recency)
+        .with_languages(params.languages.clone())
+        .maybe_country(params.country.clone()))
+}
+
+/// Parses an optional Exa category string into [`ExaCategory`].
+pub(crate) fn parse_optional_exa_category(
+    raw: Option<&str>,
+) -> Result<Option<ExaCategory>, McpError> {
+    raw.map_or(Ok(None), |value| {
+        value
+            .parse::<ExaCategory>()
+            .map(Some)
+            .map_err(|err| McpError::invalid_params(err.to_string(), None))
+    })
+}
+
 /// Maximum URLs accepted in one batch `fetch` (`urls: [...]`) call.
 pub const MAX_BATCH_FETCH_URLS: usize = 20;
 
@@ -84,7 +166,7 @@ pub const MAX_BATCH_FETCH_URLS: usize = 20;
 const MAX_BATCH_FETCH_CONCURRENCY: usize = 8;
 
 /// Input parameters for the MCP `synthesize` tool.
-#[derive(Clone, Debug, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Default, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct SynthesizeToolParams {
@@ -102,9 +184,21 @@ pub struct SynthesizeToolParams {
     /// Inclusive publication date floor (`YYYY-MM-DD`).
     #[serde(default)]
     pub since: Option<String>,
-    /// Exa search type (`deep` default, or `auto`; `lite` is rejected).
+    /// Inclusive publication date ceiling (`YYYY-MM-DD`).
+    #[serde(default)]
+    pub until: Option<String>,
+    /// Exa search type (`deep` default, or `auto`, `deep-lite`,
+    /// `deep-reasoning`).
     #[serde(default, rename = "type")]
     pub search_mode: Option<String>,
+    /// Optional Exa category filter (`company`, `publication`, `news`,
+    /// `personal-site`, `financial-report`, `people`).
+    #[serde(default)]
+    pub exa_category: Option<String>,
+    /// Optional custom JSON object `outputSchema` (<= 8 properties, depth <=
+    /// 5).
+    #[serde(default)]
+    pub output_schema: Option<String>,
     /// Extra Exa query variants (`additionalQueries`, up to 10; `deep` only).
     #[serde(default)]
     pub additional_queries: Vec<String>,
@@ -337,12 +431,16 @@ pub(crate) async fn run_synthesize_tool(
             .map_err(|err| McpError::invalid_params(err.to_string(), None))?,
         None => ExaSearchMode::Deep,
     };
+    let exa_category = parse_optional_exa_category(params.exa_category.as_deref())?;
     let mut opts = SynthesizeCallOptions::new(params.query);
     opts.limit = params.limit.unwrap_or(10).clamp(1, 20);
     opts.include_domains = params.include_domains;
     opts.exclude_domains = params.exclude_domains;
     opts.since = params.since;
+    opts.until = params.until;
     opts.search_mode = search_mode;
+    opts.exa_category = exa_category;
+    opts.exa_output_schema = params.output_schema;
     opts.additional_queries = params.additional_queries;
     opts.decisions = params.decisions;
     opts.paid = if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed };

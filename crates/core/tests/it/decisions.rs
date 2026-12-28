@@ -161,6 +161,7 @@ async fn decide_routes_short_to_typesafe_and_caches_secret_free() {
     let endpoints = DecideEndpoints {
         typesafe: ts_server.uri(),
         perplexity: ts_server.uri(),
+        ..DecideEndpoints::default()
     };
     let cfg = DecideConfig::default();
     let dir = common::temp_dir();
@@ -275,6 +276,7 @@ async fn decide_routes_long_to_perplexity_and_guards_no_paid_and_model_override(
     let endpoints = DecideEndpoints {
         typesafe: pplx_server.uri(),
         perplexity: pplx_server.uri(),
+        ..DecideEndpoints::default()
     };
     let cfg = DecideConfig::default();
     let questions = parse_decision_specs(&["auth=Requires API key?".to_owned()]).unwrap();
@@ -390,6 +392,7 @@ async fn typesafe_max_tokens_400_fails_over_to_perplexity() {
         &DecideEndpoints {
             typesafe: ts_400.uri(),
             perplexity: pplx.uri(),
+            ..DecideEndpoints::default()
         },
     )
     .await
@@ -443,6 +446,7 @@ async fn typesafe_max_tokens_400_retries_with_danger_zone_warning_or_refuses_whe
     let endpoints = DecideEndpoints {
         typesafe: ts_retry.uri(),
         perplexity: ts_retry.uri(),
+        ..DecideEndpoints::default()
     };
     let retried = run_decide(
         &query,
@@ -521,6 +525,7 @@ async fn client_fetch_composes_decide_over_full_page_body() {
         .decide_endpoints(DecideEndpoints {
             typesafe: ts_server.uri(),
             perplexity: ts_server.uri(),
+            ..DecideEndpoints::default()
         })
         .without_cache()
         .build()
@@ -573,6 +578,7 @@ fn build_search_decide_client(
         .decide_endpoints(DecideEndpoints {
             typesafe: ts_uri.to_owned(),
             perplexity: ts_uri.to_owned(),
+            ..DecideEndpoints::default()
         })
         .without_cache()
         .build()

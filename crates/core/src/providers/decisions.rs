@@ -3,6 +3,7 @@
 //! KiB` Perplexity standard -> `TypeSafe` long-context), and `unixd-cache`
 //! support (`LKP-017`).
 
+mod parallel;
 mod parser;
 mod providers;
 mod serde_impl;
@@ -383,6 +384,8 @@ pub struct DecideEndpoints {
     pub typesafe: String,
     /// Base URL for Perplexity (`https://api.perplexity.ai`).
     pub perplexity: String,
+    /// Base URL for Parallel (`https://api.parallel.ai`).
+    pub parallel: String,
 }
 
 impl Default for DecideEndpoints {
@@ -390,6 +393,7 @@ impl Default for DecideEndpoints {
         Self {
             typesafe: lookup_typesafe_api::BASE_URL.to_owned(),
             perplexity: lookup_perplexity_api::BASE_URL.to_owned(),
+            parallel: lookup_parallel_api::BASE_URL.to_owned(),
         }
     }
 }
@@ -584,8 +588,11 @@ pub fn decide_cache_key(
     let model_part = request.model.as_deref().map_or_else(
         || {
             format!(
-                "ts:{},ps:{},pl:{}",
-                config.typesafe_model, config.perplexity_short_model, config.perplexity_long_model
+                "ts:{},ps:{},pl:{},pa:{}",
+                config.typesafe_model,
+                config.perplexity_short_model,
+                config.perplexity_long_model,
+                config.parallel_model
             )
         },
         |explicit| format!("explicit:{explicit}"),
@@ -629,7 +636,8 @@ pub async fn decide_cached_with_ttl(
 ) -> Result<DecideResult, DecideError> {
     if request.model.is_some() && only.is_none() {
         return Err(DecideError::InvalidInput(
-            "`--model` requires an explicit `--provider` (`typesafe` or `perplexity`)".to_owned(),
+            "`--model` requires an explicit `--provider` (`typesafe`, `perplexity`, or `parallel`)"
+                .to_owned(),
         ));
     }
     cached_request(

@@ -31,7 +31,7 @@ use self::sites::SiteEndpoints;
 use crate::cache::CallTelemetry;
 use crate::config::HttpConfig;
 use crate::credentials::github::GitHubAuth;
-use crate::decisions::DecisionAnswer;
+use crate::decisions::{DecisionAnswer, DecisionCalibration};
 use crate::http::{
     ConditionalHeaders, DEFAULT_TIMEOUT, DEFAULT_TTFB_TIMEOUT, FETCH_ACCEPT_HEADER, HttpError,
     HttpOutcome, HttpPayload, HttpRequestOptions, MAX_BODY_BYTES, MAX_RETRY_AFTER, MediaClass,
@@ -67,6 +67,13 @@ pub struct FetchOptions {
     pub highlights_query: Option<String>,
     /// Optional per-URL token budget for highlight extraction.
     pub highlights_max_tokens: Option<u64>,
+    /// Optional inline `noul` criteria evaluated by Perplexity `/v1/context`.
+    pub context_criteria: Vec<String>,
+    /// Optional `max_age_seconds` freshness ceiling sent to Perplexity
+    /// `/v1/context`.
+    pub perplexity_max_age_seconds: Option<u64>,
+    /// Calibration thresholds for inline criteria evaluation.
+    pub calibration: DecisionCalibration,
     /// Optional `fetch_policy.max_age_seconds` ceiling sent to Parallel
     /// Extract (`>= 600` seconds when set).
     pub parallel_max_age_seconds: Option<u64>,
@@ -89,6 +96,9 @@ impl Default for FetchOptions {
             host_cache: None,
             highlights_query: None,
             highlights_max_tokens: None,
+            context_criteria: Vec::new(),
+            perplexity_max_age_seconds: None,
+            calibration: DecisionCalibration::default(),
             parallel_max_age_seconds: None,
             github_auth: None,
             firecrawl_keyless: KeylessPolicy::FallbackWhenUnset,

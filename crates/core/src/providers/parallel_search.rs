@@ -12,7 +12,7 @@ use lookup_parallel_api::types::{
 use lookup_parallel_api::{ApiKey as ParallelKey, Client as ParallelClient};
 use reqwest::Client;
 
-use super::search::{SearchHit, SearchQuery, SearchResult};
+use super::search::{SearchHit, SearchQuery, SearchResult, validate_additional_queries};
 use crate::config::ParallelSearchMode;
 use crate::paid_fetch::redact_secret;
 
@@ -64,11 +64,17 @@ pub(crate) async fn search_parallel(
         ..AdvancedSearchSettings::default()
     };
 
+    let extra_queries =
+        validate_additional_queries(&request.additional_queries).map_err(|err| err.to_string())?;
+    let mut search_queries = Vec::with_capacity(1 + extra_queries.len());
+    search_queries.push(request.query.clone());
+    search_queries.extend(extra_queries);
+
     let response = client
         .v1_search_v1_search_post(V1SearchV1SearchPostParams {
             body: V1SearchRequest {
                 objective: Some(request.query.clone()),
-                search_queries: vec![request.query.clone()],
+                search_queries,
                 mode: Some(mode),
                 advanced_settings: Some(advanced),
                 ..V1SearchRequest::default()

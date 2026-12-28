@@ -12,7 +12,9 @@ use crate::config::{
 };
 use crate::decisions::DecisionQuestion;
 use crate::fetch::map::DEFAULT_MAP_LIMIT;
+use crate::providers::exa_search::ExaCategory;
 use crate::providers::firecrawl_search::FirecrawlSearchOptions;
+use crate::providers::perplexity_search::PerplexitySearchOptions;
 
 /// Per-call options for [`super::LookupClient::fetch`].
 #[derive(Clone, Debug, Default, With)]
@@ -31,6 +33,8 @@ pub struct FetchCallOptions {
     pub highlights_query: Option<String>,
     /// Optional per-URL token budget for highlight extraction.
     pub highlights_max_tokens: Option<u64>,
+    /// Optional inline `noul` criteria forwarded to Perplexity `/v1/context`.
+    pub context_criteria: Vec<String>,
     /// Optional post-fetch typed decision specs evaluated against the full
     /// fetched page body in one batched `decide` call.
     pub decide: Vec<String>,
@@ -51,19 +55,31 @@ pub struct SearchCallOptions {
     pub exclude_domains: Vec<String>,
     /// Inclusive publication date floor (`YYYY-MM-DD`).
     pub since: Option<String>,
-    /// Explicit Exa search mode override (`lite`, `auto`, `deep`).
+    /// Inclusive publication date ceiling (`YYYY-MM-DD`; Exa and Perplexity).
+    pub until: Option<String>,
+    /// Explicit Exa search mode override (`instant`, `fast`, `lite`, `auto`,
+    /// `deep-lite`, `deep`, `deep-reasoning`).
     pub search_mode: Option<ExaSearchMode>,
-    /// Additional Exa query variations (1 to 10 non-empty strings; deep-search
-    /// variants only).
+    /// Optional Exa category filter (`company`, `publication`, `news`,
+    /// `personal-site`, `financial-report`, `people`).
+    pub exa_category: Option<ExaCategory>,
+    /// Optional validated custom JSON `outputSchema` for Exa synthesis.
+    pub exa_output_schema: Option<String>,
+    /// Additional query variations (1 to 10 non-empty strings; Exa deep
+    /// variants and Parallel multi-query search).
     pub additional_queries: Vec<String>,
     /// Optional Exa inline Decisions specs (`noul`, `choice`, `score`, or
     /// JSON).
     pub decisions: Vec<String>,
     /// Optional post-search typed decision specs evaluated over the returned
-    /// hits via the standalone decider providers (`typesafe` / `perplexity`).
+    /// hits via the standalone decider providers (`typesafe`, `perplexity`,
+    /// `parallel`).
     pub decide: Vec<String>,
     /// Optional decider provider override for [`Self::decide`].
     pub decide_provider: Option<DecideProvider>,
+    /// Perplexity-specific recency, language, and country filters.
+    #[bok(nested)]
+    pub perplexity: PerplexitySearchOptions,
     /// Firecrawl v2 search, Alexandria discovery, and vertical options.
     #[bok(nested)]
     pub firecrawl: FirecrawlSearchOptions,
@@ -90,11 +106,15 @@ impl SearchCallOptions {
             include_domains: Vec::new(),
             exclude_domains: Vec::new(),
             since: None,
+            until: None,
             search_mode: None,
+            exa_category: None,
+            exa_output_schema: None,
             additional_queries: Vec::new(),
             decisions: Vec::new(),
             decide: Vec::new(),
             decide_provider: None,
+            perplexity: PerplexitySearchOptions::default(),
             firecrawl: FirecrawlSearchOptions::default(),
             synthesize: false,
             provider: None,
@@ -181,11 +201,18 @@ pub struct SynthesizeCallOptions {
     pub exclude_domains: Vec<String>,
     /// Inclusive publication date floor (`YYYY-MM-DD`).
     pub since: Option<String>,
-    /// Exa search mode (`deep` by default; `auto` also supported; `lite`
-    /// rejected).
+    /// Inclusive publication date ceiling (`YYYY-MM-DD`).
+    pub until: Option<String>,
+    /// Exa search mode (`deep` default; `auto`, `deep-lite`, `deep-reasoning`
+    /// also supported).
     pub search_mode: ExaSearchMode,
-    /// Additional Exa query variations (1 to 10 non-empty strings; requires
-    /// `deep`).
+    /// Optional Exa category filter.
+    pub exa_category: Option<ExaCategory>,
+    /// Optional validated custom JSON `outputSchema` overriding default text
+    /// synthesis.
+    pub exa_output_schema: Option<String>,
+    /// Additional Exa query variations (1 to 10 non-empty strings; requires a
+    /// deep mode).
     pub additional_queries: Vec<String>,
     /// Optional Exa Decisions questions (`QUESTION` or `NAME=QUESTION`).
     pub decisions: Vec<String>,
@@ -207,7 +234,10 @@ impl SynthesizeCallOptions {
             include_domains: Vec::new(),
             exclude_domains: Vec::new(),
             since: None,
+            until: None,
             search_mode: ExaSearchMode::Deep,
+            exa_category: None,
+            exa_output_schema: None,
             additional_queries: Vec::new(),
             decisions: Vec::new(),
             timeout: None,

@@ -13,10 +13,10 @@ Free-first fetch order, paid fallbacks, search modes, and highlights
 ## Paid fallbacks and explicit providers
 
 - **Fetch fallbacks** (default order `exa`, `perplexity`; optional `firecrawl`, `parallel`): override once with `--provider <name>` or skip all with `--no-paid`.
-- **Search** (`lookup search <query>`): default order is `exa` (`lite`), `perplexity` (`fast`), then free `duckduckgo` HTML. Optional `parallel`, `firecrawl` are supported via `--provider <name>` or config.
+- **Search** (`lookup search <query>`): default order is `exa` (`lite`; also `instant`, `fast`, `auto`, `deep-lite`, `deep`, `deep-reasoning`), `perplexity` (`fast` with optional `--until`, `--recency`, `--lang`, `--country`), then free `duckduckgo` HTML. Optional `parallel`, `firecrawl` are supported via `--provider <name>` or config; `--additional-query` expands both Exa deep modes and Parallel multi-query search.
 - **Firecrawl search and Alexandria**: pass `--provider firecrawl` with `--source`, `--category`, `--lane`, `--domain-tools`, `--gov-jurisdiction`, `--gov-court`, or `--paper-author`, `--paper-category`. Keyless fallback runs only when `FIRECRAWL_API_KEY` is unset and `[firecrawl].keyless_fallback` is enabled.
-- **Deep synthesis** (`lookup synthesize <query>`): defaults to Exa `deep` (or `--type auto`); passing `--additional-query` (up to 10 variants) automatically routes to Exa `deep`, and inline `--decision` evaluates structured checks.
+- **Deep synthesis** (`lookup synthesize <query>`): defaults to Exa `deep` (also `auto`, `deep-lite`, `deep-reasoning`); accepts `--exa-category`, `--until`, `--output-schema` (client-validated to <= 8 properties and depth <= 5), `--additional-query` (up to 10 variants), and inline `--decision`.
 - **Cited answers** (`lookup answer <question>`): default order is `perplexity` Agent, then `exa` `/answer`.
-- **Subpages and highlights**: use `lookup fetch <url> --subpages <n>` for depth-1 child fetches, or `--highlights-query <prompt>` (mutually exclusive with `--subpages`) for focused passages.
+- **Subpages, highlights, and criteria**: use `lookup fetch <url> --subpages <n>` for depth-1 child fetches, `--highlights-query <prompt>` for focused passages, or `--context-criteria <spec>` for inline Perplexity `/v1/context` `noul` checks (mutually exclusive with `--subpages`).
 
 [lookup:skill:providers] end of topic v<VERSION>

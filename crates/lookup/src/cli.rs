@@ -5,6 +5,7 @@ mod code;
 mod daemon;
 mod decide;
 pub mod output;
+mod search_args;
 mod skill;
 
 use std::env;
@@ -22,14 +23,13 @@ use lookup_core::client::{
     SearchCallOptions, SynthesizeCallOptions,
 };
 use lookup_core::config::{
-    AnswerProvider, Config, DecideProvider, ExaSearchMode, FirecrawlSearchLane, PaidFetchProvider,
-    SearchProvider, load_config,
+    AnswerProvider, Config, DecideProvider, ExaSearchMode, PaidFetchProvider, SearchProvider,
+    load_config,
 };
 use lookup_core::daemon::{DaemonFetchError, default_socket_path};
 use lookup_core::fetch::FetchError;
-use lookup_core::firecrawl_search::{
-    FirecrawlSearchCategory, FirecrawlSearchOptions, FirecrawlSearchSource,
-};
+use lookup_core::firecrawl_search::FirecrawlSearchOptions;
+use lookup_core::search::PerplexitySearchOptions;
 use tokio::runtime::Builder;
 
 use self::auth::run_auth;
@@ -40,6 +40,9 @@ pub use self::daemon::DaemonAction;
 use self::daemon::run_daemon;
 pub use self::decide::DecideArgs;
 use self::decide::run_decide_cmd;
+pub use self::search_args::{
+    ExaExpansionArgs, FirecrawlSearchArgs, PerplexitySearchArgs, SearchFilterArgs,
+};
 use crate::format::formats;
 use crate::output::{
     AnswerOutput, CachePathOutput, CachePruneOutput, CommandOutput, CrawlOutput, FetchOutput,
@@ -80,7 +83,7 @@ pub enum Command {
     Crawl(CrawlArgs),
     /// Search the web (default order: Exa `lite`, Perplexity `fast`,
     /// `DuckDuckGo` HTML).
-    Search(SearchArgs),
+    Search(Box<SearchArgs>),
     /// Search public source code, repositories, issues, and commits across
     /// `grep-app`, GitHub, Sourcegraph, GitLab, and Firecrawl developer index.
     Code(CodeArgs),
@@ -174,12 +177,16 @@ pub struct FetchArgs {
         value_parser = clap::value_parser!(u64).range(1..=16_384)
     )]
     pub highlights_max_tokens: Option<u64>,
+    /// Optional inline `noul` criteria evaluated by Perplexity `/v1/context`
+    /// (`[NAME=]QUESTION`; repeatable).
+    #[arg(long = "context-criteria", conflicts_with = "subpages")]
+    pub context_criteria: Vec<String>,
     /// Evaluate one or more typed decision specs (`noul`, `choice`, `score`,
     /// or JSON) against the full fetched page body in one batched call.
     #[arg(long = "decide", conflicts_with = "subpages")]
     pub decide: Vec<String>,
-    /// Explicit decider provider (`typesafe`, `perplexity`) used with
-    /// `--decide`.
+    /// Explicit decider provider (`typesafe`, `perplexity`, `parallel`) used
+    /// with `--decide`.
     #[arg(long = "decide-provider", conflicts_with = "subpages")]
     pub decide_provider: Option<DecideProvider>,
     /// Shared paid-mode and cache flags.
@@ -243,75 +250,6 @@ pub struct CrawlArgs {
     pub exec: ExecutionArgs,
 }
 
-/// Shared domain and date filter flags flattened into `search` and
-/// `synthesize`.
-#[derive(Debug, Args)]
-pub struct SearchFilterArgs {
-    /// Maximum number of hits to return (1 to 20).
-    #[arg(long, default_value_t = 10, value_parser = clap::value_parser!(u64).range(1..=20))]
-    pub limit: u64,
-    /// Restrict results to one or more domains.
-    #[arg(long = "include-domain")]
-    pub include_domains: Vec<String>,
-    /// Exclude results from one or more domains.
-    #[arg(long = "exclude-domain")]
-    pub exclude_domains: Vec<String>,
-    /// Inclusive lower bound on publication date (`YYYY-MM-DD`).
-    #[arg(long)]
-    pub since: Option<String>,
-}
-
-/// Shared Exa query-expansion and inline decision flags flattened into
-/// `search` and `synthesize`.
-#[derive(Debug, Args)]
-pub struct ExaExpansionArgs {
-    /// Extra Exa query variants (`additionalQueries`, up to 10; repeatable;
-    /// Exa `deep` only — auto-routes to `deep` when `--type` is omitted).
-    #[arg(long = "additional-query")]
-    pub additional_queries: Vec<String>,
-    /// Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`,
-    /// `score:`, or JSON; repeatable; Exa only).
-    #[arg(long = "decision")]
-    pub decisions: Vec<String>,
-}
-
-/// Firecrawl-specific search, Alexandria discovery, and vertical flags
-/// flattened into `lookup search`.
-#[derive(Debug, Args)]
-pub struct FirecrawlSearchArgs {
-    /// Firecrawl search sources (`web`, `news`, `images`, `papers`,
-    /// `alexandria`; repeatable; Firecrawl only).
-    #[arg(long = "source")]
-    pub sources: Vec<FirecrawlSearchSource>,
-    /// Firecrawl category filters (`developer`, `gov`, `research`, `pdf`;
-    /// repeatable; Firecrawl only).
-    #[arg(long = "category")]
-    pub categories: Vec<FirecrawlSearchCategory>,
-    /// Firecrawl search lane (`instant` or `ultra`; Firecrawl only).
-    #[arg(long = "lane")]
-    pub lane: Option<FirecrawlSearchLane>,
-    /// Include 0-credit Alexandria tool contracts matched by returned web
-    /// result domains (Firecrawl only).
-    #[arg(long = "domain-tools")]
-    pub domain_tools: bool,
-    /// Restrict Firecrawl `/search/gov` to one jurisdiction (for example `us`
-    /// or `us-ca`; Firecrawl only).
-    #[arg(long = "gov-jurisdiction")]
-    pub gov_jurisdiction: Option<String>,
-    /// Restrict Firecrawl `/search/gov` to one `CourtListener` court ID (for
-    /// example `scotus`; Firecrawl only).
-    #[arg(long = "gov-court")]
-    pub gov_court: Option<String>,
-    /// Filter Firecrawl `/search/research/papers` by author substring
-    /// (repeatable; Firecrawl only).
-    #[arg(long = "paper-author")]
-    pub paper_authors: Vec<String>,
-    /// Filter Firecrawl `/search/research/papers` by arXiv category (for
-    /// example `cs.LG`; repeatable; Firecrawl only).
-    #[arg(long = "paper-category")]
-    pub paper_categories: Vec<String>,
-}
-
 /// Arguments for `lookup search`.
 #[derive(Debug, Args)]
 pub struct SearchArgs {
@@ -320,21 +258,27 @@ pub struct SearchArgs {
     /// Shared search domain and date filter flags.
     #[command(flatten)]
     pub filters: SearchFilterArgs,
-    /// Exa search type (`lite`, `auto`, `deep`), overriding `[exa].search`.
+    /// Exa search type (`instant`, `fast`, `lite`, `auto`, `deep-lite`,
+    /// `deep`, `deep-reasoning`), overriding `[exa].search`.
     #[arg(id = "search_type", long = "type")]
     pub search_mode: Option<ExaSearchMode>,
-    /// Shared Exa query-expansion and inline decision flags.
+    /// Shared Exa query-expansion, category, schema, and inline decision
+    /// flags.
     #[command(flatten)]
     pub exa: ExaExpansionArgs,
+    /// Perplexity-specific recency, language, and country filters.
+    #[command(flatten)]
+    pub perplexity: PerplexitySearchArgs,
     /// Firecrawl search, Alexandria discovery, and vertical flags.
     #[command(flatten)]
     pub firecrawl: FirecrawlSearchArgs,
     /// Evaluate one or more typed decision specs against the returned search
-    /// hits via standalone decider providers (`typesafe`, `perplexity`).
+    /// hits via standalone decider providers (`typesafe`, `perplexity`,
+    /// `parallel`).
     #[arg(long = "decide")]
     pub decide: Vec<String>,
-    /// Explicit decider provider (`typesafe`, `perplexity`) used with
-    /// `--decide`.
+    /// Explicit decider provider (`typesafe`, `perplexity`, `parallel`) used
+    /// with `--decide`.
     #[arg(long = "decide-provider")]
     pub decide_provider: Option<DecideProvider>,
     /// Run one explicit search provider (`exa`, `perplexity`, `parallel`,
@@ -525,6 +469,7 @@ fn run_fetch_cmd(args: &FetchArgs, config: &Config, daemon: DaemonRouting) -> Re
             .with_cache_policy(policy)
             .maybe_highlights_query(args.highlights_query.clone())
             .maybe_highlights_max_tokens(args.highlights_max_tokens)
+            .with_context_criteria(args.context_criteria.clone())
             .with_decide(args.decide.clone())
             .maybe_decide_provider(args.decide_provider);
         client
@@ -612,16 +557,24 @@ fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
         .with_paper_authors(args.firecrawl.paper_authors.clone())
         .with_paper_categories(args.firecrawl.paper_categories.clone());
     fc.domain_tools = args.firecrawl.domain_tools;
+    let pplx = PerplexitySearchOptions::default()
+        .maybe_recency(args.perplexity.recency)
+        .with_languages(args.perplexity.languages.clone())
+        .maybe_country(args.perplexity.country.clone());
     let opts = SearchCallOptions::new(args.query.clone())
         .with_limit(args.filters.limit)
         .with_include_domains(args.filters.include_domains.clone())
         .with_exclude_domains(args.filters.exclude_domains.clone())
         .maybe_since(args.filters.since.clone())
+        .maybe_until(args.filters.until.clone())
         .maybe_search_mode(args.search_mode)
+        .maybe_exa_category(args.exa.exa_category)
+        .maybe_exa_output_schema(args.exa.output_schema.clone())
         .with_additional_queries(args.exa.additional_queries.clone())
         .with_decisions(args.exa.decisions.clone())
         .with_decide(args.decide.clone())
         .maybe_decide_provider(args.decide_provider)
+        .with_perplexity(|_| pplx)
         .with_firecrawl(|_| fc)
         .maybe_provider(args.provider)
         .maybe_timeout(args.timeout.map(Duration::from_secs))
@@ -643,7 +596,10 @@ fn run_synthesize_cmd(args: &SynthesizeArgs, config: &Config) -> Result<SearchOu
         .with_include_domains(args.filters.include_domains.clone())
         .with_exclude_domains(args.filters.exclude_domains.clone())
         .maybe_since(args.filters.since.clone())
+        .maybe_until(args.filters.until.clone())
         .with_search_mode(args.search_mode)
+        .maybe_exa_category(args.exa.exa_category)
+        .maybe_exa_output_schema(args.exa.output_schema.clone())
         .with_additional_queries(args.exa.additional_queries.clone())
         .with_decisions(args.exa.decisions.clone())
         .maybe_timeout(args.timeout.map(Duration::from_secs))

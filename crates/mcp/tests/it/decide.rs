@@ -55,6 +55,7 @@ fn build_mcp_server(ts_uri: &str) -> Result<LookupMcpServer, ClientBuildError> {
         .decide_endpoints(DecideEndpoints {
             typesafe: ts_uri.to_owned(),
             perplexity: ts_uri.to_owned(),
+            ..DecideEndpoints::default()
         })
         .without_cache()
         .build()?;
@@ -212,7 +213,7 @@ async fn mcp_fetch_and_search_compose_decide_and_retain_page_id() {
         .unwrap_err();
     assert_eq!(
         bad_provider.message,
-        "unknown decide provider `unknown` (expected one of: typesafe, perplexity)"
+        "unknown decide provider `unknown` (expected one of: typesafe, perplexity, parallel)"
     );
 
     origin.verify().await;

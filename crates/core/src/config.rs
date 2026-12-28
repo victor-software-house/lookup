@@ -63,16 +63,42 @@ pub use crate::providers::{
 
 /// Exa `/search` mode.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, EnumStr)]
-#[bok(rename_all = "lowercase", copy, trim, case_insensitive, no_from_str)]
-#[serde(rename_all = "lowercase")]
+#[bok(rename_all = "kebab-case", copy, trim, case_insensitive, no_from_str)]
+#[serde(rename_all = "kebab-case")]
 pub enum ExaSearchMode {
+    /// Sub-second low-latency cached search.
+    Instant,
+    /// Fast hybrid search.
+    Fast,
     /// Low-cost, low-latency cached search (`$4 / 1k`).
     #[default]
     Lite,
     /// Full-compute hybrid search (`$7 / 1k`).
     Auto,
+    /// Lighter iterative deep search.
+    DeepLite,
     /// Deep iterative search (`$12 / 1k`).
     Deep,
+    /// Deep reasoning search with multi-hop synthesis.
+    DeepReasoning,
+}
+
+impl ExaSearchMode {
+    /// Returns `true` for Exa deep-search variants (`deep-lite`, `deep`,
+    /// `deep-reasoning`) that accept `additionalQueries`.
+    #[must_use]
+    pub const fn is_deep(self) -> bool {
+        matches!(self, Self::DeepLite | Self::Deep | Self::DeepReasoning)
+    }
+
+    /// Returns `true` when this mode supports Exa synthesis (`outputSchema`).
+    #[must_use]
+    pub const fn supports_synthesis(self) -> bool {
+        matches!(
+            self,
+            Self::Auto | Self::DeepLite | Self::Deep | Self::DeepReasoning
+        )
+    }
 }
 
 impl FromStr for ExaSearchMode {
@@ -82,7 +108,7 @@ impl FromStr for ExaSearchMode {
         Self::parse_str(s).ok_or_else(|| ParseProviderError {
             command: "exa.search",
             rejected: s.trim().to_ascii_lowercase(),
-            allowed: "lite, auto, deep",
+            allowed: "instant, fast, lite, auto, deep-lite, deep, deep-reasoning",
         })
     }
 }
@@ -271,6 +297,9 @@ pub struct PerplexityConfig {
     pub target: PerplexityTarget,
     /// Search API `search_type` (`fast` or `web`).
     pub search: PerplexitySearchMode,
+    /// Optional `max_age_seconds` freshness ceiling sent to Perplexity
+    /// `/v1/context` (must be at least 1 second when set).
+    pub max_age_seconds: Option<u64>,
 }
 
 /// Validated `lookup` configuration.
@@ -370,6 +399,7 @@ struct RawPerplexityConfig {
     preset: Option<PerplexityEffort>,
     profile: Option<String>,
     search: Option<PerplexitySearchMode>,
+    max_age_seconds: Option<u64>,
 }
 
 /// Why loading or validating a configuration file failed.
@@ -518,10 +548,18 @@ pub fn parse_config(toml_text: &str) -> Result<Config, ConfigError> {
     config.decide = raw.decide.resolve()?;
     config.code = raw.code.resolve()?;
     let perplexity_search = raw.perplexity.search.unwrap_or_default();
+    let perplexity_max_age_seconds = raw.perplexity.max_age_seconds;
+    if perplexity_max_age_seconds == Some(0) {
+        return Err(ConfigError::Invalid {
+            key: "perplexity.max_age_seconds",
+            message: "must be at least 1 second".to_owned(),
+        });
+    }
     let target = resolve_perplexity_target(raw.perplexity)?;
     config.perplexity = PerplexityConfig {
         target,
         search: perplexity_search,
+        max_age_seconds: perplexity_max_age_seconds,
     };
 
     Ok(config)

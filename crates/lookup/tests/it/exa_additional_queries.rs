@@ -172,11 +172,11 @@ async fn additional_queries_serialize_auto_route_to_deep_and_isolate_cache_keys(
     vec!["cargo workspace lints".to_owned()],
     "provider `perplexity` does not support `--additional-query`"
 )]
-#[case::parallel(
+#[case::firecrawl(
     None,
-    Some(SearchProvider::Parallel),
+    Some(SearchProvider::Firecrawl),
     vec!["cargo workspace lints".to_owned()],
-    "provider `parallel` does not support `--additional-query`"
+    "provider `firecrawl` does not support `--additional-query`"
 )]
 #[case::duckduckgo(
     None,

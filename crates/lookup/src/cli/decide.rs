@@ -40,8 +40,8 @@ pub struct DecideArgs {
     /// map.
     #[arg(long = "questions-file")]
     pub questions_file: Option<PathBuf>,
-    /// Run one explicit decider provider (`typesafe`, `perplexity`) with no
-    /// fallback.
+    /// Run one explicit decider provider (`typesafe`, `perplexity`,
+    /// `parallel`) with no fallback.
     #[arg(long)]
     pub provider: Option<DecideProvider>,
     /// Override the decider model name (defaults to `[decide]` settings).
