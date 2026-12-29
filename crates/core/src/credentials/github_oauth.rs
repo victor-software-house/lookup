@@ -2,7 +2,7 @@
 //! and rotating refresh-token exchange backed by [`super::SecretBroker`].
 
 use std::fmt;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant as StdInstant, SystemTime, UNIX_EPOCH};
 
 use reqwest::Client;
 use reqwest::header::{ACCEPT, CONTENT_TYPE};
@@ -15,6 +15,7 @@ use url::form_urlencoded::Serializer;
 use super::github::GitHubAuthError;
 use super::non_empty_env;
 use crate::config::{GitHubConfig, normalize_github_host};
+use crate::http::read_bounded_utf8;
 
 /// Default lead time before token expiry that triggers a single-flight
 /// `refresh_token` exchange (120 seconds).
@@ -505,18 +506,18 @@ fn join_oauth_endpoint(base: &str, path: &str) -> Result<Url, GitHubAuthError> {
 }
 
 async fn read_small_text(response: reqwest::Response) -> Result<String, GitHubAuthError> {
-    let bytes = response
-        .bytes()
+    let deadline = StdInstant::now() + Duration::from_secs(15);
+    let (text, truncated) = read_bounded_utf8(response, deadline, MAX_OAUTH_BODY_BYTES)
         .await
-        .map_err(|source| GitHubAuthError::Http { source })?;
-    if bytes.len() > MAX_OAUTH_BODY_BYTES {
+        .map_err(|err| GitHubAuthError::InvalidResponse {
+            detail: err.to_string(),
+        })?;
+    if truncated {
         return Err(GitHubAuthError::InvalidResponse {
             detail: "response exceeded 64 KiB cap".to_owned(),
         });
     }
-    String::from_utf8(bytes.to_vec()).map_err(|err| GitHubAuthError::InvalidResponse {
-        detail: err.to_string(),
-    })
+    Ok(text)
 }
 
 /// Returns the current Unix timestamp in seconds.

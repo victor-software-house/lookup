@@ -182,6 +182,31 @@ async fn github_oauth_refresh_retains_rotated_token_when_keystore_write_fails() 
 
     let third = auth.resolve_token("github.com").await.unwrap();
     assert_eq!(third.token, "ghu_rotated_access");
+
+    // Simulate another process updating the keystore with a fresh login:
+    // the fresher keystore session supersedes the retained in-memory fallback.
+    let newer = GitHubOAuthSession {
+        host: "github.com".to_owned(),
+        client_id: "Iv1.test".to_owned(),
+        access_token: "ghu_other_process_login".to_owned(),
+        scheme: "bearer".to_owned(),
+        expires_at: Some(4_000_000_000),
+        refresh_token: Some("ghr_other_process".to_owned()),
+        refresh_token_expires_at: Some(4_100_000_000),
+    };
+    ks.entries.lock().unwrap().insert(
+        ("lookup".to_owned(), oauth_account_name("github.com")),
+        serde_json::to_string(&newer).unwrap(),
+    );
+    let fourth = auth.resolve_token("github.com").await.unwrap();
+    assert_eq!(fourth.token, "ghu_other_process_login");
+
+    // Simulate another process running `lookup auth logout` (removing entry):
+    ks.entries.lock().unwrap().clear();
+    assert!(
+        auth.resolve_token("github.com").await.is_none(),
+        "cross-process logout must invalidate cached OAuth session"
+    );
 }
 
 #[tokio::test]

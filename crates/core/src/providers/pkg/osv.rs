@@ -1,8 +1,9 @@
 //! Open Source Vulnerabilities (`OSV.dev` v1) advisory lookup adapter
 //! (`POST /v1/query`).
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
+use reqwest::Client;
 use reqwest::header::{ACCEPT, CONTENT_TYPE};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -12,11 +13,14 @@ use super::{PkgAdvisory, PkgHit, PkgQuery};
 use crate::http::{build_index_client, read_bounded_utf8};
 
 const MAX_OSV_BYTES: usize = 2 * 1024 * 1024;
+const MAX_OSV_PAGES: usize = 5;
 
 #[derive(Deserialize)]
 struct OsvQueryResponse {
     #[serde(default)]
     vulns: Vec<OsvVuln>,
+    #[serde(default)]
+    next_page_token: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -91,36 +95,55 @@ pub(super) async fn query_osv(
 
     let client = build_index_client(query.timeout, user_agent).map_err(|err| err.to_string())?;
     let deadline = Instant::now() + query.timeout;
-    let response = client
-        .post(url)
-        .header(ACCEPT, "application/json")
-        .header(CONTENT_TYPE, "application/json")
-        .body(Value::Object(body_obj).to_string())
-        .send()
-        .await
-        .map_err(|err| format!("request failed: {err}"))?;
-    let status = response.status();
-    let (body, _) = read_bounded_utf8(response, deadline, MAX_OSV_BYTES)
-        .await
-        .map_err(|err| format!("response read failed: {err}"))?;
-    if !status.is_success() {
-        return Err(format!("HTTP {}", status.as_u16()));
+    let mut advisories = Vec::new();
+    let mut page_token: Option<String> = None;
+    let mut has_more = false;
+
+    for page_idx in 0..MAX_OSV_PAGES {
+        let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
+            has_more = true;
+            break;
+        };
+        if remaining.is_zero() {
+            has_more = true;
+            break;
+        }
+        let parsed = fetch_osv_page(
+            &client,
+            &url,
+            &body_obj,
+            page_token.take(),
+            remaining,
+            deadline,
+        )
+        .await?;
+        advisories.extend(parsed.vulns.into_iter().map(convert_osv_vuln));
+        let next = parsed
+            .next_page_token
+            .map(|t| t.trim().to_owned())
+            .filter(|t| !t.is_empty());
+        match next {
+            Some(tok) if page_idx + 1 < MAX_OSV_PAGES => page_token = Some(tok),
+            Some(_) => {
+                has_more = true;
+                break;
+            }
+            None => break,
+        }
     }
 
-    let parsed: OsvQueryResponse =
-        serde_json::from_str(&body).map_err(|err| format!("invalid OSV JSON: {err}"))?;
-    let limit = usize::try_from(query.limit).unwrap_or(10);
-    let advisories: Vec<PkgAdvisory> = parsed
-        .vulns
-        .into_iter()
-        .take(limit)
-        .map(convert_osv_vuln)
-        .collect();
     if advisories.is_empty() {
         return Ok(Vec::new());
     }
 
-    let description = format!("{} OSV advisory(ies) for {pkg_name}", advisories.len());
+    let description = if has_more {
+        format!(
+            "{} OSV advisory(ies) for {pkg_name} (more pages available)",
+            advisories.len()
+        )
+    } else {
+        format!("{} OSV advisory(ies) for {pkg_name}", advisories.len())
+    };
     let canonical_url = advisories
         .first()
         .and_then(|adv| adv.url.clone())
@@ -136,6 +159,37 @@ pub(super) async fn query_osv(
         .maybe_version(query.version.clone())
         .with_advisories(advisories),
     ])
+}
+
+async fn fetch_osv_page(
+    client: &Client,
+    url: &Url,
+    base_body: &Map<String, Value>,
+    page_token: Option<String>,
+    remaining: Duration,
+    deadline: Instant,
+) -> Result<OsvQueryResponse, String> {
+    let mut req_obj = base_body.clone();
+    if let Some(tok) = page_token {
+        req_obj.insert("page_token".to_owned(), Value::String(tok));
+    }
+    let response = client
+        .post(url.clone())
+        .timeout(remaining)
+        .header(ACCEPT, "application/json")
+        .header(CONTENT_TYPE, "application/json")
+        .body(Value::Object(req_obj).to_string())
+        .send()
+        .await
+        .map_err(|err| format!("request failed: {err}"))?;
+    let status = response.status();
+    let (body, _) = read_bounded_utf8(response, deadline, MAX_OSV_BYTES)
+        .await
+        .map_err(|err| format!("response read failed: {err}"))?;
+    if !status.is_success() {
+        return Err(format!("HTTP {}", status.as_u16()));
+    }
+    serde_json::from_str(&body).map_err(|err| format!("invalid OSV JSON: {err}"))
 }
 
 fn convert_osv_vuln(vuln: OsvVuln) -> PkgAdvisory {

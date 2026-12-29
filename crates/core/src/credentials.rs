@@ -429,6 +429,34 @@ impl SecretBroker {
         None
     }
 
+    /// Reads an arbitrary named secret account directly from the underlying
+    /// [`KeystoreBackend`], bypassing stale in-process caches so cross-process
+    /// login/logout updates are observed immediately.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CredentialError`] when the OS keystore backend fails.
+    pub async fn get_stored_account_fresh(
+        &self,
+        account: &str,
+    ) -> Result<Option<String>, CredentialError> {
+        let epoch = self.store.as_ref().map(|store| store.epoch());
+        if let Some(mut read) = self.backend.get(SERVICE_NAME, account).await? {
+            let trimmed = read.secret.trim().to_owned();
+            read.secret.zeroize();
+            if !trimmed.is_empty() {
+                self.clear_negative(account);
+                self.cache_secret(account, &trimmed, epoch);
+                return Ok(Some(trimmed));
+            }
+        }
+        if let Some(store) = &self.store {
+            let _ = store.remove(account);
+        }
+        self.record_negative(account);
+        Ok(None)
+    }
+
     /// Stores an arbitrary named secret account in the configured
     /// [`KeystoreBackend`] and updates the zeroized `unixd-secrets` memory
     /// cache.
