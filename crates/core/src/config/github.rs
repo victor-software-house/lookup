@@ -24,8 +24,9 @@ pub struct GitHubConfig {
     /// Public GitHub App OAuth `client_id` used by `lookup auth login github`.
     /// Overridable via `LOOKUP_GITHUB_CLIENT_ID` or `--client-id`.
     pub oauth_client_id: String,
-    /// Optional static HTTPS manifest URL returning `{"client_id": "..."}`
-    /// when local `oauth_client_id` is empty.
+    /// Optional static HTTPS manifest URL returning `{"client_id": "..."}`,
+    /// checked to pick up live client ID rotations when `oauth_client_id` is
+    /// empty or left at the baked default.
     pub oauth_client_id_url: String,
     /// Allow falling back to a bounded `gh auth token --hostname <host>`
     /// subprocess when env, keystore, and `gh` `hosts.yml` yield no token

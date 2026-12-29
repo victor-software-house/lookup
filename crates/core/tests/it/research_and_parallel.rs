@@ -437,6 +437,7 @@ async fn github_oauth_manifest_rejects_oversized_response_cap() {
 
     let broker = Arc::new(SecretBroker::new(&SecretsConfig::default()).without_process_env());
     let cfg = GitHubConfig::default()
+        .with_oauth_client_id("")
         .with_oauth_client_id_url(format!("{}/app.json", srv.uri()))
         .without_gh_cli_fallback();
     let auth = GitHubAuth::new(cfg, broker)

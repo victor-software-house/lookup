@@ -713,3 +713,63 @@ fn github_config_validation_accepts_https_endpoints() {
     "#});
     assert!(valid.is_ok(), "expected valid config, got: {valid:?}");
 }
+
+#[tokio::test]
+async fn device_flow_uses_live_manifest_and_falls_back_to_baked_default_client_id() {
+    let default_cfg = GitHubConfig::default();
+    assert!(default_cfg.oauth_client_id.starts_with("Iv23li"));
+
+    // 1. Reachable live manifest overrides baked default so rotations work
+    //    without a release.
+    let srv = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/github-app.json"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "client_id": "Iv23liRotated0001"
+        })))
+        .up_to_n_times(1)
+        .mount(&srv)
+        .await;
+    // 2. When live manifest returns 503, baked default keeps login working.
+    Mock::given(method("GET"))
+        .and(path("/github-app.json"))
+        .respond_with(ResponseTemplate::new(503))
+        .mount(&srv)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/login/device/code"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "device_code": "dc_rot",
+            "user_code": "ROT-1234",
+            "verification_uri": "https://github.example.test/login/device",
+            "expires_in": 900,
+            "interval": 1
+        })))
+        .mount(&srv)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/login/oauth/access_token"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "access_token": "ghu_live_or_baked",
+            "token_type": "bearer",
+            "expires_in": 28_800
+        })))
+        .mount(&srv)
+        .await;
+
+    let auth = GitHubAuth::new(
+        GitHubConfig::default()
+            .with_oauth_client_id_url(format!("{}/github-app.json", srv.uri()))
+            .without_gh_cli_fallback(),
+        test_broker(),
+    )
+    .unwrap()
+    .with_oauth_base(srv.uri())
+    .with_insecure_test_origin();
+
+    let live_session = auth.login_device_flow(None, None, |_| {}).await.unwrap();
+    assert_eq!(live_session.client_id, "Iv23liRotated0001");
+
+    let fallback_session = auth.login_device_flow(None, None, |_| {}).await.unwrap();
+    assert_eq!(fallback_session.client_id, default_cfg.oauth_client_id);
+}

@@ -181,7 +181,7 @@ gitlab_base_url = "https://gitlab.com"
 
 [github]
 host = "github.com"
-oauth_client_id = ""               # overridable via LOOKUP_GITHUB_CLIENT_ID or --client-id
+oauth_client_id = "Iv23liOPgB60djspFdpw" # Lookup Search public GitHub App; overridable via LOOKUP_GITHUB_CLIENT_ID or --client-id
 oauth_client_id_url = "https://raw.githubusercontent.com/victor-software-house/lookup/main/config/github-app.json"
 gh_cli_fallback = true
 gh_cli_timeout = "2s"

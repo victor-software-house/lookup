@@ -189,14 +189,16 @@ pub(crate) enum OriginSecurity {
 }
 
 /// Resolves the GitHub App `client_id` in strict precedence: explicit override,
-/// `LOOKUP_GITHUB_CLIENT_ID` environment variable, `[github].oauth_client_id`,
-/// and finally `[github].oauth_client_id_url`.
+/// `LOOKUP_GITHUB_CLIENT_ID` environment variable, explicit custom
+/// `[github].oauth_client_id`, live `[github].oauth_client_id_url`, and finally
+/// the baked default `[github].oauth_client_id` fallback if the manifest host
+/// is unreachable.
 ///
 /// # Errors
 ///
 /// Returns [`GitHubAuthError::MissingClientId`] if no source supplies a
 /// non-empty client ID, or [`GitHubAuthError::ManifestFetch`] if remote
-/// manifest retrieval fails.
+/// manifest retrieval fails with no baked fallback.
 pub(crate) async fn resolve_oauth_client_id(
     client: &Client,
     config: &GitHubConfig,
@@ -213,10 +215,22 @@ pub(crate) async fn resolve_oauth_client_id(
         return Ok(id.trim().to_owned());
     }
     let configured = config.oauth_client_id.trim();
-    if !configured.is_empty() {
+    let baked_default = GitHubConfig::default();
+    let default_id = baked_default.oauth_client_id.trim();
+    let manifest_url = config.oauth_client_id_url.trim();
+
+    if !configured.is_empty() && configured != default_id {
         return Ok(configured.to_owned());
     }
-    let manifest_url = config.oauth_client_id_url.trim();
+    if !configured.is_empty() {
+        if !manifest_url.is_empty()
+            && let Ok(live_id) =
+                fetch_client_id_manifest(client, manifest_url, origin_security).await
+        {
+            return Ok(live_id);
+        }
+        return Ok(configured.to_owned());
+    }
     if manifest_url.is_empty() {
         return Err(GitHubAuthError::MissingClientId);
     }
