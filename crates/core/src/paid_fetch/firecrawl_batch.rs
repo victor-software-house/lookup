@@ -257,7 +257,7 @@ pub(crate) async fn batch_scrape_firecrawl_with_client(
                 deadline,
                 &mut notes,
             )
-            .await?;
+            .await;
             pages.extend(extra_pages);
             return Ok(FirecrawlBatchScrapeResult {
                 job_id,
@@ -321,9 +321,9 @@ async fn follow_batch_pagination(
     mut next_url: Option<String>,
     deadline: Instant,
     notes: &mut Vec<String>,
-) -> Result<Vec<FirecrawlBatchPage>, FirecrawlBatchError> {
+) -> Vec<FirecrawlBatchPage> {
     let Ok(base_origin) = Url::parse(base_url).map(|u| u.origin()) else {
-        return Ok(Vec::new());
+        return Vec::new();
     };
     let secret = api_key.unwrap_or("");
     let mut collected = Vec::new();
@@ -341,6 +341,7 @@ async fn follow_batch_pagination(
             break;
         }
         let Ok(parsed_next) = Url::parse(trimmed) else {
+            notes.push("stopped Firecrawl batch pagination: invalid next URL".to_owned());
             break;
         };
         if parsed_next.origin() != base_origin {
@@ -361,40 +362,53 @@ async fn follow_batch_pagination(
         {
             req = req.header(AUTHORIZATION, auth);
         }
-        let response = timeout(remaining, req.send())
-            .await
-            .map_err(|_elapsed| FirecrawlBatchError::Upstream {
-                operation: "batch_scrape",
-                detail: "batch pagination timed out".to_owned(),
-            })?
-            .map_err(|err| FirecrawlBatchError::Upstream {
-                operation: "batch_scrape",
-                detail: redact_secret(&err.to_string(), secret),
-            })?;
+        let response = match timeout(remaining, req.send()).await {
+            Ok(Ok(resp)) => resp,
+            Ok(Err(err)) => {
+                notes.push(format!(
+                    "stopped Firecrawl batch pagination: {}",
+                    redact_secret(&err.to_string(), secret)
+                ));
+                break;
+            }
+            Err(_elapsed) => {
+                notes.push("stopped Firecrawl batch pagination: timed out".to_owned());
+                break;
+            }
+        };
         let status = response.status();
-        let (body, _) = read_bounded_utf8(response, deadline, MAX_BATCH_PAGE_BYTES)
-            .await
-            .map_err(|err| FirecrawlBatchError::Upstream {
-                operation: "batch_scrape",
-                detail: redact_secret(&err.to_string(), secret),
-            })?;
+        let body = match read_bounded_utf8(response, deadline, MAX_BATCH_PAGE_BYTES).await {
+            Ok((text, _)) => text,
+            Err(err) => {
+                notes.push(format!(
+                    "stopped Firecrawl batch pagination: {}",
+                    redact_secret(&err.to_string(), secret)
+                ));
+                break;
+            }
+        };
         if !status.is_success() {
-            return Err(FirecrawlBatchError::Upstream {
-                operation: "batch_scrape",
-                detail: format!("pagination HTTP {}", status.as_u16()),
-            });
+            notes.push(format!(
+                "stopped Firecrawl batch pagination: HTTP {}",
+                status.as_u16()
+            ));
+            break;
         }
-        let page_resp: BatchScrapeStatusResponseObj =
-            serde_json::from_str(&body).map_err(|err| FirecrawlBatchError::Upstream {
-                operation: "batch_scrape",
-                detail: format!("invalid pagination JSON: {err}"),
-            })?;
+        let page_resp: BatchScrapeStatusResponseObj = match serde_json::from_str(&body) {
+            Ok(parsed) => parsed,
+            Err(err) => {
+                notes.push(format!(
+                    "stopped Firecrawl batch pagination: invalid JSON ({err})"
+                ));
+                break;
+            }
+        };
         collected.extend(extract_batch_pages(page_resp.data));
         next_url = page_resp.next;
         fetched_pages += 1;
     }
 
-    Ok(collected)
+    collected
 }
 
 /// Submits and polls a Firecrawl v2 `/extract` job until completion or

@@ -309,6 +309,12 @@ pub(crate) trait CacheableResult:
 {
     fn push_note(&mut self, note: String);
     fn apply_cache_outcome(&mut self, status: CacheStatus);
+    fn is_partial(&self) -> bool {
+        false
+    }
+    fn covers_partial(&self, _partial: &Self) -> bool {
+        true
+    }
 }
 
 impl CacheableResult for FetchResult {
@@ -458,6 +464,23 @@ where
 
     match produce(stale_candidate.clone()).await {
         Ok(mut result) => {
+            if result.is_partial() {
+                if let Some(mut stale) =
+                    stale_candidate.filter(|stale| stale.covers_partial(&result))
+                {
+                    stale.push_note(spec.stale_note.to_owned());
+                    stale.apply_cache_outcome(CacheStatus::Stale);
+                    return Ok(CachedOutcome {
+                        payload: stale,
+                        remaining_fresh: None,
+                    });
+                }
+                result.apply_cache_outcome(CacheStatus::Miss);
+                return Ok(CachedOutcome {
+                    payload: result,
+                    remaining_fresh: None,
+                });
+            }
             let to_store = result.clone();
             let _ = task::spawn_blocking(move || {
                 let _ = lock.store(&to_store, spec.ttl);

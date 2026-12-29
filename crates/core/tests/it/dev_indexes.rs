@@ -23,7 +23,7 @@ use lookup_core::pkg::{
 use lookup_core::sites::{SiteEndpoints, SiteMatch, fetch_site, match_site};
 use serde_json::json;
 use url::Url;
-use wiremock::matchers::{header, method, path, query_param};
+use wiremock::matchers::{body_string_contains, header, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use super::common;
@@ -709,5 +709,57 @@ async fn docs_missing_firecrawl_key_and_cached_client_roundtrip() {
     assert_eq!(
         second.telemetry.as_ref().map(|t| t.cache_status),
         Some(CacheStatus::Hit)
+    );
+}
+
+#[tokio::test]
+async fn osv_partial_with_new_advisory_beats_empty_stale_cache() {
+    let srv = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/query"))
+        .and(body_string_contains("p2-err"))
+        .respond_with(ResponseTemplate::new(502))
+        .mount(&srv)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/v1/query"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "vulns": [] })))
+        .up_to_n_times(1)
+        .mount(&srv)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/v1/query"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "vulns": [{ "id": "GHSA-NEW", "summary": "Newly published advisory" }],
+            "next_page_token": "p2-err"
+        })))
+        .mount(&srv)
+        .await;
+
+    let cache_dir = common::temp_dir();
+    let client = LookupClient::builder()
+        .cache_root(cache_dir.path().to_path_buf())
+        .pkg_endpoints(PkgEndpoints::default().with_osv(srv.uri()))
+        .build()
+        .unwrap();
+    let opts = |policy| {
+        PkgCallOptions::new("acme-new-adv")
+            .with_provider(PkgProvider::Osv)
+            .with_cache_policy(policy)
+            .with_query(|q| q.with_ecosystem(PkgEcosystem::Cargo))
+    };
+
+    // Seed cache with an empty advisory list.
+    let initial = client.pkg(opts(CachePolicy::Normal)).await.unwrap();
+    assert_eq!(initial.results, Vec::new());
+
+    // Refresh sees a brand-new advisory on page 1 before page 2 fails: must
+    // surface GHSA-NEW rather than hiding it behind the empty stale entry.
+    let refreshed = client.pkg(opts(CachePolicy::Refresh)).await.unwrap();
+    assert_eq!(refreshed.results[0].advisories.len(), 1);
+    assert_eq!(refreshed.results[0].advisories[0].id, "GHSA-NEW");
+    assert_eq!(
+        refreshed.telemetry.as_ref().map(|t| t.cache_status),
+        Some(CacheStatus::Miss)
     );
 }

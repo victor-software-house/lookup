@@ -1,8 +1,10 @@
 //! GitHub App OAuth Device Flow ([RFC 8628](https://datatracker.ietf.org/doc/html/rfc8628))
 //! and rotating refresh-token exchange backed by [`super::SecretBroker`].
 
+use std::collections::HashMap;
 use std::fmt;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::Mutex;
+use std::time::{Duration, Instant as StdInstant, SystemTime, UNIX_EPOCH};
 
 use reqwest::Client;
 use reqwest::header::{ACCEPT, CONTENT_TYPE};
@@ -13,8 +15,9 @@ use url::Url;
 use url::form_urlencoded::Serializer;
 
 use super::github::GitHubAuthError;
-use super::non_empty_env;
+use super::{SecretBroker, non_empty_env};
 use crate::config::{GitHubConfig, normalize_github_host};
+use crate::http::read_bounded_utf8;
 
 /// Default lead time before token expiry that triggers a single-flight
 /// `refresh_token` exchange (120 seconds).
@@ -505,18 +508,18 @@ fn join_oauth_endpoint(base: &str, path: &str) -> Result<Url, GitHubAuthError> {
 }
 
 async fn read_small_text(response: reqwest::Response) -> Result<String, GitHubAuthError> {
-    let bytes = response
-        .bytes()
+    let deadline = StdInstant::now() + Duration::from_secs(15);
+    let (text, truncated) = read_bounded_utf8(response, deadline, MAX_OAUTH_BODY_BYTES)
         .await
-        .map_err(|source| GitHubAuthError::Http { source })?;
-    if bytes.len() > MAX_OAUTH_BODY_BYTES {
+        .map_err(|err| GitHubAuthError::InvalidResponse {
+            detail: err.to_string(),
+        })?;
+    if truncated {
         return Err(GitHubAuthError::InvalidResponse {
             detail: "response exceeded 64 KiB cap".to_owned(),
         });
     }
-    String::from_utf8(bytes.to_vec()).map_err(|err| GitHubAuthError::InvalidResponse {
-        detail: err.to_string(),
-    })
+    Ok(text)
 }
 
 /// Returns the current Unix timestamp in seconds.
@@ -526,4 +529,111 @@ pub(crate) fn current_unix_epoch() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map_or(0, |dur| dur.as_secs());
     i64::try_from(secs).unwrap_or(i64::MAX)
+}
+
+/// Whether a fresh keystore read honors or bypasses the broker's negative
+/// cache.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FreshReadMode {
+    /// Return `Ok(None)` immediately when the account is negatively cached.
+    HonorNegativeCache,
+    /// Query the underlying keystore backend unconditionally.
+    BypassNegativeCache,
+}
+
+#[derive(Clone)]
+pub(crate) struct RetainedOAuthSession {
+    pub(crate) session: GitHubOAuthSession,
+    pub(crate) superseded_refresh_token: Option<String>,
+}
+
+pub(crate) async fn load_latest_oauth_session(
+    in_memory: &Mutex<HashMap<String, RetainedOAuthSession>>,
+    broker: &SecretBroker,
+    host_key: &str,
+    account: &str,
+    mode: FreshReadMode,
+) -> Option<GitHubOAuthSession> {
+    let retained = in_memory
+        .lock()
+        .ok()
+        .and_then(|guard| guard.get(host_key).cloned());
+    let effective_mode = if retained.is_some() { FreshReadMode::BypassNegativeCache } else { mode };
+    match broker
+        .get_stored_account_fresh(account, effective_mode)
+        .await
+    {
+        Ok(Some(mut raw)) => {
+            let parsed = serde_json::from_str::<GitHubOAuthSession>(&raw).ok();
+            raw.zeroize();
+            match (parsed, retained) {
+                (Some(stored), Some(ret))
+                    if ret.superseded_refresh_token.is_some()
+                        && stored.refresh_token == ret.superseded_refresh_token =>
+                {
+                    Some(ret.session)
+                }
+                (Some(stored), Some(_)) => {
+                    if let Ok(mut guard) = in_memory.lock() {
+                        guard.remove(host_key);
+                    }
+                    Some(stored)
+                }
+                (Some(stored), None) => Some(stored),
+                (None, ret) => ret.map(|entry| entry.session),
+            }
+        }
+        Ok(None) => {
+            if retained.is_some()
+                && let Ok(mut guard) = in_memory.lock()
+            {
+                guard.remove(host_key);
+            }
+            None
+        }
+        Err(_) => {
+            if let Some(entry) = retained {
+                return Some(entry.session);
+            }
+            let mut raw = broker.get_stored_account(account).await?;
+            let parsed = serde_json::from_str::<GitHubOAuthSession>(&raw).ok();
+            raw.zeroize();
+            parsed
+        }
+    }
+}
+
+pub(crate) async fn persist_or_retain_oauth_session(
+    in_memory: &Mutex<HashMap<String, RetainedOAuthSession>>,
+    broker: &SecretBroker,
+    host_key: &str,
+    account: &str,
+    updated: &GitHubOAuthSession,
+    superseded_refresh_token: Option<String>,
+) {
+    let persisted = match serde_json::to_string(updated) {
+        Ok(mut serialized) => {
+            let res = broker.set_stored_account(account, &serialized).await;
+            serialized.zeroize();
+            res.is_ok()
+        }
+        Err(_) => false,
+    };
+    if let Ok(mut guard) = in_memory.lock() {
+        if persisted {
+            guard.remove(host_key);
+        } else {
+            let preserved = guard
+                .get(host_key)
+                .and_then(|entry| entry.superseded_refresh_token.clone())
+                .or(superseded_refresh_token);
+            guard.insert(
+                host_key.to_owned(),
+                RetainedOAuthSession {
+                    session: updated.clone(),
+                    superseded_refresh_token: preserved,
+                },
+            );
+        }
+    }
 }

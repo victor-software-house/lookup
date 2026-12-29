@@ -6,27 +6,30 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use lookup_core::cache::PaidMode;
-use lookup_core::client::{DecideCallOptions, LookupClient};
+use lookup_core::cache::{CachePolicy, CacheStatus, PaidMode};
+use lookup_core::client::{DecideCallOptions, LookupClient, PkgCallOptions};
 use lookup_core::code::{
     CodeCredentials, CodeEndpoints, CodeQuery, CodeRunContext, run_code_search,
 };
 use lookup_core::config::{
-    CodeProvider, Config, DecideProvider, FirecrawlConfig, GitHubConfig, SecretsConfig,
+    CodeProvider, Config, DecideProvider, FirecrawlConfig, GitHubConfig, PkgProvider, SecretsConfig,
 };
 use lookup_core::credentials::SecretBroker;
 use lookup_core::credentials::github::GitHubAuth;
 use lookup_core::decisions::{DecideEndpoints, DecisionQuestion, NoulCriteria};
-use lookup_core::firecrawl_batch::{FirecrawlBatchError, FirecrawlBatchScrapeRequest};
+use lookup_core::firecrawl_batch::FirecrawlBatchScrapeRequest;
 use lookup_core::paid_fetch::{PaidEndpoints, PaidKeys};
+use lookup_core::pkg::{PkgEcosystem, PkgEndpoints};
 use lookup_core::research::{
     ExaAgentRunRequest, ParallelResponseRequest, ParallelTaskRunRequest,
     PerplexityAsyncSonarRequest, ResearchError, ResearchPollConfig,
 };
 use lookup_core::search::SearchEndpoints;
 use serde_json::json;
-use wiremock::matchers::{method, path};
+use wiremock::matchers::{body_string_contains, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
+
+use super::common;
 
 fn fast_poll() -> ResearchPollConfig {
     ResearchPollConfig {
@@ -321,7 +324,7 @@ async fn firecrawl_batch_pagination_skips_cross_origin_next_link() {
 }
 
 #[tokio::test]
-async fn firecrawl_batch_pagination_surfaces_upstream_http_error() {
+async fn firecrawl_batch_pagination_preserves_collected_pages_on_http_error() {
     let err_srv = MockServer::start().await;
     let bad_next = format!("{}/batch/scrape/job-err/page2", err_srv.uri());
     Mock::given(method("POST"))
@@ -363,22 +366,331 @@ async fn firecrawl_batch_pagination_surfaces_upstream_http_error() {
         .without_cache()
         .build()
         .unwrap();
-    let err = err_client
+    let res = err_client
         .firecrawl_batch_scrape(
             FirecrawlBatchScrapeRequest::new(vec!["https://a.example.test/1".to_owned()]),
             PaidMode::Allowed,
         )
         .await
+        .unwrap();
+    assert_eq!(res.pages.len(), 1);
+    assert_eq!(res.pages[0].markdown, "Page one");
+    assert_eq!(
+        res.notes,
+        vec!["stopped Firecrawl batch pagination: HTTP 502".to_owned()]
+    );
+}
+
+#[tokio::test]
+async fn osv_follows_next_page_token_without_truncating_to_query_limit() {
+    let srv = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/query"))
+        .and(body_string_contains("page-2-tok"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "vulns": [{ "id": "GHSA-0003", "summary": "Third advisory" }]
+        })))
+        .mount(&srv)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/v1/query"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "vulns": [
+                { "id": "GHSA-0001", "summary": "First advisory" },
+                { "id": "GHSA-0002", "summary": "Second advisory" }
+            ],
+            "next_page_token": "page-2-tok"
+        })))
+        .mount(&srv)
+        .await;
+
+    let client = LookupClient::builder()
+        .pkg_endpoints(PkgEndpoints::default().with_osv(srv.uri()))
+        .without_cache()
+        .build()
+        .unwrap();
+    let res = client
+        .pkg(
+            PkgCallOptions::new("acme-crate")
+                .with_provider(PkgProvider::Osv)
+                .with_query(|q| q.with_ecosystem(PkgEcosystem::Cargo).with_limit(1)),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.results.len(), 1);
+    assert_eq!(res.results[0].advisories.len(), 3);
+    assert_eq!(
+        res.results[0].description,
+        "3 OSV advisory(ies) for acme-crate"
+    );
+}
+
+#[tokio::test]
+async fn github_oauth_manifest_rejects_oversized_response_cap() {
+    let srv = MockServer::start().await;
+    let oversized = "x".repeat(70 * 1024);
+    Mock::given(method("GET"))
+        .and(path("/app.json"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(oversized))
+        .mount(&srv)
+        .await;
+
+    let broker = Arc::new(SecretBroker::new(&SecretsConfig::default()).without_process_env());
+    let cfg = GitHubConfig::default()
+        .with_oauth_client_id_url(format!("{}/app.json", srv.uri()))
+        .without_gh_cli_fallback();
+    let auth = GitHubAuth::new(cfg, broker)
+        .unwrap()
+        .with_insecure_test_origin();
+    let err = auth
+        .login_device_flow(None, None, |_| {})
+        .await
         .unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        "invalid GitHub OAuth response: response exceeded 64 KiB cap"
+    );
+}
+
+#[tokio::test]
+async fn firecrawl_batch_pagination_preserves_pages_on_invalid_json_and_bad_url() {
+    let srv = MockServer::start().await;
+    let bad_json_next = format!("{}/batch/scrape/job-json/page2", srv.uri());
+    Mock::given(method("POST"))
+        .and(path("/batch/scrape"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "success": true,
+            "id": "job-json"
+        })))
+        .mount(&srv)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/batch/scrape/job-json"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "success": true,
+            "status": "completed",
+            "total": 2,
+            "completed": 2,
+            "data": [{ "markdown": "Keep page one" }],
+            "next": bad_json_next
+        })))
+        .mount(&srv)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/batch/scrape/job-json/page2"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("{bad json"))
+        .mount(&srv)
+        .await;
+
+    let client = LookupClient::builder()
+        .config(Config::default())
+        .keys(PaidKeys {
+            firecrawl: Some("fc_json".to_owned()),
+            ..PaidKeys::default()
+        })
+        .paid_endpoints(PaidEndpoints {
+            firecrawl: srv.uri(),
+            ..PaidEndpoints::default()
+        })
+        .without_cache()
+        .build()
+        .unwrap();
+    let res = client
+        .firecrawl_batch_scrape(
+            FirecrawlBatchScrapeRequest::new(vec!["https://a.example.test/1".to_owned()]),
+            PaidMode::Allowed,
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.pages.len(), 1);
     assert!(
-        matches!(
-            err,
-            FirecrawlBatchError::Upstream {
-                operation: "batch_scrape",
-                detail: _,
-            }
-        ),
-        "expected upstream pagination error, got {err:?}"
+        res.notes
+            .first()
+            .is_some_and(|n| n.starts_with("stopped Firecrawl batch pagination: invalid JSON")),
+        "expected invalid JSON pagination note, got {:?}",
+        res.notes
+    );
+}
+
+#[tokio::test]
+async fn osv_reports_more_pages_available_past_page_cap_and_surfaces_http_error() {
+    let cap_srv = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/query"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "vulns": [{ "id": "GHSA-LOOP", "summary": "Paged advisory" }],
+            "next_page_token": "more-pages"
+        })))
+        .mount(&cap_srv)
+        .await;
+    let cap_client = LookupClient::builder()
+        .pkg_endpoints(PkgEndpoints::default().with_osv(cap_srv.uri()))
+        .without_cache()
+        .build()
+        .unwrap();
+    let res = cap_client
+        .pkg(
+            PkgCallOptions::new("acme-big")
+                .with_provider(PkgProvider::Osv)
+                .with_query(|q| q.with_ecosystem(PkgEcosystem::Cargo)),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.results[0].advisories.len(), 5);
+    assert_eq!(
+        res.results[0].description,
+        "5 OSV advisory(ies) for acme-big (more pages available)"
+    );
+
+    let err_srv = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/query"))
+        .respond_with(ResponseTemplate::new(503))
+        .mount(&err_srv)
+        .await;
+    let err_client = LookupClient::builder()
+        .pkg_endpoints(PkgEndpoints::default().with_osv(err_srv.uri()))
+        .without_cache()
+        .build()
+        .unwrap();
+    let err = err_client
+        .pkg(
+            PkgCallOptions::new("acme-err")
+                .with_provider(PkgProvider::Osv)
+                .with_query(|q| q.with_ecosystem(PkgEcosystem::Cargo)),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(err.to_string(), "osv: HTTP 503");
+}
+
+#[tokio::test]
+async fn firecrawl_batch_pagination_handles_timeout_and_invalid_next_url() {
+    let srv = MockServer::start().await;
+    let slow_next = format!("{}/batch/scrape/job-slow/page2", srv.uri());
+    Mock::given(method("POST"))
+        .and(path("/batch/scrape"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "success": true,
+            "id": "job-slow"
+        })))
+        .mount(&srv)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/batch/scrape/job-slow"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "success": true,
+            "status": "completed",
+            "total": 2,
+            "completed": 2,
+            "data": [{ "markdown": "Page before timeout" }],
+            "next": slow_next
+        })))
+        .mount(&srv)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/batch/scrape/job-slow/page2"))
+        .respond_with(ResponseTemplate::new(200).set_delay(Duration::from_secs(2)))
+        .mount(&srv)
+        .await;
+
+    let cfg = Config::default().with_firecrawl(|_| {
+        FirecrawlConfig::default()
+            .with_batch_poll_interval(Duration::from_millis(10))
+            .with_batch_timeout(Duration::from_millis(80))
+    });
+    let client = LookupClient::builder()
+        .config(cfg)
+        .keys(PaidKeys {
+            firecrawl: Some("fc_slow".to_owned()),
+            ..PaidKeys::default()
+        })
+        .paid_endpoints(PaidEndpoints {
+            firecrawl: srv.uri(),
+            ..PaidEndpoints::default()
+        })
+        .without_cache()
+        .build()
+        .unwrap();
+    let res = client
+        .firecrawl_batch_scrape(
+            FirecrawlBatchScrapeRequest::new(vec!["https://a.example.test/1".to_owned()]),
+            PaidMode::Allowed,
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.pages.len(), 1);
+    assert!(
+        res.notes
+            .first()
+            .is_some_and(|n| n.starts_with("stopped Firecrawl batch pagination:")),
+        "expected pagination stop note, got {:?}",
+        res.notes
+    );
+}
+
+#[tokio::test]
+async fn osv_preserves_partial_advisories_on_later_page_error_and_errors_on_empty_incomplete() {
+    let partial_srv = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/query"))
+        .and(body_string_contains("p2-fail"))
+        .respond_with(ResponseTemplate::new(502))
+        .mount(&partial_srv)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/v1/query"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "vulns": [{ "id": "GHSA-PARTIAL", "summary": "Keep page 1" }],
+            "next_page_token": "p2-fail"
+        })))
+        .mount(&partial_srv)
+        .await;
+
+    let partial_client = LookupClient::builder()
+        .pkg_endpoints(PkgEndpoints::default().with_osv(partial_srv.uri()))
+        .without_cache()
+        .build()
+        .unwrap();
+    let res = partial_client
+        .pkg(
+            PkgCallOptions::new("acme-part")
+                .with_provider(PkgProvider::Osv)
+                .with_query(|q| q.with_ecosystem(PkgEcosystem::Cargo)),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.results[0].advisories.len(), 1);
+    assert_eq!(
+        res.results[0].description,
+        "1 OSV advisory(ies) for acme-part (more pages available)"
+    );
+
+    let empty_more_srv = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/query"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "vulns": [],
+            "next_page_token": "still-more"
+        })))
+        .mount(&empty_more_srv)
+        .await;
+    let empty_client = LookupClient::builder()
+        .pkg_endpoints(PkgEndpoints::default().with_osv(empty_more_srv.uri()))
+        .without_cache()
+        .build()
+        .unwrap();
+    let err = empty_client
+        .pkg(
+            PkgCallOptions::new("acme-empty-more")
+                .with_provider(PkgProvider::Osv)
+                .with_query(|q| q.with_ecosystem(PkgEcosystem::Cargo)),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        "osv: OSV query incomplete: more pages remain"
     );
 }
 
@@ -419,4 +731,68 @@ async fn code_search_lazily_consults_secret_broker_for_each_fallback_engine() {
         .await
         .unwrap_err();
     assert_eq!(err.to_string(), "firecrawl: `FIRECRAWL_API_KEY` is not set");
+}
+
+#[tokio::test]
+async fn osv_partial_error_results_skip_cache_and_prefer_complete_stale_entry() {
+    let srv = MockServer::start().await;
+    let p2 = || method("POST");
+    let p2_match = || {
+        Mock::given(p2())
+            .and(path("/v1/query"))
+            .and(body_string_contains("p2-seq"))
+    };
+    p2_match()
+        .respond_with(ResponseTemplate::new(502))
+        .up_to_n_times(1)
+        .mount(&srv)
+        .await;
+    p2_match()
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "vulns": [{ "id": "GHSA-2", "summary": "Page 2" }]
+        })))
+        .up_to_n_times(1)
+        .mount(&srv)
+        .await;
+    p2_match()
+        .respond_with(ResponseTemplate::new(502))
+        .mount(&srv)
+        .await;
+    Mock::given(p2())
+        .and(path("/v1/query"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "vulns": [{ "id": "GHSA-1", "summary": "Page 1" }],
+            "next_page_token": "p2-seq"
+        })))
+        .mount(&srv)
+        .await;
+
+    let cache_dir = common::temp_dir();
+    let client = LookupClient::builder()
+        .cache_root(cache_dir.path().to_path_buf())
+        .pkg_endpoints(PkgEndpoints::default().with_osv(srv.uri()))
+        .build()
+        .unwrap();
+    let opts = |policy| {
+        PkgCallOptions::new("acme-cached-osv")
+            .with_provider(PkgProvider::Osv)
+            .with_cache_policy(policy)
+            .with_query(|q| q.with_ecosystem(PkgEcosystem::Cargo))
+    };
+
+    let first = client.pkg(opts(CachePolicy::Normal)).await.unwrap();
+    assert_eq!(first.results[0].advisories.len(), 1);
+    assert_eq!(first.telemetry.unwrap().cache_status, CacheStatus::Miss);
+    assert!(
+        first
+            .notes
+            .iter()
+            .any(|n| n.starts_with("osv pagination interrupted:"))
+    );
+    let second = client.pkg(opts(CachePolicy::Normal)).await.unwrap();
+    assert_eq!(second.results[0].advisories.len(), 2);
+    assert_eq!(second.telemetry.unwrap().cache_status, CacheStatus::Miss);
+    let third = client.pkg(opts(CachePolicy::Refresh)).await.unwrap();
+    assert_eq!(third.results[0].advisories.len(), 2);
+    assert_eq!(third.telemetry.unwrap().cache_status, CacheStatus::Stale);
 }

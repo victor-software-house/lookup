@@ -42,6 +42,7 @@ use tokio::time;
 use unixd::secrets::{Epoch, SecretBox, SecretLimits, SecretStore, Zeroize as _};
 use unixd::tokio::AsyncSingleFlight;
 
+pub use self::github_oauth::FreshReadMode;
 pub use self::native::NativeKeystore;
 use crate::config::SecretsConfig;
 use crate::paid_fetch::PaidKeys;
@@ -429,14 +430,54 @@ impl SecretBroker {
         None
     }
 
-    /// Stores an arbitrary named secret account in the configured
-    /// [`KeystoreBackend`] and updates the zeroized `unixd-secrets` memory
-    /// cache.
+    /// Reads a stored account from [`KeystoreBackend`] using `mode`.
     ///
     /// # Errors
     ///
-    /// Returns [`CredentialError::EmptySecret`] for blank input or a backend
-    /// error if the OS keystore refuses the write.
+    /// Returns [`CredentialError`] when the OS keystore backend fails.
+    pub async fn get_stored_account_fresh(
+        &self,
+        account: &str,
+        mode: FreshReadMode,
+    ) -> Result<Option<String>, CredentialError> {
+        if mode == FreshReadMode::HonorNegativeCache && self.is_negatively_cached(account) {
+            return Ok(None);
+        }
+        let epoch = self.store.as_ref().map(|store| store.epoch());
+        let read_opt = match self.backend.get(SERVICE_NAME, account).await {
+            Ok(opt) => opt,
+            Err(err) => {
+                let has_cached = self
+                    .store
+                    .as_ref()
+                    .is_some_and(|s| s.get(account, |_| ()).is_some());
+                if !has_cached {
+                    self.record_negative(account);
+                }
+                return Err(err);
+            }
+        };
+        if let Some(mut read) = read_opt {
+            let trimmed = read.secret.trim().to_owned();
+            read.secret.zeroize();
+            if !trimmed.is_empty() {
+                self.clear_negative(account);
+                self.cache_secret(account, &trimmed, epoch);
+                return Ok(Some(trimmed));
+            }
+        }
+        if let Some(store) = &self.store {
+            let _ = store.remove(account);
+        }
+        self.record_negative(account);
+        Ok(None)
+    }
+
+    /// Stores a named secret in [`KeystoreBackend`] and updates memory cache.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CredentialError::EmptySecret`] or a keystore write error.
     pub async fn set_stored_account(
         &self,
         account: &str,
