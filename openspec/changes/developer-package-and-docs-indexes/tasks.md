@@ -33,10 +33,10 @@
   ([`cli/docs.rs`][cli-docs]), MCP `pkg` ([`mcp/src/pkg.rs`][mcp-pkg]) and
   `docs` ([`mcp/src/docs.rs`][mcp-docs]), update [`skill.rs`][skill] and
   [`docs/design/lookup.md`][design-doc], and add
-  [`.changeset/dev-package-docs-indexes.md`][changeset].
+  `.changeset/dev-package-docs-indexes.md`.
   Verify: `mise run -c verify` and `openspec validate --all --strict` pass on
   Linux and all updated snapshots are reviewed.
-  *Evidence (2026-12-28 UTC):* Wired CLI, MCP, [`skill.rs`][skill], [`docs/design/lookup.md`][design-doc], and [`.changeset/dev-package-docs-indexes.md`][changeset]; reviewed all 12 new/updated snapshots; `mise run -c verify` and `openspec validate --all --strict` passed on Linux (x86_64).
+  *Evidence (2026-12-28 UTC):* Wired CLI, MCP, [`skill.rs`][skill], [`docs/design/lookup.md`][design-doc], and `.changeset/dev-package-docs-indexes.md`; reviewed all 12 new/updated snapshots; `mise run -c verify` and `openspec validate --all --strict` passed on Linux (x86_64).
 
 [root-toml]: ../../../Cargo.toml
 [core-toml]: ../../../crates/core/Cargo.toml
@@ -59,4 +59,3 @@
 [mcp-docs]: ../../../crates/mcp/src/docs.rs
 [skill]: ../../../crates/lookup/src/cli/skill.rs
 [design-doc]: ../../../docs/design/lookup.md
-[changeset]: ../../../.changeset/dev-package-docs-indexes.md

@@ -34,11 +34,11 @@
 - [x] **T5: Update CLI, MCP, `SkillDoc`, design doc, and changeset.**
   Wire new flags in [`cli.rs`][cli] and [`lookup-mcp`][mcp-lib], update
   [`SkillDoc`][skill] and [`docs/design/lookup.md`][design-doc], add
-  [`.changeset/provider-parity-research.md`][changeset], and review all updated
+  `.changeset/provider-parity-research.md`, and review all updated
   snapshots.
   Verify: `mise run -c verify` and `openspec validate --all --strict` pass on
   Linux.
-  *Evidence (2026-12-28 UTC):* Updated CLI, MCP, [`SkillDoc`][skill], [`docs/design/lookup.md`][design-doc], and [`.changeset/provider-parity-research.md`][changeset]; reviewed all 9 updated snapshots; `mise run -c verify` and `openspec validate --all --strict` passed on Linux (x86_64).
+  *Evidence (2026-12-28 UTC):* Updated CLI, MCP, [`SkillDoc`][skill], [`docs/design/lookup.md`][design-doc], and `.changeset/provider-parity-research.md`; reviewed all 9 updated snapshots; `mise run -c verify` and `openspec validate --all --strict` passed on Linux (x86_64).
 
 [providers-toml]: ../../../.config/openapi-providers.toml
 [decide-parallel]: ../../../crates/core/src/providers/decisions/parallel.rs
@@ -50,4 +50,3 @@
 [mcp-lib]: ../../../crates/mcp/src/lib.rs
 [skill]: ../../../crates/lookup/src/cli/skill.rs
 [design-doc]: ../../../docs/design/lookup.md
-[changeset]: ../../../.changeset/provider-parity-research.md
