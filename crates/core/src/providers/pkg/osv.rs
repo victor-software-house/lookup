@@ -108,7 +108,7 @@ pub(super) async fn query_osv(
             has_more = true;
             break;
         }
-        let parsed = fetch_osv_page(
+        let parsed = match fetch_osv_page(
             &client,
             &url,
             &body_obj,
@@ -116,7 +116,15 @@ pub(super) async fn query_osv(
             remaining,
             deadline,
         )
-        .await?;
+        .await
+        {
+            Ok(parsed) => parsed,
+            Err(err) if advisories.is_empty() => return Err(err),
+            Err(_) => {
+                has_more = true;
+                break;
+            }
+        };
         advisories.extend(parsed.vulns.into_iter().map(convert_osv_vuln));
         let next = parsed
             .next_page_token
@@ -133,6 +141,9 @@ pub(super) async fn query_osv(
     }
 
     if advisories.is_empty() {
+        if has_more {
+            return Err("OSV query incomplete: more pages remain".to_owned());
+        }
         return Ok(Vec::new());
     }
 

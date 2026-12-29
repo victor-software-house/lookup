@@ -42,6 +42,7 @@ use tokio::time;
 use unixd::secrets::{Epoch, SecretBox, SecretLimits, SecretStore, Zeroize as _};
 use unixd::tokio::AsyncSingleFlight;
 
+pub use self::github_oauth::FreshReadMode;
 pub use self::native::NativeKeystore;
 use crate::config::SecretsConfig;
 use crate::paid_fetch::PaidKeys;
@@ -429,9 +430,7 @@ impl SecretBroker {
         None
     }
 
-    /// Reads an arbitrary named secret account directly from the underlying
-    /// [`KeystoreBackend`], bypassing stale in-process caches so cross-process
-    /// login/logout updates are observed immediately.
+    /// Reads a stored account from [`KeystoreBackend`] using `mode`.
     ///
     /// # Errors
     ///
@@ -439,9 +438,20 @@ impl SecretBroker {
     pub async fn get_stored_account_fresh(
         &self,
         account: &str,
+        mode: FreshReadMode,
     ) -> Result<Option<String>, CredentialError> {
+        if mode == FreshReadMode::HonorNegativeCache && self.is_negatively_cached(account) {
+            return Ok(None);
+        }
         let epoch = self.store.as_ref().map(|store| store.epoch());
-        if let Some(mut read) = self.backend.get(SERVICE_NAME, account).await? {
+        let read_opt = match self.backend.get(SERVICE_NAME, account).await {
+            Ok(opt) => opt,
+            Err(err) => {
+                self.record_negative(account);
+                return Err(err);
+            }
+        };
+        if let Some(mut read) = read_opt {
             let trimmed = read.secret.trim().to_owned();
             read.secret.zeroize();
             if !trimmed.is_empty() {

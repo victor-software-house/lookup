@@ -56,6 +56,7 @@ use super::common;
 struct CountingKeystore {
     entries: Mutex<HashMap<(String, String), String>>,
     gets: AtomicUsize,
+    fail_reads: AtomicBool,
     fail_writes: AtomicBool,
 }
 
@@ -73,6 +74,9 @@ impl KeystoreBackend for CountingKeystore {
         let key = (service.to_owned(), account.to_owned());
         Box::pin(async move {
             self.gets.fetch_add(1, Ordering::SeqCst);
+            if self.fail_reads.load(Ordering::SeqCst) {
+                return Err(CredentialError::Backend("simulated read error".to_owned()));
+            }
             let value = self
                 .entries
                 .lock()
@@ -183,6 +187,12 @@ async fn github_oauth_refresh_retains_rotated_token_when_keystore_write_fails() 
     let third = auth.resolve_token("github.com").await.unwrap();
     assert_eq!(third.token, "ghu_rotated_access");
 
+    // Keystore read failure while a retained session exists still serves it.
+    ks.fail_reads.store(true, Ordering::SeqCst);
+    let while_err = auth.resolve_token("github.com").await.unwrap();
+    assert_eq!(while_err.token, "ghu_rotated_access");
+    ks.fail_reads.store(false, Ordering::SeqCst);
+
     // Simulate another process updating the keystore with a fresh login:
     // the fresher keystore session supersedes the retained in-memory fallback.
     let newer = GitHubOAuthSession {
@@ -200,6 +210,12 @@ async fn github_oauth_refresh_retains_rotated_token_when_keystore_write_fails() 
     );
     let fourth = auth.resolve_token("github.com").await.unwrap();
     assert_eq!(fourth.token, "ghu_other_process_login");
+
+    // Transient keystore read error falls back to the broker's cached copy.
+    ks.fail_reads.store(true, Ordering::SeqCst);
+    let cached_on_err = auth.resolve_token("github.com").await.unwrap();
+    assert_eq!(cached_on_err.token, "ghu_other_process_login");
+    ks.fail_reads.store(false, Ordering::SeqCst);
 
     // Simulate another process running `lookup auth logout` (removing entry):
     ks.entries.lock().unwrap().clear();

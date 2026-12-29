@@ -628,6 +628,71 @@ async fn firecrawl_batch_pagination_handles_timeout_and_invalid_next_url() {
 }
 
 #[tokio::test]
+async fn osv_preserves_partial_advisories_on_later_page_error_and_errors_on_empty_incomplete() {
+    let partial_srv = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/query"))
+        .and(body_string_contains("p2-fail"))
+        .respond_with(ResponseTemplate::new(502))
+        .mount(&partial_srv)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/v1/query"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "vulns": [{ "id": "GHSA-PARTIAL", "summary": "Keep page 1" }],
+            "next_page_token": "p2-fail"
+        })))
+        .mount(&partial_srv)
+        .await;
+
+    let partial_client = LookupClient::builder()
+        .pkg_endpoints(PkgEndpoints::default().with_osv(partial_srv.uri()))
+        .without_cache()
+        .build()
+        .unwrap();
+    let res = partial_client
+        .pkg(
+            PkgCallOptions::new("acme-part")
+                .with_provider(PkgProvider::Osv)
+                .with_query(|q| q.with_ecosystem(PkgEcosystem::Cargo)),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.results[0].advisories.len(), 1);
+    assert_eq!(
+        res.results[0].description,
+        "1 OSV advisory(ies) for acme-part (more pages available)"
+    );
+
+    let empty_more_srv = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/query"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "vulns": [],
+            "next_page_token": "still-more"
+        })))
+        .mount(&empty_more_srv)
+        .await;
+    let empty_client = LookupClient::builder()
+        .pkg_endpoints(PkgEndpoints::default().with_osv(empty_more_srv.uri()))
+        .without_cache()
+        .build()
+        .unwrap();
+    let err = empty_client
+        .pkg(
+            PkgCallOptions::new("acme-empty-more")
+                .with_provider(PkgProvider::Osv)
+                .with_query(|q| q.with_ecosystem(PkgEcosystem::Cargo)),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        "osv: OSV query incomplete: more pages remain"
+    );
+}
+
+#[tokio::test]
 async fn code_search_lazily_consults_secret_broker_for_each_fallback_engine() {
     let srv = MockServer::start().await;
     Mock::given(method("GET"))

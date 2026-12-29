@@ -31,8 +31,10 @@ pub use super::gh_cli::parse_gh_hosts_yml;
 use super::gh_cli::{read_gh_hosts_token, run_gh_auth_token};
 pub use super::github_error::GitHubAuthError;
 use super::github_oauth::{
-    EnvReadPolicy, GitHubDevicePrompt, GitHubOAuthSession, OriginSecurity, current_unix_epoch,
-    oauth_account_name, refresh_oauth_session, resolve_oauth_client_id, run_device_flow,
+    EnvReadPolicy, FreshReadMode, GitHubDevicePrompt, GitHubOAuthSession, OriginSecurity,
+    RetainedOAuthSession, current_unix_epoch, load_latest_oauth_session, oauth_account_name,
+    persist_or_retain_oauth_session, refresh_oauth_session, resolve_oauth_client_id,
+    run_device_flow,
 };
 pub use super::github_rate_limit::{
     GitHubRateLimit, GitHubRateLimitTracker, parse_rate_limit_headers,
@@ -148,12 +150,6 @@ pub struct GitHubGetRequest<'a> {
     pub ttfb_timeout: Duration,
     /// Maximum response body bytes read.
     pub max_body_bytes: usize,
-}
-
-#[derive(Clone)]
-struct RetainedOAuthSession {
-    session: GitHubOAuthSession,
-    superseded_refresh_token: Option<String>,
 }
 
 /// Host-scoped GitHub credential resolver, Device Flow OAuth manager, and
@@ -559,6 +555,7 @@ impl GitHubAuth {
             &self.broker,
             normalized_host,
             &account,
+            FreshReadMode::HonorNegativeCache,
         )
         .await
     }
@@ -593,8 +590,14 @@ impl GitHubAuth {
                 // token a second time, while still refreshing a rotated
                 // session that has since expired.
                 let mut base_session = session_for_refresh;
-                if let Some(latest) =
-                    load_latest_oauth_session(&in_memory_oauth, &broker, &host_key, &account).await
+                if let Some(latest) = load_latest_oauth_session(
+                    &in_memory_oauth,
+                    &broker,
+                    &host_key,
+                    &account,
+                    FreshReadMode::BypassNegativeCache,
+                )
+                .await
                 {
                     let check_now = current_unix_epoch();
                     if !latest.needs_refresh(check_now) && !latest.is_expired(check_now) {
@@ -699,80 +702,6 @@ impl GitHubAuth {
                 false
             }
             None => false,
-        }
-    }
-}
-
-async fn load_latest_oauth_session(
-    in_memory: &Mutex<HashMap<String, RetainedOAuthSession>>,
-    broker: &SecretBroker,
-    host_key: &str,
-    account: &str,
-) -> Option<GitHubOAuthSession> {
-    let retained = in_memory
-        .lock()
-        .ok()
-        .and_then(|guard| guard.get(host_key).cloned());
-    match broker.get_stored_account_fresh(account).await {
-        Ok(Some(mut raw)) => {
-            let parsed = serde_json::from_str::<GitHubOAuthSession>(&raw).ok();
-            raw.zeroize();
-            match (parsed, retained) {
-                (Some(stored), Some(ret))
-                    if ret.superseded_refresh_token.is_some()
-                        && stored.refresh_token == ret.superseded_refresh_token =>
-                {
-                    Some(ret.session)
-                }
-                (Some(stored), Some(_)) => {
-                    if let Ok(mut guard) = in_memory.lock() {
-                        guard.remove(host_key);
-                    }
-                    Some(stored)
-                }
-                (Some(stored), None) => Some(stored),
-                (None, ret) => ret.map(|entry| entry.session),
-            }
-        }
-        Ok(None) => {
-            if retained.is_some()
-                && let Ok(mut guard) = in_memory.lock()
-            {
-                guard.remove(host_key);
-            }
-            None
-        }
-        Err(_) => retained.map(|entry| entry.session),
-    }
-}
-
-async fn persist_or_retain_oauth_session(
-    in_memory: &Mutex<HashMap<String, RetainedOAuthSession>>,
-    broker: &SecretBroker,
-    host_key: &str,
-    account: &str,
-    updated: &GitHubOAuthSession,
-    superseded_refresh_token: Option<String>,
-) {
-    let persisted = match serde_json::to_string(updated) {
-        Ok(mut serialized) => {
-            let res = broker.set_stored_account(account, &serialized).await;
-            serialized.zeroize();
-            res.is_ok()
-        }
-        Err(_) => false,
-    };
-    if let Ok(mut guard) = in_memory.lock() {
-        if persisted {
-            guard.remove(host_key);
-        } else {
-            guard.insert(
-                host_key.to_owned(),
-                RetainedOAuthSession {
-                    session: updated.clone(),
-                    superseded_refresh_token,
-                },
-            );
         }
     }
 }
