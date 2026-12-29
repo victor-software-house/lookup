@@ -1,5 +1,23 @@
 # Changelog
 
+## lookup [0.0.1-rc.13](https://github.com/victor-software-house/lookup/compare/v0.0.1-rc.12...v0.0.1-rc.13) - 2026-12-29
+
+### Changed
+
+- Upgrade `bok` to `0.0.4` and `ctl-core` to `0.9.0-rc.19` ([`35c38c3`](https://github.com/victor-software-house/lookup/commit/35c38c31565eb8c00c25e6040565fa9de654127c)).
+- Upgrade `ctl-core` and `ctl-fixture` to `0.9.0-rc.30` and `bok` to `0.0.5`, adopting declarative `ctl_core::doc!` presentation and compact help table wrapping across CLI outputs ([`9ce1f64`](https://github.com/victor-software-house/lookup/commit/9ce1f64abf7557ba885c0e96121d93bcb10a41e1)).
+- Upgrade `ctl-core` and `ctl-fixture` to `0.9.0-rc.18` and `bok` to `0.0.3`, replacing manual `FromStr` parsing with `bok::EnumStr` (`trim`, `case_insensitive`, `parse_str`) and collapsing per-field `#[bok(nested)]` onto `Config` ([`a5e56a6`](https://github.com/victor-software-house/lookup/commit/a5e56a6f611ff38555f011c56ebb3373ce77254a)).
+- Add free developer package, security advisory, and library documentation indexes (`lookup pkg`, `lookup docs`, `site:pkg-go-dev`, and MCP `pkg`/`docs` tools), compliant default and configurable `[http].user_agent` headers, `ProviderKey::Context7`, and pure-Rust `ruzstd` decompression for `docs.rs` rustdoc JSON ([`ba0ee57`](https://github.com/victor-software-house/lookup/commit/ba0ee57d25bfae6019861bc3056997292d92a933)).
+- Add Exa (`instant`/`fast`/`deep-lite`/`deep-reasoning`, `--exa-category`, `--until`, validated custom `--output-schema`, `/agent/runs`), Perplexity (`--until`, `--recency`, `--lang`, `--country`, `/v1/context` `criteria` and `max_age_seconds`, `/v1/async/sonar`), and Parallel (`DecideProvider::Parallel` via `/v1/decisions`, multi-query `search_queries`, `/v1/tasks/runs`, `/v1/responses`) provider parity and bounded async research SDK workflows ([`74ed012`](https://github.com/victor-software-house/lookup/commit/74ed0122f85b517a2964a98a904dabbad0db1e84)).
+
+### Breaking
+
+- Add multi-engine public code search (`lookup code`, `LookupClient::code`, and the MCP `code` tool) across `grep-app` MCP (`https://mcp.grep.app`), GitHub REST (`GitHubAuth`), Sourcegraph SSE, GitLab v4, and Firecrawl's generated `/search/developer` endpoint, plus `[code]` configuration, `[cache.ttl.code]`, and `ProviderKey::Sourcegraph` / `ProviderKey::GitLab` ([`59c46ce`](https://github.com/victor-software-house/lookup/commit/59c46ced2817c386e10c4daa06028f5459cbc366)).
+- Add Firecrawl v2 search (`SearchProvider::Firecrawl`), 0-credit Alexandria tool catalogue discovery (`--source alexandria` / `--domain-tools`), vertical `/search/gov` and `/search/research/papers` routing, bounded `/batch/scrape` and `/extract` polling, and strict no-key-only keyless fallback controlled by `[firecrawl]` ([`e988fcc`](https://github.com/victor-software-house/lookup/commit/e988fcc913c22ed445e0d750dd9258371be3e362)).
+- Add host-scoped GitHub authentication (`GitHubAuth`), `gh` CLI discovery, GitHub App OAuth Device Flow (`lookup auth login github` / `logout github`) backed by `unixd-secrets`, `[github]` configuration, and `X-RateLimit-*` header tracking wired into `site:github` and `lookup auth status` ([`b86e52f`](https://github.com/victor-software-house/lookup/commit/b86e52fd9206641b3df375ee62ff35c787687c87)).
+- Migrate all five OpenAPI provider clients from `progenitor` to an excluded `progeny 0.3.0` + `askama` code generator (`codegen/`) sharing a single `lookup-api-auth::support` runtime, retiring `to-3.0.jq`, `progenitor`, `regress`, and 41 transitive crates ([`d42ce97`](https://github.com/victor-software-house/lookup/commit/d42ce971c50fb5608711465c0471197fe8d25ac6)).
+- Sync with Copier template `v0.0.257`, adopt `bok 0.0.4` and `ctl-core`/`ctl-fixture 0.9.0-rc.19`, refresh all five vendored OpenAPI specs, migrate catch-all errors to structured `thiserror` variants, and eliminate manual twin-struct field projections across `lookup-core`, `lookup-mcp`, and `lookup` ([`f2e49b0`](https://github.com/victor-software-house/lookup/commit/f2e49b0cd094e264ec0d3c236c2dfe67495ca2cf)).
+
 ## lookup [0.0.1-rc.12](https://github.com/victor-software-house/lookup/compare/v0.0.1-rc.11...v0.0.1-rc.12) - 2026-12-26
 
 - Adopt `bok` `0.0.1` across `lookup-core` for `With` config updates, `EnumStr` provider and mode enums, and compile-time TOML `Defaults` loaded from `crates/core/src/assets/defaults.toml` ([`f7d24d8`](https://github.com/victor-software-house/lookup/commit/f7d24d872f70da2e05fe4b0531d410321c8a7fd4)).
