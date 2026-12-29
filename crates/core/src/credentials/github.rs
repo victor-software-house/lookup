@@ -414,6 +414,7 @@ impl GitHubAuth {
         let client_id = resolve_oauth_client_id(
             &self.client,
             &self.config,
+            &normalized,
             explicit_client_id,
             env_policy,
             origin_security,

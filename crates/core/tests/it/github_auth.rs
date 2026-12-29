@@ -715,24 +715,20 @@ fn github_config_validation_accepts_https_endpoints() {
 }
 
 #[tokio::test]
-async fn device_flow_uses_live_manifest_and_falls_back_to_baked_default_client_id() {
+async fn device_flow_scopes_baked_client_id_to_github_com_and_propagates_custom_manifest_errors() {
     let default_cfg = GitHubConfig::default();
     assert!(default_cfg.oauth_client_id.starts_with("Iv23li"));
 
-    // 1. Reachable live manifest overrides baked default so rotations work
-    //    without a release.
     let srv = MockServer::start().await;
-    Mock::given(method("GET"))
-        .and(path("/github-app.json"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-            "client_id": "Iv23liRotated0001"
-        })))
+    let m_get = || Mock::given(method("GET")).and(path("/github-app.json"));
+    m_get()
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({"client_id": "Iv23liCustomManifest"})),
+        )
         .up_to_n_times(1)
         .mount(&srv)
         .await;
-    // 2. When live manifest returns 503, baked default keeps login working.
-    Mock::given(method("GET"))
-        .and(path("/github-app.json"))
+    m_get()
         .respond_with(ResponseTemplate::new(503))
         .mount(&srv)
         .await;
@@ -757,7 +753,7 @@ async fn device_flow_uses_live_manifest_and_falls_back_to_baked_default_client_i
         .mount(&srv)
         .await;
 
-    let auth = GitHubAuth::new(
+    let custom_auth = GitHubAuth::new(
         GitHubConfig::default()
             .with_oauth_client_id_url(format!("{}/github-app.json", srv.uri()))
             .without_gh_cli_fallback(),
@@ -766,10 +762,39 @@ async fn device_flow_uses_live_manifest_and_falls_back_to_baked_default_client_i
     .unwrap()
     .with_oauth_base(srv.uri())
     .with_insecure_test_origin();
+    let live = custom_auth
+        .login_device_flow(None, None, |_| {})
+        .await
+        .unwrap();
+    assert_eq!(live.client_id, "Iv23liCustomManifest");
+    let err = custom_auth
+        .login_device_flow(None, None, |_| {})
+        .await
+        .unwrap_err();
+    assert!(matches!(err, GitHubAuthError::ManifestFetch { .. }));
 
-    let live_session = auth.login_device_flow(None, None, |_| {}).await.unwrap();
-    assert_eq!(live_session.client_id, "Iv23liRotated0001");
+    let offline_auth = GitHubAuth::new(
+        GitHubConfig::default()
+            .with_oauth_client_id_url("")
+            .without_gh_cli_fallback(),
+        test_broker(),
+    )
+    .unwrap()
+    .with_oauth_base(srv.uri());
+    let baked = offline_auth
+        .login_device_flow(None, None, |_| {})
+        .await
+        .unwrap();
+    assert_eq!(baked.client_id, default_cfg.oauth_client_id);
 
-    let fallback_session = auth.login_device_flow(None, None, |_| {}).await.unwrap();
-    assert_eq!(fallback_session.client_id, default_cfg.oauth_client_id);
+    let ghe_auth = GitHubAuth::new(
+        GitHubConfig::default().without_gh_cli_fallback(),
+        test_broker(),
+    )
+    .unwrap();
+    let ghe_err = ghe_auth
+        .login_device_flow(Some("ghe.example.test"), None, |_| {})
+        .await
+        .unwrap_err();
+    assert!(matches!(ghe_err, GitHubAuthError::MissingClientId));
 }
