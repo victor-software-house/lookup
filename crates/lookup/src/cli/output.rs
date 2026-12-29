@@ -100,17 +100,6 @@ impl From<FetchResult> for FetchOutput {
 impl Present for FetchOutput {
     fn present(&self) -> Document {
         let res = &self.0;
-        let mut fields = Fields::new()
-            .row("url", res.url.as_str())
-            .row("final_url", res.final_url.as_str())
-            .row("content_type", res.mime.as_str())
-            .row("method", res.method.as_str());
-        if res.truncated {
-            fields = fields.row("truncated", "true");
-        }
-        if !res.notes.is_empty() {
-            fields = fields.row("notes", res.notes.join("; "));
-        }
         let mut lines = Vec::new();
         append_decisions_section(&mut lines, &res.decisions);
         if let Some(highlights) = &res.highlights {
@@ -124,13 +113,29 @@ impl Present for FetchOutput {
         let body = if lines.is_empty() {
             res.body.clone()
         } else {
-            lines.push(String::new());
-            lines.push("## Content".to_owned());
-            lines.push(String::new());
-            lines.push(res.body.clone());
+            lines.extend([
+                String::new(),
+                "## Content".to_owned(),
+                String::new(),
+                res.body.clone(),
+            ]);
             lines.join("\n")
         };
-        Document::new().fields(fields).verbatim(body)
+        doc! {
+            fields {
+                "url" => res.url.as_str(),
+                "final_url" => res.final_url.as_str(),
+                "content_type" => res.mime.as_str(),
+                "method" => res.method.as_str(),
+                @if (res.truncated) {
+                    "truncated" => "true",
+                }
+                @if (!res.notes.is_empty()) {
+                    "notes" => res.notes.join("; "),
+                }
+            }
+            verbatim { body }
+        }
     }
 }
 
@@ -148,16 +153,6 @@ impl From<SearchResult> for SearchOutput {
 impl Present for SearchOutput {
     fn present(&self) -> Document {
         let res = &self.0;
-        let mut fields = Fields::new()
-            .row("query", res.query.as_str())
-            .row("method", res.method.as_str())
-            .row("results", res.results.len().to_string());
-        if !res.tools.is_empty() {
-            fields = fields.row("tools", res.tools.len().to_string());
-        }
-        if !res.notes.is_empty() {
-            fields = fields.row("notes", res.notes.join("; "));
-        }
         let hits_md =
             render_search_body_markdown(&res.results, &res.decisions, res.synthesis.as_ref());
         let tools_md = render_alexandria_tools_markdown(&res.tools);
@@ -167,7 +162,20 @@ impl Present for SearchOutput {
             (true, false) => tools_md,
             (true, true) => String::new(),
         };
-        Document::new().fields(fields).verbatim(body)
+        doc! {
+            fields {
+                "query" => res.query.as_str(),
+                "method" => res.method.as_str(),
+                "results" => res.results.len().to_string(),
+                @if (!res.tools.is_empty()) {
+                    "tools" => res.tools.len().to_string(),
+                }
+                @if (!res.notes.is_empty()) {
+                    "notes" => res.notes.join("; "),
+                }
+            }
+            verbatim { body }
+        }
     }
 }
 
@@ -185,16 +193,19 @@ impl From<CodeResult> for CodeOutput {
 impl Present for CodeOutput {
     fn present(&self) -> Document {
         let res = &self.0;
-        let mut fields = Fields::new()
-            .row("query", res.query.as_str())
-            .row("kind", res.scope.as_str())
-            .row("method", res.method.as_str())
-            .row("results", res.results.len().to_string());
-        if !res.notes.is_empty() {
-            fields = fields.row("notes", res.notes.join("; "));
-        }
         let body = render_code_body_markdown(&res.results);
-        Document::new().fields(fields).verbatim(body)
+        doc! {
+            fields {
+                "query" => res.query.as_str(),
+                "kind" => res.scope.as_str(),
+                "method" => res.method.as_str(),
+                "results" => res.results.len().to_string(),
+                @if (!res.notes.is_empty()) {
+                    "notes" => res.notes.join("; "),
+                }
+            }
+            verbatim { body }
+        }
     }
 }
 
@@ -212,15 +223,18 @@ impl From<PkgResult> for PkgOutput {
 impl Present for PkgOutput {
     fn present(&self) -> Document {
         let res = &self.0;
-        let mut fields = Fields::new()
-            .row("query", res.query.as_str())
-            .row("method", res.method.as_str())
-            .row("results", res.results.len().to_string());
-        if !res.notes.is_empty() {
-            fields = fields.row("notes", res.notes.join("; "));
-        }
         let body = render_pkg_body_markdown(&res.results);
-        Document::new().fields(fields).verbatim(body)
+        doc! {
+            fields {
+                "query" => res.query.as_str(),
+                "method" => res.method.as_str(),
+                "results" => res.results.len().to_string(),
+                @if (!res.notes.is_empty()) {
+                    "notes" => res.notes.join("; "),
+                }
+            }
+            verbatim { body }
+        }
     }
 }
 
@@ -238,15 +252,18 @@ impl From<DocsResult> for DocsOutput {
 impl Present for DocsOutput {
     fn present(&self) -> Document {
         let res = &self.0;
-        let mut fields = Fields::new()
-            .row("query", res.query.as_str())
-            .row("method", res.method.as_str())
-            .row("results", res.results.len().to_string());
-        if !res.notes.is_empty() {
-            fields = fields.row("notes", res.notes.join("; "));
-        }
         let body = render_docs_body_markdown(&res.results);
-        Document::new().fields(fields).verbatim(body)
+        doc! {
+            fields {
+                "query" => res.query.as_str(),
+                "method" => res.method.as_str(),
+                "results" => res.results.len().to_string(),
+                @if (!res.notes.is_empty()) {
+                    "notes" => res.notes.join("; "),
+                }
+            }
+            verbatim { body }
+        }
     }
 }
 
@@ -264,15 +281,18 @@ impl From<AnswerResult> for AnswerOutput {
 impl Present for AnswerOutput {
     fn present(&self) -> Document {
         let res = &self.0;
-        let mut fields = Fields::new()
-            .row("question", res.question.as_str())
-            .row("method", res.method.as_str())
-            .row("sources", res.sources.len().to_string());
-        if !res.notes.is_empty() {
-            fields = fields.row("notes", res.notes.join("; "));
-        }
         let body = render_answer_body_markdown(&res.answer, &res.sources);
-        Document::new().fields(fields).verbatim(body)
+        doc! {
+            fields {
+                "question" => res.question.as_str(),
+                "method" => res.method.as_str(),
+                "sources" => res.sources.len().to_string(),
+                @if (!res.notes.is_empty()) {
+                    "notes" => res.notes.join("; "),
+                }
+            }
+            verbatim { body }
+        }
     }
 }
 
@@ -290,23 +310,23 @@ impl From<DecideResult> for DecideOutput {
 impl Present for DecideOutput {
     fn present(&self) -> Document {
         let res = &self.0;
-        let mut fields = Fields::new()
-            .row("provider", res.provider.as_str())
-            .row("model", res.model.as_str())
-            .row("route", res.route.to_string())
-            .row("state_bytes", res.state_bytes.to_string())
-            .row("answers", res.answers.len().to_string());
-        if let Some(usage) = res.usage {
-            fields = fields.row(
-                "usage",
-                format!("{} in / {} out", usage.input_tokens, usage.output_tokens),
-            );
-        }
-        if !res.notes.is_empty() {
-            fields = fields.row("notes", res.notes.join("; "));
-        }
         let body = render_decide_body_markdown(res);
-        Document::new().fields(fields).verbatim(body)
+        doc! {
+            fields {
+                "provider" => res.provider.as_str(),
+                "model" => res.model.as_str(),
+                "route" => res.route.to_string(),
+                "state_bytes" => res.state_bytes.to_string(),
+                "answers" => res.answers.len().to_string(),
+                @if (let Some(usage) = res.usage) {
+                    "usage" => format!("{} in / {} out", usage.input_tokens, usage.output_tokens),
+                }
+                @if (!res.notes.is_empty()) {
+                    "notes" => res.notes.join("; "),
+                }
+            }
+            verbatim { body }
+        }
     }
 }
 
@@ -323,12 +343,13 @@ pub struct CachePathOutput {
 
 impl Present for CachePathOutput {
     fn present(&self) -> Document {
-        Document::new().fields(
-            Fields::new()
-                .row("path", self.path.as_str())
-                .row("entries", self.entries.to_string())
-                .row("bytes", self.bytes.to_string()),
-        )
+        doc! {
+            fields {
+                "path" => self.path.as_str(),
+                "entries" => self.entries.to_string(),
+                "bytes" => self.bytes.to_string(),
+            }
+        }
     }
 }
 
@@ -361,15 +382,16 @@ impl Serialize for CachePruneOutput {
 
 impl Present for CachePruneOutput {
     fn present(&self) -> Document {
-        Document::new().fields(
-            Fields::new()
-                .row("path", self.path.as_str())
-                .row("before_entries", self.report.before_entries.to_string())
-                .row("after_entries", self.report.after_entries.to_string())
-                .row("expired_removed", self.report.expired_removed.to_string())
-                .row("unused_removed", self.report.unused_removed.to_string())
-                .row("capacity_removed", self.report.capacity_removed.to_string()),
-        )
+        doc! {
+            fields {
+                "path" => self.path.as_str(),
+                "before_entries" => self.report.before_entries.to_string(),
+                "after_entries" => self.report.after_entries.to_string(),
+                "expired_removed" => self.report.expired_removed.to_string(),
+                "unused_removed" => self.report.unused_removed.to_string(),
+                "capacity_removed" => self.report.capacity_removed.to_string(),
+            }
+        }
     }
 }
 
@@ -387,13 +409,6 @@ impl From<MapResult> for MapOutput {
 impl Present for MapOutput {
     fn present(&self) -> Document {
         let res = &self.0;
-        let mut fields = Fields::new()
-            .row("url", res.url.as_str())
-            .row("method", res.method.as_str())
-            .row("links", res.links.len().to_string());
-        if !res.notes.is_empty() {
-            fields = fields.row("notes", res.notes.join("; "));
-        }
         let mut body = String::new();
         for (idx, link) in res.links.iter().enumerate() {
             if idx > 0 {
@@ -414,7 +429,17 @@ impl Present for MapOutput {
                 }
             }
         }
-        Document::new().fields(fields).verbatim(body)
+        doc! {
+            fields {
+                "url" => res.url.as_str(),
+                "method" => res.method.as_str(),
+                "links" => res.links.len().to_string(),
+                @if (!res.notes.is_empty()) {
+                    "notes" => res.notes.join("; "),
+                }
+            }
+            verbatim { body }
+        }
     }
 }
 
@@ -432,13 +457,6 @@ impl From<CrawlResult> for CrawlOutput {
 impl Present for CrawlOutput {
     fn present(&self) -> Document {
         let res = &self.0;
-        let mut fields = Fields::new()
-            .row("seed_url", res.seed_url.as_str())
-            .row("pages", res.pages.len().to_string())
-            .row("failed_pages", res.failed_pages.to_string());
-        if !res.notes.is_empty() {
-            fields = fields.row("notes", res.notes.join("; "));
-        }
         let mut lines = Vec::new();
         for (idx, page) in res.pages.iter().enumerate() {
             if idx > 0 {
@@ -454,7 +472,17 @@ impl Present for CrawlOutput {
             lines.push(String::new());
             lines.push(page.page.body.clone());
         }
-        Document::new().fields(fields).verbatim(lines.join("\n"))
+        doc! {
+            fields {
+                "seed_url" => res.seed_url.as_str(),
+                "pages" => res.pages.len().to_string(),
+                "failed_pages" => res.failed_pages.to_string(),
+                @if (!res.notes.is_empty()) {
+                    "notes" => res.notes.join("; "),
+                }
+            }
+            verbatim { lines.join("\n") }
+        }
     }
 }
 
@@ -470,22 +498,26 @@ pub struct AuthStatusOutput {
 
 impl Present for AuthStatusOutput {
     fn present(&self) -> Document {
-        let mut fields = Fields::new();
-        for entry in &self.providers {
-            let state = if entry.configured { "configured" } else { "missing" };
-            fields = fields.row(
-                entry.provider.as_str(),
-                format!("{state} ({}, {})", entry.source, entry.env_var),
-            );
+        doc! {
+            fields {
+                @for (entry in &self.providers) {
+                    entry.provider.as_str() => format!(
+                        "{} ({}, {})",
+                        if entry.configured { "configured" } else { "missing" },
+                        entry.source,
+                        entry.env_var,
+                    ),
+                }
+                @if (let Some(gh) = &self.github) {
+                    "github_auth" => format!(
+                        "{} ({}, host={})",
+                        if gh.configured { "configured" } else { "missing" },
+                        gh.source,
+                        gh.host,
+                    ),
+                }
+            }
         }
-        if let Some(gh) = &self.github {
-            let state = if gh.configured { "configured" } else { "missing" };
-            fields = fields.row(
-                "github_auth",
-                format!("{state} ({}, host={})", gh.source, gh.host),
-            );
-        }
-        Document::new().fields(fields)
     }
 }
 
@@ -502,10 +534,13 @@ pub struct StatusOutput {
 
 impl Present for StatusOutput {
     fn present(&self) -> Document {
-        let mut fields = Fields::new().row("status", self.status.as_str());
-        if let Some(path) = &self.path {
-            fields = fields.row("path", path.as_str());
+        doc! {
+            fields {
+                "status" => self.status.as_str(),
+                @if (let Some(path) = &self.path) {
+                    "path" => path.as_str(),
+                }
+            }
         }
-        Document::new().fields(fields)
     }
 }
