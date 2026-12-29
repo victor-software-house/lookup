@@ -7,6 +7,7 @@ mod npm;
 mod osv;
 mod pkg_go_dev;
 
+use std::collections::HashSet;
 use std::str::FromStr;
 use std::time::Duration;
 
@@ -250,6 +251,19 @@ impl CacheableResult for PkgResult {
         self.notes
             .iter()
             .any(|note| note.starts_with(OSV_PARTIAL_ERROR_PREFIX))
+    }
+
+    fn covers_partial(&self, partial: &Self) -> bool {
+        let stale_ids: HashSet<&str> = self
+            .results
+            .iter()
+            .flat_map(|hit| hit.advisories.iter().map(|adv| adv.id.as_str()))
+            .collect();
+        partial.results.iter().all(|hit| {
+            hit.advisories
+                .iter()
+                .all(|adv| stale_ids.contains(adv.id.as_str()))
+        })
     }
 }
 

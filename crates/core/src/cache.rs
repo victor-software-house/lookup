@@ -312,6 +312,9 @@ pub(crate) trait CacheableResult:
     fn is_partial(&self) -> bool {
         false
     }
+    fn covers_partial(&self, _partial: &Self) -> bool {
+        true
+    }
 }
 
 impl CacheableResult for FetchResult {
@@ -462,7 +465,9 @@ where
     match produce(stale_candidate.clone()).await {
         Ok(mut result) => {
             if result.is_partial() {
-                if let Some(mut stale) = stale_candidate {
+                if let Some(mut stale) =
+                    stale_candidate.filter(|stale| stale.covers_partial(&result))
+                {
                     stale.push_note(spec.stale_note.to_owned());
                     stale.apply_cache_outcome(CacheStatus::Stale);
                     return Ok(CachedOutcome {
