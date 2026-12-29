@@ -1,6 +1,5 @@
 ---
 source: crates/lookup/tests/it/surface.rs
-assertion_line: 7
 expression: __ctl_rendered
 ---
 Usage: lookup completion [OPTIONS] <SHELL>
@@ -8,11 +7,10 @@ Usage: lookup completion [OPTIONS] <SHELL>
 Print the script that loads shell completion for this command
 
 Arguments
-┌──┬───────────────────────────────────┬──┬─────────────────────────────────┐
-│  ┆ [bash|zsh|fish|powershell|elvish] ┆  ┆ Shell to load completion into:  │
-│  ┆                                   ┆  ┆ bash, zsh, fish, powershell, or │
-│  ┆                                   ┆  ┆ elvish                          │
-└──┴───────────────────────────────────┴──┴─────────────────────────────────┘
+┌──┬────────────────────────────┬──┬──────────────────────────────────────┐
+│  ┆ [bash|zsh|fish|powershell| ┆  ┆ Shell to load completion into: bash, │
+│  ┆ elvish]                    ┆  ┆ zsh, fish, powershell, or elvish     │
+└──┴────────────────────────────┴──┴──────────────────────────────────────┘
 
 Output
 ┌────┬────────────┬──────────────────────┬─────────────────────────────────────┐
