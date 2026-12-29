@@ -188,18 +188,46 @@ pub(crate) enum OriginSecurity {
     AllowInsecureTest,
 }
 
-/// Resolves the GitHub App `client_id` in strict precedence: explicit override,
-/// `LOOKUP_GITHUB_CLIENT_ID` environment variable, `[github].oauth_client_id`,
-/// and finally `[github].oauth_client_id_url`.
+/// Resolves the GitHub App `client_id` for `host` in strict precedence:
+/// explicit override, `LOOKUP_GITHUB_CLIENT_ID` environment variable, explicit
+/// custom `[github].oauth_client_id`, live `[github].oauth_client_id_url`, and
+/// finally the baked `github.com` default when the default manifest URL fails.
+///
+/// The baked `Lookup Search` client ID and default manifest URL apply only to
+/// `github.com`; GitHub Enterprise hosts must supply an explicit client ID or
+/// custom manifest URL.
 ///
 /// # Errors
 ///
 /// Returns [`GitHubAuthError::MissingClientId`] if no source supplies a
-/// non-empty client ID, or [`GitHubAuthError::ManifestFetch`] if remote
-/// manifest retrieval fails.
+/// non-empty client ID for `host`, or [`GitHubAuthError::ManifestFetch`] if a
+/// custom manifest URL fails or no baked fallback applies.
 pub(crate) async fn resolve_oauth_client_id(
     client: &Client,
     config: &GitHubConfig,
+    host: &str,
+    explicit: Option<&str>,
+    env_policy: EnvReadPolicy,
+    origin_security: OriginSecurity,
+) -> Result<String, GitHubAuthError> {
+    let baked_default = GitHubConfig::default();
+    resolve_oauth_client_id_with_defaults(
+        client,
+        config,
+        &baked_default,
+        host,
+        explicit,
+        env_policy,
+        origin_security,
+    )
+    .await
+}
+
+async fn resolve_oauth_client_id_with_defaults(
+    client: &Client,
+    config: &GitHubConfig,
+    baked_default: &GitHubConfig,
+    host: &str,
     explicit: Option<&str>,
     env_policy: EnvReadPolicy,
     origin_security: OriginSecurity,
@@ -213,14 +241,31 @@ pub(crate) async fn resolve_oauth_client_id(
         return Ok(id.trim().to_owned());
     }
     let configured = config.oauth_client_id.trim();
-    if !configured.is_empty() {
+    let default_id = baked_default.oauth_client_id.trim();
+    let manifest_url = config.oauth_client_id_url.trim();
+    let uses_default_manifest = manifest_url == baked_default.oauth_client_id_url.trim();
+
+    if !configured.is_empty() && configured != default_id {
         return Ok(configured.to_owned());
     }
-    let manifest_url = config.oauth_client_id_url.trim();
-    if manifest_url.is_empty() {
-        return Err(GitHubAuthError::MissingClientId);
+    if host != "github.com" {
+        if manifest_url.is_empty() || uses_default_manifest {
+            return Err(GitHubAuthError::MissingClientId);
+        }
+        return fetch_client_id_manifest(client, manifest_url, origin_security).await;
     }
-    fetch_client_id_manifest(client, manifest_url, origin_security).await
+    if manifest_url.is_empty() {
+        return if configured.is_empty() {
+            Err(GitHubAuthError::MissingClientId)
+        } else {
+            Ok(configured.to_owned())
+        };
+    }
+    match fetch_client_id_manifest(client, manifest_url, origin_security).await {
+        Ok(live_id) => Ok(live_id),
+        Err(_) if uses_default_manifest && !configured.is_empty() => Ok(configured.to_owned()),
+        Err(err) => Err(err),
+    }
 }
 
 async fn fetch_client_id_manifest(
@@ -635,5 +680,39 @@ pub(crate) async fn persist_or_retain_oauth_session(
                 },
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use reqwest::Client;
+
+    use super::{
+        EnvReadPolicy, GitHubAuthError, OriginSecurity, resolve_oauth_client_id_with_defaults,
+    };
+    use crate::config::GitHubConfig;
+
+    #[tokio::test]
+    async fn default_manifest_failure_falls_back_on_github_com_only() {
+        let client = Client::new();
+        let baked = GitHubConfig::default()
+            .with_oauth_client_id("Iv23liBakedTest01")
+            .with_oauth_client_id_url("http://127.0.0.1:1/github-app.json");
+        let run = |host| {
+            resolve_oauth_client_id_with_defaults(
+                &client,
+                &baked,
+                &baked,
+                host,
+                None,
+                EnvReadPolicy::Disabled,
+                OriginSecurity::AllowInsecureTest,
+            )
+        };
+        assert_eq!(run("github.com").await.unwrap(), "Iv23liBakedTest01");
+        assert!(matches!(
+            run("ghe.example.test").await,
+            Err(GitHubAuthError::MissingClientId)
+        ));
     }
 }

@@ -713,3 +713,87 @@ fn github_config_validation_accepts_https_endpoints() {
     "#});
     assert!(valid.is_ok(), "expected valid config, got: {valid:?}");
 }
+
+#[tokio::test]
+async fn device_flow_scopes_baked_client_id_to_github_com_and_propagates_custom_manifest_errors() {
+    let default_cfg = GitHubConfig::default();
+    assert!(default_cfg.oauth_client_id.starts_with("Iv23li"));
+
+    let srv = MockServer::start().await;
+    let m_get = || Mock::given(method("GET")).and(path("/github-app.json"));
+    m_get()
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({"client_id": "Iv23liCustomManifest"})),
+        )
+        .up_to_n_times(1)
+        .mount(&srv)
+        .await;
+    m_get()
+        .respond_with(ResponseTemplate::new(503))
+        .mount(&srv)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/login/device/code"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "device_code": "dc_rot",
+            "user_code": "ROT-1234",
+            "verification_uri": "https://github.example.test/login/device",
+            "expires_in": 900,
+            "interval": 1
+        })))
+        .mount(&srv)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/login/oauth/access_token"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "access_token": "ghu_live_or_baked",
+            "token_type": "bearer",
+            "expires_in": 28_800
+        })))
+        .mount(&srv)
+        .await;
+
+    let custom_auth = GitHubAuth::new(
+        GitHubConfig::default()
+            .with_oauth_client_id_url(format!("{}/github-app.json", srv.uri()))
+            .without_gh_cli_fallback(),
+        test_broker(),
+    )
+    .unwrap()
+    .with_oauth_base(srv.uri())
+    .with_insecure_test_origin();
+    let live = custom_auth
+        .login_device_flow(None, None, |_| {})
+        .await
+        .unwrap();
+    assert_eq!(live.client_id, "Iv23liCustomManifest");
+    let err = custom_auth
+        .login_device_flow(None, None, |_| {})
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        GitHubAuthError::ManifestFetch { url: _, detail: _ }
+    ));
+    let offline_auth = GitHubAuth::new(
+        GitHubConfig::default()
+            .with_oauth_client_id_url("")
+            .without_gh_cli_fallback(),
+        test_broker(),
+    )
+    .unwrap()
+    .with_oauth_base(srv.uri());
+    let baked = offline_auth
+        .login_device_flow(None, None, |_| {})
+        .await
+        .unwrap();
+    assert_eq!(baked.client_id, default_cfg.oauth_client_id);
+    let ghe = GitHubAuth::new(
+        GitHubConfig::default().without_gh_cli_fallback(),
+        test_broker(),
+    )
+    .unwrap()
+    .login_device_flow(Some("ghe.example.test"), None, |_| {})
+    .await;
+    assert!(matches!(ghe, Err(GitHubAuthError::MissingClientId)));
+}

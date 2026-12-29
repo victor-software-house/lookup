@@ -9,3 +9,15 @@ description = "Perplexity upstream OpenAPI Svix documentation example secret"
 paths = ['''^crates/perplexity-api/openapi/perplexity\.json$''']
 regexTarget = "line"
 regexes = ['''"secret": "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"''']
+
+# GitHub App OAuth client IDs (`Iv23li...`) are public identifiers sent in
+# plaintext to `github.com/login/device/code`, not secrets.
+[[allowlists]]
+description = "Public Lookup Search GitHub App OAuth client_id"
+paths = [
+  '''^config/github-app\.json$''',
+  '''^crates/core/src/assets/defaults\.toml$''',
+  '''^docs/design/lookup\.md$''',
+]
+regexTarget = "match"
+regexes = ['''Iv23liOPgB60djspFdpw''']
