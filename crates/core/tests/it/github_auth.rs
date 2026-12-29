@@ -771,8 +771,10 @@ async fn device_flow_scopes_baked_client_id_to_github_com_and_propagates_custom_
         .login_device_flow(None, None, |_| {})
         .await
         .unwrap_err();
-    assert!(matches!(err, GitHubAuthError::ManifestFetch { .. }));
-
+    assert!(matches!(
+        err,
+        GitHubAuthError::ManifestFetch { url: _, detail: _ }
+    ));
     let offline_auth = GitHubAuth::new(
         GitHubConfig::default()
             .with_oauth_client_id_url("")
@@ -786,15 +788,12 @@ async fn device_flow_scopes_baked_client_id_to_github_com_and_propagates_custom_
         .await
         .unwrap();
     assert_eq!(baked.client_id, default_cfg.oauth_client_id);
-
-    let ghe_auth = GitHubAuth::new(
+    let ghe = GitHubAuth::new(
         GitHubConfig::default().without_gh_cli_fallback(),
         test_broker(),
     )
-    .unwrap();
-    let ghe_err = ghe_auth
-        .login_device_flow(Some("ghe.example.test"), None, |_| {})
-        .await
-        .unwrap_err();
-    assert!(matches!(ghe_err, GitHubAuthError::MissingClientId));
+    .unwrap()
+    .login_device_flow(Some("ghe.example.test"), None, |_| {})
+    .await;
+    assert!(matches!(ghe, Err(GitHubAuthError::MissingClientId)));
 }
