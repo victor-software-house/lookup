@@ -447,7 +447,13 @@ impl SecretBroker {
         let read_opt = match self.backend.get(SERVICE_NAME, account).await {
             Ok(opt) => opt,
             Err(err) => {
-                self.record_negative(account);
+                let has_cached = self
+                    .store
+                    .as_ref()
+                    .is_some_and(|s| s.get(account, |_| ()).is_some());
+                if !has_cached {
+                    self.record_negative(account);
+                }
                 return Err(err);
             }
         };
@@ -467,14 +473,11 @@ impl SecretBroker {
         Ok(None)
     }
 
-    /// Stores an arbitrary named secret account in the configured
-    /// [`KeystoreBackend`] and updates the zeroized `unixd-secrets` memory
-    /// cache.
+    /// Stores a named secret in [`KeystoreBackend`] and updates memory cache.
     ///
     /// # Errors
     ///
-    /// Returns [`CredentialError::EmptySecret`] for blank input or a backend
-    /// error if the OS keystore refuses the write.
+    /// Returns [`CredentialError::EmptySecret`] or a keystore write error.
     pub async fn set_stored_account(
         &self,
         account: &str,

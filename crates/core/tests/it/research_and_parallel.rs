@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use lookup_core::cache::PaidMode;
+use lookup_core::cache::{CachePolicy, CacheStatus, PaidMode};
 use lookup_core::client::{DecideCallOptions, LookupClient, PkgCallOptions};
 use lookup_core::code::{
     CodeCredentials, CodeEndpoints, CodeQuery, CodeRunContext, run_code_search,
@@ -28,6 +28,8 @@ use lookup_core::search::SearchEndpoints;
 use serde_json::json;
 use wiremock::matchers::{body_string_contains, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
+
+use super::common;
 
 fn fast_poll() -> ResearchPollConfig {
     ResearchPollConfig {
@@ -729,4 +731,68 @@ async fn code_search_lazily_consults_secret_broker_for_each_fallback_engine() {
         .await
         .unwrap_err();
     assert_eq!(err.to_string(), "firecrawl: `FIRECRAWL_API_KEY` is not set");
+}
+
+#[tokio::test]
+async fn osv_partial_error_results_skip_cache_and_prefer_complete_stale_entry() {
+    let srv = MockServer::start().await;
+    let p2 = || method("POST");
+    let p2_match = || {
+        Mock::given(p2())
+            .and(path("/v1/query"))
+            .and(body_string_contains("p2-seq"))
+    };
+    p2_match()
+        .respond_with(ResponseTemplate::new(502))
+        .up_to_n_times(1)
+        .mount(&srv)
+        .await;
+    p2_match()
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "vulns": [{ "id": "GHSA-2", "summary": "Page 2" }]
+        })))
+        .up_to_n_times(1)
+        .mount(&srv)
+        .await;
+    p2_match()
+        .respond_with(ResponseTemplate::new(502))
+        .mount(&srv)
+        .await;
+    Mock::given(p2())
+        .and(path("/v1/query"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "vulns": [{ "id": "GHSA-1", "summary": "Page 1" }],
+            "next_page_token": "p2-seq"
+        })))
+        .mount(&srv)
+        .await;
+
+    let cache_dir = common::temp_dir();
+    let client = LookupClient::builder()
+        .cache_root(cache_dir.path().to_path_buf())
+        .pkg_endpoints(PkgEndpoints::default().with_osv(srv.uri()))
+        .build()
+        .unwrap();
+    let opts = |policy| {
+        PkgCallOptions::new("acme-cached-osv")
+            .with_provider(PkgProvider::Osv)
+            .with_cache_policy(policy)
+            .with_query(|q| q.with_ecosystem(PkgEcosystem::Cargo))
+    };
+
+    let first = client.pkg(opts(CachePolicy::Normal)).await.unwrap();
+    assert_eq!(first.results[0].advisories.len(), 1);
+    assert_eq!(first.telemetry.unwrap().cache_status, CacheStatus::Miss);
+    assert!(
+        first
+            .notes
+            .iter()
+            .any(|n| n.starts_with("osv pagination interrupted:"))
+    );
+    let second = client.pkg(opts(CachePolicy::Normal)).await.unwrap();
+    assert_eq!(second.results[0].advisories.len(), 2);
+    assert_eq!(second.telemetry.unwrap().cache_status, CacheStatus::Miss);
+    let third = client.pkg(opts(CachePolicy::Refresh)).await.unwrap();
+    assert_eq!(third.results[0].advisories.len(), 2);
+    assert_eq!(third.telemetry.unwrap().cache_status, CacheStatus::Stale);
 }

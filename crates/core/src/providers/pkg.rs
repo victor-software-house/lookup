@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error as ThisError;
 use unixd::cache::{Cache, Error as CacheError, Key, Policy};
 
+use self::osv::OSV_PARTIAL_ERROR_PREFIX;
 use crate::cache::{
     CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheStatus, CacheableResult, CallTelemetry,
     cached_request,
@@ -244,6 +245,12 @@ impl CacheableResult for PkgResult {
     fn apply_cache_outcome(&mut self, status: CacheStatus) {
         CallTelemetry::apply_cache_outcome(&mut self.telemetry, status);
     }
+
+    fn is_partial(&self) -> bool {
+        self.notes
+            .iter()
+            .any(|note| note.starts_with(OSV_PARTIAL_ERROR_PREFIX))
+    }
 }
 
 /// Base URLs for the five package/advisory providers (production defaults or
@@ -413,16 +420,20 @@ pub async fn run_pkg_search(
     }
 
     if let Some(provider) = ctx.only {
-        let hits = run_single_pkg_provider(provider, request, ctx)
+        let (hits, partial_note) = run_single_pkg_provider(provider, request, ctx)
             .await
             .map_err(|detail| PkgError::Failed {
                 detail: format!("{}: {detail}", provider.name()),
             })?;
+        let mut notes = Vec::new();
+        if let Some(note) = partial_note {
+            notes.push(note);
+        }
         return Ok(PkgResult {
             query: request.query.clone(),
             method: provider.name().to_owned(),
             results: hits,
-            notes: Vec::new(),
+            notes,
             telemetry: None,
         });
     }
@@ -434,7 +445,10 @@ pub async fn run_pkg_search(
 
     for provider in walk {
         match run_single_pkg_provider(provider, request, ctx).await {
-            Ok(hits) if !hits.is_empty() => {
+            Ok((hits, partial_note)) if !hits.is_empty() => {
+                if let Some(note) = partial_note {
+                    notes.push(note);
+                }
                 return Ok(PkgResult {
                     query: request.query.clone(),
                     method: provider.name().to_owned(),
@@ -498,18 +512,32 @@ async fn run_single_pkg_provider(
     provider: PkgProvider,
     request: &PkgQuery,
     ctx: &PkgRunContext<'_>,
-) -> Result<Vec<PkgHit>, String> {
+) -> Result<(Vec<PkgHit>, Option<String>), String> {
     match provider {
         PkgProvider::CratesIo => {
-            crates_io::search_crates_io(&ctx.endpoints.crates_io, ctx.user_agent, request).await
+            let hits =
+                crates_io::search_crates_io(&ctx.endpoints.crates_io, ctx.user_agent, request)
+                    .await?;
+            Ok((hits, None))
         }
-        PkgProvider::Npm => npm::search_npm(&ctx.endpoints.npm, ctx.user_agent, request).await,
+        PkgProvider::Npm => {
+            let hits = npm::search_npm(&ctx.endpoints.npm, ctx.user_agent, request).await?;
+            Ok((hits, None))
+        }
         PkgProvider::PkgGoDev => {
-            pkg_go_dev::search_pkg_go_dev(&ctx.endpoints.pkg_go_dev, ctx.user_agent, request).await
+            let hits =
+                pkg_go_dev::search_pkg_go_dev(&ctx.endpoints.pkg_go_dev, ctx.user_agent, request)
+                    .await?;
+            Ok((hits, None))
         }
         PkgProvider::DepsDev => {
-            deps_dev::lookup_deps_dev(&ctx.endpoints.deps_dev, ctx.user_agent, request).await
+            let hits =
+                deps_dev::lookup_deps_dev(&ctx.endpoints.deps_dev, ctx.user_agent, request).await?;
+            Ok((hits, None))
         }
-        PkgProvider::Osv => osv::query_osv(&ctx.endpoints.osv, ctx.user_agent, request).await,
+        PkgProvider::Osv => {
+            let out = osv::query_osv(&ctx.endpoints.osv, ctx.user_agent, request).await?;
+            Ok((out.hits, out.partial_note))
+        }
     }
 }

@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use url::Url;
 
-use super::{PkgAdvisory, PkgHit, PkgQuery};
+use super::{PkgAdvisory, PkgEcosystem, PkgHit, PkgQuery};
 use crate::http::{build_index_client, read_bounded_utf8};
 
 const MAX_OSV_BYTES: usize = 2 * 1024 * 1024;
@@ -63,19 +63,21 @@ struct OsvEvent {
     fixed: Option<String>,
 }
 
-pub(super) async fn query_osv(
-    base_url: &str,
-    user_agent: &str,
-    query: &PkgQuery,
-) -> Result<Vec<PkgHit>, String> {
-    let Some(ecosystem) = query.ecosystem else {
-        return Err("osv requires `--ecosystem`".to_owned());
-    };
-    let pkg_name = query.query.trim();
-    let trimmed = base_url.trim().trim_end_matches('/');
-    let url = Url::parse(&format!("{trimmed}/v1/query"))
-        .map_err(|err| format!("invalid OSV URL: {err}"))?;
+/// Diagnostic note prefix emitted when OSV pagination stops early due to an
+/// error or timeout so the cache layer avoids storing error-truncated results.
+pub(super) const OSV_PARTIAL_ERROR_PREFIX: &str = "osv pagination interrupted: ";
 
+/// Output of one OSV query including an optional error-truncation note.
+pub(super) struct OsvQueryOutput {
+    pub(super) hits: Vec<PkgHit>,
+    pub(super) partial_note: Option<String>,
+}
+
+fn build_osv_query_body(
+    pkg_name: &str,
+    ecosystem: PkgEcosystem,
+    version: Option<&str>,
+) -> Map<String, Value> {
     let mut body_obj = Map::new();
     body_obj.insert(
         "package".to_owned(),
@@ -84,30 +86,42 @@ pub(super) async fn query_osv(
             "ecosystem": ecosystem.osv_ecosystem(),
         }),
     );
-    if let Some(ver) = query
-        .version
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
+    if let Some(ver) = version.map(str::trim).filter(|s| !s.is_empty()) {
         body_obj.insert("version".to_owned(), Value::String(ver.to_owned()));
     }
+    body_obj
+}
+
+pub(super) async fn query_osv(
+    base_url: &str,
+    user_agent: &str,
+    query: &PkgQuery,
+) -> Result<OsvQueryOutput, String> {
+    let Some(ecosystem) = query.ecosystem else {
+        return Err("osv requires `--ecosystem`".to_owned());
+    };
+    let pkg_name = query.query.trim();
+    let trimmed = base_url.trim().trim_end_matches('/');
+    let url = Url::parse(&format!("{trimmed}/v1/query"))
+        .map_err(|err| format!("invalid OSV URL: {err}"))?;
+    let body_obj = build_osv_query_body(pkg_name, ecosystem, query.version.as_deref());
 
     let client = build_index_client(query.timeout, user_agent).map_err(|err| err.to_string())?;
     let deadline = Instant::now() + query.timeout;
     let mut advisories = Vec::new();
     let mut page_token: Option<String> = None;
     let mut has_more = false;
+    let mut error_reason: Option<String> = None;
 
     for page_idx in 0..MAX_OSV_PAGES {
-        let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
+        let Some(remaining) = deadline
+            .checked_duration_since(Instant::now())
+            .filter(|dur| !dur.is_zero())
+        else {
+            error_reason = Some("request deadline exceeded".to_owned());
             has_more = true;
             break;
         };
-        if remaining.is_zero() {
-            has_more = true;
-            break;
-        }
         let parsed = match fetch_osv_page(
             &client,
             &url,
@@ -120,7 +134,8 @@ pub(super) async fn query_osv(
         {
             Ok(parsed) => parsed,
             Err(err) if advisories.is_empty() => return Err(err),
-            Err(_) => {
+            Err(err) => {
+                error_reason = Some(err);
                 has_more = true;
                 break;
             }
@@ -144,7 +159,10 @@ pub(super) async fn query_osv(
         if has_more {
             return Err("OSV query incomplete: more pages remain".to_owned());
         }
-        return Ok(Vec::new());
+        return Ok(OsvQueryOutput {
+            hits: Vec::new(),
+            partial_note: None,
+        });
     }
 
     let description = if has_more {
@@ -159,17 +177,20 @@ pub(super) async fn query_osv(
         .first()
         .and_then(|adv| adv.url.clone())
         .unwrap_or_else(|| format!("https://osv.dev/list?q={pkg_name}"));
-    Ok(vec![
-        PkgHit::new(
-            "osv",
-            ecosystem.as_str(),
-            pkg_name,
-            description,
-            canonical_url,
-        )
-        .maybe_version(query.version.clone())
-        .with_advisories(advisories),
-    ])
+    Ok(OsvQueryOutput {
+        hits: vec![
+            PkgHit::new(
+                "osv",
+                ecosystem.as_str(),
+                pkg_name,
+                description,
+                canonical_url,
+            )
+            .maybe_version(query.version.clone())
+            .with_advisories(advisories),
+        ],
+        partial_note: error_reason.map(|reason| format!("{OSV_PARTIAL_ERROR_PREFIX}{reason}")),
+    })
 }
 
 async fn fetch_osv_page(

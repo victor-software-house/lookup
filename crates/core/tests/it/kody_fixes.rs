@@ -211,11 +211,14 @@ async fn github_oauth_refresh_retains_rotated_token_when_keystore_write_fails() 
     let fourth = auth.resolve_token("github.com").await.unwrap();
     assert_eq!(fourth.token, "ghu_other_process_login");
 
-    // Transient keystore read error falls back to the broker's cached copy.
+    // Transient keystore read error falls back to the broker's cached copy
+    // without poisoning the negative cache for subsequent calls.
     ks.fail_reads.store(true, Ordering::SeqCst);
     let cached_on_err = auth.resolve_token("github.com").await.unwrap();
     assert_eq!(cached_on_err.token, "ghu_other_process_login");
     ks.fail_reads.store(false, Ordering::SeqCst);
+    let recovered = auth.resolve_token("github.com").await.unwrap();
+    assert_eq!(recovered.token, "ghu_other_process_login");
 
     // Simulate another process running `lookup auth logout` (removing entry):
     ks.entries.lock().unwrap().clear();
