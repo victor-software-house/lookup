@@ -631,6 +631,10 @@ fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
 
 fn run_synthesize_cmd(args: &SynthesizeArgs, config: &Config) -> Result<SearchOutput> {
     let client = build_sdk_client(config, DaemonRouting::Direct)?;
+    let exa_filters = ExaSearchFilters::default()
+        .maybe_crawled_since(args.exa.crawled_since.clone())
+        .maybe_crawled_until(args.exa.crawled_until.clone())
+        .maybe_system_prompt(args.exa.system_prompt.clone());
     let opts = SynthesizeCallOptions::new(args.query.clone())
         .with_limit(args.filters.limit)
         .with_include_domains(args.filters.include_domains.clone())
@@ -640,6 +644,7 @@ fn run_synthesize_cmd(args: &SynthesizeArgs, config: &Config) -> Result<SearchOu
         .with_search_mode(args.search_mode)
         .maybe_exa_category(args.exa.exa_category)
         .maybe_exa_output_schema(args.exa.output_schema.clone())
+        .with_exa_filters(|_| exa_filters)
         .with_additional_queries(args.exa.additional_queries.clone())
         .with_decisions(args.exa.decisions.clone())
         .maybe_timeout(args.timeout.map(Duration::from_secs))

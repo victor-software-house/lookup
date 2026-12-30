@@ -446,6 +446,7 @@ impl LookupClient {
             .with_search_mode(options.search_mode)
             .maybe_exa_category(options.exa_category)
             .maybe_exa_output_schema(options.exa_output_schema)
+            .with_exa_filters(|_| options.exa_filters)
             .with_additional_queries(options.additional_queries)
             .with_decisions(options.decisions)
             .with_synthesize()

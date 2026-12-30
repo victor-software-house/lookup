@@ -120,6 +120,7 @@ async fn run_alexandria_scrape_tool(
     query: &DocsQuery,
     tool: AlexandriaDocTool,
 ) -> Result<Vec<DocsHit>, String> {
+    validate_alexandria_tool_query(tool, query)?;
     let http =
         build_paid_client_with_user_agent(query.timeout, user_agent).map_err(|e| e.to_string())?;
     let auth = HeaderValue::from_str(&format!("Bearer {}", api_key.trim()))
@@ -164,33 +165,69 @@ async fn run_alexandria_scrape_tool(
     decode_alexandria_tool_hits(decoded, query, tool)
 }
 
+fn validate_alexandria_tool_query(
+    tool: AlexandriaDocTool,
+    query: &DocsQuery,
+) -> Result<(), String> {
+    let has_topic = non_empty(query.topic.as_deref()).is_some();
+    let has_version = non_empty(query.version.as_deref()).is_some();
+    let unsupported = match tool {
+        AlexandriaDocTool::Devdocs | AlexandriaDocTool::DocsRs => {
+            has_version.then_some("--version")
+        }
+        AlexandriaDocTool::PkgGoDev | AlexandriaDocTool::GithubReleases => {
+            if has_version {
+                Some("--version")
+            } else if has_topic {
+                Some("--topic")
+            } else {
+                None
+            }
+        }
+    };
+    if let Some(flag) = unsupported {
+        return Err(format!(
+            "Alexandria tool `{}` does not support `{flag}`",
+            tool.as_str()
+        ));
+    }
+    if tool == AlexandriaDocTool::GithubReleases {
+        let valid = query
+            .query
+            .trim()
+            .trim_matches('/')
+            .split_once('/')
+            .is_some_and(|(owner, repo)| {
+                !owner.is_empty() && !repo.is_empty() && !repo.contains('/')
+            });
+        if !valid {
+            return Err("`github-releases` requires an `owner/repo` query".to_owned());
+        }
+    }
+    Ok(())
+}
+
 fn build_tool_options(tool: AlexandriaDocTool, query: &DocsQuery) -> Value {
     let mut map = Map::new();
     let target = query.query.trim();
     match tool {
         AlexandriaDocTool::Devdocs => {
-            map.insert("query".to_owned(), Value::String(target.to_owned()));
+            map.insert("docset".to_owned(), Value::String(target.to_owned()));
             if let Some(topic) = non_empty(query.topic.as_deref()) {
-                map.insert("doc".to_owned(), Value::String(topic.to_owned()));
+                map.insert("prefix".to_owned(), Value::String(topic.to_owned()));
             }
+            map.insert("limit".to_owned(), Value::from(query.limit));
         }
         AlexandriaDocTool::DocsRs => {
-            map.insert("crate".to_owned(), Value::String(target.to_owned()));
-            if let Some(version) = non_empty(query.version.as_deref()) {
-                map.insert("version".to_owned(), Value::String(version.to_owned()));
-            }
+            map.insert("prefix".to_owned(), Value::String(target.to_owned()));
             if let Some(topic) = non_empty(query.topic.as_deref()) {
-                map.insert("query".to_owned(), Value::String(topic.to_owned()));
+                map.insert("keyword".to_owned(), Value::String(topic.to_owned()));
             }
+            map.insert("limit".to_owned(), Value::from(query.limit));
         }
         AlexandriaDocTool::PkgGoDev => {
-            map.insert("package".to_owned(), Value::String(target.to_owned()));
-            if let Some(version) = non_empty(query.version.as_deref()) {
-                map.insert("version".to_owned(), Value::String(version.to_owned()));
-            }
-            if let Some(topic) = non_empty(query.topic.as_deref()) {
-                map.insert("symbol".to_owned(), Value::String(topic.to_owned()));
-            }
+            map.insert("prefix".to_owned(), Value::String(target.to_owned()));
+            map.insert("limit".to_owned(), Value::from(query.limit));
         }
         AlexandriaDocTool::GithubReleases => {
             let trimmed = target.trim_matches('/');
@@ -198,11 +235,11 @@ fn build_tool_options(tool: AlexandriaDocTool, query: &DocsQuery) -> Value {
                 map.insert("owner".to_owned(), Value::String(owner.to_owned()));
                 map.insert("repo".to_owned(), Value::String(repo.to_owned()));
             } else {
-                map.insert("repo".to_owned(), Value::String(trimmed.to_owned()));
+                map.insert("url".to_owned(), Value::String(trimmed.to_owned()));
             }
+            map.insert("per_page".to_owned(), Value::from(query.limit));
         }
     }
-    map.insert("limit".to_owned(), Value::from(query.limit));
     Value::Object(map)
 }
 
@@ -247,17 +284,18 @@ fn collect_value_hits(
     }
     let items: Option<&[Value]> = match value {
         Value::Array(arr) => Some(arr.as_slice()),
-        Value::Object(obj) => ["items", "results", "releases", "entries", "docs"]
+        Value::Object(obj) => ["records", "releases", "items", "results", "entries", "docs"]
             .into_iter()
             .find_map(|key| obj.get(key).and_then(Value::as_array).map(Vec::as_slice)),
         Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => None,
     };
     if let Some(slice) = items {
-        for item in slice.iter().take(limit.saturating_sub(out.len())) {
-            if let Some(hit) = value_to_docs_hit(item, query, tool) {
-                out.push(hit);
-            }
-        }
+        out.extend(
+            slice
+                .iter()
+                .filter_map(|item| value_to_docs_hit(item, query, tool))
+                .take(limit.saturating_sub(out.len())),
+        );
         return;
     }
     if let Some(hit) = value_to_docs_hit(value, query, tool) {
@@ -272,16 +310,16 @@ fn value_to_docs_hit(value: &Value, query: &DocsQuery, tool: AlexandriaDocTool) 
             let title = first_str(obj, &["title", "name", "tag_name", "path"])
                 .unwrap_or(&default_title)
                 .to_owned();
-            let url = first_str(obj, &["url", "html_url", "href", "link"])
+            let url = first_str(obj, &["sourceUrl", "html_url", "url", "href", "link"])
                 .unwrap_or("")
                 .to_owned();
             let snippet = first_str(
                 obj,
                 &[
                     "markdown",
+                    "body",
                     "snippet",
                     "summary",
-                    "body",
                     "description",
                     "content",
                 ],
@@ -291,6 +329,11 @@ fn value_to_docs_hit(value: &Value, query: &DocsQuery, tool: AlexandriaDocTool) 
                 |text| text.trim().to_owned(),
             );
             let version = first_str(obj, &["version", "tag_name"])
+                .or_else(|| {
+                    obj.get("fields")
+                        .and_then(Value::as_object)
+                        .and_then(|fields| first_str(fields, &["version"]))
+                })
                 .map(str::to_owned)
                 .or_else(|| query.version.clone());
             (title, url, snippet, version)

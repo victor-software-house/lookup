@@ -41,13 +41,16 @@ use crate::{
     serde
 )]
 pub enum AlexandriaDocTool {
-    /// `DevDocs` documentation search (`devdocs` / `search`).
+    /// `DevDocs` documentation index (`firecrawl-devdocs` / `docs/list`).
     Devdocs,
-    /// `docs.rs` crate documentation (`docs-rs` / `crate/docs`).
+    /// `docs.rs` crate documentation index (`firecrawl-docs-rs` /
+    /// `crates/list`).
     DocsRs,
-    /// `pkg.go.dev` Go package docs (`pkg-go-dev` / `package/docs`).
+    /// `pkg.go.dev` Go package docs index (`firecrawl-pkg-go-dev` /
+    /// `packages/list`).
     PkgGoDev,
-    /// GitHub repository release notes (`github` / `releases/list`).
+    /// GitHub repository release notes (`github-com` /
+    /// `repositories/releases`).
     GithubReleases,
 }
 
@@ -57,10 +60,10 @@ impl AlexandriaDocTool {
     #[must_use]
     pub const fn provider_capability(self) -> (&'static str, &'static str) {
         match self {
-            Self::Devdocs => ("devdocs", "search"),
-            Self::DocsRs => ("docs-rs", "crate/docs"),
-            Self::PkgGoDev => ("pkg-go-dev", "package/docs"),
-            Self::GithubReleases => ("github", "releases/list"),
+            Self::Devdocs => ("firecrawl-devdocs", "docs/list"),
+            Self::DocsRs => ("firecrawl-docs-rs", "crates/list"),
+            Self::PkgGoDev => ("firecrawl-pkg-go-dev", "packages/list"),
+            Self::GithubReleases => ("github-com", "repositories/releases"),
         }
     }
 }

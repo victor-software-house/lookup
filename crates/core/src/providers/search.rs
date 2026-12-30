@@ -481,14 +481,14 @@ pub fn search_cache_key(
         if let Some(max_age) = request.parallel_max_age_seconds {
             builder = builder.part("parallel_max_age", max_age.to_string())?;
         }
-        if let Some(location) = request
-            .parallel_location
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-        {
-            builder = builder.part("parallel_location", location)?;
-        }
+    }
+    if let Some(location) = request
+        .parallel_location
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        builder = builder.part("parallel_location", location)?;
     }
     let uses_firecrawl = only == Some(SearchProvider::Firecrawl)
         || (only.is_none() && order.contains(&SearchProvider::Firecrawl))

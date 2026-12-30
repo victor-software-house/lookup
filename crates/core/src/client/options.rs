@@ -277,6 +277,9 @@ pub struct SynthesizeCallOptions {
     /// Optional validated custom JSON `outputSchema` overriding default text
     /// synthesis.
     pub exa_output_schema: Option<String>,
+    /// Exa-specific crawl-date bounds and system prompt.
+    #[bok(nested)]
+    pub exa_filters: ExaSearchFilters,
     /// Additional Exa query variations (1 to 10 non-empty strings; requires a
     /// deep mode).
     pub additional_queries: Vec<String>,
@@ -304,6 +307,7 @@ impl SynthesizeCallOptions {
             search_mode: ExaSearchMode::Deep,
             exa_category: None,
             exa_output_schema: None,
+            exa_filters: ExaSearchFilters::default(),
             additional_queries: Vec::new(),
             decisions: Vec::new(),
             timeout: None,

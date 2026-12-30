@@ -69,19 +69,17 @@ impl ExaSearchFilters {
     /// Returns the first Exa-only filter flag set on `self`, if any.
     #[must_use]
     pub fn first_exclusive_flag(&self) -> Option<&'static str> {
-        if self.crawled_since.is_some() {
-            Some("--crawled-since")
-        } else if self.crawled_until.is_some() {
-            Some("--crawled-until")
-        } else if self
+        let has_prompt = self
             .system_prompt
             .as_deref()
-            .is_some_and(|s| !s.trim().is_empty())
-        {
-            Some("--system-prompt")
-        } else {
-            None
-        }
+            .is_some_and(|s| !s.trim().is_empty());
+        [
+            (self.crawled_since.is_some(), "--crawled-since"),
+            (self.crawled_until.is_some(), "--crawled-until"),
+            (has_prompt, "--system-prompt"),
+        ]
+        .into_iter()
+        .find_map(|(set, flag)| set.then_some(flag))
     }
 
     /// Encodes active Exa filters into a deterministic cache-key part.

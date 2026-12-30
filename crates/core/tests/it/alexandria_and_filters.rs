@@ -10,7 +10,7 @@ use indoc::indoc;
 use lookup_core::{
     answer::{AnswerEndpoints, AnswerQuery, AnswerRetryPolicy, run_answer},
     cache::PaidMode,
-    client::{LookupClient, render::render_research_body_markdown},
+    client::{LookupClient, SynthesizeCallOptions, render::render_research_body_markdown},
     code::parse_glab_config_yml,
     config::{
         AnswerProvider, Config, DocsProvider, PerplexityEffort, PerplexityTarget, SearchProvider,
@@ -37,13 +37,18 @@ use wiremock::{
 };
 
 #[rstest]
-#[case::devdocs(AlexandriaDocTool::Devdocs, "devdocs", "search", "rust")]
-#[case::docs_rs(AlexandriaDocTool::DocsRs, "docs-rs", "crate/docs", "serde")]
-#[case::pkg_go_dev(AlexandriaDocTool::PkgGoDev, "pkg-go-dev", "package/docs", "net/http")]
+#[case::devdocs(AlexandriaDocTool::Devdocs, "firecrawl-devdocs", "docs/list", "rust")]
+#[case::docs_rs(AlexandriaDocTool::DocsRs, "firecrawl-docs-rs", "crates/list", "serde")]
+#[case::pkg_go_dev(
+    AlexandriaDocTool::PkgGoDev,
+    "firecrawl-pkg-go-dev",
+    "packages/list",
+    "github.com/example/pkg"
+)]
 #[case::github_releases(
     AlexandriaDocTool::GithubReleases,
-    "github",
-    "releases/list",
+    "github-com",
+    "repositories/releases",
     "org/repo"
 )]
 #[tokio::test]
@@ -75,12 +80,15 @@ async fn alexandria_scrape_tool_executes_with_custom_user_agent_and_no_url_key(
                     "creditsCost": 1,
                     "records": 1,
                     "data": {
-                        "items": [{
-                            "title": "Guide Entry",
-                            "url": "https://docs.example.test/entry",
-                            "snippet": "Structured Alexandria doc snippet.",
-                            "version": "1.2.3"
-                        }]
+                        "records": [
+                            null,
+                            {
+                                "title": "Guide Entry",
+                                "sourceUrl": "https://docs.example.test/entry",
+                                "markdown": "Structured Alexandria doc snippet.",
+                                "fields": { "version": "1.2.3" }
+                            }
+                        ]
                     }
                 }]
             }
@@ -89,11 +97,12 @@ async fn alexandria_scrape_tool_executes_with_custom_user_agent_and_no_url_key(
         .mount(&server)
         .await;
 
-    let query = DocsQuery::new(query_text)
-        .with_topic("derive".to_owned())
-        .with_version("1.2.3".to_owned())
+    let mut query = DocsQuery::new(query_text)
         .with_alexandria_tool(tool)
         .with_limit(5);
+    if matches!(tool, AlexandriaDocTool::Devdocs | AlexandriaDocTool::DocsRs) {
+        query = query.with_topic("derive".to_owned());
+    }
     let endpoints = DocsEndpoints {
         firecrawl: server.uri(),
         ..DocsEndpoints::default()
@@ -124,6 +133,110 @@ async fn alexandria_scrape_tool_executes_with_custom_user_agent_and_no_url_key(
     };
     let err = run_docs_search(&query, &bad_ctx).await.unwrap_err();
     assert!(err.to_string().contains("--alexandria-tool"));
+    server.verify().await;
+}
+
+#[rstest]
+#[case::devdocs_version(AlexandriaDocTool::Devdocs, "rust", None, Some("1.0.0"), "--version")]
+#[case::github_topic(
+    AlexandriaDocTool::GithubReleases,
+    "org/repo",
+    Some("notes"),
+    None,
+    "--topic"
+)]
+#[case::github_missing_slash(AlexandriaDocTool::GithubReleases, "serde", None, None, "owner/repo")]
+#[case::github_extra_slash(
+    AlexandriaDocTool::GithubReleases,
+    "org/repo/extra",
+    None,
+    None,
+    "owner/repo"
+)]
+#[tokio::test]
+async fn alexandria_scrape_tool_rejects_unsupported_filters_and_invalid_repo(
+    #[case] tool: AlexandriaDocTool,
+    #[case] query_text: &str,
+    #[case] topic: Option<&str>,
+    #[case] version: Option<&str>,
+    #[case] expected_needle: &str,
+) {
+    let server = MockServer::start().await;
+    let endpoints = DocsEndpoints {
+        firecrawl: server.uri(),
+        ..DocsEndpoints::default()
+    };
+    let creds = DocsCredentials {
+        firecrawl_key: Some("fc-alexandria-key".to_owned()),
+        ..DocsCredentials::default()
+    };
+    let order = [DocsProvider::Alexandria];
+    let ctx = DocsRunContext {
+        order: &order,
+        only: Some(DocsProvider::Alexandria),
+        paid: PaidMode::Allowed,
+        user_agent: "custom-agent/2.0",
+        credentials: &creds,
+        endpoints: &endpoints,
+    };
+
+    let query = DocsQuery::new(query_text)
+        .maybe_topic(topic.map(str::to_owned))
+        .maybe_version(version.map(str::to_owned))
+        .with_alexandria_tool(tool);
+    let err = run_docs_search(&query, &ctx).await.unwrap_err();
+    assert!(
+        err.to_string().contains(expected_needle),
+        "unexpected error: {err}"
+    );
+    server.verify().await;
+}
+
+#[tokio::test]
+async fn synthesize_forwards_exa_crawl_dates_and_system_prompt() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/search"))
+        .and(header("x-api-key", "exa-synth-key"))
+        .and(body_partial_json(json!({
+            "startCrawlDate": "2026-03-01T00:00:00Z",
+            "endCrawlDate": "2026-03-31T23:59:59Z",
+            "systemPrompt": "Cite RFC sections"
+        })))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "output": { "content": "HTTP/3 uses QUIC.", "grounding": [] },
+            "results": [{
+                "title": "RFC 9114",
+                "url": "https://docs.example.test/rfc9114",
+                "highlights": ["QUIC transport"]
+            }]
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let keys = PaidKeys {
+        exa: Some("exa-synth-key".to_owned()),
+        ..PaidKeys::default()
+    };
+    let client = LookupClient::builder()
+        .config(Config::default())
+        .keys(keys)
+        .search_endpoints(SearchEndpoints {
+            exa: server.uri(),
+            ..SearchEndpoints::default()
+        })
+        .without_cache()
+        .build()
+        .unwrap();
+    let opts = SynthesizeCallOptions::new("http3 quic").with_exa_filters(|_| {
+        ExaSearchFilters::default()
+            .with_crawled_since("2026-03-01".to_owned())
+            .with_crawled_until("2026-03-31".to_owned())
+            .with_system_prompt("Cite RFC sections".to_owned())
+    });
+    let res = client.synthesize(opts).await.unwrap();
+    assert_eq!(res.results.len(), 1);
     server.verify().await;
 }
 
@@ -281,23 +394,19 @@ async fn omitted_perplexity_and_parallel_search_filters_forward_and_isolate_cach
     .await
     .unwrap();
     assert_eq!(par_res.results.len(), 1);
-
-    let key_loc = search_cache_key(
-        &par_q,
-        &order,
-        PaidMode::Allowed,
-        Some(SearchProvider::Parallel),
-    )
-    .unwrap();
-    let key_plain = search_cache_key(
-        &SearchQuery::new("http3"),
-        &order,
-        PaidMode::Allowed,
-        Some(SearchProvider::Parallel),
-    )
-    .unwrap();
-    assert_ne!(key_loc.digest(), key_plain.digest());
     server.verify().await;
+}
+
+#[rstest]
+#[case::parallel(Some(SearchProvider::Parallel))]
+#[case::exa(Some(SearchProvider::Exa))]
+fn parallel_location_isolates_cache_keys_across_providers(#[case] only: Option<SearchProvider>) {
+    let order = [SearchProvider::Exa, SearchProvider::Parallel];
+    let par_q = SearchQuery::new("http3").with_parallel_location("BR".to_owned());
+    let plain_q = SearchQuery::new("http3");
+    let key_loc = search_cache_key(&par_q, &order, PaidMode::Allowed, only).unwrap();
+    let key_plain = search_cache_key(&plain_q, &order, PaidMode::Allowed, only).unwrap();
+    assert_ne!(key_loc.digest(), key_plain.digest());
 }
 
 #[tokio::test]
@@ -309,7 +418,7 @@ async fn parallel_answer_rejects_non_completed_status() {
             "id": "resp-inc-1",
             "object": "response",
             "created_at": 1_700_000_000.0,
-            "model": "speed",
+            "model": "parallel",
             "status": "incomplete",
             "parallel_tool_calls": false,
             "output": [{
@@ -438,7 +547,9 @@ async fn findall_skips_unmatched_candidate_citations() {
 #[rstest]
 #[case::non_default_port("https://gitlab.example.test:8443", Some("glpat-port-token"))]
 #[case::quoted_with_comment("gitlab.comment.test", Some("glpat-quoted-comment"))]
-#[case::yaml_null_tag("gitlab.null.test", None)]
+#[case::yaml_null_bare("gitlab.null-bare.test", None)]
+#[case::yaml_null_prefixed("gitlab.null-val.test", Some("glpat-after-null"))]
+#[case::yaml_null_quoted_comment("gitlab.null-quoted.test", Some("glpat-null-quoted"))]
 #[case::yaml_str_tag("gitlab.tagged.test", Some("glpat-str-tag"))]
 fn glab_config_handles_ports_tags_and_quoted_comments(
     #[case] host: &str,
@@ -450,8 +561,12 @@ fn glab_config_handles_ports_tags_and_quoted_comments(
             token: glpat-port-token
           gitlab.comment.test:
             token: "glpat-quoted-comment" # inline comment
-          gitlab.null.test:
-            token: !!null glpat-ignored
+          gitlab.null-bare.test:
+            token: !!null
+          gitlab.null-val.test:
+            token: !!null glpat-after-null
+          gitlab.null-quoted.test:
+            token: !!null "glpat-null-quoted" # note
           gitlab.tagged.test:
             token: !!str glpat-str-tag
     "#};

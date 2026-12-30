@@ -228,7 +228,7 @@ impl ParallelResponseRequest {
     pub fn new(input: impl Into<String>) -> Self {
         Self {
             input: input.into(),
-            model: "speed".to_owned(),
+            model: "parallel".to_owned(),
             instructions: None,
             timeout: Duration::from_secs(60),
         }

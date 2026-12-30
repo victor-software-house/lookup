@@ -173,14 +173,10 @@ fn normalize_gitlab_host(raw: &str) -> String {
 
 fn strip_yaml_scalar(raw: &str) -> String {
     let mut trimmed = raw.trim();
-    if let Some(tag) = trimmed.strip_prefix("!!") {
-        let (tag_name, rest) = tag
+    if let Some(tag) = trimmed.strip_prefix('!') {
+        trimmed = tag
             .split_once(char::is_whitespace)
-            .map_or((tag, ""), |(name, tail)| (name, tail.trim()));
-        if tag_name.eq_ignore_ascii_case("null") {
-            return String::new();
-        }
-        trimmed = rest;
+            .map_or("", |(_, tail)| tail.trim());
     }
     if trimmed.is_empty() || trimmed.starts_with('#') {
         return String::new();
