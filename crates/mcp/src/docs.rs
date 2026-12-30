@@ -6,7 +6,7 @@ use lookup_core::{
     cache::{CachePolicy, PaidMode},
     client::{DocsCallOptions, LookupClient},
     config::{DocsProvider, MAX_INDEX_LIMIT},
-    docs::DocsQuery,
+    docs::{AlexandriaDocTool, DocsQuery},
 };
 use rmcp::{
     ErrorData as McpError,
@@ -35,6 +35,10 @@ pub struct DocsToolParams {
     /// Optional pinned library or crate version.
     #[serde(default)]
     pub version: Option<String>,
+    /// Optional catalogued Firecrawl Alexandria tool executed via
+    /// `POST /scrape` (`devdocs`, `docs-rs`, `pkg-go-dev`, `github-releases`).
+    #[serde(default)]
+    pub alexandria_tool: Option<String>,
     /// Maximum hits to return (`1..=30`, default `[docs].default_limit`).
     #[serde(default)]
     pub limit: Option<u64>,
@@ -65,6 +69,13 @@ pub(crate) async fn run_docs_tool(
         ),
         None => None,
     };
+    let alexandria_tool = match params.alexandria_tool.as_deref() {
+        Some(raw) => Some(
+            raw.parse::<AlexandriaDocTool>()
+                .map_err(|err| McpError::invalid_params(err.to_string(), None))?,
+        ),
+        None => None,
+    };
     let limit = params
         .limit
         .unwrap_or_else(|| client.config().docs.default_limit)
@@ -72,6 +83,7 @@ pub(crate) async fn run_docs_tool(
     let query = DocsQuery::new(params.query)
         .maybe_topic(params.topic)
         .maybe_version(params.version)
+        .maybe_alexandria_tool(alexandria_tool)
         .with_limit(limit)
         .with_timeout(params.timeout_secs.map_or_else(
             || client.config().http.timeout,

@@ -17,5 +17,6 @@ Free developer package, security advisory, and library documentation indexes
 `lookup docs <query>` walks `context7`, `docs-rs`, `deepwiki`, `alexandria` to retrieve focused API docs, rustdoc JSON (`.json.zst`), repository wikis, and optional paid Firecrawl docsets.
 
 - `context7` uses `CONTEXT7_API_KEY` when configured and falls back to keyless access when unset; `--no-paid` skips `alexandria`.
+- Pass `--alexandria-tool devdocs|docs-rs|pkg-go-dev|github-releases` to execute Firecrawl Alexandria `POST /scrape` tool calls directly with `[http].user_agent`.
 
 [lookup:skill:indexes] end of topic v<VERSION>

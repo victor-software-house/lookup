@@ -13,8 +13,8 @@ use lookup_parallel_api::{
         IngestFindallRunV1betaFindallIngestPostParams,
     },
     types::{
-        FindAllCandidateMatchStatus, FindAllRun, FindAllRunGenerator, FindAllRunInput,
-        FindAllRunResult, FindAllRunStatusStatus, IngestInput, MatchCondition,
+        FindAllCandidate, FindAllCandidateMatchStatus, FindAllRun, FindAllRunGenerator,
+        FindAllRunInput, FindAllRunResult, FindAllRunStatusStatus, IngestInput, MatchCondition,
     },
 };
 use serde_json::{Value, json};
@@ -254,27 +254,34 @@ fn parse_generator(raw: &str) -> FindAllRunGenerator {
     }
 }
 
+fn format_matched_candidate(candidate: &FindAllCandidate) -> Option<String> {
+    if !matches!(candidate.match_status, FindAllCandidateMatchStatus::Matched) {
+        return None;
+    }
+    let link = format_markdown_link(&candidate.name, &candidate.url);
+    let entry = candidate
+        .description
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map_or_else(|| format!("- {link}"), |desc| format!("- {link}: {desc}"));
+    Some(entry)
+}
+
 fn decode_findall_result(result: FindAllRunResult) -> ResearchResult {
     let mut lines = Vec::new();
     let mut structured_candidates = Vec::new();
     let mut citations: Vec<ResearchCitation> = Vec::new();
 
     for candidate in result.candidates {
-        let is_matched = matches!(candidate.match_status, FindAllCandidateMatchStatus::Matched);
-        if let Some(basis) = candidate.basis {
-            citations.extend(collect_basis_citations(basis));
-        }
-        if is_matched {
-            let link = format_markdown_link(&candidate.name, &candidate.url);
-            match candidate
-                .description
-                .as_deref()
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-            {
-                Some(desc) => lines.push(format!("- {link}: {desc}")),
-                None => lines.push(format!("- {link}")),
-            }
+        if let Some(line) = format_matched_candidate(&candidate) {
+            lines.push(line);
+            citations.extend(
+                candidate
+                    .basis
+                    .into_iter()
+                    .flat_map(collect_basis_citations),
+            );
         }
         structured_candidates.push(json!({
             "candidate_id": candidate.candidate_id,

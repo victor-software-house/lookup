@@ -157,10 +157,26 @@ impl fmt::Debug for PaidKeys {
 ///
 /// Returns an error if the TLS backend fails to initialize.
 pub fn build_paid_client(timeout: Duration) -> Result<Client, reqwest::Error> {
+    build_paid_client_with_user_agent(timeout, "")
+}
+
+/// Builds a non-redirecting paid HTTP client with an explicit `User-Agent`
+/// header (falling back to `lookup/<version>` when blank).
+///
+/// # Errors
+///
+/// Returns an error if the TLS backend fails to initialize.
+pub fn build_paid_client_with_user_agent(
+    timeout: Duration,
+    user_agent: &str,
+) -> Result<Client, reqwest::Error> {
+    let trimmed = user_agent.trim();
+    let default_ua = format!("lookup/{}", env!("CARGO_PKG_VERSION"));
+    let ua = if trimmed.is_empty() { default_ua.as_str() } else { trimmed };
     Client::builder()
         .redirect(RedirectPolicy::none())
         .timeout(timeout)
-        .user_agent(format!("lookup/{}", env!("CARGO_PKG_VERSION")))
+        .user_agent(ua)
         .build()
 }
 

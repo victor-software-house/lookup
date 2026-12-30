@@ -58,10 +58,17 @@ pub(crate) async fn search_parallel(
         }
         None => None,
     };
+    let location = request
+        .parallel_location
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned);
     let advanced = AdvancedSearchSettings {
         max_results: Some(max_results),
         source_policy,
         fetch_policy,
+        location,
         ..AdvancedSearchSettings::default()
     };
 

@@ -2024,6 +2024,45 @@ expression: __ctl_rendered
           "takes_values": true
         },
         {
+          "id": "crawled_since",
+          "long": "crawled-since",
+          "value_names": [
+            "CRAWLED_SINCE"
+          ],
+          "help": "Inclusive lower bound on Exa crawl date (`YYYY-MM-DD`; Exa only)",
+          "env": "LOOKUP_CRAWLED_SINCE",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "crawled_until",
+          "long": "crawled-until",
+          "value_names": [
+            "CRAWLED_UNTIL"
+          ],
+          "help": "Inclusive upper bound on Exa crawl date (`YYYY-MM-DD`; Exa only)",
+          "env": "LOOKUP_CRAWLED_UNTIL",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "system_prompt",
+          "long": "system-prompt",
+          "value_names": [
+            "SYSTEM_PROMPT"
+          ],
+          "help": "Optional system prompt steering Exa deep search synthesis (Exa only)",
+          "env": "LOOKUP_SYSTEM_PROMPT",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
           "id": "decisions",
           "long": "decision",
           "value_names": [
@@ -2070,6 +2109,32 @@ expression: __ctl_rendered
           ],
           "help": "ISO-3166-1 alpha-2 country code filter (for example `US`; Perplexity only)",
           "env": "LOOKUP_COUNTRY",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "updated_since",
+          "long": "updated-since",
+          "value_names": [
+            "UPDATED_SINCE"
+          ],
+          "help": "Inclusive lower bound on page last-updated date (`YYYY-MM-DD`; Perplexity only)",
+          "env": "LOOKUP_UPDATED_SINCE",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "updated_until",
+          "long": "updated-until",
+          "value_names": [
+            "UPDATED_UNTIL"
+          ],
+          "help": "Inclusive upper bound on page last-updated date (`YYYY-MM-DD`; Perplexity only)",
+          "env": "LOOKUP_UPDATED_UNTIL",
           "requirement": "optional",
           "scope": "local",
           "hidden": false,
@@ -2177,6 +2242,19 @@ expression: __ctl_rendered
           ],
           "help": "Filter Firecrawl `/search/research/papers` by arXiv category (for example `cs.LG`; repeatable; Firecrawl only)",
           "env": "LOOKUP_PAPER_CATEGORY",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "location",
+          "long": "location",
+          "value_names": [
+            "LOCATION"
+          ],
+          "help": "Optional geographic region or country hint for Parallel search (`advanced_settings.location`; Parallel only)",
+          "env": "LOOKUP_LOCATION",
           "requirement": "optional",
           "scope": "local",
           "hidden": false,
@@ -2427,6 +2505,16 @@ expression: __ctl_rendered
             "type": "string",
             "x-ctl-flag": "--country"
           },
+          "crawled-since": {
+            "description": "Inclusive lower bound on Exa crawl date (`YYYY-MM-DD`; Exa only)",
+            "type": "string",
+            "x-ctl-flag": "--crawled-since"
+          },
+          "crawled-until": {
+            "description": "Inclusive upper bound on Exa crawl date (`YYYY-MM-DD`; Exa only)",
+            "type": "string",
+            "x-ctl-flag": "--crawled-until"
+          },
           "decide": {
             "description": "Evaluate one or more typed decision specs against the returned search hits via standalone decider providers (`typesafe`, `perplexity`, `parallel`)",
             "items": {
@@ -2505,6 +2593,11 @@ expression: __ctl_rendered
             "type": "integer",
             "x-ctl-flag": "--limit"
           },
+          "location": {
+            "description": "Optional geographic region or country hint for Parallel search (`advanced_settings.location`; Parallel only)",
+            "type": "string",
+            "x-ctl-flag": "--location"
+          },
           "no-cache": {
             "default": false,
             "description": "Skip reading and writing the local cache",
@@ -2578,6 +2671,11 @@ expression: __ctl_rendered
             "type": "array",
             "x-ctl-flag": "--source"
           },
+          "system-prompt": {
+            "description": "Optional system prompt steering Exa deep search synthesis (Exa only)",
+            "type": "string",
+            "x-ctl-flag": "--system-prompt"
+          },
           "timeout": {
             "description": "Request timeout in seconds (1 to 45; defaults to `[http].timeout`)",
             "minimum": 0,
@@ -2593,6 +2691,16 @@ expression: __ctl_rendered
             "description": "Inclusive upper bound on publication date (`YYYY-MM-DD`; Exa and Perplexity)",
             "type": "string",
             "x-ctl-flag": "--until"
+          },
+          "updated-since": {
+            "description": "Inclusive lower bound on page last-updated date (`YYYY-MM-DD`; Perplexity only)",
+            "type": "string",
+            "x-ctl-flag": "--updated-since"
+          },
+          "updated-until": {
+            "description": "Inclusive upper bound on page last-updated date (`YYYY-MM-DD`; Perplexity only)",
+            "type": "string",
+            "x-ctl-flag": "--updated-until"
           }
         },
         "required": [
@@ -3482,6 +3590,19 @@ expression: __ctl_rendered
           "takes_values": true
         },
         {
+          "id": "alexandria_tool",
+          "long": "alexandria-tool",
+          "value_names": [
+            "ALEXANDRIA_TOOL"
+          ],
+          "help": "Execute a catalogued Firecrawl Alexandria tool via `POST /scrape` (`devdocs`, `docs-rs`, `pkg-go-dev`, `github-releases`; implies `--provider alexandria`)",
+          "env": "LOOKUP_ALEXANDRIA_TOOL",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
           "id": "limit",
           "long": "limit",
           "value_names": [
@@ -3687,6 +3808,11 @@ expression: __ctl_rendered
       "input_schema": {
         "additionalProperties": false,
         "properties": {
+          "alexandria-tool": {
+            "description": "Execute a catalogued Firecrawl Alexandria tool via `POST /scrape` (`devdocs`, `docs-rs`, `pkg-go-dev`, `github-releases`; implies `--provider alexandria`)",
+            "type": "string",
+            "x-ctl-flag": "--alexandria-tool"
+          },
           "config": {
             "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
             "type": "string",
@@ -3922,6 +4048,45 @@ expression: __ctl_rendered
           "takes_values": true
         },
         {
+          "id": "crawled_since",
+          "long": "crawled-since",
+          "value_names": [
+            "CRAWLED_SINCE"
+          ],
+          "help": "Inclusive lower bound on Exa crawl date (`YYYY-MM-DD`; Exa only)",
+          "env": "LOOKUP_CRAWLED_SINCE",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "crawled_until",
+          "long": "crawled-until",
+          "value_names": [
+            "CRAWLED_UNTIL"
+          ],
+          "help": "Inclusive upper bound on Exa crawl date (`YYYY-MM-DD`; Exa only)",
+          "env": "LOOKUP_CRAWLED_UNTIL",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "system_prompt",
+          "long": "system-prompt",
+          "value_names": [
+            "SYSTEM_PROMPT"
+          ],
+          "help": "Optional system prompt steering Exa deep search synthesis (Exa only)",
+          "env": "LOOKUP_SYSTEM_PROMPT",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
           "id": "decisions",
           "long": "decision",
           "value_names": [
@@ -4127,6 +4292,16 @@ expression: __ctl_rendered
             "type": "string",
             "x-ctl-flag": "--config"
           },
+          "crawled-since": {
+            "description": "Inclusive lower bound on Exa crawl date (`YYYY-MM-DD`; Exa only)",
+            "type": "string",
+            "x-ctl-flag": "--crawled-since"
+          },
+          "crawled-until": {
+            "description": "Inclusive upper bound on Exa crawl date (`YYYY-MM-DD`; Exa only)",
+            "type": "string",
+            "x-ctl-flag": "--crawled-until"
+          },
           "decision": {
             "description": "Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`, `score:`, or JSON; repeatable; Exa only)",
             "items": {
@@ -4201,6 +4376,11 @@ expression: __ctl_rendered
             "description": "Inclusive lower bound on publication date (`YYYY-MM-DD`)",
             "type": "string",
             "x-ctl-flag": "--since"
+          },
+          "system-prompt": {
+            "description": "Optional system prompt steering Exa deep search synthesis (Exa only)",
+            "type": "string",
+            "x-ctl-flag": "--system-prompt"
           },
           "timeout": {
             "description": "Request timeout in seconds (1 to 60; defaults to 45 s)",

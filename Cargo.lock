@@ -24,6 +24,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "annotate-snippets"
+version = "0.12.18"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0258346f92c78dbc5b336b9a5b27c64447aa10643bc64e651db2edb145361564"
+dependencies = [
+ "anstyle",
+ "unicode-width",
+]
+
+[[package]]
 name = "anstyle"
 version = "1.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -421,11 +431,13 @@ version = "0.9.0-rc.31"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d8b01454539341efa655aa7e2ec7898c1f0e5376d44e5e3b39909ff5c36900b3"
 dependencies = [
+ "annotate-snippets",
  "anyhow",
  "bok",
  "clap",
  "clap_complete",
  "ctl-agents",
+ "ctl-input",
  "ctl-layout",
  "ctl-macros",
  "ctl-term",
@@ -435,6 +447,7 @@ dependencies = [
  "indoc",
  "serde",
  "serde_json",
+ "thiserror",
  "unindent",
 ]
 
@@ -447,6 +460,16 @@ dependencies = [
  "bok",
  "ctl-agents",
  "tempfile",
+]
+
+[[package]]
+name = "ctl-input"
+version = "0.9.0-rc.31"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "422f1d5d7cdfbce8a41b871a77262e2d324a6255e2b18e0b9b452e8cf9f07068"
+dependencies = [
+ "ctl-text",
+ "document-features",
 ]
 
 [[package]]
@@ -2599,22 +2622,23 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.21"
+version = "2.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e"
+checksum = "ea02127266918ef4da7ab8c4599b7fbd21e7bc6627fc2454b9834b3a17cfb7c6"
 dependencies = [
  "thiserror-impl",
 ]
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.21"
+version = "2.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524"
+checksum = "8affb847cf9e2042115052c2c7103652ebffd3a83225849e2434b0266e7a0e1f"
 dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+ "unicode-ident",
 ]
 
 [[package]]

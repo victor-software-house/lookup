@@ -131,6 +131,15 @@ cmd search display_order=10 args_override_self=#false help="Search the web (defa
     flag --output-schema help="Custom JSON object `outputSchema` for Exa synthesis (enforces `<= 8` properties, depth `<= 5`, and no `format` key; Exa only)" {
         arg <OUTPUT_SCHEMA>
     }
+    flag --crawled-since help="Inclusive lower bound on Exa crawl date (`YYYY-MM-DD`; Exa only)" {
+        arg <CRAWLED_SINCE>
+    }
+    flag --crawled-until help="Inclusive upper bound on Exa crawl date (`YYYY-MM-DD`; Exa only)" {
+        arg <CRAWLED_UNTIL>
+    }
+    flag --system-prompt help="Optional system prompt steering Exa deep search synthesis (Exa only)" {
+        arg <SYSTEM_PROMPT>
+    }
     flag --decision help="Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`, `score:`, or JSON; repeatable; Exa only)" var=#true {
         arg <DECISIONS>… var=#true
     }
@@ -142,6 +151,12 @@ cmd search display_order=10 args_override_self=#false help="Search the web (defa
     }
     flag --country help="ISO-3166-1 alpha-2 country code filter (for example `US`; Perplexity only)" {
         arg <COUNTRY>
+    }
+    flag --updated-since help="Inclusive lower bound on page last-updated date (`YYYY-MM-DD`; Perplexity only)" {
+        arg <UPDATED_SINCE>
+    }
+    flag --updated-until help="Inclusive upper bound on page last-updated date (`YYYY-MM-DD`; Perplexity only)" {
+        arg <UPDATED_UNTIL>
     }
     flag --source help="Firecrawl search sources (`web`, `news`, `images`, `papers`, `alexandria`; repeatable; Firecrawl only)" var=#true {
         arg <SOURCES>… var=#true
@@ -164,6 +179,9 @@ cmd search display_order=10 args_override_self=#false help="Search the web (defa
     }
     flag --paper-category help="Filter Firecrawl `/search/research/papers` by arXiv category (for example `cs.LG`; repeatable; Firecrawl only)" var=#true {
         arg <PAPER_CATEGORIES>… var=#true
+    }
+    flag --location help="Optional geographic region or country hint for Parallel search (`advanced_settings.location`; Parallel only)" {
+        arg <LOCATION>
     }
     flag --decide help="Evaluate one or more typed decision specs against the returned search hits via standalone decider providers (`typesafe`, `perplexity`, `parallel`)" var=#true {
         arg <DECIDE>… var=#true
@@ -243,6 +261,9 @@ cmd docs display_order=13 args_override_self=#false help="Look up library and cr
     flag --version help="Optional pinned library or crate version (defaults to `latest`)" {
         arg <VERSION>
     }
+    flag --alexandria-tool help="Execute a catalogued Firecrawl Alexandria tool via `POST /scrape` (`devdocs`, `docs-rs`, `pkg-go-dev`, `github-releases`; implies `--provider alexandria`)" {
+        arg <ALEXANDRIA_TOOL>
+    }
     flag --limit help="Maximum hits to return (1 to 30; defaults to `[docs].default_limit`)" {
         arg <LIMIT>
     }
@@ -284,6 +305,15 @@ cmd synthesize display_order=14 args_override_self=#false help="Synthesize a gro
     }
     flag --output-schema help="Custom JSON object `outputSchema` for Exa synthesis (enforces `<= 8` properties, depth `<= 5`, and no `format` key; Exa only)" {
         arg <OUTPUT_SCHEMA>
+    }
+    flag --crawled-since help="Inclusive lower bound on Exa crawl date (`YYYY-MM-DD`; Exa only)" {
+        arg <CRAWLED_SINCE>
+    }
+    flag --crawled-until help="Inclusive upper bound on Exa crawl date (`YYYY-MM-DD`; Exa only)" {
+        arg <CRAWLED_UNTIL>
+    }
+    flag --system-prompt help="Optional system prompt steering Exa deep search synthesis (Exa only)" {
+        arg <SYSTEM_PROMPT>
     }
     flag --decision help="Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`, `score:`, or JSON; repeatable; Exa only)" var=#true {
         arg <DECISIONS>… var=#true

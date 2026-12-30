@@ -71,26 +71,26 @@ fn validate_non_exa_flags(
             provider: provider_name,
         });
     }
-    for (present, flag) in [
+    let unsupported = [
         (request.explicit_exa_mode.is_some(), "--type"),
         (request.exa_category.is_some(), "--exa-category"),
         (request.exa_output_schema.is_some(), "--output-schema"),
         (!request.decisions.is_empty(), "--decision"),
-    ] {
-        if present {
-            return Err(SearchError::ProviderUnsupportedFlag {
-                provider: provider_name,
-                flag,
-            });
-        }
-    }
-    if provider_name != "parallel" && !request.additional_queries.is_empty() {
-        return Err(SearchError::ProviderUnsupportedFlag {
+        (
+            provider_name != "parallel" && !request.additional_queries.is_empty(),
+            "--additional-query",
+        ),
+    ]
+    .into_iter()
+    .find_map(|(present, flag)| present.then_some(flag))
+    .or_else(|| request.exa_filters.first_exclusive_flag());
+
+    unsupported.map_or(Ok(()), |flag| {
+        Err(SearchError::ProviderUnsupportedFlag {
             provider: provider_name,
-            flag: "--additional-query",
-        });
-    }
-    Ok(())
+            flag,
+        })
+    })
 }
 
 pub(crate) fn validate_provider_flags(
@@ -105,6 +105,14 @@ pub(crate) fn validate_provider_flags(
             (provider != SearchProvider::Perplexity)
                 .then(|| request.perplexity.first_exclusive_flag())
                 .flatten()
+        })
+        .or_else(|| {
+            (provider != SearchProvider::Parallel
+                && request
+                    .parallel_location
+                    .as_deref()
+                    .is_some_and(|s| !s.trim().is_empty()))
+            .then_some("--location")
         })
         .or_else(|| {
             (matches!(

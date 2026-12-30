@@ -14,25 +14,39 @@ Arguments
 └──┴───────┴──┴─────────────────────────────────────────────────────────────┘
 
 Options
-┌──┬────────────┬──────────┬───────────────────────────────────────────────────┐
-│  ┆ --topic    ┆ TOPIC    ┆ Optional symbol, API, or question focus within    │
-│  ┆            ┆          ┆ the documentation [env: LOOKUP_TOPIC]             │
-│  ┆ --version  ┆ VERSION  ┆ Optional pinned library or crate version          │
-│  ┆            ┆          ┆ (defaults to `latest`) [env: LOOKUP_VERSION]      │
-│  ┆ --limit    ┆ LIMIT    ┆ Maximum hits to return (1 to 30; defaults to      │
-│  ┆            ┆          ┆ `[docs].default_limit`) [env: LOOKUP_LIMIT]       │
-│  ┆ --provider ┆ PROVIDER ┆ Run one explicit documentation provider           │
-│  ┆            ┆          ┆ (`context7`, `docs-rs`, `deepwiki`, `alexandria`) │
-│  ┆            ┆          ┆ with no fallback [env: LOOKUP_PROVIDER]           │
-│  ┆ --timeout  ┆ TIMEOUT  ┆ Request timeout in seconds (1 to 45; defaults to  │
-│  ┆            ┆          ┆ `[http].timeout`) [env: LOOKUP_TIMEOUT]           │
-│  ┆ --no-paid  ┆          ┆ Disable paid provider steps                       │
-│  ┆ --no-cache ┆          ┆ Skip reading and writing the local cache          │
-│  ┆ --refresh  ┆          ┆ Bypass fresh cached entries and write the         │
-│  ┆            ┆          ┆ refreshed result [env: LOOKUP_REFRESH]            │
-│  ┆ --config   ┆ CONFIG   ┆ Optional TOML configuration file path (overrides  │
-│  ┆            ┆          ┆ `LOOKUP_CONFIG`) [env: LOOKUP_CONFIG]             │
-└──┴────────────┴──────────┴───────────────────────────────────────────────────┘
+┌──┬───────────────────┬─────────────────┬─────────────────────────────────────┐
+│  ┆ --topic           ┆ TOPIC           ┆ Optional symbol, API, or question   │
+│  ┆                   ┆                 ┆ focus within the documentation      │
+│  ┆                   ┆                 ┆ [env: LOOKUP_TOPIC]                 │
+│  ┆ --version         ┆ VERSION         ┆ Optional pinned library or crate    │
+│  ┆                   ┆                 ┆ version (defaults to `latest`)      │
+│  ┆                   ┆                 ┆ [env: LOOKUP_VERSION]               │
+│  ┆ --alexandria-tool ┆ ALEXANDRIA_TOOL ┆ Execute a catalogued Firecrawl      │
+│  ┆                   ┆                 ┆ Alexandria tool via `POST /scrape`  │
+│  ┆                   ┆                 ┆ (`devdocs`, `docs-rs`,              │
+│  ┆                   ┆                 ┆ `pkg-go-dev`, `github-releases`;    │
+│  ┆                   ┆                 ┆ implies `--provider alexandria`)    │
+│  ┆                   ┆                 ┆ [env: LOOKUP_ALEXANDRIA_TOOL]       │
+│  ┆ --limit           ┆ LIMIT           ┆ Maximum hits to return (1 to 30;    │
+│  ┆                   ┆                 ┆ defaults to `[docs].default_limit`) │
+│  ┆                   ┆                 ┆ [env: LOOKUP_LIMIT]                 │
+│  ┆ --provider        ┆ PROVIDER        ┆ Run one explicit documentation      │
+│  ┆                   ┆                 ┆ provider (`context7`, `docs-rs`,    │
+│  ┆                   ┆                 ┆ `deepwiki`, `alexandria`) with no   │
+│  ┆                   ┆                 ┆ fallback [env: LOOKUP_PROVIDER]     │
+│  ┆ --timeout         ┆ TIMEOUT         ┆ Request timeout in seconds (1 to    │
+│  ┆                   ┆                 ┆ 45; defaults to `[http].timeout`)   │
+│  ┆                   ┆                 ┆ [env: LOOKUP_TIMEOUT]               │
+│  ┆ --no-paid         ┆                 ┆ Disable paid provider steps         │
+│  ┆ --no-cache        ┆                 ┆ Skip reading and writing the local  │
+│  ┆                   ┆                 ┆ cache                               │
+│  ┆ --refresh         ┆                 ┆ Bypass fresh cached entries and     │
+│  ┆                   ┆                 ┆ write the refreshed result [env:    │
+│  ┆                   ┆                 ┆ LOOKUP_REFRESH]                     │
+│  ┆ --config          ┆ CONFIG          ┆ Optional TOML configuration file    │
+│  ┆                   ┆                 ┆ path (overrides `LOOKUP_CONFIG`)    │
+│  ┆                   ┆                 ┆ [env: LOOKUP_CONFIG]                │
+└──┴───────────────────┴─────────────────┴─────────────────────────────────────┘
 
 Output
 ┌────┬────────────┬──────────────────────┬─────────────────────────────────────┐

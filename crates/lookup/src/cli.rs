@@ -14,7 +14,7 @@ mod skill;
 use std::{env, ffi::OsString, path::PathBuf, time::Duration};
 
 use anyhow::{Error, Result};
-use ctl_core::{completion::CompletionCommand, prelude::*, shell};
+use ctl_core::{completion::CompletionCommand, diagnostic::DiagnosticError, prelude::*, shell};
 use lookup_core::{
     cache::{CachePolicy, PaidMode, open_cache_with_limits, resolve_cache_root},
     client::{
@@ -28,7 +28,7 @@ use lookup_core::{
     daemon::{DaemonFetchError, default_socket_path},
     fetch::FetchError,
     firecrawl_search::FirecrawlSearchOptions,
-    search::PerplexitySearchOptions,
+    search::{ExaSearchFilters, PerplexitySearchOptions},
 };
 use tokio::runtime::Builder;
 
@@ -295,6 +295,10 @@ pub struct SearchArgs {
     /// Firecrawl search, Alexandria discovery, and vertical flags.
     #[command(flatten)]
     pub firecrawl: FirecrawlSearchArgs,
+    /// Optional geographic region or country hint for Parallel search
+    /// (`advanced_settings.location`; Parallel only).
+    #[arg(long = "location")]
+    pub location: Option<String>,
     /// Evaluate one or more typed decision specs against the returned search
     /// hits via standalone decider providers (`typesafe`, `perplexity`,
     /// `parallel`).
@@ -588,7 +592,13 @@ fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
     let pplx = PerplexitySearchOptions::default()
         .maybe_recency(args.perplexity.recency)
         .with_languages(args.perplexity.languages.clone())
-        .maybe_country(args.perplexity.country.clone());
+        .maybe_country(args.perplexity.country.clone())
+        .maybe_updated_since(args.perplexity.updated_since.clone())
+        .maybe_updated_until(args.perplexity.updated_until.clone());
+    let exa_filters = ExaSearchFilters::default()
+        .maybe_crawled_since(args.exa.crawled_since.clone())
+        .maybe_crawled_until(args.exa.crawled_until.clone())
+        .maybe_system_prompt(args.exa.system_prompt.clone());
     let opts = SearchCallOptions::new(args.query.clone())
         .with_limit(args.filters.limit)
         .with_include_domains(args.filters.include_domains.clone())
@@ -598,11 +608,13 @@ fn run_search_cmd(args: &SearchArgs, config: &Config) -> Result<SearchOutput> {
         .maybe_search_mode(args.search_mode)
         .maybe_exa_category(args.exa.exa_category)
         .maybe_exa_output_schema(args.exa.output_schema.clone())
+        .with_exa_filters(|_| exa_filters)
         .with_additional_queries(args.exa.additional_queries.clone())
         .with_decisions(args.exa.decisions.clone())
         .with_decide(args.decide.clone())
         .maybe_decide_provider(args.decide_provider)
         .with_perplexity(|_| pplx)
+        .maybe_parallel_location(args.location.clone())
         .with_firecrawl(|_| fc)
         .maybe_provider(args.provider)
         .maybe_timeout(args.timeout.map(Duration::from_secs))
@@ -729,5 +741,10 @@ fn map_fetch_error(error: &FetchError, paid: PaidMode) -> Error {
 }
 
 fn command_error(code: String, message: String) -> Error {
-    Error::new(CommandError::new(message).code(code))
+    let diag = Diagnostic::builder()
+        .severity(Severity::Error)
+        .code(code)
+        .title(message)
+        .build();
+    Error::new(DiagnosticError::from_diagnostic(diag))
 }

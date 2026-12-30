@@ -260,7 +260,7 @@ Any flag the chosen provider cannot honour is an error, not a silent drop.
 `lookup pkg QUERY` queries free public package registries (`crates-io`, `npm`, `pkg-go-dev`, `deps-dev` v3) and `OSV.dev` v1 security advisories, sending `lookup/<version> (+<repository>)` by default or honoring `[http].user_agent` overrides, and caching responses under `[cache.ttl.pkg]` (`1h` fresh / `24h` stale).
 `lookup fetch` also recognizes `pkg.go.dev/<module>` URLs at Step 1 (`site:pkg-go-dev`).
 
-`lookup docs QUERY` walks `context7` (using `CONTEXT7_API_KEY` over a non-redirecting client when configured, or keyless access when unset), `docs-rs` (pure-Rust `ruzstd` decompression of rustdoc `.json.zst` under a 32 MiB output cap), `deepwiki` (official MCP Streamable HTTP for `owner/repo` slugs), and paid Firecrawl `alexandria` (`/search/developer`, skipped under `--no-paid`), caching responses under `[cache.ttl.docs]` (`6h` fresh / `72h` stale).
+`lookup docs QUERY` walks `context7` (using `CONTEXT7_API_KEY` over a non-redirecting client when configured, or keyless access when unset), `docs-rs` (pure-Rust `ruzstd` decompression of rustdoc `.json.zst` under a 32 MiB output cap), `deepwiki` (official MCP Streamable HTTP for `owner/repo` slugs), and paid Firecrawl `alexandria` (`/search/developer` or catalogued `POST /scrape` tool execution via `--alexandria-tool devdocs|docs-rs|pkg-go-dev|github-releases`, honoring `[http].user_agent` and skipped under `--no-paid`), caching responses under `[cache.ttl.docs]` (`6h` fresh / `72h` stale).
 
 ### Answer
 

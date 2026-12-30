@@ -186,6 +186,15 @@ pub struct SearchToolParams {
     /// properties, depth <= 5).
     #[serde(default)]
     pub output_schema: Option<String>,
+    /// Inclusive lower bound on Exa crawl date (`YYYY-MM-DD`; Exa only).
+    #[serde(default)]
+    pub crawled_since: Option<String>,
+    /// Inclusive upper bound on Exa crawl date (`YYYY-MM-DD`; Exa only).
+    #[serde(default)]
+    pub crawled_until: Option<String>,
+    /// Optional system prompt steering Exa deep search synthesis (Exa only).
+    #[serde(default)]
+    pub system_prompt: Option<String>,
     /// Extra query variants (up to 10; Exa deep modes or Parallel
     /// `search_queries`).
     #[serde(default)]
@@ -200,6 +209,18 @@ pub struct SearchToolParams {
     /// Optional Perplexity ISO-3166-1 country filter.
     #[serde(default)]
     pub country: Option<String>,
+    /// Inclusive lower bound on page last-updated date (`YYYY-MM-DD`;
+    /// Perplexity only).
+    #[serde(default)]
+    pub updated_since: Option<String>,
+    /// Inclusive upper bound on page last-updated date (`YYYY-MM-DD`;
+    /// Perplexity only).
+    #[serde(default)]
+    pub updated_until: Option<String>,
+    /// Optional geographic location hint (`advanced_settings.location`;
+    /// Parallel only).
+    #[serde(default)]
+    pub location: Option<String>,
     /// Exa inline Decisions questions (`noul`, `choice`, `score`, or JSON).
     #[serde(default)]
     pub decisions: Vec<String>,

@@ -96,13 +96,15 @@ fn providers_topic() -> SkillTopic {
                     strong("Search") " (" code("lookup search <query>")
                     "): default order is " code("exa") " (" code("lite")
                     "; also " code(["instant", "fast", "auto", "deep-lite", "deep", "deep-reasoning"])
+                    " with optional " code(["--crawled-since", "--crawled-until", "--system-prompt"])
                     "), " code("perplexity") " (" code("fast")
-                    " with optional " code(["--until", "--recency", "--lang", "--country"])
+                    " with optional " code(["--until", "--updated-since", "--updated-until", "--recency", "--lang", "--country"])
                     "), then free " code("duckduckgo") " HTML. Optional "
                     code(["parallel", "firecrawl"]) " are supported via "
                     code("--provider <name>")
                     " or config; " code("--additional-query")
-                    " expands both Exa deep modes and Parallel multi-query search."
+                    " expands both Exa deep modes and Parallel multi-query search, and "
+                    code("--location") " scopes Parallel regional search."
                 }
                 li {
                     strong("Firecrawl search and Alexandria") ": pass "
@@ -125,7 +127,9 @@ fn providers_topic() -> SkillTopic {
                 li {
                     strong("Cited answers") " (" code("lookup answer <question>")
                     "): default order is " code("perplexity") " Agent, then "
-                    code("exa") " " code("/answer") "."
+                    code("exa") " " code("/answer")
+                    "; optional " code("--provider parallel") " calls Parallel "
+                    code("/v1/responses") "."
                 }
                 li {
                     strong("Subpages, highlights, and criteria") ": use "
@@ -214,6 +218,11 @@ fn indexes_topic() -> SkillTopic {
                     code("context7") " uses " code("CONTEXT7_API_KEY")
                     " when configured and falls back to keyless access when unset; "
                     code("--no-paid") " skips " code("alexandria") "."
+                }
+                li {
+                    "Pass " code("--alexandria-tool devdocs|docs-rs|pkg-go-dev|github-releases")
+                    " to execute Firecrawl Alexandria " code("POST /scrape")
+                    " tool calls directly with " code("[http].user_agent") "."
                 }
             }
         }

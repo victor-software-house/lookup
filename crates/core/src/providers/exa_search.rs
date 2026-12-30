@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeMap, str::FromStr};
 
-use bok::EnumStr;
+use bok::{EnumStr, With};
 use jiff::{Timestamp, civil::Date as CivilDate};
 use lookup_exa_api::{
     ApiKey as ExaKey, Client as ExaClient,
@@ -53,6 +53,46 @@ const ALLOWED_EXA_SCHEMA_KEYS: &[&str] = &[
     "description",
     "enum",
 ];
+
+/// Exa-specific crawl-date and system-prompt `/search` filters.
+#[derive(Clone, Debug, Default, PartialEq, Eq, With)]
+pub struct ExaSearchFilters {
+    /// Inclusive lower bound on Exa crawl date (`YYYY-MM-DD`).
+    pub crawled_since: Option<String>,
+    /// Inclusive upper bound on Exa crawl date (`YYYY-MM-DD`).
+    pub crawled_until: Option<String>,
+    /// Optional system prompt steering Exa deep/agentic search synthesis.
+    pub system_prompt: Option<String>,
+}
+
+impl ExaSearchFilters {
+    /// Returns the first Exa-only filter flag set on `self`, if any.
+    #[must_use]
+    pub fn first_exclusive_flag(&self) -> Option<&'static str> {
+        if self.crawled_since.is_some() {
+            Some("--crawled-since")
+        } else if self.crawled_until.is_some() {
+            Some("--crawled-until")
+        } else if self
+            .system_prompt
+            .as_deref()
+            .is_some_and(|s| !s.trim().is_empty())
+        {
+            Some("--system-prompt")
+        } else {
+            None
+        }
+    }
+
+    /// Encodes active Exa filters into a deterministic cache-key part.
+    #[must_use]
+    pub fn cache_part(&self) -> String {
+        let since = self.crawled_since.as_deref().unwrap_or("");
+        let until = self.crawled_until.as_deref().unwrap_or("");
+        let prompt = self.system_prompt.as_deref().map_or("", str::trim);
+        format!("cs={since};cu={until};sp={prompt}")
+    }
+}
 
 /// Exa `/search` content category filter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, EnumStr)]
@@ -192,22 +232,25 @@ pub(crate) async fn search_exa(
     let extra_queries =
         validate_additional_queries(&request.additional_queries).map_err(|err| err.to_string())?;
     let num = request.limit.clamp(1, 20);
-    let start_ts = match since_date {
-        Some(date) => Some(
-            format!("{date}T00:00:00Z")
-                .parse::<Timestamp>()
-                .map_err(|err| format!("failed to format `--since` timestamp: {err}"))?,
-        ),
-        None => None,
-    };
-    let end_ts = match until_date {
-        Some(date) => Some(
-            format!("{date}T23:59:59Z")
-                .parse::<Timestamp>()
-                .map_err(|err| format!("failed to format `--until` timestamp: {err}"))?,
-        ),
-        None => None,
-    };
+    let start_ts = parse_exa_timestamp(since_date, "00:00:00Z", "--since")?;
+    let end_ts = parse_exa_timestamp(until_date, "23:59:59Z", "--until")?;
+    let start_crawl_date = parse_optional_crawl_ts(
+        request.exa_filters.crawled_since.as_deref(),
+        "00:00:00Z",
+        "--crawled-since",
+    )?;
+    let end_crawl_date = parse_optional_crawl_ts(
+        request.exa_filters.crawled_until.as_deref(),
+        "23:59:59Z",
+        "--crawled-until",
+    )?;
+    let system_prompt = request
+        .exa_filters
+        .system_prompt
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned);
     let contents = ContentsOptions {
         highlights: Some(ContentsOptionsHighlights0::Boolean(Box::new(true))),
         ..ContentsOptions::default()
@@ -237,6 +280,9 @@ pub(crate) async fn search_exa(
                     .then(|| request.exclude_domains.clone()),
                 start_published_date: start_ts,
                 end_published_date: end_ts,
+                start_crawl_date,
+                end_crawl_date,
+                system_prompt,
                 decisions: decisions_input,
                 output_schema,
                 ..SearchRequest::default()
@@ -248,6 +294,33 @@ pub(crate) async fn search_exa(
         .into_value();
 
     decode_exa_search_response(request, effective_mode, routing_note, response)
+}
+
+fn parse_exa_timestamp(
+    date: Option<CivilDate>,
+    suffix: &str,
+    flag: &str,
+) -> Result<Option<Timestamp>, String> {
+    date.map(|d| {
+        format!("{d}T{suffix}")
+            .parse::<Timestamp>()
+            .map_err(|err| format!("failed to format `{flag}` timestamp: {err}"))
+    })
+    .transpose()
+}
+
+fn parse_optional_crawl_ts(
+    raw: Option<&str>,
+    suffix: &str,
+    flag: &str,
+) -> Result<Option<Timestamp>, String> {
+    let Some(text) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Ok(None);
+    };
+    let date = text
+        .parse::<CivilDate>()
+        .map_err(|err| format!("invalid `{flag}` date `{text}` (expected YYYY-MM-DD): {err}"))?;
+    parse_exa_timestamp(Some(date), suffix, flag)
 }
 
 fn decode_exa_search_response(

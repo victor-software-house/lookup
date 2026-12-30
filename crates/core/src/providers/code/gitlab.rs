@@ -31,6 +31,12 @@ const MAX_GITLAB_SLUG_CONCURRENCY: usize = 6;
 /// Maximum `glab-cli/config.yml` bytes read (256 KiB).
 const MAX_GLAB_CONFIG_BYTES: u64 = 256 * 1024;
 
+enum GlabScanState {
+    SeekingHosts,
+    SeekingHost { hosts_indent: usize },
+    InTargetHost { target_indent: usize },
+}
+
 /// Parses a host-scoped `token:` value from a `glab` CLI `config.yml` document
 /// without adding a YAML parser dependency.
 #[must_use]
@@ -39,10 +45,7 @@ pub fn parse_glab_config_yml(content: &str, host: &str) -> Option<String> {
     if target.is_empty() {
         return None;
     }
-    let mut in_hosts = false;
-    let mut hosts_indent = 0usize;
-    let mut in_target = false;
-    let mut target_indent = 0usize;
+    let mut state = GlabScanState::SeekingHosts;
 
     for raw_line in content.lines() {
         let trimmed_end = raw_line.trim_end();
@@ -51,39 +54,48 @@ pub fn parse_glab_config_yml(content: &str, host: &str) -> Option<String> {
             continue;
         }
         let indent = trimmed_end.len().saturating_sub(trimmed.len());
-        if !in_hosts {
-            if indent == 0 && trimmed.trim_end_matches(':') == "hosts" {
-                in_hosts = true;
-                hosts_indent = indent;
+        match state {
+            GlabScanState::SeekingHosts => {
+                if indent == 0 && trimmed == "hosts:" {
+                    state = GlabScanState::SeekingHost { hosts_indent: 0 };
+                }
             }
-            continue;
-        }
-        if indent <= hosts_indent {
-            break;
-        }
-        if in_target && indent <= target_indent {
-            break;
-        }
-        if !in_target {
-            if let Some((raw_host, rest)) = trimmed.split_once(':')
-                && rest.trim().is_empty()
-                && normalize_gitlab_host(unquote_scalar(raw_host.trim())) == target
-            {
-                in_target = true;
-                target_indent = indent;
+            GlabScanState::SeekingHost { hosts_indent } => {
+                if indent <= hosts_indent {
+                    break;
+                }
+                if is_matching_glab_host_header(trimmed, &target) {
+                    state = GlabScanState::InTargetHost {
+                        target_indent: indent,
+                    };
+                }
             }
-            continue;
-        }
-        if let Some((key, val)) = trimmed.split_once(':')
-            && key.trim() == "token"
-        {
-            let cleaned = strip_yaml_scalar(val);
-            if !cleaned.is_empty() {
-                return Some(cleaned);
+            GlabScanState::InTargetHost { target_indent } => {
+                if indent <= target_indent {
+                    break;
+                }
+                if let Some(token) = parse_glab_token_entry(trimmed) {
+                    return Some(token);
+                }
             }
         }
     }
     None
+}
+
+fn is_matching_glab_host_header(trimmed: &str, target: &str) -> bool {
+    trimmed
+        .strip_suffix(':')
+        .is_some_and(|raw_host| normalize_gitlab_host(unquote_scalar(raw_host.trim())) == target)
+}
+
+fn parse_glab_token_entry(trimmed: &str) -> Option<String> {
+    let (key, val) = trimmed.split_once(':')?;
+    if key.trim() != "token" {
+        return None;
+    }
+    let cleaned = strip_yaml_scalar(val);
+    (!cleaned.is_empty()).then_some(cleaned)
 }
 
 /// Reads a host-scoped token for `base_url` from `override_path` or the
@@ -135,7 +147,13 @@ fn default_glab_config_paths() -> Vec<PathBuf> {
 fn extract_gitlab_host(base_url: &str) -> String {
     Url::parse(base_url.trim())
         .ok()
-        .and_then(|url| url.host_str().map(str::to_owned))
+        .and_then(|url| {
+            let host = url.host_str()?;
+            Some(
+                url.port()
+                    .map_or_else(|| host.to_owned(), |port| format!("{host}:{port}")),
+            )
+        })
         .map_or_else(
             || normalize_gitlab_host(base_url),
             |host| normalize_gitlab_host(&host),
@@ -154,14 +172,26 @@ fn normalize_gitlab_host(raw: &str) -> String {
 }
 
 fn strip_yaml_scalar(raw: &str) -> String {
-    let trimmed = raw.trim();
+    let mut trimmed = raw.trim();
+    if let Some(tag) = trimmed.strip_prefix("!!") {
+        let (tag_name, rest) = tag
+            .split_once(char::is_whitespace)
+            .map_or((tag, ""), |(name, tail)| (name, tail.trim()));
+        if tag_name.eq_ignore_ascii_case("null") {
+            return String::new();
+        }
+        trimmed = rest;
+    }
     if trimmed.is_empty() || trimmed.starts_with('#') {
         return String::new();
     }
-    if (trimmed.starts_with('"') && trimmed.ends_with('"') && trimmed.len() >= 2)
-        || (trimmed.starts_with('\'') && trimmed.ends_with('\'') && trimmed.len() >= 2)
-    {
-        return unquote_scalar(trimmed).to_owned();
+    for quote in ['"', '\''] {
+        if let Some((value, _)) = trimmed
+            .strip_prefix(quote)
+            .and_then(|rest| rest.split_once(quote))
+        {
+            return value.to_owned();
+        }
     }
     trimmed
         .split(" #")

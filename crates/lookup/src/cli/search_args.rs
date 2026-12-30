@@ -47,6 +47,15 @@ pub struct ExaExpansionArgs {
     /// properties, depth `<= 5`, and no `format` key; Exa only).
     #[arg(long = "output-schema")]
     pub output_schema: Option<String>,
+    /// Inclusive lower bound on Exa crawl date (`YYYY-MM-DD`; Exa only).
+    #[arg(long = "crawled-since")]
+    pub crawled_since: Option<String>,
+    /// Inclusive upper bound on Exa crawl date (`YYYY-MM-DD`; Exa only).
+    #[arg(long = "crawled-until")]
+    pub crawled_until: Option<String>,
+    /// Optional system prompt steering Exa deep search synthesis (Exa only).
+    #[arg(long = "system-prompt")]
+    pub system_prompt: Option<String>,
     /// Attach an Exa Decisions question (`[NAME=]QUESTION`, `noul:`, `choice:`,
     /// `score:`, or JSON; repeatable; Exa only).
     #[arg(long = "decision")]
@@ -67,6 +76,14 @@ pub struct PerplexitySearchArgs {
     /// only).
     #[arg(long = "country")]
     pub country: Option<String>,
+    /// Inclusive lower bound on page last-updated date (`YYYY-MM-DD`;
+    /// Perplexity only).
+    #[arg(long = "updated-since")]
+    pub updated_since: Option<String>,
+    /// Inclusive upper bound on page last-updated date (`YYYY-MM-DD`;
+    /// Perplexity only).
+    #[arg(long = "updated-until")]
+    pub updated_until: Option<String>,
 }
 
 /// Firecrawl-specific search, Alexandria discovery, and vertical flags

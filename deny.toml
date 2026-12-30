@@ -56,7 +56,7 @@ deny = [
     { crate = "frunk", reason = "compose structs or use bok::Partial instead of shadow DTO mappers" },
 ]
 skip = [
-    { crate = "syn@2", reason = "reqwest 0.13.5 reaches syn 2 through tracing-attributes 0.1.31 and jni-macros 0.22.4 while serde_derive 1.0.230 and thiserror-impl 2.0.21 require syn 3" },
+    { crate = "syn@2", reason = "reqwest 0.13.5 reaches syn 2 through tracing-attributes 0.1.31 and jni-macros 0.22.4 while serde_derive 1.0.230 and thiserror-impl 2.0.24 require syn 3" },
     { crate = "getrandom@0.3", reason = "tempfile 3.27.0 (via uds_windows 1.2.1 in zbus 6.9.0 and unixd-cache) requires getrandom 0.3 while oo7 0.7.3 and uuid 1.29.3 require getrandom 0.4" },
     { crate = "r-efi@5", reason = "getrandom 0.3.4 requires r-efi 5 while getrandom 0.4.3 requires r-efi 6" },
     { crate = "windows-link@0.2", reason = "windows-sys 0.61.2 and jni 0.22.4 require windows-link 0.2 while zocket 0.2.2 (via zbus 6.9.0) requires windows-link 0.101" },
