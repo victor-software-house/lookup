@@ -26,6 +26,11 @@ Commands
 │            ┆ Alexandria                                                      │
 │ synthesize ┆ Synthesize a grounded Markdown brief across Exa deep (or auto)  │
 │            ┆ search results                                                  │
+│ extract    ┆ Extract structured JSON fields from one or more URLs via        │
+│            ┆ Firecrawl `/extract`                                            │
+│ research   ┆ Run bounded async or synchronous deep research via Exa          │
+│            ┆ `/agent/runs`, Perplexity `/v1/async/sonar`, or Parallel        │
+│            ┆ `/v1/tasks/runs` and `/v1/responses`                            │
 │ answer     ┆ Synthesize a cited web answer (default order: Perplexity Agent, │
 │            ┆ Exa `/answer`)                                                  │
 │ decide     ┆ Evaluate typed System-1 decision questions (`noul`, `choice`,   │

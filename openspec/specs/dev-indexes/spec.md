@@ -15,7 +15,8 @@ indexers, and MUST honor a non-empty `[http].user_agent` override.
 #### Scenario: Custom User-Agent override reaches registry requests
 
 - **WHEN** `[http].user_agent` is set to `"custom-agent/2.0"`
-- **THEN** `lookup pkg` and `lookup docs` send `User-Agent: custom-agent/2.0`
+- **THEN** `lookup pkg` and the free `lookup docs` indexers (`context7`,
+  `docs-rs`, `deepwiki`) send `User-Agent: custom-agent/2.0`
 
 ### Requirement: Step 1 Go package site handler
 

@@ -163,7 +163,7 @@ max_age = "2h"
 # command_timeout = "5s"
 
 [mcp]
-tools = ["fetch", "search", "code", "synthesize", "answer", "map", "crawl", "decide"]
+tools = ["fetch", "search", "code", "pkg", "docs", "synthesize", "extract", "research", "answer", "map", "crawl", "decide"]
 default_read_chars = 20000
 max_read_chars = 40000
 max_session_pages = 64

@@ -6,7 +6,7 @@ mod runners;
 
 use std::time::Duration;
 
-use bok::With;
+use bok::{EnumStr, With};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use thiserror::Error as ThisError;
@@ -104,6 +104,7 @@ impl ResearchPollConfig {
 
 /// One supporting citation returned by an async research workflow.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct ResearchCitation {
     /// Optional source page title.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -143,26 +144,6 @@ impl ExaAgentRunRequest {
     }
 }
 
-/// Completed Exa `/agent/runs` result.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct ExaAgentRunResult {
-    /// Upstream agent run ID.
-    pub id: String,
-    /// Terminal run status (`completed`).
-    pub status: String,
-    /// Synthesized Markdown prose.
-    pub text: String,
-    /// Optional structured JSON output when `output_schema` was supplied.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub structured: Option<Value>,
-    /// Flattened grounding citations.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub citations: Vec<ResearchCitation>,
-    /// Total upstream USD cost reported by Exa.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cost_usd: Option<f64>,
-}
-
 /// Request parameters for Perplexity `POST /v1/async/sonar` +
 /// `GET /v1/async/sonar/{api_request}`.
 #[derive(Clone, Debug, PartialEq, Eq, With)]
@@ -190,25 +171,6 @@ impl PerplexityAsyncSonarRequest {
     }
 }
 
-/// Completed Perplexity `/v1/async/sonar` result.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct PerplexityAsyncSonarResult {
-    /// Upstream async request ID.
-    pub id: String,
-    /// Model name echoed by Perplexity.
-    pub model: String,
-    /// Terminal status (`COMPLETED`).
-    pub status: String,
-    /// Synthesized completion text.
-    pub content: String,
-    /// Supporting citation URLs.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub citations: Vec<String>,
-    /// Upstream total USD cost when reported.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cost_usd: Option<f64>,
-}
-
 /// Request parameters for Parallel `POST /v1/tasks/runs` + status/result
 /// polling.
 #[derive(Clone, Debug, PartialEq, Eq, With)]
@@ -231,25 +193,6 @@ impl ParallelTaskRunRequest {
             poll: ResearchPollConfig::default(),
         }
     }
-}
-
-/// Completed Parallel `/v1/tasks/runs/{run_id}/result` output.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ParallelTaskRunResult {
-    /// Upstream run identifier.
-    pub run_id: String,
-    /// Processor tier echoed by Parallel.
-    pub processor: String,
-    /// Terminal status (`completed`).
-    pub status: String,
-    /// Synthesized text content (or pretty JSON for structured outputs).
-    pub content: String,
-    /// Structured JSON map when the task returned a `json` output.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub structured: Option<Value>,
-    /// Supporting citations extracted from field basis entries.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub citations: Vec<ResearchCitation>,
 }
 
 /// Request parameters for synchronous Parallel `POST /v1/responses`.
@@ -278,18 +221,117 @@ impl ParallelResponseRequest {
     }
 }
 
-/// Decoded Parallel `POST /v1/responses` result.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ParallelResponseResult {
-    /// Response identifier.
+/// Research provider selected by `lookup research` and the MCP `research` tool.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, EnumStr)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+#[bok(rename_all = "lowercase", copy, trim, case_insensitive, serde)]
+pub enum ResearchProvider {
+    /// Exa async `/agent/runs`.
+    #[default]
+    Exa,
+    /// Perplexity async `/v1/async/sonar`.
+    Perplexity,
+    /// Parallel `/v1/tasks/runs` or synchronous `/v1/responses`.
+    Parallel,
+}
+
+/// Concrete upstream endpoint mode that produced a [`ResearchResult`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, EnumStr)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+#[bok(rename_all = "kebab-case", copy, trim, case_insensitive, serde)]
+pub enum ResearchMode {
+    /// Exa async `/agent/runs`.
+    Agent,
+    /// Perplexity async `/v1/async/sonar`.
+    AsyncSonar,
+    /// Parallel async `/v1/tasks/runs`.
+    Task,
+    /// Parallel synchronous `/v1/responses`.
+    Response,
+}
+
+/// Execution mode for `ResearchProvider::Parallel`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, EnumStr)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+#[bok(rename_all = "lowercase", copy, trim, case_insensitive, serde)]
+pub enum ParallelResearchMode {
+    /// Async deep task (`POST /v1/tasks/runs` + status/result polling).
+    #[default]
+    Task,
+    /// Synchronous response (`POST /v1/responses`).
+    Response,
+}
+
+/// Unified request for [`crate::client::LookupClient::research`], `lookup
+/// research`, and the MCP `research` tool.
+#[derive(Clone, Debug, PartialEq, Eq, With)]
+pub struct ResearchRequest {
+    /// Research query, prompt, or task input.
+    pub query: String,
+    /// Target provider (`exa`, `perplexity`, or `parallel`).
+    pub provider: ResearchProvider,
+    /// Optional execution mode for `parallel` (`task` or `response`).
+    pub mode: Option<ParallelResearchMode>,
+    /// Optional Exa effort tier (`minimal`, `low`, `medium`, `high`, `xhigh`,
+    /// `auto`, `ultra`).
+    pub effort: Option<String>,
+    /// Optional model name (Perplexity async sonar or Parallel response).
+    pub model: Option<String>,
+    /// Optional Parallel task processor tier (default `core`).
+    pub processor: Option<String>,
+    /// Optional system prompt / instructions (Exa, Perplexity, or Parallel
+    /// response).
+    pub system_prompt: Option<String>,
+    /// Optional JSON object schema for Exa `/agent/runs`.
+    pub output_schema: Option<String>,
+    /// Polling interval and wall-clock timeout bounds.
+    pub poll: ResearchPollConfig,
+}
+
+impl ResearchRequest {
+    /// Creates a default research request targeting `provider` for `query`.
+    #[must_use]
+    pub fn new(provider: ResearchProvider, query: impl Into<String>) -> Self {
+        Self {
+            query: query.into(),
+            provider,
+            mode: None,
+            effort: None,
+            model: None,
+            processor: None,
+            system_prompt: None,
+            output_schema: None,
+            poll: ResearchPollConfig::default(),
+        }
+    }
+}
+
+/// Unified completed output returned by
+/// [`crate::client::LookupClient::research`], individual research SDK helpers,
+/// `lookup research`, and the MCP `research` tool.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+pub struct ResearchResult {
+    /// Winning research provider (`exa`, `perplexity`, `parallel`).
+    pub provider: ResearchProvider,
+    /// Concrete endpoint mode (`agent`, `async-sonar`, `task`, `response`).
+    pub mode: ResearchMode,
+    /// Upstream run or response identifier.
     pub id: String,
-    /// Model name echoed by Parallel.
-    pub model: String,
-    /// Terminal response status.
+    /// Terminal run or response status.
     pub status: String,
-    /// Concatenated assistant output text.
-    pub text: String,
-    /// URL citation annotations attached to output text blocks.
+    /// Synthesized Markdown or plain-text answer.
+    pub content: String,
+    /// Optional model or processor tier reported by the provider.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// Optional structured JSON output when returned by the provider.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structured: Option<Value>,
+    /// Supporting grounding citations.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub citations: Vec<ResearchCitation>,
+    /// Total upstream USD cost when reported.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_usd: Option<f64>,
 }

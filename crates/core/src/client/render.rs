@@ -10,8 +10,10 @@ use crate::{
     code::CodeHit,
     decisions::{DecideResult, DecisionAnswer},
     docs::DocsHit,
+    firecrawl_batch::FirecrawlExtractResult,
     firecrawl_search::AlexandriaToolContract,
     pkg::PkgHit,
+    research::ResearchResult,
     search::{SearchHit, SearchResult, SearchSynthesis},
 };
 
@@ -319,4 +321,58 @@ pub fn format_search_evidence(result: &SearchResult) -> String {
         parts.push(lines.join("\n"));
     }
     join_paragraphs(&parts)
+}
+
+/// Renders a [`FirecrawlExtractResult`] JSON body into pretty Markdown shared
+/// by `lookup extract` and MCP `extract`.
+#[must_use]
+pub fn render_extract_body_markdown(result: &FirecrawlExtractResult) -> String {
+    serde_json::to_string_pretty(&result.extracted).map_or_else(
+        |_| String::new(),
+        |json| ["```json", json.as_str(), "```"].join("\n"),
+    )
+}
+
+/// Renders a [`ResearchResult`] body, optional structured JSON payload, and
+/// supporting citations into Markdown shared by `lookup research` and MCP
+/// `research`.
+#[must_use]
+pub fn render_research_body_markdown(result: &ResearchResult) -> String {
+    let mut sections = Vec::new();
+    let trimmed = result.content.trim();
+    if !trimmed.is_empty() {
+        sections.push(trimmed.to_owned());
+    }
+    if let Some(structured) = &result.structured
+        && let Ok(pretty) = serde_json::to_string_pretty(structured)
+    {
+        sections.push(
+            [
+                "## Structured Output",
+                "",
+                "```json",
+                pretty.as_str(),
+                "```",
+            ]
+            .join("\n"),
+        );
+    }
+    if !result.citations.is_empty() {
+        let mut lines = vec!["## Citations".to_owned(), String::new()];
+        for (idx, cite) in result.citations.iter().enumerate() {
+            let label = cite
+                .title
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or(cite.url.as_str());
+            lines.push(format!(
+                "{}. {}",
+                idx + 1,
+                format_markdown_link(label, &cite.url)
+            ));
+        }
+        sections.push(lines.join("\n"));
+    }
+    join_paragraphs(&sections)
 }

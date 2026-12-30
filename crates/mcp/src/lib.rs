@@ -13,6 +13,7 @@ pub mod docs;
 mod handler;
 pub mod pkg;
 pub mod render;
+pub mod research;
 pub mod schema;
 pub mod store;
 pub mod tools;
@@ -44,6 +45,7 @@ pub use self::{
     docs::DocsToolParams,
     handler::{McpServeError, serve_stdio},
     pkg::PkgToolParams,
+    research::{ExtractToolParams, ResearchToolParams},
     store::{
         ARTIFACT_URI_PREFIX, ArtifactMeta, LEGACY_PAGE_URI_PREFIX, PAGE_URI_PREFIX, PageSlice,
         SessionArtifactStore, SessionPageStore, StoredArtifact, StoredPage,
@@ -400,6 +402,7 @@ impl LookupMcpServer {
                 ToolBehavior::LocalOnly,
             ));
         }
+        research::append_tools(&self.enabled_tools, &mut tools);
         tools
     }
 
@@ -728,13 +731,13 @@ pub(crate) fn record_artifact_block(
 }
 
 #[derive(Clone, Copy)]
-enum ToolBehavior {
+pub(crate) enum ToolBehavior {
     IdempotentWeb,
     DynamicWeb,
     LocalOnly,
 }
 
-fn build_tool<In: JsonSchema + 'static, Out: JsonSchema + 'static>(
+pub(crate) fn build_tool<In: JsonSchema + 'static, Out: JsonSchema + 'static>(
     name: &'static str,
     title: &'static str,
     description: &'static str,

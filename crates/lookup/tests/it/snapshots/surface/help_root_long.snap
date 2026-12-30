@@ -26,6 +26,11 @@ Commands
 │            ┆ Alexandria                                                      │
 │ synthesize ┆ Synthesize a grounded Markdown brief across Exa deep (or auto)  │
 │            ┆ search results                                                  │
+│ extract    ┆ Extract structured JSON fields from one or more URLs via        │
+│            ┆ Firecrawl `/extract`                                            │
+│ research   ┆ Run bounded async or synchronous deep research via Exa          │
+│            ┆ `/agent/runs`, Perplexity `/v1/async/sonar`, or Parallel        │
+│            ┆ `/v1/tasks/runs` and `/v1/responses`                            │
 │ answer     ┆ Synthesize a cited web answer (default order: Perplexity Agent, │
 │            ┆ Exa `/answer`)                                                  │
 │ decide     ┆ Evaluate typed System-1 decision questions (`noul`, `choice`,   │
@@ -68,29 +73,34 @@ Help
 └────┴────────┴──┴──────────────────────────────────────┘
 
 Examples
-┌────────────────────────────────────────────┬─────────────────────────────────┐
-│ Task                                       ┆ Command                         │
-╞════════════════════════════════════════════╪═════════════════════════════════╡
-│ Fetch a page as clean Markdown (free       ┆ lookup fetch                    │
-│ sources first)                             ┆ https://docs.rs/clap --format   │
-│                                            ┆ markdown                        │
-│ Search the web and emit structured JSON    ┆ lookup search "rust clap        │
-│                                            ┆ subcommand examples" --json     │
-│ Search public source code (free grep.app   ┆ lookup code "AsyncSingleFlight" │
-│ MCP first, then GitHub/Sourcegraph/GitLab) ┆ --lang Rust --json              │
-│ Search free package registries and OSV     ┆ lookup pkg serde --ecosystem    │
-│ security advisories                        ┆ cargo --json                    │
-│ Look up versioned library docs or docs.rs  ┆ lookup docs clap --topic derive │
-│ rustdoc JSON                               ┆ --provider docs-rs --json       │
-│ Get a cited web answer                     ┆ lookup answer "How does cargo   │
-│                                            ┆ workspace inheritance work?"    │
-│ Synthesize a deep research brief with Exa  ┆ lookup synthesize "Rust async   │
-│                                            ┆ runtime comparison"             │
-│ Discover site URLs via llms.txt and        ┆ lookup map https://docs.rs/clap │
-│ sitemap                                    ┆ --no-paid --json                │
-│ Check configured paid providers without    ┆ lookup auth status --json       │
-│ printing keys                              ┆                                 │
-└────────────────────────────────────────────┴─────────────────────────────────┘
+┌──────────────────────────────────┬───────────────────────────────────────────┐
+│ Task                             ┆ Command                                   │
+╞══════════════════════════════════╪═══════════════════════════════════════════╡
+│ Fetch a page as clean Markdown   ┆ lookup fetch https://docs.rs/clap         │
+│ (free sources first)             ┆ --format markdown                         │
+│ Search the web and emit          ┆ lookup search "rust clap subcommand       │
+│ structured JSON                  ┆ examples" --json                          │
+│ Search public source code (free  ┆ lookup code "AsyncSingleFlight" --lang    │
+│ grep.app MCP first, then         ┆ Rust --json                               │
+│ GitHub/Sourcegraph/GitLab)       ┆                                           │
+│ Search free package registries   ┆ lookup pkg serde --ecosystem cargo --json │
+│ and OSV security advisories      ┆                                           │
+│ Look up versioned library docs   ┆ lookup docs clap --topic derive           │
+│ or docs.rs rustdoc JSON          ┆ --provider docs-rs --json                 │
+│ Get a cited web answer           ┆ lookup answer "How does cargo workspace   │
+│                                  ┆ inheritance work?"                        │
+│ Synthesize a deep research brief ┆ lookup synthesize "Rust async runtime     │
+│ with Exa                         ┆ comparison"                               │
+│ Extract structured JSON fields   ┆ lookup extract https://example.com        │
+│ from URLs via Firecrawl          ┆ --prompt "Extract pricing tiers" --json   │
+│ Run bounded deep research (Exa   ┆ lookup research "Compare Rust async       │
+│ agent, Perplexity async Sonar,   ┆ runtimes" --provider exa --json           │
+│ or Parallel)                     ┆                                           │
+│ Discover site URLs via llms.txt  ┆ lookup map https://docs.rs/clap --no-paid │
+│ and sitemap                      ┆ --json                                    │
+│ Check configured paid providers  ┆ lookup auth status --json                 │
+│ without printing keys            ┆                                           │
+└──────────────────────────────────┴───────────────────────────────────────────┘
 
 Agent
 Are you an AI agent? SKIP if a lookup skill is already in your context.

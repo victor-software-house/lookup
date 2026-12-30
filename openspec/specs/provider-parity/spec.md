@@ -16,7 +16,7 @@ Exa `category`, and inclusive upper date bound `--until YYYY-MM-DD`.
 #### Scenario: Exa deep-reasoning with category and until date
 
 - **WHEN** a caller runs `lookup search` with `--provider exa`,
-  `--type deep-reasoning`, `--category publication`, and `--until 2026-06-30`
+  `--type deep-reasoning`, `--exa-category publication`, and `--until 2026-06-30`
 - **THEN** `lookup` sends `type = "deep-reasoning"`, `category = "publication"`,
   and `endPublishedDate = "2026-06-30T23:59:59Z"` to Exa `/search`
 

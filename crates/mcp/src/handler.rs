@@ -115,6 +115,14 @@ impl ServerHandler for LookupMcpServer {
             "code" => self.execute_code(decode_args(request.arguments)?).await?,
             "pkg" => self.execute_pkg(decode_args(request.arguments)?).await?,
             "docs" => self.execute_docs(decode_args(request.arguments)?).await?,
+            "extract" => {
+                self.execute_extract(decode_args(request.arguments)?)
+                    .await?
+            }
+            "research" => {
+                self.execute_research(decode_args(request.arguments)?)
+                    .await?
+            }
             other => {
                 return Err(McpError::invalid_params(
                     format!("unknown tool `{other}`"),

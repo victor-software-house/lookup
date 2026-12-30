@@ -10,13 +10,16 @@ use lookup_core::{
     crawl::CrawlResult,
     decisions::{DecideResult, DecisionAnswer},
     docs::DocsResult,
+    firecrawl_batch::FirecrawlExtractResult,
     map::MapResult,
     pkg::PkgResult,
     render::{
         append_decisions_section, render_alexandria_tools_markdown, render_answer_body_markdown,
         render_code_body_markdown, render_decide_body_markdown, render_docs_body_markdown,
-        render_pkg_body_markdown, render_search_body_markdown,
+        render_extract_body_markdown, render_pkg_body_markdown, render_research_body_markdown,
+        render_search_body_markdown,
     },
+    research::ResearchResult,
     search::SearchResult,
 };
 use rmcp::model::{Annotations, Resource, ResourceTemplate, Role};
@@ -456,6 +459,66 @@ pub(crate) fn render_docs_markdown(result: &DocsResult, artifact_uri: Option<&st
         lines.push(format!("notes: {}", result.notes.join("; ")));
     }
     let body = render_docs_body_markdown(&result.results);
+    if !body.is_empty() {
+        lines.push(String::new());
+        lines.push(body);
+    }
+    lines.join("\n")
+}
+
+/// Renders a Firecrawl `extract` result into clean Markdown with job metadata,
+/// notes, and extracted JSON block.
+#[must_use]
+pub(crate) fn render_extract_markdown(
+    result: &FirecrawlExtractResult,
+    artifact_uri: Option<&str>,
+) -> String {
+    let mut lines = vec![format!(
+        "job_id: {} ({} fields)",
+        result.job_id,
+        result.extracted.len()
+    )];
+    if let Some(tokens) = result.tokens_used {
+        lines.push(format!("tokens_used: {tokens}"));
+    }
+    if let Some(uri) = artifact_uri {
+        lines.push(format!("artifact: {uri}"));
+    }
+    if !result.notes.is_empty() {
+        lines.push(format!("notes: {}", result.notes.join("; ")));
+    }
+    let body = render_extract_body_markdown(result);
+    if !body.is_empty() {
+        lines.push(String::new());
+        lines.push(body);
+    }
+    lines.join("\n")
+}
+
+/// Renders a unified `research` result into clean Markdown with provider/mode
+/// metadata, citations, and optional structured output.
+#[must_use]
+pub(crate) fn render_research_markdown(
+    result: &ResearchResult,
+    artifact_uri: Option<&str>,
+) -> String {
+    let mut lines = vec![format!(
+        "provider: {} ({}, status: {}, id: {})",
+        result.provider.as_str(),
+        result.mode.as_str(),
+        result.status,
+        result.id
+    )];
+    if let Some(model) = &result.model {
+        lines.push(format!("model: {model}"));
+    }
+    if let Some(cost) = result.cost_usd {
+        lines.push(format!("cost_usd: {cost:.6}"));
+    }
+    if let Some(uri) = artifact_uri {
+        lines.push(format!("artifact: {uri}"));
+    }
+    let body = render_research_body_markdown(result);
     if !body.is_empty() {
         lines.push(String::new());
         lines.push(body);

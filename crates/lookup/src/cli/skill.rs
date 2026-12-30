@@ -52,6 +52,8 @@ pub(crate) fn doc() -> SkillDoc {
             "Look up versioned library docs or docs.rs rustdoc JSON" => "lookup docs clap --topic derive --provider docs-rs --json",
             "Get a cited web answer" => r#"lookup answer "How does cargo workspace inheritance work?""#,
             "Synthesize a deep research brief with Exa" => r#"lookup synthesize "Rust async runtime comparison""#,
+            "Extract structured JSON fields from URLs via Firecrawl" => r#"lookup extract https://example.com --prompt "Extract pricing tiers" --json"#,
+            "Run bounded deep research (Exa agent, Perplexity async Sonar, or Parallel)" => r#"lookup research "Compare Rust async runtimes" --provider exa --json"#,
             { "Discover site URLs via " code("llms.txt") " and sitemap" } => "lookup map https://docs.rs/clap --no-paid --json",
             "Check configured paid providers without printing keys" => "lookup auth status --json",
         }
@@ -388,6 +390,12 @@ pub(crate) fn command_meta() -> Vec<CommandMeta> {
             .hints(network_read)
             .error(invalid_config.clone()),
         CommandMeta::new(["synthesize"])
+            .hints(network_read)
+            .error(invalid_config.clone()),
+        CommandMeta::new(["extract"])
+            .hints(network_read)
+            .error(invalid_config.clone()),
+        CommandMeta::new(["research"])
             .hints(network_read)
             .error(invalid_config.clone()),
         CommandMeta::new(["answer"])

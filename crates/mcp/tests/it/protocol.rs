@@ -200,7 +200,7 @@ async fn mcp_metadata_annotations_output_schemas_and_templates() {
 
     let (tools_resp, _) = rpc.request("tools/list", json!({})).await.unwrap();
     let tools = tools_resp["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 10);
+    assert_eq!(tools.len(), 12);
     for tool in tools {
         let name = tool["name"].as_str().unwrap();
         assert!(
