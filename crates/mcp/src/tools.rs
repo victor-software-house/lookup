@@ -14,7 +14,7 @@ use lookup_core::{
     decisions::DecisionAnswer,
     fetch::FetchResult,
     firecrawl_search::{FirecrawlSearchCategory, FirecrawlSearchOptions, FirecrawlSearchSource},
-    search::{ExaCategory, PerplexityRecency, PerplexitySearchOptions},
+    search::{ExaCategory, ExaSearchFilters, PerplexityRecency, PerplexitySearchOptions},
 };
 use rmcp::{
     ErrorData as McpError,
@@ -68,6 +68,10 @@ pub(crate) fn build_search_call_opts(
         None => None,
     };
     let exa_category = parse_optional_exa_category(params.exa_category.as_deref())?;
+    let exa_filters = ExaSearchFilters::default()
+        .maybe_crawled_since(params.crawled_since.clone())
+        .maybe_crawled_until(params.crawled_until.clone())
+        .maybe_system_prompt(params.system_prompt.clone());
     let perplexity = parse_perplexity_search_opts(&params)?;
     let firecrawl = parse_firecrawl_search_opts(&params)?;
     let mut opts = SearchCallOptions::new(params.query)
@@ -79,11 +83,13 @@ pub(crate) fn build_search_call_opts(
         .maybe_search_mode(search_mode)
         .maybe_exa_category(exa_category)
         .maybe_exa_output_schema(params.output_schema)
+        .with_exa_filters(|_| exa_filters)
         .with_additional_queries(params.additional_queries)
         .with_decisions(params.decisions)
         .with_decide(params.decide)
         .maybe_decide_provider(decide_provider)
         .with_perplexity(|_| perplexity)
+        .maybe_parallel_location(params.location)
         .with_firecrawl(|_| firecrawl)
         .maybe_provider(provider)
         .with_paid(if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed })
@@ -147,7 +153,9 @@ pub(crate) fn parse_perplexity_search_opts(
     Ok(PerplexitySearchOptions::default()
         .maybe_recency(recency)
         .with_languages(params.languages.clone())
-        .maybe_country(params.country.clone()))
+        .maybe_country(params.country.clone())
+        .maybe_updated_since(params.updated_since.clone())
+        .maybe_updated_until(params.updated_until.clone()))
 }
 
 /// Parses an optional Exa category string into [`ExaCategory`].

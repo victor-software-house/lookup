@@ -7,7 +7,7 @@ use ctl_core::prelude::*;
 use lookup_core::{
     client::DocsCallOptions,
     config::{Config, DocsProvider, MAX_INDEX_LIMIT},
-    docs::DocsQuery,
+    docs::{AlexandriaDocTool, DocsQuery},
 };
 
 use super::{DaemonRouting, ExecutionArgs, build_sdk_client, command_error, run_async};
@@ -25,6 +25,11 @@ pub struct DocsArgs {
     /// Optional pinned library or crate version (defaults to `latest`).
     #[arg(long)]
     pub version: Option<String>,
+    /// Execute a catalogued Firecrawl Alexandria tool via `POST /scrape`
+    /// (`devdocs`, `docs-rs`, `pkg-go-dev`, `github-releases`; implies
+    /// `--provider alexandria`).
+    #[arg(long = "alexandria-tool")]
+    pub alexandria_tool: Option<AlexandriaDocTool>,
     /// Maximum hits to return (1 to 30; defaults to `[docs].default_limit`).
     #[arg(long, value_parser = clap::value_parser!(u64).range(1..=MAX_INDEX_LIMIT))]
     pub limit: Option<u64>,
@@ -45,6 +50,7 @@ pub(super) fn run_docs_cmd(args: &DocsArgs, config: &Config) -> Result<DocsOutpu
     let query = DocsQuery::new(args.query.clone())
         .maybe_topic(args.topic.clone())
         .maybe_version(args.version.clone())
+        .maybe_alexandria_tool(args.alexandria_tool)
         .with_limit(args.limit.unwrap_or(config.docs.default_limit))
         .with_timeout(
             args.timeout

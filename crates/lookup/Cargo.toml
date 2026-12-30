@@ -76,6 +76,7 @@ clap = { version = "4.6.10", default-features = false, features = [
 ctl-core = { version = "=0.9.0-rc.31", features = [
   "completion",
   "describe",
+  "diagnostics",
   "skill",
   "usage",
 ], optional = true }

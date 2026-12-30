@@ -70,7 +70,7 @@ impl PerplexityRecency {
 }
 
 /// Perplexity-specific `/search` filters (recency window, ISO-639-1 languages,
-/// and ISO-3166-1 country targeting).
+/// ISO-3166-1 country targeting, and last-updated date bounds).
 #[derive(Clone, Debug, Default, PartialEq, Eq, With)]
 pub struct PerplexitySearchOptions {
     /// Optional recency window (`hour`, `day`, `week`, `month`, `year`).
@@ -79,6 +79,10 @@ pub struct PerplexitySearchOptions {
     pub languages: Vec<String>,
     /// Optional ISO-3166-1 alpha-2 country code (for example `US`, `BR`).
     pub country: Option<String>,
+    /// Inclusive lower bound on page last-updated date (`YYYY-MM-DD`).
+    pub updated_since: Option<String>,
+    /// Inclusive upper bound on page last-updated date (`YYYY-MM-DD`).
+    pub updated_until: Option<String>,
 }
 
 impl PerplexitySearchOptions {
@@ -95,6 +99,10 @@ impl PerplexitySearchOptions {
             .is_some_and(|c| !c.trim().is_empty())
         {
             Some("--country")
+        } else if self.updated_since.is_some() {
+            Some("--updated-since")
+        } else if self.updated_until.is_some() {
+            Some("--updated-until")
         } else {
             None
         }
@@ -114,7 +122,9 @@ impl PerplexitySearchOptions {
             .country
             .as_deref()
             .map_or_else(String::new, |c| c.trim().to_ascii_uppercase());
-        format!("r={recency};l={langs};c={country}")
+        let us = self.updated_since.as_deref().unwrap_or("");
+        let uu = self.updated_until.as_deref().unwrap_or("");
+        format!("r={recency};l={langs};c={country};us={us};uu={uu}")
     }
 }
 
@@ -161,6 +171,15 @@ pub(crate) async fn search_perplexity(
         .filter(|c| !c.is_empty())
         .map(str::to_ascii_uppercase);
 
+    let last_updated_after_filter = format_optional_mdy(
+        request.perplexity.updated_since.as_deref(),
+        "--updated-since",
+    )?;
+    let last_updated_before_filter = format_optional_mdy(
+        request.perplexity.updated_until.as_deref(),
+        "--updated-until",
+    )?;
+
     let response = client
         .search_search_post(SearchSearchPostParams {
             body: ApiSearchRequest {
@@ -174,8 +193,8 @@ pub(crate) async fn search_perplexity(
                 search_language_filter: (!languages.is_empty()).then_some(languages),
                 country,
                 display_server_time: None,
-                last_updated_after_filter: None,
-                last_updated_before_filter: None,
+                last_updated_after_filter,
+                last_updated_before_filter,
                 latitude: None,
                 longitude: None,
                 max_tokens_per_page: None,
@@ -205,4 +224,19 @@ pub(crate) async fn search_perplexity(
         notes: Vec::new(),
         telemetry: None,
     })
+}
+
+fn format_optional_mdy(raw: Option<&str>, flag: &str) -> Result<Option<String>, String> {
+    let Some(text) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Ok(None);
+    };
+    let date = text
+        .parse::<CivilDate>()
+        .map_err(|err| format!("invalid `{flag}` date `{text}` (expected YYYY-MM-DD): {err}"))?;
+    Ok(Some(format!(
+        "{}/{}/{}",
+        date.month(),
+        date.day(),
+        date.year()
+    )))
 }

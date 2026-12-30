@@ -6,6 +6,7 @@
     reason = "integration test helpers panic on setup failure like tests do"
 )]
 
+mod alexandria_and_filters;
 mod code_search;
 mod common;
 mod credentials;

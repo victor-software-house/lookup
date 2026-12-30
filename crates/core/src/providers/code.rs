@@ -310,19 +310,12 @@ impl CodeCredentials {
                 }
             },
         );
-        let gitlab_token = gl_primary
-            .or_else(|| {
-                broker
-                    .reads_process_env()
-                    .then(|| non_empty_env("GL_TOKEN"))
-                    .flatten()
-            })
-            .or_else(|| {
-                broker
-                    .reads_process_env()
-                    .then(|| read_glab_config_token(None, DEFAULT_GITLAB_BASE_URL))
-                    .flatten()
-            });
+        let gitlab_token = gl_primary.or_else(|| {
+            broker
+                .reads_process_env()
+                .then(|| non_empty_env("GL_TOKEN"))
+                .flatten()
+        });
         Self {
             sourcegraph_token: sg,
             gitlab_token,

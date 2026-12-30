@@ -354,58 +354,35 @@ impl LookupClient {
         let uncached_status = self.uncached_cache_status(options.cache_policy);
         let post_decide = resolve_post_decide_questions(&options.decisions, &options.decide)?;
         let config = &self.inner.settings.config;
-        let mut firecrawl_opts = options.firecrawl;
-        firecrawl_opts.lane = config.firecrawl.lane;
-        firecrawl_opts.keyless_fallback = config.firecrawl.keyless_fallback;
-        let mut query = SearchQuery::new(options.query)
-            .with_limit(options.limit)
-            .with_include_domains(options.include_domains)
-            .with_exclude_domains(options.exclude_domains)
-            .maybe_since(options.since)
-            .maybe_until(options.until)
-            .with_exa_mode(options.search_mode.unwrap_or(config.exa.search))
-            .maybe_explicit_exa_mode(options.search_mode)
-            .maybe_exa_category(options.exa_category)
-            .maybe_exa_output_schema(options.exa_output_schema)
-            .with_additional_queries(options.additional_queries)
-            .with_perplexity_mode(config.perplexity.search)
-            .with_perplexity(options.perplexity)
-            .with_parallel_mode(config.parallel.search)
-            .maybe_parallel_max_age_seconds(config.parallel.max_age_seconds)
-            .with_firecrawl(firecrawl_opts)
-            .with_decisions(options.decisions)
-            .with_calibration(DecisionCalibration::from_config(&config.decide))
-            .with_exa_dilution_limit(config.decide.exa_dilution_limit)
-            .with_timeout(options.timeout.unwrap_or(config.http.timeout));
-        query.synthesize = options.synthesize;
-        query.timeout = effective_search_timeout(
-            options.timeout,
-            config.http.timeout,
-            options.provider,
-            &query,
-        );
+        let timeout_override = options.timeout;
+        let provider = options.provider;
+        let paid = options.paid;
+        let cache_policy = options.cache_policy;
+        let decide_provider = options.decide_provider;
+        let mut query = options.into_search_query(config);
+        query.timeout =
+            effective_search_timeout(timeout_override, config.http.timeout, provider, &query);
         let ttl = Policy::new(config.cache.ttl.search.fresh, config.cache.ttl.search.stale);
-        let mut result = if options.cache_policy != CachePolicy::Bypass
+        let mut result = if cache_policy != CachePolicy::Bypass
             && let Some(cache) = &self.inner.cache
         {
-            let key =
-                search_cache_key(&query, &config.search.order, options.paid, options.provider);
+            let key = search_cache_key(&query, &config.search.order, paid, provider);
             cached_request(
                 CacheSpec {
                     cache,
-                    policy: options.cache_policy,
+                    policy: cache_policy,
                     ttl,
                     stale_note: "served stale cached search results after provider failure",
                 },
                 key,
                 SearchError::is_failed,
                 || async {
-                    let keys = self.resolve_paid_keys(options.paid).await;
+                    let keys = self.resolve_paid_keys(paid).await;
                     run_search(
                         &query,
                         &config.search.order,
-                        options.provider,
-                        options.paid,
+                        provider,
+                        paid,
                         &keys,
                         &self.inner.settings.endpoints.search,
                     )
@@ -414,12 +391,12 @@ impl LookupClient {
             )
             .await?
         } else {
-            let keys = self.resolve_paid_keys(options.paid).await;
+            let keys = self.resolve_paid_keys(paid).await;
             let mut live = run_search(
                 &query,
                 &config.search.order,
-                options.provider,
-                options.paid,
+                provider,
+                paid,
                 &keys,
                 &self.inner.settings.endpoints.search,
             )
@@ -430,10 +407,10 @@ impl LookupClient {
         if let Some(questions) = post_decide {
             let state = format_search_evidence(&result);
             let decision_opts = DecideCallOptions::new(state, questions)
-                .maybe_provider(options.decide_provider)
-                .maybe_timeout(options.timeout)
-                .with_paid(options.paid)
-                .with_cache_policy(options.cache_policy);
+                .maybe_provider(decide_provider)
+                .maybe_timeout(timeout_override)
+                .with_paid(paid)
+                .with_cache_policy(cache_policy);
             let decision_res =
                 self.decide(decision_opts)
                     .await
@@ -469,6 +446,7 @@ impl LookupClient {
             .with_search_mode(options.search_mode)
             .maybe_exa_category(options.exa_category)
             .maybe_exa_output_schema(options.exa_output_schema)
+            .with_exa_filters(|_| options.exa_filters)
             .with_additional_queries(options.additional_queries)
             .with_decisions(options.decisions)
             .with_synthesize()

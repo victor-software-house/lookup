@@ -41,11 +41,12 @@ async fn answer_provider_parallel_uses_responses_endpoint_and_isolates_cache() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/v1/responses"))
+        .and(body_partial_json(json!({ "model": "parallel" })))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "id": "resp-ans-1",
             "object": "response",
             "created_at": 1_700_000_000.0,
-            "model": "speed",
+            "model": "parallel",
             "status": "completed",
             "parallel_tool_calls": false,
             "output": [{

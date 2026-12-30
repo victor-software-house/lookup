@@ -8,16 +8,18 @@ use crate::{
     cache::{CachePolicy, PaidMode},
     code::CodeQuery,
     config::{
-        AnswerProvider, CodeProvider, DecideProvider, DocsProvider, ExaSearchMode,
+        AnswerProvider, CodeProvider, Config, DecideProvider, DocsProvider, ExaSearchMode,
         PaidFetchProvider, PkgProvider, SearchProvider,
     },
-    decisions::DecisionQuestion,
+    decisions::{DecisionCalibration, DecisionQuestion},
     docs::DocsQuery,
     fetch::map::DEFAULT_MAP_LIMIT,
     pkg::PkgQuery,
     providers::{
-        exa_search::ExaCategory, firecrawl_search::FirecrawlSearchOptions,
+        exa_search::{ExaCategory, ExaSearchFilters},
+        firecrawl_search::FirecrawlSearchOptions,
         perplexity_search::PerplexitySearchOptions,
+        search::SearchQuery,
     },
 };
 
@@ -70,6 +72,9 @@ pub struct SearchCallOptions {
     pub exa_category: Option<ExaCategory>,
     /// Optional validated custom JSON `outputSchema` for Exa synthesis.
     pub exa_output_schema: Option<String>,
+    /// Exa-specific crawl-date and system-prompt filters.
+    #[bok(nested)]
+    pub exa_filters: ExaSearchFilters,
     /// Additional query variations (1 to 10 non-empty strings; Exa deep
     /// variants and Parallel multi-query search).
     pub additional_queries: Vec<String>,
@@ -82,9 +87,12 @@ pub struct SearchCallOptions {
     pub decide: Vec<String>,
     /// Optional decider provider override for [`Self::decide`].
     pub decide_provider: Option<DecideProvider>,
-    /// Perplexity-specific recency, language, and country filters.
+    /// Perplexity-specific recency, language, country, and last-updated
+    /// filters.
     #[bok(nested)]
     pub perplexity: PerplexitySearchOptions,
+    /// Optional Parallel `advanced_settings.location` ISO country/region hint.
+    pub parallel_location: Option<String>,
     /// Firecrawl v2 search, Alexandria discovery, and vertical options.
     #[bok(nested)]
     pub firecrawl: FirecrawlSearchOptions,
@@ -115,11 +123,13 @@ impl SearchCallOptions {
             search_mode: None,
             exa_category: None,
             exa_output_schema: None,
+            exa_filters: ExaSearchFilters::default(),
             additional_queries: Vec::new(),
             decisions: Vec::new(),
             decide: Vec::new(),
             decide_provider: None,
             perplexity: PerplexitySearchOptions::default(),
+            parallel_location: None,
             firecrawl: FirecrawlSearchOptions::default(),
             synthesize: false,
             provider: None,
@@ -267,6 +277,9 @@ pub struct SynthesizeCallOptions {
     /// Optional validated custom JSON `outputSchema` overriding default text
     /// synthesis.
     pub exa_output_schema: Option<String>,
+    /// Exa-specific crawl-date bounds and system prompt.
+    #[bok(nested)]
+    pub exa_filters: ExaSearchFilters,
     /// Additional Exa query variations (1 to 10 non-empty strings; requires a
     /// deep mode).
     pub additional_queries: Vec<String>,
@@ -294,6 +307,7 @@ impl SynthesizeCallOptions {
             search_mode: ExaSearchMode::Deep,
             exa_category: None,
             exa_output_schema: None,
+            exa_filters: ExaSearchFilters::default(),
             additional_queries: Vec::new(),
             decisions: Vec::new(),
             timeout: None,
@@ -365,6 +379,38 @@ impl Default for MapCallOptions {
             timeout: None,
             paid: PaidMode::Allowed,
         }
+    }
+}
+
+impl SearchCallOptions {
+    pub(super) fn into_search_query(self, config: &Config) -> SearchQuery {
+        let mut firecrawl_opts = self.firecrawl;
+        firecrawl_opts.lane = config.firecrawl.lane;
+        firecrawl_opts.keyless_fallback = config.firecrawl.keyless_fallback;
+        let mut query = SearchQuery::new(self.query)
+            .with_limit(self.limit)
+            .with_include_domains(self.include_domains)
+            .with_exclude_domains(self.exclude_domains)
+            .maybe_since(self.since)
+            .maybe_until(self.until)
+            .with_exa_mode(self.search_mode.unwrap_or(config.exa.search))
+            .maybe_explicit_exa_mode(self.search_mode)
+            .maybe_exa_category(self.exa_category)
+            .maybe_exa_output_schema(self.exa_output_schema)
+            .with_exa_filters(|_| self.exa_filters)
+            .with_additional_queries(self.additional_queries)
+            .with_perplexity_mode(config.perplexity.search)
+            .with_perplexity(self.perplexity)
+            .with_parallel_mode(config.parallel.search)
+            .maybe_parallel_max_age_seconds(config.parallel.max_age_seconds)
+            .maybe_parallel_location(self.parallel_location)
+            .with_firecrawl(firecrawl_opts)
+            .with_decisions(self.decisions)
+            .with_calibration(DecisionCalibration::from_config(&config.decide))
+            .with_exa_dilution_limit(config.decide.exa_dilution_limit)
+            .with_timeout(self.timeout.unwrap_or(config.http.timeout));
+        query.synthesize = self.synthesize;
+        query
     }
 }
 

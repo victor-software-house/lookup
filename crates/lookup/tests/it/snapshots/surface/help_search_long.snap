@@ -54,6 +54,18 @@ Options
 │  ┆                    ┆                    ┆ properties, depth `<= 5`, and   │
 │  ┆                    ┆                    ┆ no `format` key; Exa only)      │
 │  ┆                    ┆                    ┆ [env: LOOKUP_OUTPUT_SCHEMA]     │
+│  ┆ --crawled-since    ┆ CRAWLED_SINCE      ┆ Inclusive lower bound on Exa    │
+│  ┆                    ┆                    ┆ crawl date (`YYYY-MM-DD`; Exa   │
+│  ┆                    ┆                    ┆ only) [env:                     │
+│  ┆                    ┆                    ┆ LOOKUP_CRAWLED_SINCE]           │
+│  ┆ --crawled-until    ┆ CRAWLED_UNTIL      ┆ Inclusive upper bound on Exa    │
+│  ┆                    ┆                    ┆ crawl date (`YYYY-MM-DD`; Exa   │
+│  ┆                    ┆                    ┆ only) [env:                     │
+│  ┆                    ┆                    ┆ LOOKUP_CRAWLED_UNTIL]           │
+│  ┆ --system-prompt    ┆ SYSTEM_PROMPT      ┆ Optional system prompt steering │
+│  ┆                    ┆                    ┆ Exa deep search synthesis (Exa  │
+│  ┆                    ┆                    ┆ only) [env:                     │
+│  ┆                    ┆                    ┆ LOOKUP_SYSTEM_PROMPT]           │
 │  ┆ --decision         ┆ DECISIONS          ┆ Attach an Exa Decisions         │
 │  ┆                    ┆                    ┆ question (`[NAME=]QUESTION`,    │
 │  ┆                    ┆                    ┆ `noul:`, `choice:`, `score:`,   │
@@ -70,6 +82,14 @@ Options
 │  ┆                    ┆                    ┆ filter (for example `US`;       │
 │  ┆                    ┆                    ┆ Perplexity only) [env:          │
 │  ┆                    ┆                    ┆ LOOKUP_COUNTRY]                 │
+│  ┆ --updated-since    ┆ UPDATED_SINCE      ┆ Inclusive lower bound on page   │
+│  ┆                    ┆                    ┆ last-updated date               │
+│  ┆                    ┆                    ┆ (`YYYY-MM-DD`; Perplexity only) │
+│  ┆                    ┆                    ┆ [env: LOOKUP_UPDATED_SINCE]     │
+│  ┆ --updated-until    ┆ UPDATED_UNTIL      ┆ Inclusive upper bound on page   │
+│  ┆                    ┆                    ┆ last-updated date               │
+│  ┆                    ┆                    ┆ (`YYYY-MM-DD`; Perplexity only) │
+│  ┆                    ┆                    ┆ [env: LOOKUP_UPDATED_UNTIL]     │
 │  ┆ --source           ┆ SOURCES            ┆ Firecrawl search sources        │
 │  ┆                    ┆                    ┆ (`web`, `news`, `images`,       │
 │  ┆                    ┆                    ┆ `papers`, `alexandria`;         │
@@ -110,6 +130,12 @@ Options
 │  ┆                    ┆                    ┆ `cs.LG`; repeatable; Firecrawl  │
 │  ┆                    ┆                    ┆ only) [env:                     │
 │  ┆                    ┆                    ┆ LOOKUP_PAPER_CATEGORY]          │
+│  ┆ --location         ┆ LOCATION           ┆ Optional geographic region or   │
+│  ┆                    ┆                    ┆ country hint for Parallel       │
+│  ┆                    ┆                    ┆ search                          │
+│  ┆                    ┆                    ┆ (`advanced_settings.location`;  │
+│  ┆                    ┆                    ┆ Parallel only) [env:            │
+│  ┆                    ┆                    ┆ LOOKUP_LOCATION]                │
 │  ┆ --decide           ┆ DECIDE             ┆ Evaluate one or more typed      │
 │  ┆                    ┆                    ┆ decision specs against the      │
 │  ┆                    ┆                    ┆ returned search hits via        │

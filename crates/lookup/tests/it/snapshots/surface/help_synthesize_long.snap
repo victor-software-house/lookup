@@ -52,6 +52,18 @@ Options
 │  ┆                    ┆                    ┆ properties, depth `<= 5`, and   │
 │  ┆                    ┆                    ┆ no `format` key; Exa only)      │
 │  ┆                    ┆                    ┆ [env: LOOKUP_OUTPUT_SCHEMA]     │
+│  ┆ --crawled-since    ┆ CRAWLED_SINCE      ┆ Inclusive lower bound on Exa    │
+│  ┆                    ┆                    ┆ crawl date (`YYYY-MM-DD`; Exa   │
+│  ┆                    ┆                    ┆ only) [env:                     │
+│  ┆                    ┆                    ┆ LOOKUP_CRAWLED_SINCE]           │
+│  ┆ --crawled-until    ┆ CRAWLED_UNTIL      ┆ Inclusive upper bound on Exa    │
+│  ┆                    ┆                    ┆ crawl date (`YYYY-MM-DD`; Exa   │
+│  ┆                    ┆                    ┆ only) [env:                     │
+│  ┆                    ┆                    ┆ LOOKUP_CRAWLED_UNTIL]           │
+│  ┆ --system-prompt    ┆ SYSTEM_PROMPT      ┆ Optional system prompt steering │
+│  ┆                    ┆                    ┆ Exa deep search synthesis (Exa  │
+│  ┆                    ┆                    ┆ only) [env:                     │
+│  ┆                    ┆                    ┆ LOOKUP_SYSTEM_PROMPT]           │
 │  ┆ --decision         ┆ DECISIONS          ┆ Attach an Exa Decisions         │
 │  ┆                    ┆                    ┆ question (`[NAME=]QUESTION`,    │
 │  ┆                    ┆                    ┆ `noul:`, `choice:`, `score:`,   │

@@ -597,6 +597,12 @@ async fn answer_parallel(
     let response = run_parallel_response(base_url, key, &par_req)
         .await
         .map_err(|err| err.to_string())?;
+    if response.status != "completed" {
+        return Err(format!(
+            "Parallel response ended with status `{}`",
+            response.status
+        ));
+    }
     if response.content.trim().is_empty() {
         return Err("Parallel response returned an empty answer".to_owned());
     }

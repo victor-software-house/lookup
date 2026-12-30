@@ -31,8 +31,8 @@ use super::{
 pub use super::{
     duckduckgo::{DUCKDUCKGO_URL, parse_duckduckgo_html},
     exa_search::{
-        ExaCategory, MAX_EXA_OUTPUT_SCHEMA_DEPTH, MAX_EXA_OUTPUT_SCHEMA_PROPERTIES,
-        validate_exa_output_schema,
+        ExaCategory, ExaSearchFilters, MAX_EXA_OUTPUT_SCHEMA_DEPTH,
+        MAX_EXA_OUTPUT_SCHEMA_PROPERTIES, validate_exa_output_schema,
     },
     perplexity_search::{PerplexityRecency, PerplexitySearchOptions},
 };
@@ -114,17 +114,23 @@ pub struct SearchQuery {
     pub exa_category: Option<ExaCategory>,
     /// Optional validated custom JSON `outputSchema` for Exa synthesis.
     pub exa_output_schema: Option<String>,
+    /// Exa-specific crawl-date and system-prompt filters.
+    #[bok(nested)]
+    pub exa_filters: ExaSearchFilters,
     /// Additional query variations (1 to 10 non-empty strings; Exa deep
     /// variants and Parallel multi-query search).
     pub additional_queries: Vec<String>,
     /// Perplexity search type (`fast`, `web`).
     pub perplexity_mode: PerplexitySearchMode,
-    /// Perplexity-specific recency, language, and country filters.
+    /// Perplexity-specific recency, language, country, and last-updated
+    /// filters.
     pub perplexity: PerplexitySearchOptions,
     /// Parallel search mode (`turbo`, `fast`, `basic`, `advanced`).
     pub parallel_mode: ParallelSearchMode,
     /// Optional Parallel `fetch_policy.max_age_seconds` freshness ceiling.
     pub parallel_max_age_seconds: Option<u64>,
+    /// Optional Parallel `advanced_settings.location` ISO country/region hint.
+    pub parallel_location: Option<String>,
     /// Firecrawl v2 search, Alexandria discovery, and vertical options.
     pub firecrawl: FirecrawlSearchOptions,
     /// Optional Exa Decisions specs (`noul`, `choice`, `score`, or JSON).
@@ -156,11 +162,13 @@ impl SearchQuery {
             explicit_exa_mode: None,
             exa_category: None,
             exa_output_schema: None,
+            exa_filters: ExaSearchFilters::default(),
             additional_queries: Vec::new(),
             perplexity_mode: PerplexitySearchMode::default(),
             perplexity: PerplexitySearchOptions::default(),
             parallel_mode: ParallelSearchMode::default(),
             parallel_max_age_seconds: None,
+            parallel_location: None,
             firecrawl: FirecrawlSearchOptions::default(),
             decisions: Vec::new(),
             calibration: DecisionCalibration::default(),
@@ -443,6 +451,9 @@ pub fn search_cache_key(
     if let Some(schema) = &request.exa_output_schema {
         builder = builder.part("exa_output_schema", schema.trim())?;
     }
+    if request.exa_filters.first_exclusive_flag().is_some() {
+        builder = builder.part("exa_filters", request.exa_filters.cache_part())?;
+    }
     if request.perplexity.first_exclusive_flag().is_some() {
         builder = builder.part("perplexity", request.perplexity.cache_part())?;
     }
@@ -470,6 +481,14 @@ pub fn search_cache_key(
         if let Some(max_age) = request.parallel_max_age_seconds {
             builder = builder.part("parallel_max_age", max_age.to_string())?;
         }
+    }
+    if let Some(location) = request
+        .parallel_location
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        builder = builder.part("parallel_location", location)?;
     }
     let uses_firecrawl = only == Some(SearchProvider::Firecrawl)
         || (only.is_none() && order.contains(&SearchProvider::Firecrawl))

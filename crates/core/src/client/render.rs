@@ -368,8 +368,8 @@ pub fn render_research_body_markdown(result: &ResearchResult) -> String {
         for (idx, cite) in result
             .citations
             .iter()
-            .filter(|cite| seen.insert(cite.url.as_str()))
             .enumerate()
+            .filter(|(_, cite)| seen.insert(cite.url.as_str()))
         {
             let label = cite
                 .title

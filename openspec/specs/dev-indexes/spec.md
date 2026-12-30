@@ -9,14 +9,14 @@ Define configurable compliant HTTP `User-Agent` headers, `site:pkg-go-dev`, mult
 ### Requirement: Configurable compliant User-Agent
 
 `lookup` MUST send `lookup/<version> (+<repository>)` as the default
-`User-Agent` across HTTP fetches, package registry calls, and documentation
-indexers, and MUST honor a non-empty `[http].user_agent` override.
+`User-Agent` across direct HTTP fetches, package registry calls, and
+documentation indexers, and MUST honor a non-empty `[http].user_agent` override.
 
 #### Scenario: Custom User-Agent override reaches registry requests
 
 - **WHEN** `[http].user_agent` is set to `"custom-agent/2.0"`
-- **THEN** `lookup pkg` and the free `lookup docs` indexers (`context7`,
-  `docs-rs`, `deepwiki`) send `User-Agent: custom-agent/2.0`
+- **THEN** `lookup pkg` and all `lookup docs` indexers (`context7`, `docs-rs`,
+  `deepwiki`, `alexandria`) send `User-Agent: custom-agent/2.0`
 
 ### Requirement: Step 1 Go package site handler
 

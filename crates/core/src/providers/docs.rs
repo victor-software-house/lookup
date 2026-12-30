@@ -8,9 +8,9 @@ mod context7;
 mod deepwiki;
 mod docs_rs;
 
-use std::{fmt, time::Duration};
+use std::{fmt, str::FromStr, time::Duration};
 
-use bok::With;
+use bok::{EnumStr, With};
 use serde::{Deserialize, Serialize};
 use thiserror::Error as ThisError;
 use unixd::cache::{Cache, Error as CacheError, Key, Policy};
@@ -25,8 +25,60 @@ use crate::{
         DocsConfig, MAX_INDEX_LIMIT,
     },
     credentials::{ProviderKey, SecretBroker},
-    providers::{DocsProvider, ProviderSpec, provider_cache_part},
+    providers::{DocsProvider, ParseProviderError, ProviderSpec, provider_cache_part},
 };
+
+/// Catalogued Firecrawl Alexandria tool executed via `POST /scrape` when
+/// `--alexandria-tool` is passed to `lookup docs`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, EnumStr)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+#[bok(
+    rename_all = "kebab-case",
+    copy,
+    trim,
+    case_insensitive,
+    no_from_str,
+    serde
+)]
+pub enum AlexandriaDocTool {
+    /// `DevDocs` documentation index (`firecrawl-devdocs` / `docs/list`).
+    Devdocs,
+    /// `docs.rs` crate documentation index (`firecrawl-docs-rs` /
+    /// `crates/list`).
+    DocsRs,
+    /// `pkg.go.dev` Go package docs index (`firecrawl-pkg-go-dev` /
+    /// `packages/list`).
+    PkgGoDev,
+    /// GitHub repository release notes (`github-com` /
+    /// `repositories/releases`).
+    GithubReleases,
+}
+
+impl AlexandriaDocTool {
+    /// Returns the catalogued `(provider, capability)` pair for Firecrawl
+    /// `POST /scrape` Alexandria execution.
+    #[must_use]
+    pub const fn provider_capability(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Devdocs => ("firecrawl-devdocs", "docs/list"),
+            Self::DocsRs => ("firecrawl-docs-rs", "crates/list"),
+            Self::PkgGoDev => ("firecrawl-pkg-go-dev", "packages/list"),
+            Self::GithubReleases => ("github-com", "repositories/releases"),
+        }
+    }
+}
+
+impl FromStr for AlexandriaDocTool {
+    type Err = ParseProviderError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::parse_str(s).ok_or_else(|| ParseProviderError {
+            command: "docs.alexandria_tool",
+            rejected: s.trim().to_ascii_lowercase(),
+            allowed: "devdocs, docs-rs, pkg-go-dev, github-releases",
+        })
+    }
+}
 
 /// Parameters for one `lookup docs` call.
 #[derive(Clone, Debug, PartialEq, Eq, With)]
@@ -37,6 +89,9 @@ pub struct DocsQuery {
     pub topic: Option<String>,
     /// Optional pinned library/crate version (for example `1.0.0` or `latest`).
     pub version: Option<String>,
+    /// Optional catalogued Firecrawl Alexandria tool executed via
+    /// `POST /scrape` (`devdocs`, `docs-rs`, `pkg-go-dev`, `github-releases`).
+    pub alexandria_tool: Option<AlexandriaDocTool>,
     /// Maximum hits to return (`1..=30`, default `10`).
     pub limit: u64,
     /// Per-provider HTTP timeout.
@@ -51,6 +106,7 @@ impl DocsQuery {
             query: query.into(),
             topic: None,
             version: None,
+            alexandria_tool: None,
             limit: DEFAULT_INDEX_LIMIT,
             timeout: Duration::from_secs(20),
         }
@@ -272,6 +328,12 @@ pub fn docs_cache_key(
         .part("topic", request.topic.as_deref().unwrap_or(""))?
         .part("version", request.version.as_deref().unwrap_or(""))?
         .part("limit", request.limit.to_string())?
+        .part(
+            "alexandria_tool",
+            request
+                .alexandria_tool
+                .map_or("", AlexandriaDocTool::as_str),
+        )?
         .part("query", request.query.trim())?
         .build();
     Ok(key)
@@ -342,7 +404,9 @@ pub async fn run_docs_search(
             max: MAX_INDEX_LIMIT,
         })?;
 
-    if let Some(provider) = ctx.only {
+    let effective_only = resolve_effective_docs_provider(request, ctx)?;
+
+    if let Some(provider) = effective_only {
         if ctx.paid == PaidMode::Disabled && provider.is_paid() {
             return Err(DocsError::Failed {
                 detail: format!(
@@ -414,6 +478,24 @@ pub async fn run_docs_search(
     })
 }
 
+fn resolve_effective_docs_provider(
+    request: &DocsQuery,
+    ctx: &DocsRunContext<'_>,
+) -> Result<Option<DocsProvider>, DocsError> {
+    match (request.alexandria_tool, ctx.only) {
+        (Some(_), Some(explicit)) if explicit != DocsProvider::Alexandria => {
+            Err(DocsError::Failed {
+                detail: format!(
+                    "`--alexandria-tool` is only supported with `--provider alexandria` (not `{}`)",
+                    explicit.name()
+                ),
+            })
+        }
+        (Some(_), None) => Ok(Some(DocsProvider::Alexandria)),
+        (_, explicit) => Ok(explicit),
+    }
+}
+
 async fn run_single_docs_provider(
     provider: DocsProvider,
     request: &DocsQuery,
@@ -444,7 +526,13 @@ async fn run_single_docs_provider(
             else {
                 return Err("`FIRECRAWL_API_KEY` is not set".to_owned());
             };
-            alexandria::search_alexandria_docs(&ctx.endpoints.firecrawl, key, request).await
+            alexandria::search_alexandria_docs(
+                &ctx.endpoints.firecrawl,
+                ctx.user_agent,
+                key,
+                request,
+            )
+            .await
         }
     }
 }
