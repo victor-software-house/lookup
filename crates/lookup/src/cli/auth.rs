@@ -1,13 +1,16 @@
 //! `lookup auth` subcommands (`set`, `status`, `delete`, `login`, `logout`).
 
-use std::io::{self, Write as _};
-use std::sync::Arc;
+use std::{
+    io::{self, Write as _},
+    sync::Arc,
+};
 
 use anyhow::Result;
 use ctl_core::prelude::*;
-use lookup_core::config::Config;
-use lookup_core::credentials::github::GitHubAuth;
-use lookup_core::credentials::{ProviderKey, SecretBroker};
+use lookup_core::{
+    config::Config,
+    credentials::{ProviderKey, SecretBroker, github::GitHubAuth},
+};
 
 use super::{command_error, run_async};
 use crate::output::{AuthStatusOutput, CommandOutput, StatusOutput};

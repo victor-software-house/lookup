@@ -1,29 +1,37 @@
 //! Integration tests for `unixd-cache` disk caching, stale-if-error policy,
 //! `lookup cache` CLI subcommands, and `unixd` async daemon coalescing.
 
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::sync::Arc;
-use std::time::Duration;
+use std::{
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    sync::Arc,
+    time::Duration,
+};
 
 use indoc::{formatdoc, indoc};
-use lookup::cache::{CACHE_SCHEMA_VERSION, CachePolicy, PaidMode, fetch_cached};
-use lookup::config::{Config, HttpConfig};
-use lookup::daemon::{
-    DaemonBind, DaemonRequest, LookupRpcHandler, serve_with_handler, try_daemon_fetch,
+use lookup::{
+    cache::{CACHE_SCHEMA_VERSION, CachePolicy, PaidMode, fetch_cached},
+    config::{Config, HttpConfig},
+    daemon::{DaemonBind, DaemonRequest, LookupRpcHandler, serve_with_handler, try_daemon_fetch},
+    fetch::{FetchOptions, FetchResult},
+    http::build_fetch_client_with,
+    ssrf::HostPolicy,
 };
-use lookup::fetch::{FetchOptions, FetchResult};
-use lookup::http::build_fetch_client_with;
-use lookup::ssrf::HostPolicy;
 use serde_json::Value;
 use tempfile::{Builder, TempDir};
-use tokio::task::{JoinHandle, spawn_blocking};
-use tokio::time;
-use unixd::cache::{Cache, Limits as CacheLimits, ManualClock};
-use unixd::os::shutdown::Shutdown;
-use unixd::protocol::Lifecycle;
-use wiremock::matchers::{method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use tokio::{
+    task::{JoinHandle, spawn_blocking},
+    time,
+};
+use unixd::{
+    cache::{Cache, Limits as CacheLimits, ManualClock},
+    os::shutdown::Shutdown,
+    protocol::Lifecycle,
+};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{method, path},
+};
 
 use super::common;
 

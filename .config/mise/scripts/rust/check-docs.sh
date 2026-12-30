@@ -48,7 +48,7 @@ git grep -n -E \
   -e "clippy[[:space:]]*::[[:space:]]*pedanti[c]" \
   -e "$pedantic_allow" \
   -e "[[](workspace[.])?lints[.]clippy[.]pedantic[]]" \
-  -- '*.rs' '*.toml' '*.sh' 'mise-tasks/**' '.config/mise/**' || status=$?
+  -- '*.rs' '*.toml' '*.sh' 'mise-tasks/**' '.mise-tasks/**' 'mise/tasks/**' '.mise/tasks/**' '.config/mise/**' || status=$?
 case $status in
   0)
     echo "✘ keep clippy::missing_{errors,panics}_doc and pedantic at their default levels" >&2

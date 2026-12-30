@@ -15,9 +15,7 @@
 //! ## Quick start
 //!
 //! ```no_run
-//! use lookup_exa_api::client::SearchParams;
-//! use lookup_exa_api::types::SearchRequest;
-//! use lookup_exa_api::{ApiKey, BASE_URL, Client};
+//! use lookup_exa_api::{ApiKey, BASE_URL, Client, client::SearchParams, types::SearchRequest};
 //!
 //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 //! let http = reqwest::Client::builder()
@@ -53,8 +51,10 @@
 
 mod generated;
 
-pub use generated::client::{Client, Error, ResponseValue};
-pub use generated::{client, operations, types};
+pub use generated::{
+    client::{self, Client, Error, ResponseValue},
+    operations, types,
+};
 
 /// Exa's production base URL.
 pub const BASE_URL: &str = "https://api.exa.ai";

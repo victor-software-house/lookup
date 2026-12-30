@@ -14,8 +14,10 @@ pub mod support;
 
 pub use reqwest::header::HeaderValue;
 
-pub use crate::auth::SensitiveHeader;
-pub use crate::support::{
-    BodyReadError, BodyTooLarge, DecodeError, Degradations, Error, HeaderDecodeError,
-    HeaderProblem, ResponseValue,
+pub use crate::{
+    auth::SensitiveHeader,
+    support::{
+        BodyReadError, BodyTooLarge, DecodeError, Degradations, Error, HeaderDecodeError,
+        HeaderProblem, ResponseValue,
+    },
 };

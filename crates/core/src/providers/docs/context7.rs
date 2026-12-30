@@ -5,8 +5,10 @@
 
 use std::time::Instant;
 
-use reqwest::Client;
-use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderValue};
+use reqwest::{
+    Client,
+    header::{ACCEPT, AUTHORIZATION, HeaderValue},
+};
 use serde::Deserialize;
 use url::Url;
 

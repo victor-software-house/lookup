@@ -10,36 +10,42 @@ pub mod map;
 mod probes;
 pub mod sites;
 
-use std::collections::BTreeMap;
-use std::error::Error;
-use std::fmt;
-use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::{
+    collections::BTreeMap,
+    error::Error,
+    fmt,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use bok::With;
 use reqwest::{Client, StatusCode};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-pub use self::extract::{
-    AccessBarrier, HtmlInspection, find_alternate_markdown_links, inspect_html,
+pub use self::{
+    extract::{AccessBarrier, HtmlInspection, find_alternate_markdown_links, inspect_html},
+    host_cache::HostCapabilityCache,
+    probes::{derive_llms_probe_urls, derive_md_probe_url},
 };
-pub use self::host_cache::HostCapabilityCache;
-use self::probes::{ProbeContext, probe_llms_txt, race_markdown_probes};
-pub use self::probes::{derive_llms_probe_urls, derive_md_probe_url};
-use self::sites::SiteEndpoints;
-use crate::cache::CallTelemetry;
-use crate::config::HttpConfig;
-use crate::credentials::github::GitHubAuth;
-use crate::decisions::{DecisionAnswer, DecisionCalibration};
-use crate::http::{
-    ConditionalHeaders, DEFAULT_TIMEOUT, DEFAULT_TTFB_TIMEOUT, FETCH_ACCEPT_HEADER, HttpError,
-    HttpOutcome, HttpPayload, HttpRequestOptions, MAX_BODY_BYTES, MAX_RETRY_AFTER, MediaClass,
-    build_fetch_client_with, get_text_with,
+use self::{
+    probes::{ProbeContext, probe_llms_txt, race_markdown_probes},
+    sites::SiteEndpoints,
 };
-use crate::providers::firecrawl_search::KeylessPolicy;
-use crate::quality::{has_minimum_length, passes_quality_gate};
-use crate::ssrf::{HostPolicy, check_public_url};
+use crate::{
+    cache::CallTelemetry,
+    config::HttpConfig,
+    credentials::github::GitHubAuth,
+    decisions::{DecisionAnswer, DecisionCalibration},
+    http::{
+        ConditionalHeaders, DEFAULT_TIMEOUT, DEFAULT_TTFB_TIMEOUT, FETCH_ACCEPT_HEADER, HttpError,
+        HttpOutcome, HttpPayload, HttpRequestOptions, MAX_BODY_BYTES, MAX_RETRY_AFTER, MediaClass,
+        build_fetch_client_with, get_text_with,
+    },
+    providers::firecrawl_search::KeylessPolicy,
+    quality::{has_minimum_length, passes_quality_gate},
+    ssrf::{HostPolicy, check_public_url},
+};
 
 /// Default timeout ceiling for racing alternate/`.md` probes (1.5 seconds).
 pub const DEFAULT_PROBE_TIMEOUT: Duration = Duration::from_millis(1_500);
@@ -317,23 +323,19 @@ pub fn normalize_url(raw: &str) -> Result<Url, FetchError> {
 
 fn repair_scheme(input: &str) -> String {
     let lower = input.to_ascii_lowercase();
-    if lower.starts_with("https://") || lower.starts_with("http://") {
-        return input.to_owned();
-    }
-    if lower.starts_with("https:/")
+    if lower.starts_with("https://") || lower.starts_with("http://") || input.contains("://") {
+        input.to_owned()
+    } else if lower.starts_with("https:/")
         && let Some(rest) = input.get("https:/".len()..)
     {
-        return format!("https://{rest}");
-    }
-    if lower.starts_with("http:/")
+        format!("https://{rest}")
+    } else if lower.starts_with("http:/")
         && let Some(rest) = input.get("http:/".len()..)
     {
-        return format!("http://{rest}");
+        format!("http://{rest}")
+    } else {
+        format!("https://{input}")
     }
-    if input.contains("://") {
-        return input.to_owned();
-    }
-    format!("https://{input}")
 }
 
 /// Executes steps 0 through 7 of the free fetch pipeline.
@@ -487,7 +489,7 @@ async fn fetch_html_steps(
     };
     let mut fallback: Option<FetchResult> = None;
 
-    if let Some(hit) = race_markdown_probes(
+    let winner = if let Some(hit) = race_markdown_probes(
         &ctx,
         &primary.final_url,
         inspection.alternate_markdown_links,
@@ -495,36 +497,53 @@ async fn fetch_html_steps(
     )
     .await
     {
-        return Ok(hit);
-    }
+        Some(hit)
+    } else if let Some(hit) = accept_or_record_primary(
+        url,
+        &primary,
+        "readability",
+        inspection.markdown,
+        &mut fallback,
+    ) {
+        Some(hit)
+    } else if let Some(hit) = accept_or_record_primary(
+        url,
+        &primary,
+        "spa-json",
+        inspection.spa_markdown,
+        &mut fallback,
+    ) {
+        Some(hit)
+    } else {
+        probe_llms_txt(&ctx, &primary.final_url, &mut fallback).await
+    };
 
-    if let Some(markdown) = inspection.markdown {
-        let candidate = primary_extracted_result(url, &primary, "readability", markdown);
-        if readability_passes {
-            return Ok(candidate);
-        }
-        record_fallback(&mut fallback, candidate);
-    }
+    winner
+        .or_else(|| {
+            fallback.map(|mut best| {
+                best.notes.push(
+                    "no step passed the quality gate; returned best partial output".to_owned(),
+                );
+                best
+            })
+        })
+        .ok_or(FetchError::NoUsableContent)
+}
 
-    if let Some(spa_md) = inspection.spa_markdown {
-        let candidate = primary_extracted_result(url, &primary, "spa-json", spa_md);
-        if passes_quality_gate(&candidate.body) {
-            return Ok(candidate);
-        }
-        record_fallback(&mut fallback, candidate);
+fn accept_or_record_primary(
+    requested: &Url,
+    primary: &HttpPayload,
+    method: &str,
+    markdown: Option<String>,
+    fallback: &mut Option<FetchResult>,
+) -> Option<FetchResult> {
+    let candidate = primary_extracted_result(requested, primary, method, markdown?);
+    if passes_quality_gate(&candidate.body) {
+        Some(candidate)
+    } else {
+        record_fallback(fallback, candidate);
+        None
     }
-
-    if let Some(hit) = probe_llms_txt(&ctx, &primary.final_url, &mut fallback).await {
-        return Ok(hit);
-    }
-
-    if let Some(mut best) = fallback {
-        best.notes
-            .push("no step passed the quality gate; returned best partial output".to_owned());
-        return Ok(best);
-    }
-
-    Err(FetchError::NoUsableContent)
 }
 
 fn primary_extracted_result(

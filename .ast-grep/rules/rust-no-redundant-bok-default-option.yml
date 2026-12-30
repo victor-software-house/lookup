@@ -1,0 +1,57 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: no-redundant-bok-default-option
+language: rust
+severity: error
+message: 'Redundant #[bok(default)] on Option<T>; bok::Builder defaults Option to None'
+note: >-
+  Remove plain #[bok(default)] from Option<T> fields because bok::Builder
+  already treats Option<T> as optional with None. Keep #[bok(default = Some(...))]
+  only when supplying a non-None default value.
+ignores:
+  - "crates/api-auth/src/support.rs"
+  - "crates/exa-api/src/generated.rs"
+  - "crates/exa-api/src/generated/**"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated/**"
+  - "crates/firecrawl-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated/**"
+  - "crates/typesafe-api/src/generated.rs"
+  - "crates/typesafe-api/src/generated/**"
+  - "crates/parallel-api/src/generated.rs"
+  - "crates/parallel-api/src/generated/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
+  - "crates/*/tests/it/fixtures/**"
+utils:
+  bok-plain-default-attr:
+    kind: attribute_item
+    regex: '^#\[bok\((?:[^)]*,\s*)?default(?:\s*,|\s*\))'
+  bok-required-attr:
+    all:
+      - kind: attribute_item
+      - regex: '^#\[bok\('
+      - regex: '[(,]\s*required\s*[,)]'
+  attr-stop:
+    not:
+      any:
+        - kind: attribute_item
+        - kind: line_comment
+        - kind: block_comment
+rule:
+  kind: field_declaration
+  all:
+    - has:
+        field: type
+        kind: generic_type
+        has:
+          field: type
+          regex: '^(?:(?:core|std)::option::)?Option$'
+    - follows:
+        matches: bok-plain-default-attr
+        stopBy:
+          matches: attr-stop
+    - not:
+        follows:
+          matches: bok-required-attr
+          stopBy:
+            matches: attr-stop

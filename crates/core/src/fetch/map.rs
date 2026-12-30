@@ -12,29 +12,33 @@
 //! Every redirect hop and every discovered URL is re-checked against the active
 //! SSRF [`HostPolicy`] before inclusion.
 
-use std::collections::HashSet;
-use std::error::Error;
-use std::fmt;
-use std::time::{Duration, Instant};
+use std::{
+    collections::HashSet,
+    error::Error,
+    fmt,
+    time::{Duration, Instant},
+};
 
 use bok::With;
-use lookup_firecrawl_api::client::MapUrlsParams;
-use lookup_firecrawl_api::types::MapUrlsBody;
-use lookup_firecrawl_api::{ApiKey as FirecrawlKey, Client as FirecrawlClient};
+use lookup_firecrawl_api::{
+    ApiKey as FirecrawlKey, Client as FirecrawlClient, client::MapUrlsParams, types::MapUrlsBody,
+};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use url::Url;
 use yolowhtml::{Options as YoloOptions, process as yolo_process};
 
-use crate::cache::{CallTelemetry, PaidMode};
-use crate::credentials::ProviderKey;
-use crate::fetch::normalize_url;
-use crate::http::{
-    DEFAULT_TIMEOUT, DEFAULT_TTFB_TIMEOUT, HttpOutcome, HttpRequestOptions, MAX_BODY_BYTES,
-    MediaClass, get_text_with,
+use crate::{
+    cache::{CallTelemetry, PaidMode},
+    credentials::ProviderKey,
+    fetch::normalize_url,
+    http::{
+        DEFAULT_TIMEOUT, DEFAULT_TTFB_TIMEOUT, HttpOutcome, HttpRequestOptions, MAX_BODY_BYTES,
+        MediaClass, get_text_with,
+    },
+    paid_fetch::{LazyPaidKeys, PaidEndpoints, PaidKeys, build_paid_client, redact_secret},
+    ssrf::{HostPolicy, check_public_url, check_url_syntax},
 };
-use crate::paid_fetch::{LazyPaidKeys, PaidEndpoints, PaidKeys, build_paid_client, redact_secret};
-use crate::ssrf::{HostPolicy, check_public_url, check_url_syntax};
 
 /// Maximum nested child sitemaps expanded from a `<sitemapindex>`.
 const MAX_CHILD_SITEMAPS: usize = 8;
@@ -305,50 +309,43 @@ impl<'a> LinkCollector<'a> {
         }
     }
 
-    fn push_raw(&mut self, raw: &str, title: Option<String>, source: &str) {
-        let Ok(mut parsed) = Url::parse(raw.trim()) else {
-            return;
-        };
-        if !matches!(parsed.scheme(), "http" | "https") {
-            return;
-        }
+    fn accept_url(&self, raw: &str) -> Option<Url> {
+        let mut parsed = Url::parse(raw.trim())
+            .ok()
+            .filter(|url| matches!(url.scheme(), "http" | "https"))?;
         parsed.set_fragment(None);
         if self.options.ignore_query_params {
             parsed.set_query(None);
         }
-        if check_url_syntax(&parsed, self.options.host_policy).is_err() {
-            return;
-        }
+        check_url_syntax(&parsed, self.options.host_policy).ok()?;
         let scope = if self.options.include_subdomains {
             SubdomainScope::IncludeSubdomains
         } else {
             SubdomainScope::ExactHost
         };
-        if !host_matches(
+        let path = parsed.path();
+        let allowed = host_matches(
             parsed.host_str().unwrap_or_default(),
             &self.seed_host,
             scope,
-        ) {
-            return;
-        }
-        let path = parsed.path();
-        if !self.options.include_paths.is_empty()
-            && !self
+        ) && (self.options.include_paths.is_empty()
+            || self
                 .options
                 .include_paths
                 .iter()
-                .any(|prefix| path_matches(path, prefix))
-        {
+                .any(|prefix| path_matches(path, prefix)))
+            && !self
+                .options
+                .exclude_paths
+                .iter()
+                .any(|prefix| path_matches(path, prefix));
+        allowed.then_some(parsed)
+    }
+
+    fn push_raw(&mut self, raw: &str, title: Option<String>, source: &str) {
+        let Some(parsed) = self.accept_url(raw) else {
             return;
-        }
-        if self
-            .options
-            .exclude_paths
-            .iter()
-            .any(|prefix| path_matches(path, prefix))
-        {
-            return;
-        }
+        };
         let key = parsed.to_string();
         if self.seen.insert(key.clone()) {
             let clean_title = title.and_then(|t| {

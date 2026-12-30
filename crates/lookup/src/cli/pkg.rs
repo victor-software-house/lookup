@@ -4,10 +4,12 @@ use std::time::Duration;
 
 use anyhow::Result;
 use ctl_core::prelude::*;
-use lookup_core::cache::CachePolicy;
-use lookup_core::client::PkgCallOptions;
-use lookup_core::config::{Config, MAX_INDEX_LIMIT, PkgProvider};
-use lookup_core::pkg::{PkgEcosystem, PkgQuery};
+use lookup_core::{
+    cache::CachePolicy,
+    client::PkgCallOptions,
+    config::{Config, MAX_INDEX_LIMIT, PkgProvider},
+    pkg::{PkgEcosystem, PkgQuery},
+};
 
 use super::{DaemonRouting, build_sdk_client, command_error, run_async};
 use crate::output::PkgOutput;

@@ -11,35 +11,39 @@
 pub mod firecrawl_batch;
 mod perplexity_context;
 
-use std::collections::BTreeMap;
-use std::fmt;
-use std::time::Duration;
+use std::{collections::BTreeMap, fmt, time::Duration};
 
-use lookup_exa_api::client::GetContentsParams;
-use lookup_exa_api::types::{ContentsRequest, ContentsRequestText0};
-use lookup_exa_api::{ApiKey as ExaKey, Client as ExaClient};
-use lookup_firecrawl_api::client::ScrapeAndExtractFromUrlParams;
-use lookup_firecrawl_api::types::{ScrapeAndExtractFromUrlBody, ScrapeResponse};
-use lookup_parallel_api::client::ExtractV1ExtractPostParams;
-use lookup_parallel_api::types::{
-    AdvancedExtractSettings, AdvancedExtractSettingsFullContent, FetchPolicy, V1ExtractRequest,
+use lookup_exa_api::{
+    ApiKey as ExaKey, Client as ExaClient,
+    client::GetContentsParams,
+    types::{ContentsRequest, ContentsRequestText0},
 };
-use lookup_parallel_api::{ApiKey as ParallelKey, Client as ParallelClient};
-use reqwest::redirect::Policy as RedirectPolicy;
-use reqwest::{Client, StatusCode};
+use lookup_firecrawl_api::{
+    client::ScrapeAndExtractFromUrlParams,
+    types::{ScrapeAndExtractFromUrlBody, ScrapeResponse},
+};
+use lookup_parallel_api::{
+    ApiKey as ParallelKey, Client as ParallelClient,
+    client::ExtractV1ExtractPostParams,
+    types::{
+        AdvancedExtractSettings, AdvancedExtractSettingsFullContent, FetchPolicy, V1ExtractRequest,
+    },
+};
+use reqwest::{Client, StatusCode, redirect::Policy as RedirectPolicy};
 use url::Url;
 
 use self::perplexity_context::fetch_via_perplexity;
-use crate::cache::{CallTelemetry, PaidMode, classify_failure};
-use crate::client::render::join_paragraphs;
-use crate::config::{PaidFetchProvider, walk_providers};
-use crate::credentials::{SecretBroker, non_empty_env};
-use crate::fetch::{
-    FetchError, FetchOptions, FetchResult, FreeFetchOutcome, fetch_free_conditional, normalize_url,
-};
-use crate::http::{ConditionalHeaders, HttpError};
-use crate::providers::firecrawl_search::{
-    KEYLESS_FALLBACK_NOTE, KeylessPolicy, build_firecrawl_client,
+use crate::{
+    cache::{CallTelemetry, PaidMode, classify_failure},
+    client::render::join_paragraphs,
+    config::{PaidFetchProvider, walk_providers},
+    credentials::{SecretBroker, non_empty_env},
+    fetch::{
+        FetchError, FetchOptions, FetchResult, FreeFetchOutcome, fetch_free_conditional,
+        normalize_url,
+    },
+    http::{ConditionalHeaders, HttpError},
+    providers::firecrawl_search::{KEYLESS_FALLBACK_NOTE, KeylessPolicy, build_firecrawl_client},
 };
 
 /// Base URLs for paid fetch providers (production defaults or local test

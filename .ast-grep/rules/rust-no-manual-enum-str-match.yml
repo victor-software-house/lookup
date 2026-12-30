@@ -1,0 +1,202 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: no-manual-enum-str-match
+language: rust
+severity: error
+message: Derive bok::EnumStr instead of writing a manual string/variant match method
+note: >-
+  Manual match tables converting unit enum variants to or from wire
+  strings duplicate canonical names, aliases, Display, FromStr, and serde logic.
+  Replace them with #[derive(bok::EnumStr)] and #[bok(rename_all = ..., serde)].
+ignores:
+  - "crates/api-auth/src/support.rs"
+  - "crates/exa-api/src/generated.rs"
+  - "crates/exa-api/src/generated/**"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated/**"
+  - "crates/firecrawl-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated/**"
+  - "crates/typesafe-api/src/generated.rs"
+  - "crates/typesafe-api/src/generated/**"
+  - "crates/parallel-api/src/generated.rs"
+  - "crates/parallel-api/src/generated/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
+  - "crates/*/tests/it/fixtures/**"
+utils:
+  unit-to-str-arm:
+    kind: match_arm
+    all:
+      - has:
+          field: pattern
+          kind: match_pattern
+          regex: '^Self::[A-Z][A-Za-z0-9_]*$'
+      - has:
+          field: value
+          kind: string_literal
+          regex: '^"[^\s"]+"$'
+  str-to-unit-arm:
+    kind: match_arm
+    all:
+      - has:
+          field: pattern
+          kind: match_pattern
+          has:
+            kind: string_literal
+            stopBy: end
+          not:
+            has:
+              field: condition
+              regex: '.+'
+      - has:
+          field: value
+          kind: call_expression
+          regex: '^(?:Some|Ok)\(Self::[A-Z][A-Za-z0-9_]*\)$'
+  fallback-constructs-variant:
+    kind: match_arm
+    all:
+      - has:
+          field: pattern
+          kind: match_pattern
+          not:
+            has:
+              kind: string_literal
+              stopBy: end
+      - has:
+          field: value
+          regex: '^(?:Some|Ok)\('
+  self-match-body:
+    kind: match_expression
+    all:
+      - has:
+          field: value
+          regex: '^\*?self$'
+      - has:
+          field: body
+          kind: match_block
+          all:
+            - has:
+                all:
+                  - matches: unit-to-str-arm
+                  - precedes:
+                      stopBy: end
+                      all:
+                        - matches: unit-to-str-arm
+                        - precedes:
+                            stopBy: end
+                            matches: unit-to-str-arm
+            - not:
+                has:
+                  kind: match_arm
+                  not:
+                    matches: unit-to-str-arm
+  str-match-body:
+    kind: match_expression
+    has:
+      field: body
+      kind: match_block
+      all:
+        - has:
+            all:
+              - matches: str-to-unit-arm
+              - precedes:
+                  stopBy: end
+                  all:
+                    - matches: str-to-unit-arm
+                    - precedes:
+                        stopBy: end
+                        matches: str-to-unit-arm
+        - not:
+            has:
+              matches: fallback-constructs-variant
+rule:
+  any:
+    - all:
+        - kind: function_item
+        - inside:
+            kind: declaration_list
+            stopBy: neighbor
+            inside:
+              kind: impl_item
+              stopBy: neighbor
+              not:
+                has:
+                  field: trait
+                  regex: '.+'
+                  stopBy: neighbor
+        - has:
+            field: name
+            kind: identifier
+            regex: '^(?:as_str|as_wire|as_key|as_name|to_str|wire_name)$'
+        - has:
+            field: parameters
+            any:
+              - pattern:
+                  context: 'fn f(self) {}'
+                  selector: parameters
+              - pattern:
+                  context: 'fn f(&self) {}'
+                  selector: parameters
+        - has:
+            field: body
+            kind: block
+            any:
+              - has:
+                  stopBy: neighbor
+                  matches: self-match-body
+              - has:
+                  stopBy: neighbor
+                  kind: expression_statement
+                  has:
+                    stopBy: neighbor
+                    matches: self-match-body
+    - all:
+        - kind: function_item
+        - any:
+            - all:
+                - inside:
+                    kind: declaration_list
+                    stopBy: neighbor
+                    inside:
+                      kind: impl_item
+                      stopBy: neighbor
+                      not:
+                        has:
+                          field: trait
+                          regex: '.+'
+                          stopBy: neighbor
+                - has:
+                    field: name
+                    kind: identifier
+                    regex: '^(?:parse|parse_str|from_str|from_wire|from_key|from_name|try_from_str)$'
+            - all:
+                - inside:
+                    kind: declaration_list
+                    stopBy: neighbor
+                    inside:
+                      kind: impl_item
+                      stopBy: neighbor
+                      has:
+                        field: trait
+                        regex: '\bFromStr$'
+                - has:
+                    field: name
+                    kind: identifier
+                    regex: '^from_str$'
+        - has:
+            field: parameters
+            pattern:
+              context: 'fn f($RAW: &str) {}'
+              selector: parameters
+        - has:
+            field: body
+            kind: block
+            any:
+              - has:
+                  stopBy: neighbor
+                  matches: str-match-body
+              - has:
+                  stopBy: neighbor
+                  kind: expression_statement
+                  has:
+                    stopBy: neighbor
+                    matches: str-match-body

@@ -2,32 +2,32 @@
 //! Perplexity async sonar, Parallel tasks & responses) and Parallel grounded
 //! decisions.
 
-use std::collections::BTreeMap;
-use std::sync::Arc;
-use std::time::Duration;
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
-use lookup_core::cache::{CachePolicy, CacheStatus, PaidMode};
-use lookup_core::client::{DecideCallOptions, LookupClient, PkgCallOptions};
-use lookup_core::code::{
-    CodeCredentials, CodeEndpoints, CodeQuery, CodeRunContext, run_code_search,
+use lookup_core::{
+    cache::{CachePolicy, CacheStatus, PaidMode},
+    client::{DecideCallOptions, LookupClient, PkgCallOptions},
+    code::{CodeCredentials, CodeEndpoints, CodeQuery, CodeRunContext, run_code_search},
+    config::{
+        CodeProvider, Config, DecideProvider, FirecrawlConfig, GitHubConfig, PkgProvider,
+        SecretsConfig,
+    },
+    credentials::{SecretBroker, github::GitHubAuth},
+    decisions::{DecideEndpoints, DecisionQuestion, NoulCriteria},
+    firecrawl_batch::FirecrawlBatchScrapeRequest,
+    paid_fetch::{PaidEndpoints, PaidKeys},
+    pkg::{PkgEcosystem, PkgEndpoints},
+    research::{
+        ExaAgentRunRequest, ParallelResponseRequest, ParallelTaskRunRequest,
+        PerplexityAsyncSonarRequest, ResearchError, ResearchPollConfig,
+    },
+    search::SearchEndpoints,
 };
-use lookup_core::config::{
-    CodeProvider, Config, DecideProvider, FirecrawlConfig, GitHubConfig, PkgProvider, SecretsConfig,
-};
-use lookup_core::credentials::SecretBroker;
-use lookup_core::credentials::github::GitHubAuth;
-use lookup_core::decisions::{DecideEndpoints, DecisionQuestion, NoulCriteria};
-use lookup_core::firecrawl_batch::FirecrawlBatchScrapeRequest;
-use lookup_core::paid_fetch::{PaidEndpoints, PaidKeys};
-use lookup_core::pkg::{PkgEcosystem, PkgEndpoints};
-use lookup_core::research::{
-    ExaAgentRunRequest, ParallelResponseRequest, ParallelTaskRunRequest,
-    PerplexityAsyncSonarRequest, ResearchError, ResearchPollConfig,
-};
-use lookup_core::search::SearchEndpoints;
 use serde_json::json;
-use wiremock::matchers::{body_string_contains, method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{body_string_contains, method, path},
+};
 
 use super::common;
 

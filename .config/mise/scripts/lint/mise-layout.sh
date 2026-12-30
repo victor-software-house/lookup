@@ -7,7 +7,7 @@
 # Unset them before the first git call.
 render=$(pwd)
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
-commit=dbc39e68f816870345dc407de5a2cb2d45722cc6
+commit=9ba015b38d940ed2341c1432d01bb101b305e87e
 policy=$(git rev-parse --git-path "workflow-policy/$commit") || exit 1
 scripts=$(git rev-parse --git-path "mise-scripts.$$.yaml") || exit 1
 trap 'rm -f "$scripts"' EXIT
@@ -29,7 +29,7 @@ if [ ! -d "$policy" ]; then
   trap 'rm -rf "${policy:?}.part"; rmdir "$policy.lock" 2>/dev/null; rm -f "$scripts"' EXIT
   if [ ! -d "$policy" ]; then
     rm -rf "${policy:?}.part"
-    url='git::https://github.com/victor-software-house/actions.git//policy?ref=dbc39e68f816870345dc407de5a2cb2d45722cc6'
+    url='git::https://github.com/victor-software-house/actions.git//policy?ref=9ba015b38d940ed2341c1432d01bb101b305e87e'
     if conftest pull --absolute-paths -p "$policy.part" "$url"; then
       mv "$policy.part" "$policy"
     fi
@@ -46,6 +46,7 @@ files=$(git -c core.quotePath=false ls-files \
   ':(glob).config/mise/conf.d/*.toml' \
   ':(glob).mise/conf.d/*.toml' \
   ':(glob)mise/conf.d/*.toml' \
+  ':(glob).mise-tasks/**/*.toml' \
   ':(glob)mise-tasks/**/*.toml') || exit 1
 if [ -z "$files" ]; then
   empty=$(git rev-parse --git-path "mise-empty.$$.json") || exit 1

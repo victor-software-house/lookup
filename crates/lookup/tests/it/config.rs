@@ -5,11 +5,13 @@
 use std::time::Duration;
 
 use indoc::indoc;
-use lookup::cache::{PaidMode, open_cache_with_limits};
-use lookup::config::{
-    AnswerProvider, Config, ConfigError, ExaSearchMode, PaidFetchProvider, ParallelSearchMode,
-    PerplexityEffort, PerplexitySearchMode, PerplexityTarget, SearchProvider, load_config,
-    parse_config, walk_providers,
+use lookup::{
+    cache::{PaidMode, open_cache_with_limits},
+    config::{
+        AnswerProvider, Config, ConfigError, ExaSearchMode, PaidFetchProvider, ParallelSearchMode,
+        PerplexityEffort, PerplexitySearchMode, PerplexityTarget, SearchProvider, load_config,
+        parse_config, walk_providers,
+    },
 };
 use rstest::rstest;
 

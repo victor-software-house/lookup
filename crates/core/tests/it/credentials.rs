@@ -4,27 +4,34 @@
 //! `unixd-secrets` caching and invalidation, zero-leak status reporting, and
 //! daemon RPC resolution without process env vars.
 
-use std::collections::HashMap;
-use std::fs;
-use std::pin::Pin;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::{
+    collections::HashMap,
+    fs,
+    pin::Pin,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
 
 use indoc::{formatdoc, indoc};
-use lookup_core::cache::open_cache;
-use lookup_core::config::{Config, HttpConfig, PaidFetchProvider, SecretsConfig};
-use lookup_core::credentials::{
-    CredentialError, KeystoreBackend, KeystoreRead, ProviderKey, SecretBroker, read_secret_line,
+use lookup_core::{
+    cache::open_cache,
+    config::{Config, HttpConfig, PaidFetchProvider, SecretsConfig},
+    credentials::{
+        CredentialError, KeystoreBackend, KeystoreRead, ProviderKey, SecretBroker, read_secret_line,
+    },
+    daemon::{DaemonRequest, LookupRpcHandler},
+    http::build_fetch_client_with,
+    paid_fetch::PaidEndpoints,
 };
-use lookup_core::daemon::{DaemonRequest, LookupRpcHandler};
-use lookup_core::http::build_fetch_client_with;
-use lookup_core::paid_fetch::PaidEndpoints;
 use serde_json::json;
-use unixd::secrets::SecretLimits;
-use unixd::tokio::AsyncRpcHandler as _;
-use wiremock::matchers::{header, method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use unixd::{secrets::SecretLimits, tokio::AsyncRpcHandler as _};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{header, method, path},
+};
 
 use super::common;
 

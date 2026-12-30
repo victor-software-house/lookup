@@ -2,15 +2,16 @@
 
 use std::sync::Arc;
 
-use lookup_core::client::LookupClient;
-use lookup_core::config::SecretsConfig;
-use lookup_core::credentials::SecretBroker;
-use lookup_core::docs::DocsEndpoints;
-use lookup_core::pkg::PkgEndpoints;
+use lookup_core::{
+    client::LookupClient, config::SecretsConfig, credentials::SecretBroker, docs::DocsEndpoints,
+    pkg::PkgEndpoints,
+};
 use lookup_mcp::{DocsToolParams, LookupMcpServer, PkgToolParams};
 use serde_json::json;
-use wiremock::matchers::{method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{method, path},
+};
 
 #[tokio::test]
 async fn mcp_pkg_and_docs_tools_return_structured_content_and_artifacts() {

@@ -10,8 +10,16 @@ note: >-
   or printing `usage: $0` by hand.
 files:
   - "mise-tasks/**"
+  - ".mise-tasks/**"
+  - "mise/tasks/**"
+  - ".mise/tasks/**"
+  - ".config/mise/tasks/**"
 ignores:
   - "mise-tasks/lib/**"
+  - ".mise-tasks/lib/**"
+  - "mise/tasks/lib/**"
+  - ".mise/tasks/lib/**"
+  - ".config/mise/tasks/lib/**"
 utils:
   top-level:
     not:

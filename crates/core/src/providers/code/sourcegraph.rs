@@ -7,8 +7,7 @@ use serde::Deserialize;
 use url::Url;
 
 use super::{CodeHit, CodeQuery, CodeSearchScope};
-use crate::http::read_bounded_utf8;
-use crate::paid_fetch::build_paid_client;
+use crate::{http::read_bounded_utf8, paid_fetch::build_paid_client};
 
 /// Maximum SSE stream payload read from Sourcegraph (4 MiB).
 const MAX_SOURCEGRAPH_BYTES: usize = 4 * 1024 * 1024;

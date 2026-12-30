@@ -17,42 +17,49 @@ pub mod schema;
 pub mod store;
 pub mod tools;
 
-use std::collections::HashSet;
-use std::sync::Arc;
-use std::time::Duration;
+use std::{collections::HashSet, sync::Arc, time::Duration};
 
-use lookup_core::cache::{CachePolicy, CacheStatus, CallTelemetry, PaidMode};
-use lookup_core::client::{AnswerCallOptions, DecideCallOptions, FetchCallOptions, LookupClient};
-use lookup_core::config::{AnswerProvider, DecideProvider, PaidFetchProvider};
-use lookup_core::decisions::parse_decision_specs;
-use rmcp::ErrorData as McpError;
-use rmcp::handler::server::common::schema_for_type;
-use rmcp::model::{
-    CallToolResult, ContentBlock, ProgressNotificationParam, ProgressToken, Tool, ToolAnnotations,
+use lookup_core::{
+    cache::{CachePolicy, CacheStatus, CallTelemetry, PaidMode},
+    client::{AnswerCallOptions, DecideCallOptions, FetchCallOptions, LookupClient},
+    config::{AnswerProvider, DecideProvider, PaidFetchProvider},
+    decisions::parse_decision_specs,
 };
-use rmcp::schemars::JsonSchema;
-use rmcp::service::{Peer, RequestContext, RoleServer};
+use rmcp::{
+    ErrorData as McpError,
+    handler::server::common::schema_for_type,
+    model::{
+        CallToolResult, ContentBlock, ProgressNotificationParam, ProgressToken, Tool,
+        ToolAnnotations,
+    },
+    schemars::JsonSchema,
+    service::{Peer, RequestContext, RoleServer},
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-pub use self::code::CodeToolParams;
-pub use self::decide::DecideToolParams;
-pub use self::docs::DocsToolParams;
-pub use self::handler::{McpServeError, serve_stdio};
-pub use self::pkg::PkgToolParams;
-use self::render::{
-    artifact_resource, page_resource, render_answer_markdown, render_fetch_markdown,
-    render_search_markdown,
+pub use self::{
+    code::CodeToolParams,
+    decide::DecideToolParams,
+    docs::DocsToolParams,
+    handler::{McpServeError, serve_stdio},
+    pkg::PkgToolParams,
+    store::{
+        ARTIFACT_URI_PREFIX, ArtifactMeta, LEGACY_PAGE_URI_PREFIX, PAGE_URI_PREFIX, PageSlice,
+        SessionArtifactStore, SessionPageStore, StoredArtifact, StoredPage,
+    },
+    tools::{CrawlToolParams, MapToolParams, SynthesizeToolParams},
 };
-use self::schema::{
-    AnswerToolOutput, CodeToolOutput, CrawlToolOutput, DecideToolOutput, DocsToolOutput,
-    FetchOutputSchema, FetchToolOutput, MapToolOutput, PkgToolOutput, SearchToolOutput,
+use self::{
+    render::{
+        artifact_resource, page_resource, render_answer_markdown, render_fetch_markdown,
+        render_search_markdown,
+    },
+    schema::{
+        AnswerToolOutput, CodeToolOutput, CrawlToolOutput, DecideToolOutput, DocsToolOutput,
+        FetchOutputSchema, FetchToolOutput, MapToolOutput, PkgToolOutput, SearchToolOutput,
+    },
 };
-pub use self::store::{
-    ARTIFACT_URI_PREFIX, ArtifactMeta, LEGACY_PAGE_URI_PREFIX, PAGE_URI_PREFIX, PageSlice,
-    SessionArtifactStore, SessionPageStore, StoredArtifact, StoredPage,
-};
-pub use self::tools::{CrawlToolParams, MapToolParams, SynthesizeToolParams};
 
 /// Helper forwarding incremental MCP `notifications/progress` messages when
 /// the client supplied a `_meta.progressToken` on the request.
@@ -429,27 +436,28 @@ impl LookupMcpServer {
             .page_id
             .as_deref()
             .is_some_and(|id| !id.trim().is_empty());
-        let modes = usize::from(has_url) + usize::from(has_urls) + usize::from(has_page);
-        if modes != 1 {
-            return Err(McpError::invalid_params(
-                "provide exactly one of `url`, `urls`, or `page_id`",
-                None,
-            ));
-        }
-
-        if has_urls {
-            let call_opts = build_fetch_call_opts(&params)?;
-            return tools::run_batch_fetch(
-                &self.client,
-                &self.pages,
-                &self.artifacts,
-                params.urls,
-                call_opts,
-                offset,
-                length,
-                progress,
-            )
-            .await;
+        match (has_url, has_urls, has_page) {
+            (false, true, false) => {
+                let call_opts = build_fetch_call_opts(&params)?;
+                return tools::run_batch_fetch(
+                    &self.client,
+                    &self.pages,
+                    &self.artifacts,
+                    params.urls,
+                    call_opts,
+                    offset,
+                    length,
+                    progress,
+                )
+                .await;
+            }
+            (true, false, false) | (false, false, true) => {}
+            _ => {
+                return Err(McpError::invalid_params(
+                    "provide exactly one of `url`, `urls`, or `page_id`",
+                    None,
+                ));
+            }
         }
 
         let mut stored = if let Some(page_id) = params.page_id.as_deref() {

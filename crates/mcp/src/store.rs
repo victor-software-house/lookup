@@ -7,12 +7,13 @@
 //!   `lookup://artifacts/{id}` URIs capped by `max_session_artifacts` and
 //!   `max_session_artifact_bytes`.
 
-use std::collections::{HashMap, VecDeque};
-use std::sync::{Mutex, PoisonError};
+use std::{
+    collections::{HashMap, VecDeque},
+    sync::{Mutex, PoisonError},
+};
 
 use lookup_core::fetch::FetchResult;
-use rmcp::model::Annotations;
-use rmcp::schemars::JsonSchema;
+use rmcp::{model::Annotations, schemars::JsonSchema};
 use serde::Serialize;
 use serde_json::Value;
 

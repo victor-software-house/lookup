@@ -3,18 +3,22 @@
 
 use std::time::Duration;
 
-use lookup::cache::{CachePolicy, PaidMode, open_cache};
-use lookup::client::{LookupClient, SearchCallOptions, SynthesizeCallOptions};
-use lookup::config::{Config, ExaSearchMode, SearchProvider, default_search_order};
-use lookup::paid_fetch::PaidKeys;
-use lookup::search::{
-    MAX_EXA_ADDITIONAL_QUERIES, SearchEndpoints, SearchError, SearchQuery, run_search,
-    search_cache_key, search_cached,
+use lookup::{
+    cache::{CachePolicy, PaidMode, open_cache},
+    client::{LookupClient, SearchCallOptions, SynthesizeCallOptions},
+    config::{Config, ExaSearchMode, SearchProvider, default_search_order},
+    paid_fetch::PaidKeys,
+    search::{
+        MAX_EXA_ADDITIONAL_QUERIES, SearchEndpoints, SearchError, SearchQuery, run_search,
+        search_cache_key, search_cached,
+    },
 };
 use rstest::rstest;
 use serde_json::{Value, json};
-use wiremock::matchers::{body_partial_json, header, method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{body_partial_json, header, method, path},
+};
 
 use super::common;
 

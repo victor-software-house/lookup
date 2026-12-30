@@ -8,24 +8,25 @@ mod context7;
 mod deepwiki;
 mod docs_rs;
 
-use std::fmt;
-use std::time::Duration;
+use std::{fmt, time::Duration};
 
 use bok::With;
 use serde::{Deserialize, Serialize};
 use thiserror::Error as ThisError;
 use unixd::cache::{Cache, Error as CacheError, Key, Policy};
 
-use crate::cache::{
-    CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheStatus, CacheableResult, CallTelemetry,
-    PaidMode, cached_request,
+use crate::{
+    cache::{
+        CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheStatus, CacheableResult, CallTelemetry,
+        PaidMode, cached_request,
+    },
+    config::{
+        DEFAULT_CONTEXT7_URL, DEFAULT_DEEPWIKI_MCP_URL, DEFAULT_DOCS_RS_URL, DEFAULT_INDEX_LIMIT,
+        DocsConfig, MAX_INDEX_LIMIT,
+    },
+    credentials::{ProviderKey, SecretBroker},
+    providers::{DocsProvider, ProviderSpec, provider_cache_part},
 };
-use crate::config::{
-    DEFAULT_CONTEXT7_URL, DEFAULT_DEEPWIKI_MCP_URL, DEFAULT_DOCS_RS_URL, DEFAULT_INDEX_LIMIT,
-    DocsConfig, MAX_INDEX_LIMIT,
-};
-use crate::credentials::{ProviderKey, SecretBroker};
-use crate::providers::{DocsProvider, ProviderSpec, provider_cache_part};
 
 /// Parameters for one `lookup docs` call.
 #[derive(Clone, Debug, PartialEq, Eq, With)]
@@ -330,15 +331,16 @@ pub async fn run_docs_search(
     request: &DocsQuery,
     ctx: &DocsRunContext<'_>,
 ) -> Result<DocsResult, DocsError> {
-    if request.query.trim().is_empty() {
-        return Err(DocsError::EmptyQuery);
-    }
-    if !(1..=MAX_INDEX_LIMIT).contains(&request.limit) {
-        return Err(DocsError::InvalidLimit {
+    (!request.query.trim().is_empty())
+        .then_some(())
+        .ok_or(DocsError::EmptyQuery)?;
+    (1..=MAX_INDEX_LIMIT)
+        .contains(&request.limit)
+        .then_some(())
+        .ok_or(DocsError::InvalidLimit {
             limit: request.limit,
             max: MAX_INDEX_LIMIT,
-        });
-    }
+        })?;
 
     if let Some(provider) = ctx.only {
         if ctx.paid == PaidMode::Disabled && provider.is_paid() {

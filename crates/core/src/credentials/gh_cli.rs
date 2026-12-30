@@ -1,16 +1,17 @@
 //! GitHub CLI (`gh`) `hosts.yml` parsing and bounded `gh auth token`
 //! subprocess fallback for host-scoped GitHub authentication.
 
-use std::collections::BTreeMap;
-use std::ffi::OsString;
-use std::path::{Path, PathBuf};
-use std::process::Stdio;
-use std::time::Duration;
-use std::{env, fs};
+use std::{
+    collections::BTreeMap,
+    env,
+    ffi::OsString,
+    fs,
+    path::{Path, PathBuf},
+    process::Stdio,
+    time::Duration,
+};
 
-use tokio::io::AsyncReadExt as _;
-use tokio::process::Command;
-use tokio::time;
+use tokio::{io::AsyncReadExt as _, process::Command, time};
 use unixd::secrets::Zeroize as _;
 
 use crate::config::normalize_github_host;
@@ -167,24 +168,23 @@ pub(super) async fn run_gh_auth_token(
     let read_and_wait = async move {
         let mut buf = Vec::with_capacity(MAX_GH_TOKEN_BYTES + 1);
         let mut limited = stdout.take(MAX_GH_TOKEN_BYTES_U64 + 1);
-        if limited.read_to_end(&mut buf).await.is_err() {
-            buf.zeroize();
-            return None;
+        let outcome = async {
+            limited.read_to_end(&mut buf).await.ok()?;
+            if buf.len() > MAX_GH_TOKEN_BYTES {
+                let _ = child.kill().await;
+                return None;
+            }
+            let status = child.wait().await.ok()?;
+            let text = status
+                .success()
+                .then(|| str::from_utf8(&buf).ok())
+                .flatten()?
+                .trim();
+            (!text.is_empty()).then(|| text.to_owned())
         }
-        if buf.len() > MAX_GH_TOKEN_BYTES {
-            buf.zeroize();
-            let _ = child.kill().await;
-            return None;
-        }
-        let status = child.wait().await.ok()?;
-        if !status.success() {
-            buf.zeroize();
-            return None;
-        }
-        let mut text = String::from_utf8(buf).ok()?;
-        let trimmed = text.trim().to_owned();
-        text.zeroize();
-        (!trimmed.is_empty()).then_some(trimmed)
+        .await;
+        buf.zeroize();
+        outcome
     };
 
     if timeout.is_zero() {

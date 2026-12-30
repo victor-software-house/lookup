@@ -1,10 +1,14 @@
 //! Shared fixture and scratch-directory helpers for `lookup-core` integration
 //! tests.
 
-use std::fs::{self, Permissions};
-use std::os::unix::fs::{PermissionsExt as _, symlink};
-use std::os::unix::net::UnixListener;
-use std::path::{Path, PathBuf};
+use std::{
+    fs::{self, Permissions},
+    os::unix::{
+        fs::{PermissionsExt as _, symlink},
+        net::UnixListener,
+    },
+    path::{Path, PathBuf},
+};
 
 use tempfile::{Builder, TempDir};
 

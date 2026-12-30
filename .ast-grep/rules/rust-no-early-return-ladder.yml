@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: no-early-return-ladder
+language: rust
+severity: error
+message: Three or more early-return guards in one block; prefer match or Option/Result combinators
+note: >-
+  Stacking three or more `let ... else { return ...; }` or `if ... { return ...; }`
+  guards in one block acts like a long `if`/`else if` ladder and hides control
+  flow. Express the branching declaratively with `match` (including tuple
+  matches), `Option`/`Result` combinators (`.and_then`, `.map`, `.transpose`,
+  `?`), or a small focused helper.
+ignores:
+  - "crates/api-auth/src/support.rs"
+  - "crates/exa-api/src/generated.rs"
+  - "crates/exa-api/src/generated/**"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated/**"
+  - "crates/firecrawl-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated/**"
+  - "crates/typesafe-api/src/generated.rs"
+  - "crates/typesafe-api/src/generated/**"
+  - "crates/parallel-api/src/generated.rs"
+  - "crates/parallel-api/src/generated/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
+  - "crates/*/tests/it/fixtures/**"
+rule:
+  all:
+    - matches: rust-early-return-guard
+    - not:
+        follows:
+          stopBy: end
+          matches: rust-early-return-guard
+    - precedes:
+        stopBy: end
+        all:
+          - matches: rust-early-return-guard
+          - precedes:
+              stopBy: end
+              matches: rust-early-return-guard

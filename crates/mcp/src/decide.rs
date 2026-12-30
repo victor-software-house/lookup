@@ -1,22 +1,28 @@
 //! MCP `decide` tool schema and handler.
 
-use std::collections::BTreeMap;
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 
-use lookup_core::cache::{CachePolicy, PaidMode};
-use lookup_core::client::{DecideCallOptions, LookupClient};
-use lookup_core::config::DecideProvider;
-use lookup_core::decisions::{DecisionQuestion, parse_decision_specs, parse_questions_json};
-use rmcp::ErrorData as McpError;
-use rmcp::model::{CallToolResult, ContentBlock};
-use rmcp::schemars::JsonSchema;
+use lookup_core::{
+    cache::{CachePolicy, PaidMode},
+    client::{DecideCallOptions, LookupClient},
+    config::DecideProvider,
+    decisions::{DecisionQuestion, parse_decision_specs, parse_questions_json},
+};
+use rmcp::{
+    ErrorData as McpError,
+    model::{CallToolResult, ContentBlock},
+    schemars::JsonSchema,
+};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::render::render_decide_markdown;
-use crate::schema::DecideToolOutput;
-use crate::store::{SessionArtifactStore, SessionPageStore};
-use crate::{record_artifact_block, structured_success_with_blocks, tool_error};
+use crate::{
+    record_artifact_block,
+    render::render_decide_markdown,
+    schema::DecideToolOutput,
+    store::{SessionArtifactStore, SessionPageStore},
+    structured_success_with_blocks, tool_error,
+};
 
 /// Input parameters for the MCP `decide` tool.
 #[derive(Clone, Debug, Deserialize, JsonSchema)]

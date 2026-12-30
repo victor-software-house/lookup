@@ -12,38 +12,47 @@
 //! 6. `gh` CLI `hosts.yml` (`oauth_token` under the exact host block).
 //! 7. Optional bounded `gh auth token --hostname <host>` subprocess.
 
-use std::collections::{BTreeMap, HashMap};
-use std::ffi::OsString;
-use std::fmt;
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::{
+    collections::{BTreeMap, HashMap},
+    ffi::OsString,
+    fmt,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
 
-use reqwest::Client;
-use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderValue};
+use bok::With;
+use reqwest::{
+    Client,
+    header::{ACCEPT, AUTHORIZATION, HeaderValue},
+};
 use serde::{Deserialize, Serialize};
 use tokio::{task, time};
-use unixd::secrets::Zeroize as _;
-use unixd::tokio::AsyncSingleFlight;
+use unixd::{secrets::Zeroize as _, tokio::AsyncSingleFlight};
 use url::Url;
 
-pub use super::gh_cli::parse_gh_hosts_yml;
-use super::gh_cli::{read_gh_hosts_token, run_gh_auth_token};
-pub use super::github_error::GitHubAuthError;
-use super::github_oauth::{
-    EnvReadPolicy, FreshReadMode, GitHubDevicePrompt, GitHubOAuthSession, OriginSecurity,
-    RetainedOAuthSession, current_unix_epoch, load_latest_oauth_session, oauth_account_name,
-    persist_or_retain_oauth_session, refresh_oauth_session, resolve_oauth_client_id,
-    run_device_flow,
+use super::{
+    ProviderKey, SecretBroker,
+    gh_cli::{read_gh_hosts_token, run_gh_auth_token},
+    github_oauth::{
+        EnvReadPolicy, FreshReadMode, GitHubDevicePrompt, GitHubOAuthSession, OriginSecurity,
+        RetainedOAuthSession, current_unix_epoch, load_latest_oauth_session, oauth_account_name,
+        persist_or_retain_oauth_session, refresh_oauth_session, resolve_oauth_client_id,
+        run_device_flow,
+    },
+    github_rate_limit::{is_rate_limited, parse_retry_after_header},
+    non_empty_env,
 };
-pub use super::github_rate_limit::{
-    GitHubRateLimit, GitHubRateLimitTracker, parse_rate_limit_headers,
+pub use super::{
+    gh_cli::parse_gh_hosts_yml,
+    github_error::GitHubAuthError,
+    github_rate_limit::{GitHubRateLimit, GitHubRateLimitTracker, parse_rate_limit_headers},
 };
-use super::github_rate_limit::{is_rate_limited, parse_retry_after_header};
-use super::{ProviderKey, SecretBroker, non_empty_env};
-use crate::config::{GitHubConfig, normalize_github_host};
-use crate::http::read_bounded_utf8;
-use crate::paid_fetch::build_paid_client;
+use crate::{
+    config::{GitHubConfig, normalize_github_host},
+    http::read_bounded_utf8,
+    paid_fetch::build_paid_client,
+};
 
 /// GitHub REST API version header attached to every authenticated GitHub call.
 pub const GITHUB_API_VERSION: &str = "2022-11-28";
@@ -154,12 +163,20 @@ pub struct GitHubGetRequest<'a> {
 
 /// Host-scoped GitHub credential resolver, Device Flow OAuth manager, and
 /// non-redirecting authenticated REST client.
+#[derive(With)]
+#[bok(with(only, vis = pub))]
 pub struct GitHubAuth {
     config: GitHubConfig,
     broker: Arc<SecretBroker>,
     client: Client,
+    /// Overrides the OAuth base URL (defaults to `https://{host}`) for tests.
+    #[bok(with(rename = "oauth_base"), into)]
     oauth_base_override: Option<String>,
+    /// Overrides the `gh` CLI `hosts.yml` path for deterministic tests.
+    #[bok(with(rename = "gh_hosts_path"))]
     gh_hosts_path_override: Option<PathBuf>,
+    /// Overrides the `gh` executable path for deterministic tests.
+    #[bok(with(rename = "gh_program"), into)]
     gh_program_override: Option<OsString>,
     allow_insecure_origin: bool,
     rate_limits: Arc<GitHubRateLimitTracker>,
@@ -204,27 +221,6 @@ impl GitHubAuth {
         })
     }
 
-    /// Overrides the OAuth base URL (defaults to `https://{host}`) for tests.
-    #[must_use]
-    pub fn with_oauth_base(mut self, base: impl Into<String>) -> Self {
-        self.oauth_base_override = Some(base.into());
-        self
-    }
-
-    /// Overrides the `gh` CLI `hosts.yml` path for deterministic tests.
-    #[must_use]
-    pub fn with_gh_hosts_path(mut self, path: PathBuf) -> Self {
-        self.gh_hosts_path_override = Some(path);
-        self
-    }
-
-    /// Overrides the `gh` executable path for deterministic tests.
-    #[must_use]
-    pub fn with_gh_program(mut self, program: impl Into<OsString>) -> Self {
-        self.gh_program_override = Some(program.into());
-        self
-    }
-
     /// Permits non-HTTPS `api_base` / `oauth_client_id_url` origin matching
     /// against local test servers (never enabled by default in production).
     #[must_use]
@@ -265,44 +261,56 @@ impl GitHubAuth {
     /// needed.
     pub async fn resolve_token(&self, host: &str) -> Option<ResolvedGitHubToken> {
         let normalized = normalize_github_host(host);
-
         if let Some(env_token) = self.resolve_env_token(&normalized) {
-            return Some(env_token);
-        }
-
-        if let Some(oauth_token) = self.resolve_oauth_token(&normalized).await {
-            return Some(oauth_token);
-        }
-
-        if (normalized == "github.com" || normalized == self.config.normalized_host())
+            Some(env_token)
+        } else if let Some(oauth_token) = self.resolve_oauth_token(&normalized).await {
+            Some(oauth_token)
+        } else if (normalized == "github.com" || normalized == self.config.normalized_host())
             && let Some(pat) = self.broker.resolve_non_env_key(ProviderKey::GitHub).await
         {
-            return Some(ResolvedGitHubToken {
+            Some(ResolvedGitHubToken {
                 token: pat,
                 host: normalized,
                 source: GitHubTokenSource::PatBroker,
-            });
-        }
-
-        if let Some(token) = self.read_gh_hosts_token_cached(&normalized).await {
-            return Some(ResolvedGitHubToken {
+            })
+        } else if let Some(token) = self.read_gh_hosts_token_cached(&normalized).await {
+            Some(ResolvedGitHubToken {
                 token,
                 host: normalized,
                 source: GitHubTokenSource::GhHostsFile,
-            });
-        }
-
-        if self.config.gh_cli_fallback
+            })
+        } else if self.config.gh_cli_fallback
             && let Some(token) = self.resolve_gh_cli_token(&normalized).await
         {
-            return Some(ResolvedGitHubToken {
+            Some(ResolvedGitHubToken {
                 token,
                 host: normalized,
                 source: GitHubTokenSource::GhCli,
-            });
+            })
+        } else {
+            None
         }
+    }
 
-        None
+    async fn prepare_authenticated_request(
+        &self,
+        normalized: &str,
+        url: &Url,
+        request: &GitHubGetRequest<'_>,
+    ) -> Option<(Duration, Duration, HeaderValue)> {
+        if !self.is_trusted_api_url(normalized, url) {
+            return None;
+        }
+        let resolved = self.resolve_token(normalized).await?;
+        let left = request.deadline.checked_duration_since(Instant::now())?;
+        let header_budget = if request.ttfb_timeout.is_zero() {
+            left
+        } else {
+            left.min(request.ttfb_timeout)
+        };
+        let auth_header =
+            HeaderValue::from_str(&format!("Bearer {}", resolved.token.trim())).ok()?;
+        Some((left, header_budget, auth_header))
     }
 
     /// Runs an authenticated GitHub REST `GET` over `RedirectPolicy::none()`
@@ -322,21 +330,9 @@ impl GitHubAuth {
         request: &GitHubGetRequest<'_>,
     ) -> Result<Option<(String, bool)>, GitHubAuthError> {
         let normalized = normalize_github_host(host);
-        if !self.is_trusted_api_url(&normalized, url) {
-            return Ok(None);
-        }
-        let Some(resolved) = self.resolve_token(&normalized).await else {
-            return Ok(None);
-        };
-        let Some(left) = request.deadline.checked_duration_since(Instant::now()) else {
-            return Ok(None);
-        };
-        let header_budget = if request.ttfb_timeout.is_zero() {
-            left
-        } else {
-            left.min(request.ttfb_timeout)
-        };
-        let Ok(auth_header) = HeaderValue::from_str(&format!("Bearer {}", resolved.token.trim()))
+        let Some((left, header_budget, auth_header)) = self
+            .prepare_authenticated_request(&normalized, url, request)
+            .await
         else {
             return Ok(None);
         };
@@ -362,7 +358,7 @@ impl GitHubAuth {
             .rate_limits
             .record_headers(&normalized, response.headers());
         if is_rate_limited(status, recorded.as_ref()) {
-            return Err(GitHubAuthError::RateLimited {
+            Err(GitHubAuthError::RateLimited {
                 host: normalized,
                 resource: recorded
                     .as_ref()
@@ -373,15 +369,15 @@ impl GitHubAuth {
                     .and_then(|b| b.retry_after_secs)
                     .or_else(|| parse_retry_after_header(response.headers())),
                 authenticated: true,
-            });
+            })
+        } else if !status.is_success() {
+            Ok(None)
+        } else {
+            let body = read_bounded_utf8(response, request.deadline, request.max_body_bytes)
+                .await
+                .ok();
+            Ok(body)
         }
-        if !status.is_success() {
-            return Ok(None);
-        }
-        let body = read_bounded_utf8(response, request.deadline, request.max_body_bytes)
-            .await
-            .ok();
-        Ok(body)
     }
 
     /// Executes GitHub App Device Flow login and stores the resulting session
@@ -482,70 +478,69 @@ impl GitHubAuth {
 
     async fn inspect_status_source(&self, normalized_host: &str) -> (bool, String) {
         if let Some(env_token) = self.resolve_env_token(normalized_host) {
-            return (true, env_token.source.label().to_owned());
-        }
-        let oauth_account = oauth_account_name(normalized_host);
-        if self
+            (true, env_token.source.label().to_owned())
+        } else if self
             .broker
-            .inspect_stored_account(&oauth_account)
+            .inspect_stored_account(&oauth_account_name(normalized_host))
             .await
             .is_some()
         {
-            return (true, GitHubTokenSource::OAuthKeystore.label().to_owned());
-        }
-        if (normalized_host == "github.com" || normalized_host == self.config.normalized_host())
+            (true, GitHubTokenSource::OAuthKeystore.label().to_owned())
+        } else if (normalized_host == "github.com"
+            || normalized_host == self.config.normalized_host())
             && self
                 .broker
                 .inspect_non_env_source(ProviderKey::GitHub.env_var())
                 .await
                 .is_some()
         {
-            return (true, GitHubTokenSource::PatBroker.label().to_owned());
-        }
-        if self
+            (true, GitHubTokenSource::PatBroker.label().to_owned())
+        } else if self
             .read_gh_hosts_token_cached(normalized_host)
             .await
             .is_some()
         {
-            return (true, GitHubTokenSource::GhHostsFile.label().to_owned());
-        }
-        if self.config.gh_cli_fallback && self.resolve_gh_cli_token(normalized_host).await.is_some()
+            (true, GitHubTokenSource::GhHostsFile.label().to_owned())
+        } else if self.config.gh_cli_fallback
+            && self.resolve_gh_cli_token(normalized_host).await.is_some()
         {
-            return (true, GitHubTokenSource::GhCli.label().to_owned());
+            (true, GitHubTokenSource::GhCli.label().to_owned())
+        } else {
+            (false, "missing".to_owned())
         }
-        (false, "missing".to_owned())
     }
 
     fn resolve_env_token(&self, normalized_host: &str) -> Option<ResolvedGitHubToken> {
         if !self.broker.reads_process_env() {
             return None;
         }
-        if normalized_host == self.config.normalized_host()
-            && let Some(token) = non_empty_env("LOOKUP_GITHUB_TOKEN")
-        {
-            return Some(ResolvedGitHubToken {
+        let lookup_token = (normalized_host == self.config.normalized_host())
+            .then(|| non_empty_env("LOOKUP_GITHUB_TOKEN"))
+            .flatten()
+            .map(|token| ResolvedGitHubToken {
                 token: token.trim().to_owned(),
                 host: normalized_host.to_owned(),
                 source: GitHubTokenSource::EnvLookupToken,
             });
-        }
-        let env_host_matches = normalized_host == "github.com"
-            || non_empty_env("GH_HOST")
-                .is_some_and(|gh_host| normalize_github_host(&gh_host) == normalized_host);
-        if !env_host_matches {
-            return None;
-        }
-        if let Some(token) = non_empty_env("GITHUB_TOKEN") {
-            return Some(ResolvedGitHubToken {
-                token: token.trim().to_owned(),
-                host: normalized_host.to_owned(),
-                source: GitHubTokenSource::EnvGitHubToken,
-            });
-        }
-        non_empty_env("GH_TOKEN").map(|token| ResolvedGitHubToken {
-            token: token.trim().to_owned(),
-            host: normalized_host.to_owned(),
-            source: GitHubTokenSource::EnvGhToken,
+        lookup_token.or_else(|| {
+            let env_host_matches = normalized_host == "github.com"
+                || non_empty_env("GH_HOST")
+                    .is_some_and(|gh_host| normalize_github_host(&gh_host) == normalized_host);
+            env_host_matches
+                .then(|| {
+                    non_empty_env("GITHUB_TOKEN")
+                        .map(|token| (token, GitHubTokenSource::EnvGitHubToken))
+                        .or_else(|| {
+                            non_empty_env("GH_TOKEN")
+                                .map(|token| (token, GitHubTokenSource::EnvGhToken))
+                        })
+                })
+                .flatten()
+                .map(|(token, source)| ResolvedGitHubToken {
+                    token: token.trim().to_owned(),
+                    host: normalized_host.to_owned(),
+                    source,
+                })
         })
     }
 

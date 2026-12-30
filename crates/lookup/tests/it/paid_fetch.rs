@@ -3,24 +3,27 @@
 //! keys, `--provider`, and API-key redaction across outputs, errors, and cache
 //! keys.
 
-use ctl_core::document::Block;
-use ctl_core::prelude::Present as _;
+use ctl_core::{document::Block, prelude::Present as _};
 use indoc::indoc;
-use lookup::cache::{
-    PaidMode, classify_failure, fetch_cache_key_for, fetch_cache_key_for_options,
-    fetch_cache_key_with_highlights,
+use lookup::{
+    cache::{
+        PaidMode, classify_failure, fetch_cache_key_for, fetch_cache_key_for_options,
+        fetch_cache_key_with_highlights,
+    },
+    config::{HttpConfig, PaidFetchProvider, default_fetch_paid_order},
+    fetch::FetchOptions,
+    http::{HttpClient, build_fetch_client_with},
+    output::FetchOutput,
+    paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys, fetch_with_paid},
+    ssrf::HostPolicy,
 };
-use lookup::config::{HttpConfig, PaidFetchProvider, default_fetch_paid_order};
-use lookup::fetch::FetchOptions;
-use lookup::http::{HttpClient, build_fetch_client_with};
-use lookup::output::FetchOutput;
-use lookup::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys, fetch_with_paid};
-use lookup::ssrf::HostPolicy;
 use rstest::rstest;
 use serde_json::json;
 use url::Url;
-use wiremock::matchers::{body_partial_json, header, method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{body_partial_json, header, method, path},
+};
 
 const EXA_SECRET: &str = "exa-secret-fetch-test-111";
 const PPLX_SECRET: &str = "pplx-secret-fetch-test-222";

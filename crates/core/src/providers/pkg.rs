@@ -7,9 +7,7 @@ mod npm;
 mod osv;
 mod pkg_go_dev;
 
-use std::collections::HashSet;
-use std::str::FromStr;
-use std::time::Duration;
+use std::{collections::HashSet, str::FromStr, time::Duration};
 
 use bok::{EnumStr, With};
 use serde::{Deserialize, Serialize};
@@ -17,15 +15,17 @@ use thiserror::Error as ThisError;
 use unixd::cache::{Cache, Error as CacheError, Key, Policy};
 
 use self::osv::OSV_PARTIAL_ERROR_PREFIX;
-use crate::cache::{
-    CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheStatus, CacheableResult, CallTelemetry,
-    cached_request,
+use crate::{
+    cache::{
+        CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheStatus, CacheableResult, CallTelemetry,
+        cached_request,
+    },
+    config::{
+        DEFAULT_CRATES_IO_URL, DEFAULT_DEPS_DEV_URL, DEFAULT_INDEX_LIMIT, DEFAULT_NPM_REGISTRY_URL,
+        DEFAULT_OSV_URL, DEFAULT_PKG_GO_DEV_URL, MAX_INDEX_LIMIT, PkgConfig,
+    },
+    providers::{ParseProviderError, PkgProvider, ProviderSpec, provider_cache_part},
 };
-use crate::config::{
-    DEFAULT_CRATES_IO_URL, DEFAULT_DEPS_DEV_URL, DEFAULT_INDEX_LIMIT, DEFAULT_NPM_REGISTRY_URL,
-    DEFAULT_OSV_URL, DEFAULT_PKG_GO_DEV_URL, MAX_INDEX_LIMIT, PkgConfig,
-};
-use crate::providers::{ParseProviderError, PkgProvider, ProviderSpec, provider_cache_part};
 
 /// Package ecosystem identifier shared across registry, `deps.dev`, and `OSV`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
@@ -423,15 +423,16 @@ pub async fn run_pkg_search(
     request: &PkgQuery,
     ctx: &PkgRunContext<'_>,
 ) -> Result<PkgResult, PkgError> {
-    if request.query.trim().is_empty() {
-        return Err(PkgError::EmptyQuery);
-    }
-    if !(1..=MAX_INDEX_LIMIT).contains(&request.limit) {
-        return Err(PkgError::InvalidLimit {
+    (!request.query.trim().is_empty())
+        .then_some(())
+        .ok_or(PkgError::EmptyQuery)?;
+    (1..=MAX_INDEX_LIMIT)
+        .contains(&request.limit)
+        .then_some(())
+        .ok_or(PkgError::InvalidLimit {
             limit: request.limit,
             max: MAX_INDEX_LIMIT,
-        });
-    }
+        })?;
 
     if let Some(provider) = ctx.only {
         let (hits, partial_note) = run_single_pkg_provider(provider, request, ctx)

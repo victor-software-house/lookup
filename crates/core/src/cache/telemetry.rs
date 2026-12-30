@@ -2,11 +2,13 @@
 
 use std::time::Duration;
 
+use bok::EnumStr;
 use serde::{Deserialize, Serialize};
 
 /// Cache resolution status recorded for one lookup call.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, EnumStr)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+#[bok(rename_all = "snake_case", copy)]
 #[serde(rename_all = "snake_case")]
 pub enum CacheStatus {
     /// Served fresh from the disk or daemon in-memory cache without contacting
@@ -21,20 +23,6 @@ pub enum CacheStatus {
     Miss,
     /// Cache disabled or explicitly bypassed (`--no-cache`).
     Bypass,
-}
-
-impl CacheStatus {
-    /// Lowercase wire string representing this cache status.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Hit => "hit",
-            Self::Stale => "stale",
-            Self::Revalidated => "revalidated",
-            Self::Miss => "miss",
-            Self::Bypass => "bypass",
-        }
-    }
 }
 
 /// Per-call execution telemetry reported alongside lookup results.

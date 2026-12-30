@@ -3,31 +3,34 @@
 //! paths, `DaemonBind::Managed` locking and stale socket cleanup, and
 //! `try_daemon_fetch` fallback behavior.
 
-use std::error::Error as _;
-use std::io::Error as IoError;
-use std::path::PathBuf;
-use std::time::Duration;
+use std::{error::Error as _, io::Error as IoError, path::PathBuf, time::Duration};
 
 use indoc::indoc;
-use lookup_core::cache::{CACHE_SCHEMA_VERSION, CacheStatus, PaidMode};
-use lookup_core::config::{Config, HttpConfig, PaidFetchProvider};
-use lookup_core::daemon::{
-    DaemonBind, DaemonError, DaemonFetchError, DaemonRequest, LookupRpcHandler,
-    default_socket_path, serve_daemon, serve_daemon_with_config, serve_daemon_with_order,
-    try_daemon_fetch,
+use lookup_core::{
+    cache::{CACHE_SCHEMA_VERSION, CacheStatus, PaidMode},
+    config::{Config, HttpConfig, PaidFetchProvider},
+    daemon::{
+        DaemonBind, DaemonError, DaemonFetchError, DaemonRequest, LookupRpcHandler,
+        default_socket_path, serve_daemon, serve_daemon_with_config, serve_daemon_with_order,
+        try_daemon_fetch,
+    },
+    fetch::{BarrierError, FetchError},
+    http::{HttpError, build_fetch_client_with},
 };
-use lookup_core::fetch::{BarrierError, FetchError};
-use lookup_core::http::{HttpError, build_fetch_client_with};
 use reqwest::StatusCode;
 use rstest::rstest;
 use tokio::time;
-use unixd::cache::{Cache, Limits as CacheLimits};
-use unixd::os::shutdown::Shutdown;
-use unixd::protocol::{Failure as _, Lifecycle};
-use unixd::tokio::AsyncRpcHandler as _;
+use unixd::{
+    cache::{Cache, Limits as CacheLimits},
+    os::shutdown::Shutdown,
+    protocol::{Failure as _, Lifecycle},
+    tokio::AsyncRpcHandler as _,
+};
 use url::Url;
-use wiremock::matchers::{method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{method, path},
+};
 
 use super::common;
 

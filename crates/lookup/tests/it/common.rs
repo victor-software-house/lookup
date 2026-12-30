@@ -1,8 +1,10 @@
 //! Shared fixture and scratch-directory helpers for `lookup` integration
 //! tests.
 
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use indoc::indoc;
 use tempfile::TempDir;

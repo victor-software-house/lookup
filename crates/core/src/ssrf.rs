@@ -5,9 +5,11 @@
 //! unspecified, multicast, or broadcast addresses unless explicitly allowed by
 //! [`HostPolicy::AllowPrivate`].
 
-use std::error::Error;
-use std::fmt;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::{
+    error::Error,
+    fmt,
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+};
 
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use tokio::net::lookup_host;
@@ -130,12 +132,10 @@ const fn is_non_public_v6(v6: Ipv6Addr) -> bool {
 /// Returns [`SsrfError`] if the scheme is not HTTP(S) or the host is blocked
 /// under [`HostPolicy::PublicOnly`].
 pub fn check_url_syntax(url: &Url, policy: HostPolicy) -> Result<(), SsrfError> {
-    if !matches!(url.scheme(), "http" | "https") {
-        return Err(SsrfError::InvalidScheme(url.scheme().to_owned()));
-    }
-    let Some(host) = url.host() else {
-        return Err(SsrfError::MissingHost);
-    };
+    matches!(url.scheme(), "http" | "https")
+        .then_some(())
+        .ok_or_else(|| SsrfError::InvalidScheme(url.scheme().to_owned()))?;
+    let host = url.host().ok_or(SsrfError::MissingHost)?;
     if policy == HostPolicy::AllowPrivate {
         return Ok(());
     }

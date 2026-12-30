@@ -1,45 +1,55 @@
 //! Bounded polling runners for Exa `/agent/runs`, Perplexity
 //! `/v1/async/sonar`, Parallel `/v1/tasks/runs`, and Parallel `/v1/responses`.
 
-use std::collections::BTreeMap;
-use std::fmt;
-use std::time::{Duration, Instant};
+use std::{
+    collections::BTreeMap,
+    fmt,
+    time::{Duration, Instant},
+};
 
-use lookup_exa_api::client::{CreateAgentRunParams, GetAgentRunParams};
-use lookup_exa_api::types::{
-    AgentEffort, AgentRun, AgentRunStatus, CreateAgentRunRequest, JsonValue as ExaJsonValue,
+use lookup_exa_api::{
+    ApiKey as ExaKey, Client as ExaClient,
+    client::{CreateAgentRunParams, GetAgentRunParams},
+    types::{
+        AgentEffort, AgentRun, AgentRunStatus, CreateAgentRunRequest, JsonValue as ExaJsonValue,
+    },
 };
-use lookup_exa_api::{ApiKey as ExaKey, Client as ExaClient};
-use lookup_parallel_api::client::{
-    CreateResponseV1ResponsesPostParams, TasksRunsGetV1TasksRunsRunIdGetParams,
-    TasksRunsPostV1TasksRunsPostParams, TasksRunsResultGetV1TasksRunsRunIdResultGetParams,
+use lookup_parallel_api::{
+    ApiKey as ParallelKey, Client as ParallelClient,
+    client::{
+        CreateResponseV1ResponsesPostParams, TasksRunsGetV1TasksRunsRunIdGetParams,
+        TasksRunsPostV1TasksRunsPostParams, TasksRunsResultGetV1TasksRunsRunIdResultGetParams,
+    },
+    types::{
+        FieldBasis, ResponseCreateRequest, ResponseCreateRequestInput, ResponseOutputItem,
+        TaskRunInput, TaskRunInputInput, TaskRunResult, TaskRunResultOutput, TaskRunStatus,
+    },
 };
-use lookup_parallel_api::types::{
-    FieldBasis, ResponseCreateRequest, ResponseCreateRequestInput, ResponseOutputItem,
-    TaskRunInput, TaskRunInputInput, TaskRunResult, TaskRunResultOutput, TaskRunStatus,
+use lookup_perplexity_api::{
+    ApiKey as PerplexityKey, Client as PerplexityClient,
+    client::{
+        CreateAsyncChatCompletionsAsyncChatCompletionsPostParams,
+        GetAsyncChatCompletionResponseAsyncChatCompletionsApiRequestGetParams,
+    },
+    types::{
+        ApiChatCompletionsRequest, ApiChatCompletionsRequestModel, AsyncApiChatCompletionsRequest,
+        AsyncApiChatCompletionsResponse, AsyncProcessingStatus, ChatMessageInput,
+        ChatMessageInputContent, ChatMessageOutputContent, ChatMessageRole,
+    },
 };
-use lookup_parallel_api::{ApiKey as ParallelKey, Client as ParallelClient};
-use lookup_perplexity_api::client::{
-    CreateAsyncChatCompletionsAsyncChatCompletionsPostParams,
-    GetAsyncChatCompletionResponseAsyncChatCompletionsApiRequestGetParams,
-};
-use lookup_perplexity_api::types::{
-    ApiChatCompletionsRequest, ApiChatCompletionsRequestModel, AsyncApiChatCompletionsRequest,
-    AsyncApiChatCompletionsResponse, AsyncProcessingStatus, ChatMessageInput,
-    ChatMessageInputContent, ChatMessageOutputContent, ChatMessageRole,
-};
-use lookup_perplexity_api::{ApiKey as PerplexityKey, Client as PerplexityClient};
 use serde_json::Value;
 use tokio::time::{sleep, timeout};
 
-use super::super::exa_search::validate_exa_output_schema;
 use super::{
     ExaAgentRunRequest, ExaAgentRunResult, ParallelResponseRequest, ParallelResponseResult,
     ParallelTaskRunRequest, ParallelTaskRunResult, PerplexityAsyncSonarRequest,
     PerplexityAsyncSonarResult, ResearchCitation, ResearchError,
 };
-use crate::client::render::join_paragraphs;
-use crate::paid_fetch::{build_paid_client, redact_secret};
+use crate::{
+    client::render::join_paragraphs,
+    paid_fetch::{build_paid_client, redact_secret},
+    providers::exa_search::validate_exa_output_schema,
+};
 
 fn timeout_error(provider: &'static str, run_id: &str, started: Instant) -> ResearchError {
     ResearchError::TimedOut {

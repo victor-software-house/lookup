@@ -14,19 +14,22 @@ pub mod pkg;
 pub mod research;
 pub mod search;
 
-use std::error::Error;
-use std::str::FromStr;
-use std::{env, fmt};
+use std::{env, error::Error, fmt, str::FromStr};
 
 use bok::EnumStr;
-use serde::{Deserialize, Serialize};
 
 use crate::cache::PaidMode;
 
 /// Paid providers supported by `lookup fetch` after free steps 0 to 7.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
-#[bok(rename_all = "lowercase", copy, trim, case_insensitive, no_from_str)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, EnumStr)]
+#[bok(
+    rename_all = "lowercase",
+    copy,
+    trim,
+    case_insensitive,
+    no_from_str,
+    serde
+)]
 pub enum PaidFetchProvider {
     /// Exa `/contents`.
     Exa,
@@ -64,9 +67,15 @@ impl FromStr for PaidFetchProvider {
 }
 
 /// Providers supported by `lookup search`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
-#[bok(rename_all = "lowercase", copy, trim, case_insensitive, no_from_str)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, EnumStr)]
+#[bok(
+    rename_all = "lowercase",
+    copy,
+    trim,
+    case_insensitive,
+    no_from_str,
+    serde
+)]
 pub enum SearchProvider {
     /// Exa `/search`.
     Exa,
@@ -108,9 +117,15 @@ impl FromStr for SearchProvider {
 }
 
 /// Providers supported by `lookup answer`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
-#[bok(rename_all = "lowercase", copy, trim, case_insensitive, no_from_str)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, EnumStr)]
+#[bok(
+    rename_all = "lowercase",
+    copy,
+    trim,
+    case_insensitive,
+    no_from_str,
+    serde
+)]
 pub enum AnswerProvider {
     /// Perplexity Agent API (`POST /v1/agent`).
     Perplexity,
@@ -142,9 +157,15 @@ impl FromStr for AnswerProvider {
 }
 
 /// Providers supported by `lookup decide`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
-#[bok(rename_all = "lowercase", copy, trim, case_insensitive, no_from_str)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, EnumStr)]
+#[bok(
+    rename_all = "lowercase",
+    copy,
+    trim,
+    case_insensitive,
+    no_from_str,
+    serde
+)]
 pub enum DecideProvider {
     /// `TypeSafe` System One (`POST /v1/systemone`).
     Typesafe,
@@ -179,29 +200,24 @@ impl FromStr for DecideProvider {
 }
 
 /// Providers supported by `lookup code`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
-#[bok(copy, trim, case_insensitive, no_from_str)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, EnumStr)]
+#[bok(copy, trim, case_insensitive, no_from_str, serde)]
 pub enum CodeProvider {
     /// Official `grep.app` MCP Streamable HTTP server (`https://mcp.grep.app`).
     #[bok(rename = "grep-app")]
-    #[serde(rename = "grep-app")]
     GrepApp,
     /// GitHub REST search API (`/search/code`, `/search/repositories`,
     /// `/search/issues`, `/search/commits`).
     #[bok(rename = "github")]
-    #[serde(rename = "github")]
     GitHub,
     /// Sourcegraph streaming search API (`/.api/search/stream`).
     #[bok(rename = "sourcegraph")]
-    #[serde(rename = "sourcegraph")]
     Sourcegraph,
     /// GitLab v4 search API (`/api/v4/search`).
     #[bok(rename = "gitlab")]
-    #[serde(rename = "gitlab")]
     GitLab,
     /// Paid Firecrawl semantic developer index (`POST /search/developer`).
     #[bok(rename = "firecrawl")]
-    #[serde(rename = "firecrawl")]
     Firecrawl,
 }
 
@@ -230,28 +246,23 @@ impl FromStr for CodeProvider {
 }
 
 /// Providers supported by `lookup pkg`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
-#[bok(copy, trim, case_insensitive, no_from_str)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, EnumStr)]
+#[bok(copy, trim, case_insensitive, no_from_str, serde)]
 pub enum PkgProvider {
     /// `crates.io` Rust package registry (`GET /api/v1/crates`).
     #[bok(rename = "crates-io")]
-    #[serde(rename = "crates-io")]
     CratesIo,
     /// `npm` JavaScript/TypeScript registry (`GET /-/v1/search`).
     #[bok(rename = "npm")]
-    #[serde(rename = "npm")]
     Npm,
     /// `pkg.go.dev` Go module search (`GET /search`).
     #[bok(rename = "pkg-go-dev")]
-    #[serde(rename = "pkg-go-dev")]
     PkgGoDev,
     /// Google Open Source Insights (`deps.dev` v3 API).
     #[bok(rename = "deps-dev")]
-    #[serde(rename = "deps-dev")]
     DepsDev,
     /// Open Source Vulnerabilities (`OSV.dev` v1 API).
     #[bok(rename = "osv")]
-    #[serde(rename = "osv")]
     Osv,
 }
 
@@ -278,25 +289,21 @@ impl FromStr for PkgProvider {
 }
 
 /// Providers supported by `lookup docs`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
-#[bok(copy, trim, case_insensitive, no_from_str)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, EnumStr)]
+#[bok(copy, trim, case_insensitive, no_from_str, serde)]
 pub enum DocsProvider {
     /// Context7 versioned library docs API (optional `CONTEXT7_API_KEY`,
     /// keyless fallback when unset).
     #[bok(rename = "context7")]
-    #[serde(rename = "context7")]
     Context7,
     /// `docs.rs` machine-readable rustdoc JSON (`.json.zst` via `ruzstd`).
     #[bok(rename = "docs-rs")]
-    #[serde(rename = "docs-rs")]
     DocsRs,
     /// Official `DeepWiki` MCP Streamable HTTP server for public GitHub repos.
     #[bok(rename = "deepwiki")]
-    #[serde(rename = "deepwiki")]
     DeepWiki,
     /// Paid Firecrawl Alexandria developer documentation search.
     #[bok(rename = "alexandria")]
-    #[serde(rename = "alexandria")]
     Alexandria,
 }
 

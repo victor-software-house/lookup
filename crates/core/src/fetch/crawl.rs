@@ -7,26 +7,34 @@
 //! on every discovered link while reusing the free-first fetch pipeline and
 //! `unixd-cache`.
 
-use std::collections::{HashSet, VecDeque};
-use std::error::Error;
-use std::fmt;
-use std::sync::Arc;
-use std::time::Duration;
+use std::{
+    collections::{HashSet, VecDeque},
+    error::Error,
+    fmt,
+    sync::Arc,
+    time::Duration,
+};
 
 use bok::With;
-use serde::de::{Deserializer, Error as DeError};
-use serde::{Deserialize, Serialize};
+use serde::{
+    Deserialize, Serialize,
+    de::{Deserializer, Error as DeError},
+};
 use serde_json::{Map, Value};
-use tokio::sync::{Semaphore, mpsc};
-use tokio::task::JoinSet;
+use tokio::{
+    sync::{Semaphore, mpsc},
+    task::JoinSet,
+};
 use url::Url;
 
 use super::map::{SubdomainScope, extract_markdown_links, host_matches};
-use crate::cache::{CachePolicy, CallTelemetry, PaidMode};
-use crate::client::{FetchCallOptions, LookupClient};
-use crate::config::{CrawlConfig, PaidFetchProvider};
-use crate::fetch::{FetchResult, normalize_url};
-use crate::ssrf::{HostPolicy, check_public_url, check_url_syntax};
+use crate::{
+    cache::{CachePolicy, CallTelemetry, PaidMode},
+    client::{FetchCallOptions, LookupClient},
+    config::{CrawlConfig, PaidFetchProvider},
+    fetch::{FetchResult, normalize_url},
+    ssrf::{HostPolicy, check_public_url, check_url_syntax},
+};
 
 /// Hard ceiling on total crawl fetch attempts across every entry point (CLI,
 /// SDK, and MCP).
@@ -419,19 +427,17 @@ fn canonical_dedup_key(url: &Url, policy: QueryPolicy) -> String {
 
 fn child_path_prefix(seed_path: &str) -> String {
     if seed_path.is_empty() || seed_path == "/" {
-        return "/".to_owned();
-    }
-    if seed_path.ends_with('/') {
-        return seed_path.to_owned();
-    }
-    let last_seg = seed_path.rsplit('/').next().unwrap_or("");
-    if last_seg.contains('.') {
-        return match seed_path.rsplit_once('/') {
+        "/".to_owned()
+    } else if seed_path.ends_with('/') {
+        seed_path.to_owned()
+    } else if seed_path.rsplit('/').next().unwrap_or("").contains('.') {
+        match seed_path.rsplit_once('/') {
             Some(("", _)) | None => "/".to_owned(),
             Some((dir, _)) => format!("{dir}/"),
-        };
+        }
+    } else {
+        format!("{seed_path}/")
     }
-    format!("{seed_path}/")
 }
 
 fn path_within_prefix(path: &str, prefix: &str) -> bool {

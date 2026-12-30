@@ -1,26 +1,33 @@
 //! Integration tests for MCP fetch routing through the `unixd` daemon and
 //! direct fallback / bypass behavior.
 
-use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::{
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use indoc::indoc;
-use lookup_core::cache::CACHE_SCHEMA_VERSION;
-use lookup_core::client::LookupClient;
-use lookup_core::config::{Config, HttpConfig};
-use lookup_core::daemon::{DaemonBind, LookupRpcHandler, serve_with_handler};
-use lookup_core::http::build_fetch_client_with;
-use lookup_core::paid_fetch::{PaidEndpoints, PaidKeys};
+use lookup_core::{
+    cache::CACHE_SCHEMA_VERSION,
+    client::LookupClient,
+    config::{Config, HttpConfig},
+    daemon::{DaemonBind, LookupRpcHandler, serve_with_handler},
+    http::build_fetch_client_with,
+    paid_fetch::{PaidEndpoints, PaidKeys},
+};
 use lookup_mcp::{FetchToolParams, LookupMcpServer};
 use rstest::rstest;
 use tempfile::Builder as TempDirBuilder;
-use tokio::task::JoinHandle;
-use tokio::time;
-use unixd::cache::{Cache, Limits as CacheLimits};
-use unixd::os::shutdown::Shutdown;
-use unixd::protocol::Lifecycle;
-use wiremock::matchers::{method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use tokio::{task::JoinHandle, time};
+use unixd::{
+    cache::{Cache, Limits as CacheLimits},
+    os::shutdown::Shutdown,
+    protocol::Lifecycle,
+};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{method, path},
+};
 
 struct TestDaemon {
     socket_path: PathBuf,

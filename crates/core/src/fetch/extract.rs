@@ -3,14 +3,14 @@
 //! `<link rel="alternate">` Markdown discovery, and embedded SPA JSON
 //! (`__NEXT_DATA__`, `__NUXT_DATA__`, and JSON-LD) fallback extraction.
 
-use std::cell::RefCell;
-use std::collections::HashSet;
+use std::{cell::RefCell, collections::HashSet};
 
 use serde_json::Value;
 use url::Url;
 pub use yolowhtml::Barrier as AccessBarrier;
-use yolowhtml::yolowhtml_dom::Html;
-use yolowhtml::{Options as YoloOptions, ProcessWorkspace, process_with_workspace_then};
+use yolowhtml::{
+    Options as YoloOptions, ProcessWorkspace, process_with_workspace_then, yolowhtml_dom::Html,
+};
 
 use crate::client::render::join_paragraphs;
 

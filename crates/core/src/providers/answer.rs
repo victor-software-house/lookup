@@ -4,38 +4,44 @@
 //! Default provider order is `perplexity` (configured `effort` or `profile`,
 //! defaulting to `fast`), then `exa` (`/answer` with `text: false`).
 
-use std::error::Error;
-use std::fmt;
-use std::time::{Duration, Instant};
+use std::{
+    error::Error,
+    fmt,
+    time::{Duration, Instant},
+};
 
-use lookup_exa_api::client::AnswerParams;
-use lookup_exa_api::types::{AnswerRequest, AnswerResponseAnswer};
-use lookup_exa_api::{ApiKey as ExaKey, Client as ExaClient};
-use lookup_perplexity_api::client::CreateAgentParams;
-use lookup_perplexity_api::types::{
-    Input, OutputItem, ProfileReference, ProfileReferenceType, ResponsesRequest, ResponsesResponse,
+use lookup_exa_api::{
+    ApiKey as ExaKey, Client as ExaClient,
+    client::AnswerParams,
+    types::{AnswerRequest, AnswerResponseAnswer},
 };
 use lookup_perplexity_api::{
     ApiKey as PerplexityKey, Client as PerplexityClient, Error as PerplexityError,
+    client::CreateAgentParams,
+    types::{
+        Input, OutputItem, ProfileReference, ProfileReferenceType, ResponsesRequest,
+        ResponsesResponse,
+    },
 };
-use reqwest::header::RETRY_AFTER;
-use reqwest::{Client, StatusCode};
+use reqwest::{Client, StatusCode, header::RETRY_AFTER};
 use serde::{Deserialize, Serialize};
 use tokio::time;
 use unixd::cache::{Cache, Error as CacheError, Key, Policy};
 
 use super::provider_cache_part;
-use crate::cache::{
-    CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheStatus, CacheableResult, CallTelemetry,
-    PaidMode, cached_request,
+use crate::{
+    cache::{
+        CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheStatus, CacheableResult, CallTelemetry,
+        PaidMode, cached_request,
+    },
+    config::{
+        AnswerProvider, DEFAULT_ANSWER_RETRY_429_MAX_RETRIES, DEFAULT_ANSWER_RETRY_429_MAX_WAIT,
+        PerplexityTarget, walk_providers,
+    },
+    http::parse_retry_after_raw,
+    paid_fetch::{PaidKeys, build_paid_client, redact_secret},
+    render::join_paragraphs,
 };
-use crate::config::{
-    AnswerProvider, DEFAULT_ANSWER_RETRY_429_MAX_RETRIES, DEFAULT_ANSWER_RETRY_429_MAX_WAIT,
-    PerplexityTarget, walk_providers,
-};
-use crate::http::parse_retry_after_raw;
-use crate::paid_fetch::{PaidKeys, build_paid_client, redact_secret};
-use crate::render::join_paragraphs;
 
 /// Freshness horizon for `lookup answer` responses (1 day).
 pub const ANSWER_FRESH: Duration = Duration::from_hours(24);

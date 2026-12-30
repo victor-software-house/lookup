@@ -4,9 +4,11 @@ use std::time::Duration;
 
 use anyhow::Result;
 use ctl_core::prelude::*;
-use lookup_core::client::CodeCallOptions;
-use lookup_core::code::{CodeQuery, CodeSearchScope};
-use lookup_core::config::{CodeProvider, Config, MAX_CODE_LIMIT};
+use lookup_core::{
+    client::CodeCallOptions,
+    code::{CodeQuery, CodeSearchScope},
+    config::{CodeProvider, Config, MAX_CODE_LIMIT},
+};
 
 use super::{DaemonRouting, ExecutionArgs, build_sdk_client, command_error, run_async};
 use crate::output::CodeOutput;

@@ -10,21 +10,24 @@ mod firecrawl;
 mod protocol;
 mod provider_parity;
 
-use std::collections::BTreeMap;
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 
 use indoc::{formatdoc, indoc};
-use lookup_core::client::LookupClient;
-use lookup_core::config::{Config, HttpConfig};
-use lookup_core::fetch::FetchResult;
-use lookup_core::paid_fetch::PaidKeys;
-use lookup_core::search::SearchEndpoints;
+use lookup_core::{
+    client::LookupClient,
+    config::{Config, HttpConfig},
+    fetch::FetchResult,
+    paid_fetch::PaidKeys,
+    search::SearchEndpoints,
+};
 use lookup_mcp::{
     CrawlToolParams, FetchToolParams, LookupMcpServer, MapToolParams, SearchToolParams,
     SessionPageStore, SynthesizeToolParams,
 };
-use wiremock::matchers::{method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{method, path},
+};
 
 fn sample_page(label: &str, body_len: usize) -> FetchResult {
     FetchResult {

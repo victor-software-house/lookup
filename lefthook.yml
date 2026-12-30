@@ -94,6 +94,8 @@ pre-push:
         - ".config/mise/conf.d/*.toml"
         - ".mise/conf.d/*.toml"
         - "mise/conf.d/*.toml"
+        - ".mise-tasks/*"
+        - ".mise-tasks/**/*"
         - "mise-tasks/*"
         - "mise-tasks/**/*"
       env: *hookenv

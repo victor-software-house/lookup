@@ -1,0 +1,74 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: no-bok-passthrough-method
+language: rust
+severity: error
+message: Call bok::EnumStr's generated parse_str/as_str directly instead of a pass-through wrapper method
+note: >-
+  Inherent methods whose body only forwards to Self::parse_str(arg) or
+  self.as_str() duplicate the API bok::EnumStr already generates. Call parse_str
+  or as_str directly at call sites (or use FromStr / Display). Trait impls are
+  exempt.
+ignores:
+  - "crates/api-auth/src/support.rs"
+  - "crates/exa-api/src/generated.rs"
+  - "crates/exa-api/src/generated/**"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated/**"
+  - "crates/firecrawl-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated/**"
+  - "crates/typesafe-api/src/generated.rs"
+  - "crates/typesafe-api/src/generated/**"
+  - "crates/parallel-api/src/generated.rs"
+  - "crates/parallel-api/src/generated/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
+  - "crates/*/tests/it/fixtures/**"
+rule:
+  all:
+    - kind: function_item
+    - inside:
+        kind: declaration_list
+        stopBy: neighbor
+        inside:
+          kind: impl_item
+          stopBy: neighbor
+          not:
+            has:
+              field: trait
+              regex: '.+'
+              stopBy: neighbor
+    - any:
+        - all:
+            - has:
+                field: parameters
+                pattern:
+                  context: 'fn f($ARG: $TY) {}'
+                  selector: parameters
+            - has:
+                field: body
+                any:
+                  - pattern:
+                      context: 'fn f() { Self::parse_str($ARG) }'
+                      selector: block
+                  - pattern:
+                      context: 'fn f() { return Self::parse_str($ARG); }'
+                      selector: block
+        - all:
+            - has:
+                field: parameters
+                any:
+                  - pattern:
+                      context: 'fn f(self) {}'
+                      selector: parameters
+                  - pattern:
+                      context: 'fn f(&self) {}'
+                      selector: parameters
+            - has:
+                field: body
+                any:
+                  - pattern:
+                      context: 'fn f() { self.as_str() }'
+                      selector: block
+                  - pattern:
+                      context: 'fn f() { return self.as_str(); }'
+                      selector: block

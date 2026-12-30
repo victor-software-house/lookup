@@ -3,16 +3,20 @@
 //! `stackoverflow`, `wikipedia`, `arxiv`, and `rfc`.
 
 use indoc::indoc;
-use lookup_core::config::HttpConfig;
-use lookup_core::fetch::FetchOptions;
-use lookup_core::http::build_fetch_client_with;
-use lookup_core::sites::{GitHubTarget, SiteEndpoints, SiteMatch, fetch_site, match_site};
-use lookup_core::ssrf::HostPolicy;
+use lookup_core::{
+    config::HttpConfig,
+    fetch::FetchOptions,
+    http::build_fetch_client_with,
+    sites::{GitHubTarget, SiteEndpoints, SiteMatch, fetch_site, match_site},
+    ssrf::HostPolicy,
+};
 use rstest::rstest;
 use serde_json::json;
 use url::Url;
-use wiremock::matchers::{method, path, query_param};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{method, path, query_param},
+};
 
 fn local_options() -> FetchOptions {
     FetchOptions {

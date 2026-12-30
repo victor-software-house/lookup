@@ -1,0 +1,54 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: no-super-super
+language: rust
+severity: error
+message: Avoid `super::super::` relative climbs; import from `crate::` instead
+note: >-
+  Single-hop `super::` is fine for an immediate parent or sibling module, but
+  multi-hop `super::super::` paths hide module structure and break on moves.
+  In Rust, descendant modules can name private items of any ancestor through
+  `crate::...` directly without widening visibility.
+ignores:
+  - "crates/api-auth/src/support.rs"
+  - "crates/exa-api/src/generated.rs"
+  - "crates/exa-api/src/generated/**"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated/**"
+  - "crates/firecrawl-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated/**"
+  - "crates/typesafe-api/src/generated.rs"
+  - "crates/typesafe-api/src/generated/**"
+  - "crates/parallel-api/src/generated.rs"
+  - "crates/parallel-api/src/generated/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
+  - "crates/*/tests/it/fixtures/**"
+rule:
+  any:
+    - all:
+        - any:
+            - kind: scoped_identifier
+            - kind: scoped_type_identifier
+            - kind: scoped_use_list
+        - regex: '(?:^|::)super::super(?:::|$)'
+        - not:
+            inside:
+              any:
+                - kind: scoped_identifier
+                - kind: scoped_type_identifier
+                - kind: scoped_use_list
+              regex: '(?:^|::)super::super(?:::|$)'
+              stopBy: end
+    - all:
+        - kind: scoped_use_list
+        - has:
+            field: path
+            kind: super
+        - has:
+            field: list
+            kind: use_list
+            has:
+              stopBy: end
+              any:
+                - kind: super
+                - regex: '^super(?:::|$)'

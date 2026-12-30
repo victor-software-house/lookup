@@ -3,27 +3,32 @@
 //! `Retry-After` handling, and conditional `ETag` / `Last-Modified` 304
 //! revalidation.
 
-use std::error::Error;
-use std::sync::Arc;
-use std::time::{Duration, Instant};
-use std::{fmt, str};
+use std::{
+    error::Error,
+    fmt, str,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use bok::With;
-use jiff::Timestamp;
-use jiff::fmt::rfc2822::DateTimeParser;
+use jiff::{Timestamp, fmt::rfc2822::DateTimeParser};
 pub use reqwest::Client as HttpClient;
-use reqwest::header::{
-    ACCEPT, ACCEPT_ENCODING, CONTENT_TYPE, ETAG, HeaderMap, HeaderName, HeaderValue,
-    IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED, RETRY_AFTER,
+use reqwest::{
+    Client, Response, StatusCode,
+    header::{
+        ACCEPT, ACCEPT_ENCODING, CONTENT_TYPE, ETAG, HeaderMap, HeaderName, HeaderValue,
+        IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED, RETRY_AFTER,
+    },
+    redirect::Policy as RedirectPolicy,
 };
-use reqwest::redirect::Policy as RedirectPolicy;
-use reqwest::{Client, Response, StatusCode};
 use serde::{Deserialize, Serialize};
 use tokio::time;
 use url::Url;
 
-use crate::config::HttpConfig;
-use crate::ssrf::{HostPolicy, PublicOnlyDnsResolver, check_url_syntax};
+use crate::{
+    config::HttpConfig,
+    ssrf::{HostPolicy, PublicOnlyDnsResolver, check_url_syntax},
+};
 
 /// Default total timeout for a `lookup fetch` run (20 seconds).
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(20);
@@ -347,21 +352,22 @@ pub async fn get_text_with(
             validators,
         });
     }
-    if !status.is_success() {
-        return Err(HttpError::Status {
+    status
+        .is_success()
+        .then_some(())
+        .ok_or_else(|| HttpError::Status {
             status,
-            url: final_url,
-        });
-    }
+            url: final_url.clone(),
+        })?;
     let mime = response
         .headers()
         .get(CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
         .map_or_default(media_essence);
     let media_class = classify_media(&mime);
-    if media_class == MediaClass::Binary {
-        return Err(HttpError::UnsupportedMedia { mime });
-    }
+    (media_class != MediaClass::Binary)
+        .then_some(())
+        .ok_or_else(|| HttpError::UnsupportedMedia { mime: mime.clone() })?;
     let (body, truncated) =
         read_bounded_utf8(response, options.deadline, options.max_body_bytes).await?;
     Ok(HttpOutcome::Payload(HttpPayload {
@@ -382,24 +388,22 @@ async fn send_with_429_retry(
     options: &HttpRequestOptions<'_>,
 ) -> Result<Response, HttpError> {
     let first = send_once(client, url, options).await?;
-    if first.status() != StatusCode::TOO_MANY_REQUESTS {
-        return Ok(first);
-    }
     let max_wait = options.retry_429_max_wait.min(MAX_RETRY_AFTER);
-    if max_wait.is_zero() {
-        return Ok(first);
+    let retry_delay = (first.status() == StatusCode::TOO_MANY_REQUESTS && !max_wait.is_zero())
+        .then(|| {
+            parse_retry_after_raw(first.headers().get(RETRY_AFTER))
+                .unwrap_or(Duration::from_secs(1))
+        })
+        .filter(|delay| *delay <= max_wait);
+    match retry_delay {
+        None => Ok(first),
+        Some(delay) => {
+            let left = remaining(options.deadline)?;
+            (delay < left).then_some(()).ok_or(HttpError::Timeout)?;
+            time::sleep(delay).await;
+            send_once(client, url, options).await
+        }
     }
-    let raw_delay =
-        parse_retry_after_raw(first.headers().get(RETRY_AFTER)).unwrap_or(Duration::from_secs(1));
-    if raw_delay > max_wait {
-        return Ok(first);
-    }
-    let left = remaining(options.deadline)?;
-    if raw_delay >= left {
-        return Err(HttpError::Timeout);
-    }
-    time::sleep(raw_delay).await;
-    send_once(client, url, options).await
 }
 
 async fn send_once(

@@ -2,11 +2,15 @@
 //! fetches against the same origin skip doomed `.md` and `llms*.txt` probes for
 //! `http.host_cache_ttl`.
 
-use std::fmt;
-use std::time::{Duration, Instant};
+use std::{
+    fmt,
+    time::{Duration, Instant},
+};
 
-use quick_cache::sync::{Cache as QuickCache, DefaultLifecycle};
-use quick_cache::{DefaultHashBuilder, OptionsBuilder, UnitWeighter};
+use quick_cache::{
+    DefaultHashBuilder, OptionsBuilder, UnitWeighter,
+    sync::{Cache as QuickCache, DefaultLifecycle},
+};
 use url::Url;
 
 /// Maximum distinct origins tracked in the per-host capability cache.

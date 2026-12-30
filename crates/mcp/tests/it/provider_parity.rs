@@ -2,15 +2,19 @@
 //! `decide` with `parallel`, and `fetch` with Perplexity `context_criteria`).
 
 use indoc::indoc;
-use lookup_core::client::LookupClient;
-use lookup_core::config::{Config, HttpConfig};
-use lookup_core::decisions::DecideEndpoints;
-use lookup_core::paid_fetch::{PaidEndpoints, PaidKeys};
-use lookup_core::search::SearchEndpoints;
+use lookup_core::{
+    client::LookupClient,
+    config::{Config, HttpConfig},
+    decisions::DecideEndpoints,
+    paid_fetch::{PaidEndpoints, PaidKeys},
+    search::SearchEndpoints,
+};
 use lookup_mcp::{DecideToolParams, FetchToolParams, LookupMcpServer, SearchToolParams};
 use serde_json::json;
-use wiremock::matchers::{body_partial_json, method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{body_partial_json, method, path},
+};
 
 async fn mount_mcp_parity_mocks(server: &MockServer) {
     Mock::given(method("POST"))

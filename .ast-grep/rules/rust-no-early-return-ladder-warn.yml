@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: no-early-return-ladder-warn
+language: rust
+severity: warning
+message: Two early-return guards in one block; consider match or Option/Result combinators
+note: >-
+  Two stacked `let ... else { return ...; }` or `if ... { return ...; }` guards
+  in one block often collapse into a single `match`, tuple match, or
+  `Option`/`Result` combinator chain (`.and_then`, `.transpose`, `?`). Three
+  or more guards in one block fail under `no-early-return-ladder`.
+ignores:
+  - "crates/api-auth/src/support.rs"
+  - "crates/exa-api/src/generated.rs"
+  - "crates/exa-api/src/generated/**"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated/**"
+  - "crates/firecrawl-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated/**"
+  - "crates/typesafe-api/src/generated.rs"
+  - "crates/typesafe-api/src/generated/**"
+  - "crates/parallel-api/src/generated.rs"
+  - "crates/parallel-api/src/generated/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
+  - "crates/*/tests/it/fixtures/**"
+rule:
+  all:
+    - matches: rust-early-return-guard
+    - not:
+        follows:
+          stopBy: end
+          matches: rust-early-return-guard
+    - precedes:
+        stopBy: end
+        matches: rust-early-return-guard
+    - not:
+        precedes:
+          stopBy: end
+          all:
+            - matches: rust-early-return-guard
+            - precedes:
+                stopBy: end
+                matches: rust-early-return-guard

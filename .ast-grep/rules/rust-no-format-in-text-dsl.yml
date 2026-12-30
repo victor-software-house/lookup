@@ -1,0 +1,54 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: no-format-in-text-dsl
+language: rust
+severity: error
+message: 'Avoid format!(...) in text!/doc!/skill!/topic! or Text::plain; use #(expr)'
+note: >-
+  Never use printf-style format!(...) inside ctl_core's text!, doc!,
+  skill!, or topic! macros (or Text::plain(format!(...))). Splice Display values
+  inline in reading order with #(expr) inside coalesced role blocks such as
+  code { #(path) ":" #(line) ":" #(col) }.
+ignores:
+  - "crates/api-auth/src/support.rs"
+  - "crates/exa-api/src/generated.rs"
+  - "crates/exa-api/src/generated/**"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated/**"
+  - "crates/firecrawl-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated/**"
+  - "crates/typesafe-api/src/generated.rs"
+  - "crates/typesafe-api/src/generated/**"
+  - "crates/parallel-api/src/generated.rs"
+  - "crates/parallel-api/src/generated/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
+  - "crates/*/tests/it/fixtures/**"
+rule:
+  any:
+    - all:
+        - kind: macro_invocation
+        - has:
+            field: macro
+            regex: '^(?:[A-Za-z0-9_]+::)*(?:text|doc|skill|topic)$'
+        - has:
+            kind: token_tree
+            has:
+              stopBy: end
+              kind: identifier
+              regex: '^format$'
+              precedes:
+                regex: '^!$'
+                stopBy: neighbor
+    - all:
+        - kind: call_expression
+        - has:
+            field: function
+            regex: '^(?:[A-Za-z0-9_]+::)*Text::plain$'
+        - has:
+            field: arguments
+            kind: arguments
+            has:
+              kind: macro_invocation
+              has:
+                field: macro
+                regex: '^(?:(?:::)?(?:std|alloc)::)?format$'

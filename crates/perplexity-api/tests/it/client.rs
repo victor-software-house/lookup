@@ -1,24 +1,30 @@
 //! Replay tests for Perplexity `/search`, `/v1/context`, `/v1/agent`,
 //! `/v1/decisions`, and API-key redaction on error responses.
 
-use std::collections::BTreeMap;
-use std::fmt::{Debug, Display};
+use std::{
+    collections::BTreeMap,
+    fmt::{Debug, Display},
+};
 
 use insta::assert_snapshot;
-use lookup_perplexity_api::client::{
-    ContextParams, CreateAgentParams, DecisionsV1DecisionsPostParams, SearchSearchPostParams,
+use lookup_perplexity_api::{
+    ApiKey, Client, Error, InvalidApiKey,
+    client::{
+        ContextParams, CreateAgentParams, DecisionsV1DecisionsPostParams, SearchSearchPostParams,
+    },
+    types::{
+        Answer, ApiChatCompletionsRequestStop, ApiSearchRequest, ApiSearchRequestSearchType,
+        ContextRequest, ContextStatusType, DecisionsRequest, Input, NoulQuestion, Question,
+        ResponsesRequest, ScoreAnswerLegendValue, Status,
+    },
 };
-use lookup_perplexity_api::types::{
-    Answer, ApiChatCompletionsRequestStop, ApiSearchRequest, ApiSearchRequestSearchType,
-    ContextRequest, ContextStatusType, DecisionsRequest, Input, NoulQuestion, Question,
-    ResponsesRequest, ScoreAnswerLegendValue, Status,
-};
-use lookup_perplexity_api::{ApiKey, Client, Error, InvalidApiKey};
 use reqwest::Client as HttpClient;
 use rstest::rstest;
 use serde_json::{Value, json};
-use wiremock::matchers::{header, method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{header, method, path},
+};
 
 const KEY: &str = "pplx-test-secret-key-987654";
 

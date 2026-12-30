@@ -19,9 +19,11 @@ use reqwest::Client;
 use url::Url;
 use yolowhtml::{Options as YoloOptions, process as yolo_process};
 
-use crate::fetch::{FetchOptions, FetchResult};
-use crate::http::{HttpOutcome, HttpPayload, HttpRequestOptions, get_text_with};
-use crate::quality::has_minimum_length;
+use crate::{
+    fetch::{FetchOptions, FetchResult},
+    http::{HttpOutcome, HttpPayload, HttpRequestOptions, get_text_with},
+    quality::has_minimum_length,
+};
 
 /// Base URLs for the ten site API handlers (real public origins by default,
 /// injectable for offline fixture tests).
@@ -234,16 +236,14 @@ impl SiteMatch {
 pub fn match_site(url: &Url) -> Option<SiteMatch> {
     let host = url.host_str()?.to_ascii_lowercase();
     let segments: Vec<&str> = url.path_segments()?.filter(|seg| !seg.is_empty()).collect();
-    if let Some(target) = github::match_github(&host, &segments) {
-        return Some(SiteMatch::GitHub(target));
-    }
-    if let Some(matched) = packages::match_package_site(&host, &segments) {
-        return Some(matched);
-    }
-    if let Some(item_id) = hackernews::match_hackernews(&host, &segments, url) {
-        return Some(SiteMatch::HackerNews { item_id });
-    }
-    knowledge::match_knowledge_site(&host, &segments)
+    github::match_github(&host, &segments)
+        .map(SiteMatch::GitHub)
+        .or_else(|| packages::match_package_site(&host, &segments))
+        .or_else(|| {
+            hackernews::match_hackernews(&host, &segments, url)
+                .map(|item_id| SiteMatch::HackerNews { item_id })
+        })
+        .or_else(|| knowledge::match_knowledge_site(&host, &segments))
 }
 
 /// Executes Step 1 site API handling for `url` if [`match_site`] recognizes it.

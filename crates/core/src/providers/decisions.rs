@@ -8,27 +8,29 @@ mod parser;
 mod providers;
 mod serde_impl;
 
-use std::collections::BTreeMap;
-use std::fmt;
-use std::time::Duration;
+use std::{collections::BTreeMap, fmt, time::Duration};
 
 use bok::With;
 use serde::{Deserialize, Serialize};
 use thiserror::Error as ThisError;
 use unixd::cache::{Cache, Error as CacheError, Key, Policy};
 
-pub use self::parser::{
-    is_valid_decision_name, parse_decision_spec, parse_decision_specs,
-    parse_decision_specs_with_prefix, parse_questions_json, validate_question,
+pub use self::{
+    parser::{
+        is_valid_decision_name, parse_decision_spec, parse_decision_specs,
+        parse_decision_specs_with_prefix, parse_questions_json, validate_question,
+    },
+    providers::run_decide,
 };
-pub use self::providers::run_decide;
-use crate::cache::{
-    CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheStatus, CacheableResult, CallTelemetry,
-    PaidMode, cached_request,
+use crate::{
+    cache::{
+        CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheStatus, CacheableResult, CallTelemetry,
+        PaidMode, cached_request,
+    },
+    config::{DecideConfig, DecideProvider},
+    paid_fetch::PaidKeys,
+    providers::provider_cache_part,
 };
-use crate::config::{DecideConfig, DecideProvider};
-use crate::paid_fetch::PaidKeys;
-use crate::providers::provider_cache_part;
 
 /// Freshness horizon for `lookup decide` responses (1 day).
 pub const DECIDE_FRESH: Duration = Duration::from_hours(24);

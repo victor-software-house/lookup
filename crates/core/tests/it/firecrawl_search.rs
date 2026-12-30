@@ -3,30 +3,35 @@
 //! `/search/research/papers`, strict no-key-only keyless fallback, and bounded
 //! `/batch/scrape` and `/extract` polling.
 
-use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Duration;
+use std::{
+    collections::BTreeMap,
+    sync::atomic::{AtomicUsize, Ordering},
+    time::Duration,
+};
 
 use indoc::indoc;
 use insta::assert_snapshot;
-use lookup_core::cache::PaidMode;
-use lookup_core::client::{FetchCallOptions, LookupClient, SearchCallOptions};
-use lookup_core::config::{
-    Config, FirecrawlConfig, FirecrawlSearchLane, HttpConfig, PaidFetchProvider, SearchProvider,
-    parse_config,
+use lookup_core::{
+    cache::PaidMode,
+    client::{FetchCallOptions, LookupClient, SearchCallOptions},
+    config::{
+        Config, FirecrawlConfig, FirecrawlSearchLane, HttpConfig, PaidFetchProvider,
+        SearchProvider, parse_config,
+    },
+    firecrawl_batch::{FirecrawlBatchError, FirecrawlBatchScrapeRequest, FirecrawlExtractRequest},
+    firecrawl_search::{
+        FirecrawlSearchCategory, FirecrawlSearchOptions, FirecrawlSearchSource,
+        KEYLESS_FALLBACK_NOTE,
+    },
+    paid_fetch::{PaidEndpoints, PaidKeys},
+    search::{SearchEndpoints, SearchError},
 };
-use lookup_core::firecrawl_batch::{
-    FirecrawlBatchError, FirecrawlBatchScrapeRequest, FirecrawlExtractRequest,
-};
-use lookup_core::firecrawl_search::{
-    FirecrawlSearchCategory, FirecrawlSearchOptions, FirecrawlSearchSource, KEYLESS_FALLBACK_NOTE,
-};
-use lookup_core::paid_fetch::{PaidEndpoints, PaidKeys};
-use lookup_core::search::{SearchEndpoints, SearchError};
 use rstest::rstest;
 use serde_json::json;
-use wiremock::matchers::{body_string_contains, header, header_exists, method, path, query_param};
-use wiremock::{Mock, MockServer, Request, Respond, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, Request, Respond, ResponseTemplate,
+    matchers::{body_string_contains, header, header_exists, method, path, query_param},
+};
 
 #[tokio::test]
 async fn firecrawl_search_and_alexandria_discovery_decode_hits_and_tools() {

@@ -22,26 +22,32 @@ mod provider_parity;
 mod research_and_parallel;
 mod sites;
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
-use std::sync::Arc;
+use std::{
+    net::{IpAddr, Ipv4Addr, Ipv6Addr},
+    sync::Arc,
+};
 
 use indoc::indoc;
 use insta::assert_snapshot;
-use lookup_core::client::{FetchCallOptions, LookupClient};
-use lookup_core::config::{
-    AnswerProvider, Config, ConfigError, DecideProvider, ExaSearchMode, HttpConfig,
-    PaidFetchProvider, ParallelSearchMode, SearchProvider, parse_config,
-};
-use lookup_core::credentials::ProviderKey;
-use lookup_core::ssrf::{
-    HostPolicy, PublicOnlyDnsResolver, SsrfError, check_public_url, check_url_syntax,
-    is_non_public_ip,
+use lookup_core::{
+    client::{FetchCallOptions, LookupClient},
+    config::{
+        AnswerProvider, Config, ConfigError, DecideProvider, ExaSearchMode, HttpConfig,
+        PaidFetchProvider, ParallelSearchMode, SearchProvider, parse_config,
+    },
+    credentials::ProviderKey,
+    ssrf::{
+        HostPolicy, PublicOnlyDnsResolver, SsrfError, check_public_url, check_url_syntax,
+        is_non_public_ip,
+    },
 };
 use reqwest::Client;
 use rstest::rstest;
 use url::Url;
-use wiremock::matchers::{method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{method, path},
+};
 
 #[rstest]
 #[case::v4_localhost(IpAddr::V4(Ipv4Addr::LOCALHOST))]

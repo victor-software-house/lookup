@@ -3,34 +3,39 @@
 
 use std::collections::BTreeMap;
 
-use lookup_perplexity_api::client::DecisionsV1DecisionsPostParams;
-use lookup_perplexity_api::types::{
-    Answer as PplxAnswer, ChoiceQuestion as PplxChoiceQuestion, DecisionsRequest,
-    NoulCriteria as PplxNoulCriteria, NoulQuestion as PplxNoulQuestion, Question as PplxQuestion,
-    ScoreAnswerLegendValue as PplxLegendValue, ScoreQuestion as PplxScoreQuestion,
-};
-use lookup_perplexity_api::{ApiKey as PerplexityKey, Client as PerplexityClient};
-use lookup_typesafe_api::client::{SystemoneV1SystemonePostError, SystemoneV1SystemonePostParams};
-use lookup_typesafe_api::types::{
-    Answer as TsAnswer, ChoiceQuestion as TsChoiceQuestion, HttpBadRequestErrorDetail,
-    NoulCriteria as TsNoulCriteria, NoulQuestion as TsNoulQuestion, Question as TsQuestion,
-    ScoreAnswerLegendValue as TsLegendValue, ScoreQuestion as TsScoreQuestion, SystemOneRequest,
-    SystemoneV1SystemonePostTypeSafeDangerZoneImages,
+use lookup_perplexity_api::{
+    ApiKey as PerplexityKey, Client as PerplexityClient,
+    client::DecisionsV1DecisionsPostParams,
+    types::{
+        Answer as PplxAnswer, ChoiceQuestion as PplxChoiceQuestion, DecisionsRequest,
+        NoulCriteria as PplxNoulCriteria, NoulQuestion as PplxNoulQuestion,
+        Question as PplxQuestion, ScoreAnswerLegendValue as PplxLegendValue,
+        ScoreQuestion as PplxScoreQuestion,
+    },
 };
 use lookup_typesafe_api::{
     ApiKey as TypesafeKey, Client as TypesafeClient, Error as TypesafeError,
+    client::{SystemoneV1SystemonePostError, SystemoneV1SystemonePostParams},
+    types::{
+        Answer as TsAnswer, ChoiceQuestion as TsChoiceQuestion, HttpBadRequestErrorDetail,
+        NoulCriteria as TsNoulCriteria, NoulQuestion as TsNoulQuestion, Question as TsQuestion,
+        ScoreAnswerLegendValue as TsLegendValue, ScoreQuestion as TsScoreQuestion,
+        SystemOneRequest, SystemoneV1SystemonePostTypeSafeDangerZoneImages,
+    },
 };
 use reqwest::Client;
 use serde_json::Value;
 
-use super::parallel::call_parallel;
 use super::{
     DecideEndpoints, DecideError, DecideQuery, DecideResult, DecideRoute, DecideUsage,
-    DecisionAnswer, DecisionCalibration, DecisionQuestion, DecisionWarning, validate_question,
+    DecisionAnswer, DecisionCalibration, DecisionQuestion, DecisionWarning,
+    parallel::call_parallel, validate_question,
 };
-use crate::cache::PaidMode;
-use crate::config::{DecideConfig, DecideProvider};
-use crate::paid_fetch::{PaidKeys, build_paid_client, redact_secret};
+use crate::{
+    cache::PaidMode,
+    config::{DecideConfig, DecideProvider},
+    paid_fetch::{PaidKeys, build_paid_client, redact_secret},
+};
 
 const LONG_CONTEXT_WARNING_CODE: &str = "long_context_danger_zone";
 const LONG_CONTEXT_WARNING_MSG: &str = "TypeSafe evaluated this request with `TypeSafe-Danger-Zone-Long-Context: true` (upstream marks long-context accuracy experimental)";

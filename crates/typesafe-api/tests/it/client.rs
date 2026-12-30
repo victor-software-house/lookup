@@ -1,20 +1,26 @@
 //! Replay tests for `TypeSafe` `/v1/models`, `/v1/systemone`, long-context
 //! opt-in header, `400 max_tokens_exceeded` error decoding, and key redaction.
 
-use std::collections::BTreeMap;
-use std::fmt::{Debug, Display};
-
-use lookup_typesafe_api::client::{SystemoneV1SystemonePostError, SystemoneV1SystemonePostParams};
-use lookup_typesafe_api::types::{
-    Answer, HttpBadRequestError, HttpBadRequestErrorDetail, NoulQuestion, Question,
-    ScoreAnswerLegendValue, SystemOneRequest, SystemoneV1SystemonePostTypeSafeDangerZoneImages,
+use std::{
+    collections::BTreeMap,
+    fmt::{Debug, Display},
 };
-use lookup_typesafe_api::{ApiKey, Client, Error, InvalidApiKey};
+
+use lookup_typesafe_api::{
+    ApiKey, Client, Error, InvalidApiKey,
+    client::{SystemoneV1SystemonePostError, SystemoneV1SystemonePostParams},
+    types::{
+        Answer, HttpBadRequestError, HttpBadRequestErrorDetail, NoulQuestion, Question,
+        ScoreAnswerLegendValue, SystemOneRequest, SystemoneV1SystemonePostTypeSafeDangerZoneImages,
+    },
+};
 use reqwest::Client as HttpClient;
 use rstest::rstest;
 use serde_json::json;
-use wiremock::matchers::{header, method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{header, method, path},
+};
 
 const KEY: &str = "ts-test-secret-key-987654";
 

@@ -1,8 +1,7 @@
 //! GitHub REST search engine adapter (`/search/code`, `/search/repositories`,
 //! `/search/issues`, `/search/commits`) backed by [`GitHubAuth`].
 
-use std::fmt::Write as _;
-use std::time::Instant;
+use std::{fmt::Write as _, time::Instant};
 
 use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderValue};
 use serde::Deserialize;
@@ -10,10 +9,12 @@ use serde_json::Value;
 use url::Url;
 
 use super::{CodeHit, CodeQuery, CodeSearchScope};
-use crate::client::render::join_paragraphs;
-use crate::credentials::github::{GITHUB_API_VERSION, GitHubAuth, parse_rate_limit_headers};
-use crate::http::read_bounded_utf8;
-use crate::paid_fetch::build_paid_client;
+use crate::{
+    client::render::join_paragraphs,
+    credentials::github::{GITHUB_API_VERSION, GitHubAuth, parse_rate_limit_headers},
+    http::read_bounded_utf8,
+    paid_fetch::build_paid_client,
+};
 
 /// Maximum GitHub search JSON payload read (4 MiB).
 const MAX_GITHUB_SEARCH_BYTES: usize = 4 * 1024 * 1024;
@@ -102,21 +103,20 @@ pub(super) async fn search_github(
     auth: &GitHubAuth,
     query: &CodeQuery,
 ) -> Result<Vec<CodeHit>, String> {
-    if query.regex {
-        return Err("github REST search does not support `--regex`".to_owned());
-    }
+    (!query.regex)
+        .then_some(())
+        .ok_or_else(|| "github REST search does not support `--regex`".to_owned())?;
     let host = auth.config().normalized_host();
     let token = auth.resolve_token(&host).await;
-    if matches!(
+    (!(matches!(
         query.scope,
         CodeSearchScope::Code | CodeSearchScope::Commits
-    ) && token.is_none()
-    {
-        return Err(
+    ) && token.is_none()))
+        .then_some(())
+        .ok_or_else(|| {
             "github code/commit search requires authentication (run `lookup auth login github` or set `GITHUB_TOKEN`)"
-                .to_owned(),
-        );
-    }
+                .to_owned()
+        })?;
 
     let composed_q = compose_github_query(query);
     let path_segment = match query.scope {
@@ -154,27 +154,24 @@ pub(super) async fn search_github(
     let status = response.status();
     let bucket = auth.rate_limits().record_headers(&host, response.headers());
     let fallback_bucket = bucket.or_else(|| parse_rate_limit_headers(response.headers()));
-    if status.as_u16() == 429
-        || (status.as_u16() == 403 && fallback_bucket.as_ref().is_some_and(|b| b.remaining == 0))
-    {
-        return Err(format!(
+    let rate_limited = status.as_u16() == 429
+        || (status.as_u16() == 403 && fallback_bucket.as_ref().is_some_and(|b| b.remaining == 0));
+    (!rate_limited).then_some(()).ok_or_else(|| {
+        format!(
             "GitHub {} rate limit exhausted (HTTP {})",
             fallback_bucket
                 .as_ref()
                 .map_or("search", |b| b.resource.as_str()),
             status.as_u16()
-        ));
-    }
+        )
+    })?;
     let (body, _) = read_bounded_utf8(response, deadline, MAX_GITHUB_SEARCH_BYTES)
         .await
         .map_err(|err| format!("response read failed: {err}"))?;
-    if !status.is_success() {
-        return Err(format!(
-            "HTTP {}: {}",
-            status.as_u16(),
-            summarize_err(&body)
-        ));
-    }
+    status
+        .is_success()
+        .then_some(())
+        .ok_or_else(|| format!("HTTP {}: {}", status.as_u16(), summarize_err(&body)))?;
 
     match query.scope {
         CodeSearchScope::Code => parse_code_hits(&body),

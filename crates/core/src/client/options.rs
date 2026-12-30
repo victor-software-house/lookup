@@ -1,23 +1,25 @@
 //! Per-call option structs for [`super::LookupClient`].
 
-use std::collections::BTreeMap;
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 
 use bok::With;
 
-use crate::cache::{CachePolicy, PaidMode};
-use crate::code::CodeQuery;
-use crate::config::{
-    AnswerProvider, CodeProvider, DecideProvider, DocsProvider, ExaSearchMode, PaidFetchProvider,
-    PkgProvider, SearchProvider,
+use crate::{
+    cache::{CachePolicy, PaidMode},
+    code::CodeQuery,
+    config::{
+        AnswerProvider, CodeProvider, DecideProvider, DocsProvider, ExaSearchMode,
+        PaidFetchProvider, PkgProvider, SearchProvider,
+    },
+    decisions::DecisionQuestion,
+    docs::DocsQuery,
+    fetch::map::DEFAULT_MAP_LIMIT,
+    pkg::PkgQuery,
+    providers::{
+        exa_search::ExaCategory, firecrawl_search::FirecrawlSearchOptions,
+        perplexity_search::PerplexitySearchOptions,
+    },
 };
-use crate::decisions::DecisionQuestion;
-use crate::docs::DocsQuery;
-use crate::fetch::map::DEFAULT_MAP_LIMIT;
-use crate::pkg::PkgQuery;
-use crate::providers::exa_search::ExaCategory;
-use crate::providers::firecrawl_search::FirecrawlSearchOptions;
-use crate::providers::perplexity_search::PerplexitySearchOptions;
 
 /// Per-call options for [`super::LookupClient::fetch`].
 #[derive(Clone, Debug, Default, With)]

@@ -10,45 +10,53 @@
 //!   `docs.rs` submodule paths, and `osv` / `deps-dev` explicit ecosystem
 //!   checks
 
-use std::collections::HashMap;
-use std::fs;
-use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::{
+    collections::HashMap,
+    fs,
+    pin::Pin,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
 
 use indoc::indoc;
-use lookup_core::cache::PaidMode;
-use lookup_core::client::{
-    CodeCallOptions, DocsCallOptions, LookupClient, PkgCallOptions, SearchCallOptions,
+use lookup_core::{
+    cache::PaidMode,
+    client::{CodeCallOptions, DocsCallOptions, LookupClient, PkgCallOptions, SearchCallOptions},
+    code::{
+        CodeCredentials, CodeEndpoints, CodeQuery, CodeRunContext, CodeSearchScope, code_cache_key,
+        run_code_search,
+    },
+    config::{
+        CodeProvider, Config, DocsProvider, FirecrawlConfig, GitHubConfig, HttpConfig, PkgProvider,
+        SearchProvider, SecretsConfig,
+    },
+    credentials::{
+        CredentialError, KeystoreBackend, KeystoreRead, SecretBroker,
+        github::GitHubAuth,
+        github_oauth::{GitHubOAuthSession, oauth_account_name},
+    },
+    docs::DocsEndpoints,
+    fetch::{
+        FetchOptions,
+        sites::{self, SiteEndpoints},
+    },
+    firecrawl_batch::{FirecrawlBatchError, FirecrawlBatchScrapeRequest, batch_scrape_firecrawl},
+    firecrawl_search::KeylessPolicy,
+    http::build_fetch_client_with,
+    paid_fetch::PaidKeys,
+    pkg::{PkgEcosystem, PkgEndpoints},
+    research::{ExaAgentRunRequest, ResearchError, ResearchPollConfig, run_exa_agent},
+    search::SearchEndpoints,
 };
-use lookup_core::code::{
-    CodeCredentials, CodeEndpoints, CodeQuery, CodeRunContext, CodeSearchScope, code_cache_key,
-    run_code_search,
-};
-use lookup_core::config::{
-    CodeProvider, Config, DocsProvider, FirecrawlConfig, GitHubConfig, HttpConfig, PkgProvider,
-    SearchProvider, SecretsConfig,
-};
-use lookup_core::credentials::github::GitHubAuth;
-use lookup_core::credentials::github_oauth::{GitHubOAuthSession, oauth_account_name};
-use lookup_core::credentials::{CredentialError, KeystoreBackend, KeystoreRead, SecretBroker};
-use lookup_core::docs::DocsEndpoints;
-use lookup_core::fetch::FetchOptions;
-use lookup_core::fetch::sites::{self, SiteEndpoints};
-use lookup_core::firecrawl_batch::{
-    FirecrawlBatchError, FirecrawlBatchScrapeRequest, batch_scrape_firecrawl,
-};
-use lookup_core::firecrawl_search::KeylessPolicy;
-use lookup_core::http::build_fetch_client_with;
-use lookup_core::paid_fetch::PaidKeys;
-use lookup_core::pkg::{PkgEcosystem, PkgEndpoints};
-use lookup_core::research::{ExaAgentRunRequest, ResearchError, ResearchPollConfig, run_exa_agent};
-use lookup_core::search::SearchEndpoints;
 use serde_json::json;
 use url::Url;
-use wiremock::matchers::{body_string_contains, header, header_exists, method, path, query_param};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{body_string_contains, header, header_exists, method, path, query_param},
+};
 
 use super::common;
 

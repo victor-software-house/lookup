@@ -1,16 +1,20 @@
 //! `lookup decide` CLI argument parser and command handler (`LKP-017`).
 
-use std::collections::BTreeMap;
-use std::fs;
-use std::io::{self, IsTerminal as _, Read as _};
-use std::path::PathBuf;
-use std::time::Duration;
+use std::{
+    collections::BTreeMap,
+    fs,
+    io::{self, IsTerminal as _, Read as _},
+    path::PathBuf,
+    time::Duration,
+};
 
 use anyhow::Result;
 use ctl_core::prelude::*;
-use lookup_core::client::{DecideCallOptions, FetchCallOptions};
-use lookup_core::config::{Config, DecideProvider};
-use lookup_core::decisions::{DecisionQuestion, parse_decision_specs, parse_questions_json};
+use lookup_core::{
+    client::{DecideCallOptions, FetchCallOptions},
+    config::{Config, DecideProvider},
+    decisions::{DecisionQuestion, parse_decision_specs, parse_questions_json},
+};
 
 use super::{
     DaemonRouting, ExecutionArgs, build_sdk_client, command_error, map_fetch_error, run_async,
@@ -140,29 +144,27 @@ fn load_questions(args: &DecideArgs) -> Result<BTreeMap<String, DecisionQuestion
 }
 
 fn read_local_state(args: &DecideArgs) -> Result<String> {
-    if let Some(text) = &args.text {
-        return Ok(text.clone());
-    }
-    if let Some(path) = &args.file {
-        return fs::read_to_string(path).map_err(|err| {
+    match (&args.text, &args.file) {
+        (Some(text), _) => Ok(text.clone()),
+        (None, Some(path)) => fs::read_to_string(path).map_err(|err| {
             command_error(
                 "invalid_input".to_owned(),
                 format!("failed to read `--file` {}: {err}", path.display()),
             )
-        });
-    }
-    if io::stdin().is_terminal() {
-        return Err(command_error(
+        }),
+        (None, None) if io::stdin().is_terminal() => Err(command_error(
             "invalid_input".to_owned(),
             "provide `--text`, `--file`, `--url`, or pipe UTF-8 text on stdin".to_owned(),
-        ));
+        )),
+        (None, None) => {
+            let mut buf = String::new();
+            io::stdin().read_to_string(&mut buf).map_err(|err| {
+                command_error(
+                    "invalid_input".to_owned(),
+                    format!("failed to read stdin: {err}"),
+                )
+            })?;
+            Ok(buf)
+        }
     }
-    let mut buf = String::new();
-    io::stdin().read_to_string(&mut buf).map_err(|err| {
-        command_error(
-            "invalid_input".to_owned(),
-            format!("failed to read stdin: {err}"),
-        )
-    })?;
-    Ok(buf)
 }

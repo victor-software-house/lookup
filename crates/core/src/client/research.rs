@@ -3,12 +3,14 @@
 //! Parallel `/v1/responses`.
 
 use super::LookupClient;
-use crate::cache::PaidMode;
-use crate::providers::research::{
-    ExaAgentRunRequest, ExaAgentRunResult, ParallelResponseRequest, ParallelResponseResult,
-    ParallelTaskRunRequest, ParallelTaskRunResult, PerplexityAsyncSonarRequest,
-    PerplexityAsyncSonarResult, ResearchError, run_exa_agent, run_parallel_response,
-    run_parallel_task, run_perplexity_async_sonar,
+use crate::{
+    cache::PaidMode,
+    providers::research::{
+        ExaAgentRunRequest, ExaAgentRunResult, ParallelResponseRequest, ParallelResponseResult,
+        ParallelTaskRunRequest, ParallelTaskRunResult, PerplexityAsyncSonarRequest,
+        PerplexityAsyncSonarResult, ResearchError, run_exa_agent, run_parallel_response,
+        run_parallel_task, run_perplexity_async_sonar,
+    },
 };
 
 impl LookupClient {

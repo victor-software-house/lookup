@@ -6,28 +6,32 @@
 
 use std::time::Duration;
 
-use ctl_core::document::Block;
-use ctl_core::prelude::Present as _;
-use lookup::answer::{
-    AnswerEndpoints, AnswerQuery, AnswerRetryPolicy, answer_cache_key, answer_cached, run_answer,
-};
-use lookup::cache::{CachePolicy, CacheStatus, CallTelemetry, PaidMode, open_cache};
-use lookup::client::{LookupClient, SynthesizeCallOptions};
-use lookup::config::{
-    AnswerProvider, Config, ExaSearchMode, ParallelSearchMode, PerplexityEffort, PerplexityTarget,
-    SearchProvider, default_answer_order, default_search_order,
-};
-use lookup::decisions::{DecisionAnswer, NoulVerdict};
-use lookup::output::{AnswerOutput, SearchOutput};
-use lookup::paid_fetch::PaidKeys;
-use lookup::search::{
-    SearchEndpoints, SearchError, SearchQuery, parse_duckduckgo_html, run_search, search_cache_key,
-    search_cached,
+use ctl_core::{document::Block, prelude::Present as _};
+use lookup::{
+    answer::{
+        AnswerEndpoints, AnswerQuery, AnswerRetryPolicy, answer_cache_key, answer_cached,
+        run_answer,
+    },
+    cache::{CachePolicy, CacheStatus, CallTelemetry, PaidMode, open_cache},
+    client::{LookupClient, SynthesizeCallOptions},
+    config::{
+        AnswerProvider, Config, ExaSearchMode, ParallelSearchMode, PerplexityEffort,
+        PerplexityTarget, SearchProvider, default_answer_order, default_search_order,
+    },
+    decisions::{DecisionAnswer, NoulVerdict},
+    output::{AnswerOutput, SearchOutput},
+    paid_fetch::PaidKeys,
+    search::{
+        SearchEndpoints, SearchError, SearchQuery, parse_duckduckgo_html, run_search,
+        search_cache_key, search_cached,
+    },
 };
 use rstest::rstest;
 use serde_json::{Value, json};
-use wiremock::matchers::{body_partial_json, header, method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{body_partial_json, header, method, path},
+};
 
 use super::common;
 

@@ -4,27 +4,33 @@
 //! walks, `--regex` capability routing, `--no-paid`, and `LookupClient::code`
 //! caching.
 
-use std::collections::HashMap;
-use std::pin::Pin;
-use std::sync::{Arc, Mutex};
+use std::{
+    collections::HashMap,
+    pin::Pin,
+    sync::{Arc, Mutex},
+};
 
 use indoc::indoc;
 use insta::assert_snapshot;
-use lookup_core::cache::{CachePolicy, PaidMode};
-use lookup_core::client::{CodeCallOptions, LookupClient};
-use lookup_core::code::{
-    CodeCredentials, CodeEndpoints, CodeError, CodeQuery, CodeRunContext, CodeSearchScope,
-    run_code_search,
+use lookup_core::{
+    cache::{CachePolicy, PaidMode},
+    client::{CodeCallOptions, LookupClient},
+    code::{
+        CodeCredentials, CodeEndpoints, CodeError, CodeQuery, CodeRunContext, CodeSearchScope,
+        run_code_search,
+    },
+    config::{CodeProvider, Config, GitHubConfig, SecretsConfig, parse_config},
+    credentials::{
+        CredentialError, KeystoreBackend, KeystoreRead, ProviderKey, SecretBroker,
+        github::{GITHUB_API_VERSION, GitHubAuth},
+    },
+    paid_fetch::PaidKeys,
 };
-use lookup_core::config::{CodeProvider, Config, GitHubConfig, SecretsConfig, parse_config};
-use lookup_core::credentials::github::{GITHUB_API_VERSION, GitHubAuth};
-use lookup_core::credentials::{
-    CredentialError, KeystoreBackend, KeystoreRead, ProviderKey, SecretBroker,
-};
-use lookup_core::paid_fetch::PaidKeys;
 use serde_json::json;
-use wiremock::matchers::{body_string_contains, header, method, path, query_param};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{body_string_contains, header, method, path, query_param},
+};
 
 use super::common;
 

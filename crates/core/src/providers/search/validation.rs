@@ -1,9 +1,11 @@
 //! Flag validation, query-expansion checks, and Exa mode routing for
 //! `lookup search`.
 
-use super::super::exa_search::{validate_decisions, validate_exa_output_schema};
 use super::{MAX_EXA_ADDITIONAL_QUERIES, SearchError, SearchQuery};
-use crate::config::{ExaSearchMode, SearchProvider};
+use crate::{
+    config::{ExaSearchMode, SearchProvider},
+    providers::exa_search::{validate_decisions, validate_exa_output_schema},
+};
 
 /// Validates and trims `additionalQueries` entries (1 to 10 non-empty strings
 /// when set).
@@ -37,25 +39,27 @@ pub(crate) fn validate_additional_queries(raw: &[String]) -> Result<Vec<String>,
 /// a single `lite` highlight pass.
 #[must_use]
 pub(crate) fn resolved_exa_search_mode(request: &SearchQuery) -> (ExaSearchMode, Option<String>) {
-    if let Some(explicit) = request.explicit_exa_mode {
-        return (explicit, None);
-    }
-    if !request.additional_queries.is_empty() && !request.exa_mode.is_deep() {
-        return (
-            ExaSearchMode::Deep,
-            Some("routed Exa search to type=deep for additionalQueries".to_owned()),
-        );
-    }
-    if request.decisions.len() >= 2 && !request.exa_mode.is_deep() {
-        return (
-            ExaSearchMode::Deep,
-            Some(format!(
-                "routed Exa search to type=deep for multi-claim decisions ({} questions)",
-                request.decisions.len()
-            )),
-        );
-    }
-    (request.exa_mode, None)
+    request.explicit_exa_mode.map_or_else(
+        || {
+            if !request.additional_queries.is_empty() && !request.exa_mode.is_deep() {
+                (
+                    ExaSearchMode::Deep,
+                    Some("routed Exa search to type=deep for additionalQueries".to_owned()),
+                )
+            } else if request.decisions.len() >= 2 && !request.exa_mode.is_deep() {
+                (
+                    ExaSearchMode::Deep,
+                    Some(format!(
+                        "routed Exa search to type=deep for multi-claim decisions ({} questions)",
+                        request.decisions.len()
+                    )),
+                )
+            } else {
+                (request.exa_mode, None)
+            }
+        },
+        |explicit| (explicit, None),
+    )
 }
 
 fn validate_non_exa_flags(
@@ -94,30 +98,25 @@ pub(crate) fn validate_provider_flags(
     request: &SearchQuery,
 ) -> Result<(), SearchError> {
     let name = provider.as_str();
-    if provider != SearchProvider::Firecrawl
-        && let Some(flag) = request.firecrawl.first_exclusive_flag()
-    {
+    let unsupported = (provider != SearchProvider::Firecrawl)
+        .then(|| request.firecrawl.first_exclusive_flag())
+        .flatten()
+        .or_else(|| {
+            (provider != SearchProvider::Perplexity)
+                .then(|| request.perplexity.first_exclusive_flag())
+                .flatten()
+        })
+        .or_else(|| {
+            (matches!(
+                provider,
+                SearchProvider::Parallel | SearchProvider::Firecrawl | SearchProvider::DuckDuckGo
+            ) && request.until.is_some())
+            .then_some("--until")
+        });
+    if let Some(flag) = unsupported {
         return Err(SearchError::ProviderUnsupportedFlag {
             provider: name,
             flag,
-        });
-    }
-    if provider != SearchProvider::Perplexity
-        && let Some(flag) = request.perplexity.first_exclusive_flag()
-    {
-        return Err(SearchError::ProviderUnsupportedFlag {
-            provider: name,
-            flag,
-        });
-    }
-    if matches!(
-        provider,
-        SearchProvider::Parallel | SearchProvider::Firecrawl | SearchProvider::DuckDuckGo
-    ) && request.until.is_some()
-    {
-        return Err(SearchError::ProviderUnsupportedFlag {
-            provider: name,
-            flag: "--until",
         });
     }
     match provider {

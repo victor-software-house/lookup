@@ -6,24 +6,28 @@
 //! restricts keyless fallback strictly to calls where no `FIRECRAWL_API_KEY`
 //! is configured.
 
-use std::collections::BTreeMap;
-use std::time::{Duration, Instant};
+use std::{
+    collections::BTreeMap,
+    time::{Duration, Instant},
+};
 
 use bok::With;
-use lookup_firecrawl_api::client::{
-    CancelBatchScrapeParams, GetBatchScrapeStatusParams, ScrapeAndExtractFromUrlsParams,
-};
 #[expect(
     deprecated,
     reason = "Firecrawl v2 /extract remains exposed in the vendored OpenAPI spec until its successor stabilizes"
 )]
 use lookup_firecrawl_api::client::{ExtractDataParams, GetExtractStatusParams};
-use lookup_firecrawl_api::types::{
-    BatchScrapeStatusResponseObj, BatchScrapeStatusResponseObjDataItem, ExtractDataBody,
-    ExtractStatusResponseStatus, ScrapeAndExtractFromUrlsBody,
+use lookup_firecrawl_api::{
+    client::{CancelBatchScrapeParams, GetBatchScrapeStatusParams, ScrapeAndExtractFromUrlsParams},
+    types::{
+        BatchScrapeStatusResponseObj, BatchScrapeStatusResponseObjDataItem, ExtractDataBody,
+        ExtractStatusResponseStatus, ScrapeAndExtractFromUrlsBody,
+    },
 };
-use reqwest::Client;
-use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderValue};
+use reqwest::{
+    Client,
+    header::{ACCEPT, AUTHORIZATION, HeaderValue},
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use thiserror::Error as ThisError;
@@ -31,10 +35,10 @@ use tokio::time::{sleep, timeout};
 use url::Url;
 
 use super::{build_paid_client, redact_secret};
-use crate::config::FirecrawlConfig;
-use crate::http::read_bounded_utf8;
-use crate::providers::firecrawl_search::{
-    KEYLESS_FALLBACK_NOTE, KeylessPolicy, build_firecrawl_client,
+use crate::{
+    config::FirecrawlConfig,
+    http::read_bounded_utf8,
+    providers::firecrawl_search::{KEYLESS_FALLBACK_NOTE, KeylessPolicy, build_firecrawl_client},
 };
 
 /// Maximum Firecrawl batch scrape pagination pages followed per job.
@@ -241,53 +245,57 @@ pub(crate) async fn batch_scrape_firecrawl_with_client(
             .into_value();
 
         let state = status.status.as_deref().unwrap_or("");
-        if state.eq_ignore_ascii_case("completed") {
-            let credits_used = status.credits_used;
-            let mut pages = extract_batch_pages(status.data);
-            let mut next_url = status.next;
-            let mut notes = Vec::new();
-            if used_keyless {
-                notes.push(KEYLESS_FALLBACK_NOTE.to_owned());
+        match state.to_ascii_lowercase().as_str() {
+            "completed" => {
+                let credits_used = status.credits_used;
+                let mut pages = extract_batch_pages(status.data);
+                let mut next_url = status.next;
+                let mut notes = Vec::new();
+                if used_keyless {
+                    notes.push(KEYLESS_FALLBACK_NOTE.to_owned());
+                }
+                let extra_pages = follow_batch_pagination(
+                    http,
+                    base_url,
+                    api_key,
+                    next_url.take(),
+                    deadline,
+                    &mut notes,
+                )
+                .await;
+                pages.extend(extra_pages);
+                return Ok(FirecrawlBatchScrapeResult {
+                    job_id,
+                    pages,
+                    invalid_urls,
+                    credits_used,
+                    notes,
+                });
             }
-            let extra_pages = follow_batch_pagination(
-                http,
-                base_url,
-                api_key,
-                next_url.take(),
-                deadline,
-                &mut notes,
-            )
-            .await;
-            pages.extend(extra_pages);
-            return Ok(FirecrawlBatchScrapeResult {
-                job_id,
-                pages,
-                invalid_urls,
-                credits_used,
-                notes,
-            });
+            "failed" | "cancelled" => {
+                return Err(FirecrawlBatchError::Upstream {
+                    operation: "batch_scrape",
+                    detail: format!("job `{job_id}` ended with status `{state}`"),
+                });
+            }
+            _ if Instant::now() >= deadline => {
+                let _ = timeout(
+                    CANCEL_TIMEOUT,
+                    client
+                        .cancel_batch_scrape(CancelBatchScrapeParams { id: job_id.clone() })
+                        .send(),
+                )
+                .await;
+                return Err(FirecrawlBatchError::TimedOut {
+                    job_id,
+                    timeout: config.batch_timeout,
+                });
+            }
+            _ => {
+                let remaining = deadline.saturating_duration_since(Instant::now());
+                sleep(config.batch_poll_interval.min(remaining)).await;
+            }
         }
-        if state.eq_ignore_ascii_case("failed") || state.eq_ignore_ascii_case("cancelled") {
-            return Err(FirecrawlBatchError::Upstream {
-                operation: "batch_scrape",
-                detail: format!("job `{job_id}` ended with status `{state}`"),
-            });
-        }
-        if Instant::now() >= deadline {
-            let _ = timeout(
-                CANCEL_TIMEOUT,
-                client
-                    .cancel_batch_scrape(CancelBatchScrapeParams { id: job_id.clone() })
-                    .send(),
-            )
-            .await;
-            return Err(FirecrawlBatchError::TimedOut {
-                job_id,
-                timeout: config.batch_timeout,
-            });
-        }
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        sleep(config.batch_poll_interval.min(remaining)).await;
     }
 }
 

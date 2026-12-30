@@ -1,0 +1,57 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: no-static-toml-lazylock
+language: rust
+severity: warning
+message: 'Use #[derive(bok::Defaults)] instead of LazyLock parsing embedded TOML/YAML at runtime'
+note: >-
+  Parsing a compile-time embedded TOML or YAML file inside a LazyLock
+  static defers syntax and schema errors to runtime and pays startup parse cost.
+  Use #[derive(bok::Defaults)] with #[bok(source = "...")] to embed typed
+  defaults at compile time.
+ignores:
+  - "crates/api-auth/src/support.rs"
+  - "crates/exa-api/src/generated.rs"
+  - "crates/exa-api/src/generated/**"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated/**"
+  - "crates/firecrawl-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated/**"
+  - "crates/typesafe-api/src/generated.rs"
+  - "crates/typesafe-api/src/generated/**"
+  - "crates/parallel-api/src/generated.rs"
+  - "crates/parallel-api/src/generated/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
+  - "crates/*/tests/it/fixtures/**"
+rule:
+  kind: static_item
+  all:
+    - has:
+        field: type
+        regex: '\bLazyLock\b'
+    - has:
+        field: value
+        has:
+          kind: call_expression
+          stopBy: end
+          all:
+            - has:
+                field: function
+                regex: '^(?:toml|serde_yaml|serde_saphyr|saphyr)::from_str(?:::<[\s\S]*>)?$'
+            - has:
+                field: arguments
+                any:
+                  - has:
+                      kind: macro_invocation
+                      regex: '^include_str!'
+                      stopBy: end
+                  - has:
+                      kind: string_literal
+                      stopBy: neighbor
+                  - has:
+                      kind: raw_string_literal
+                      stopBy: neighbor
+                  - has:
+                      kind: identifier
+                      regex: '^[A-Z][A-Z0-9_]+$'
+                      stopBy: neighbor

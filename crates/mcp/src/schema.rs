@@ -8,16 +8,18 @@
 
 use std::collections::BTreeMap;
 
-use lookup_core::answer::AnswerResult;
-use lookup_core::cache::CallTelemetry;
-use lookup_core::code::CodeResult;
-use lookup_core::crawl::CrawlResult;
-use lookup_core::decisions::{DecideResult, DecisionAnswer};
-use lookup_core::docs::DocsResult;
-use lookup_core::fetch::FetchResult;
-use lookup_core::map::MapResult;
-use lookup_core::pkg::PkgResult;
-use lookup_core::search::SearchResult;
+use lookup_core::{
+    answer::AnswerResult,
+    cache::CallTelemetry,
+    code::CodeResult,
+    crawl::CrawlResult,
+    decisions::{DecideResult, DecisionAnswer},
+    docs::DocsResult,
+    fetch::FetchResult,
+    map::MapResult,
+    pkg::PkgResult,
+    search::SearchResult,
+};
 use rmcp::schemars::JsonSchema;
 use serde::Serialize;
 

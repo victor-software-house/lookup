@@ -1,24 +1,29 @@
 //! `rmcp::ServerHandler` implementation and stdio entry point for
 //! [`LookupMcpServer`].
 
-use std::error::Error;
-use std::{fmt, future};
+use std::{error::Error, fmt, future};
 
 use lookup_core::client::LookupClient;
-use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, Implementation, ListResourceTemplatesResult,
-    ListResourcesResult, ListToolsResult, PaginatedRequestParams, ReadResourceRequestParams,
-    ReadResourceResponse, ReadResourceResult, ResourceContents, ServerCapabilities, ServerConfig,
-    Tool,
+use rmcp::{
+    ErrorData as McpError, ServerHandler, ServiceExt as _,
+    model::{
+        CallToolRequestParams, CallToolResponse, Implementation, ListResourceTemplatesResult,
+        ListResourcesResult, ListToolsResult, PaginatedRequestParams, ReadResourceRequestParams,
+        ReadResourceResponse, ReadResourceResult, ResourceContents, ServerCapabilities,
+        ServerConfig, Tool,
+    },
+    service::{RequestContext, RoleServer},
+    transport,
 };
-use rmcp::service::{RequestContext, RoleServer};
-use rmcp::{ErrorData as McpError, ServerHandler, ServiceExt as _, transport};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use crate::render::{artifact_resource, page_resource, resource_templates};
-use crate::store::ARTIFACT_URI_PREFIX;
-use crate::{LookupMcpServer, ProgressReporter, tools};
+use crate::{
+    LookupMcpServer, ProgressReporter,
+    render::{artifact_resource, page_resource, resource_templates},
+    store::ARTIFACT_URI_PREFIX,
+    tools,
+};
 
 /// Error returned while running [`serve_stdio`].
 #[derive(Debug)]

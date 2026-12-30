@@ -1,5 +1,5 @@
 # Changes here will be overwritten by Copier; edit with `copier update --data`.
-_commit: v0.0.257
+_commit: v0.0.266
 _src_path: https://github.com/victor-software-house/templates.git
 build_os: linux
 cargo_min_publish_age: 3 days
@@ -42,6 +42,10 @@ merge_queue: true
 merge_queue_cancel_lower: true
 mise_experimental: true
 mise_project_tools_only: true
+mise_task_dirs:
+- .mise-tasks
+- mise-tasks
+mise_version_override: ''
 nightly_fmt: true
 pieces:
 - hooks
@@ -72,6 +76,11 @@ repository_id: 1481379593
 repository_visibility: public
 rust_asset_modules:
 - '**/src/assets.rs'
+rust_bok: true
+rust_bok_default_max_fields: 4
+rust_bok_disable: []
+rust_bok_enum_match_min_variants: 3
+rust_bok_with_ladder_min_methods: 3
 rust_cargo_comment_max_block: 10
 rust_cargo_comment_max_percent: 50
 rust_cargo_comment_warn_block: 6

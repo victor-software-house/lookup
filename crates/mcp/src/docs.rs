@@ -2,20 +2,24 @@
 
 use std::time::Duration;
 
-use lookup_core::cache::{CachePolicy, PaidMode};
-use lookup_core::client::{DocsCallOptions, LookupClient};
-use lookup_core::config::{DocsProvider, MAX_INDEX_LIMIT};
-use lookup_core::docs::DocsQuery;
-use rmcp::ErrorData as McpError;
-use rmcp::model::{CallToolResult, ContentBlock};
-use rmcp::schemars::JsonSchema;
+use lookup_core::{
+    cache::{CachePolicy, PaidMode},
+    client::{DocsCallOptions, LookupClient},
+    config::{DocsProvider, MAX_INDEX_LIMIT},
+    docs::DocsQuery,
+};
+use rmcp::{
+    ErrorData as McpError,
+    model::{CallToolResult, ContentBlock},
+    schemars::JsonSchema,
+};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::render::render_docs_markdown;
-use crate::schema::DocsToolOutput;
-use crate::store::SessionArtifactStore;
-use crate::{record_artifact_block, structured_success_with_blocks, tool_error};
+use crate::{
+    record_artifact_block, render::render_docs_markdown, schema::DocsToolOutput,
+    store::SessionArtifactStore, structured_success_with_blocks, tool_error,
+};
 
 /// Input parameters for the MCP `docs` tool.
 #[derive(Clone, Debug, Default, Deserialize, JsonSchema)]

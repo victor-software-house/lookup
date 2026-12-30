@@ -3,8 +3,10 @@
 
 use std::time::{Duration, Instant};
 
-use reqwest::Client;
-use reqwest::header::{ACCEPT, CONTENT_TYPE};
+use reqwest::{
+    Client,
+    header::{ACCEPT, CONTENT_TYPE},
+};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use url::Url;

@@ -1,0 +1,203 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: no-repeated-use-prefix
+language: rust
+severity: error
+message: Merge sibling `use` paths sharing a common prefix into nested `{...}` imports
+note: >-
+  Avoid repeating long `use crate::foo::bar::...` prefixes across sibling lines
+  or inside `{...}` lists. Nest shared prefixes with curly braces (matching
+  `rustfmt`'s `imports_granularity = "Crate"`), or import from a shorter
+  re-export module. Run `cargo +nightly fmt` to merge imports automatically.
+ignores:
+  - "crates/api-auth/src/support.rs"
+  - "crates/exa-api/src/generated.rs"
+  - "crates/exa-api/src/generated/**"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated/**"
+  - "crates/firecrawl-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated/**"
+  - "crates/typesafe-api/src/generated.rs"
+  - "crates/typesafe-api/src/generated/**"
+  - "crates/parallel-api/src/generated.rs"
+  - "crates/parallel-api/src/generated/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
+  - "crates/*/tests/it/fixtures/**"
+utils:
+  unannotated-use:
+    all:
+      - kind: use_declaration
+      - not:
+          follows:
+            stopBy: neighbor
+            any:
+              - kind: attribute_item
+              - kind: line_comment
+              - kind: block_comment
+  root-segment:
+    any:
+      - kind: crate
+      - kind: super
+      - kind: self
+      - kind: identifier
+  path-parent:
+    any:
+      - kind: scoped_identifier
+      - kind: scoped_use_list
+      - kind: use_as_clause
+  use-list-entry:
+    any:
+      - kind: scoped_identifier
+      - kind: scoped_use_list
+      - kind: use_as_clause
+      - kind: identifier
+rule:
+  any:
+    - all:
+        - matches: unannotated-use
+        - not:
+            has:
+              kind: visibility_modifier
+        - has:
+            field: argument
+            any:
+              - all:
+                  - matches: root-segment
+                  - pattern: $ROOT
+              - has:
+                  stopBy:
+                    kind: use_list
+                  all:
+                    - matches: root-segment
+                    - pattern: $ROOT
+                    - inside:
+                        field: path
+                        matches: path-parent
+                    - not:
+                        inside:
+                          kind: use_list
+                          stopBy: end
+        - follows:
+            stopBy:
+              not:
+                kind: use_declaration
+            all:
+              - matches: unannotated-use
+              - not:
+                  has:
+                    kind: visibility_modifier
+              - has:
+                  field: argument
+                  any:
+                    - all:
+                        - matches: root-segment
+                        - pattern: $ROOT
+                    - has:
+                        stopBy:
+                          kind: use_list
+                        all:
+                          - matches: root-segment
+                          - pattern: $ROOT
+                          - inside:
+                              field: path
+                              matches: path-parent
+                          - not:
+                              inside:
+                                kind: use_list
+                                stopBy: end
+    - all:
+        - matches: unannotated-use
+        - has:
+            kind: visibility_modifier
+            pattern: $VIS
+        - has:
+            field: argument
+            any:
+              - all:
+                  - matches: root-segment
+                  - pattern: $ROOT
+              - has:
+                  stopBy:
+                    kind: use_list
+                  all:
+                    - matches: root-segment
+                    - pattern: $ROOT
+                    - inside:
+                        field: path
+                        matches: path-parent
+                    - not:
+                        inside:
+                          kind: use_list
+                          stopBy: end
+        - follows:
+            stopBy:
+              not:
+                kind: use_declaration
+            all:
+              - matches: unannotated-use
+              - has:
+                  kind: visibility_modifier
+                  pattern: $VIS
+              - has:
+                  field: argument
+                  any:
+                    - all:
+                        - matches: root-segment
+                        - pattern: $ROOT
+                    - has:
+                        stopBy:
+                          kind: use_list
+                        all:
+                          - matches: root-segment
+                          - pattern: $ROOT
+                          - inside:
+                              field: path
+                              matches: path-parent
+                          - not:
+                              inside:
+                                kind: use_list
+                                stopBy: end
+    - all:
+        - inside:
+            kind: use_list
+            stopBy: neighbor
+        - any:
+            - kind: scoped_identifier
+            - kind: scoped_use_list
+            - all:
+                - kind: use_as_clause
+                - has:
+                    field: path
+                    kind: scoped_identifier
+        - has:
+            stopBy:
+              kind: use_list
+            all:
+              - kind: identifier
+              - pattern: $SEG
+              - inside:
+                  field: path
+                  matches: path-parent
+        - any:
+            - follows:
+                stopBy: end
+                all:
+                  - matches: use-list-entry
+                  - any:
+                      - all:
+                          - kind: identifier
+                          - pattern: $SEG
+                      - has:
+                          stopBy:
+                            kind: use_list
+                          all:
+                            - kind: identifier
+                            - pattern: $SEG
+                            - inside:
+                                field: path
+                                matches: path-parent
+            - precedes:
+                stopBy: end
+                all:
+                  - kind: identifier
+                  - pattern: $SEG

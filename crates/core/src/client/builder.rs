@@ -1,26 +1,27 @@
 //! Builder and build-error types for [`LookupClient`].
 
-use std::error::Error;
-use std::fmt;
-use std::path::PathBuf;
-use std::sync::Arc;
+use std::{error::Error, fmt, path::PathBuf, sync::Arc};
 
 use unixd::cache::Error as CacheError;
 
 use super::{ClientEndpoints, ClientSettings, LookupClient, LookupClientInner};
-use crate::answer::AnswerEndpoints;
-use crate::cache::{open_cache_with_limits, resolve_cache_root};
-use crate::code::CodeEndpoints;
-use crate::config::Config;
-use crate::credentials::SecretBroker;
-use crate::credentials::github::{GitHubAuth, GitHubAuthError};
-use crate::decisions::DecideEndpoints;
-use crate::docs::DocsEndpoints;
-use crate::fetch::HostCapabilityCache;
-use crate::http::build_fetch_client_with;
-use crate::paid_fetch::{PaidEndpoints, PaidKeys};
-use crate::pkg::PkgEndpoints;
-use crate::search::SearchEndpoints;
+use crate::{
+    answer::AnswerEndpoints,
+    cache::{open_cache_with_limits, resolve_cache_root},
+    code::CodeEndpoints,
+    config::Config,
+    credentials::{
+        SecretBroker,
+        github::{GitHubAuth, GitHubAuthError},
+    },
+    decisions::DecideEndpoints,
+    docs::DocsEndpoints,
+    fetch::HostCapabilityCache,
+    http::build_fetch_client_with,
+    paid_fetch::{PaidEndpoints, PaidKeys},
+    pkg::PkgEndpoints,
+    search::SearchEndpoints,
+};
 
 /// Error returned while building a [`LookupClient`].
 #[derive(Debug)]

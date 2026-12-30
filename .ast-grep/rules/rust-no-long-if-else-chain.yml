@@ -6,7 +6,7 @@ message: If/else-if chain has three or more branches; prefer match or helper dis
 note: >-
   Chains with three or more `if` / `else if` branches obscure control flow and
   bypass exhaustiveness checking. Replace them with `match` (including matching
-  on a tuple of booleans or a small two-variant enum), early returns, or a
+  on a tuple or a small two-variant enum), `Option`/`Result` combinators, or a
   lookup table.
 ignores:
   - "crates/api-auth/src/support.rs"

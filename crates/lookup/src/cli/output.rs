@@ -2,29 +2,26 @@
 
 use std::fmt::Write as _;
 
-use ctl_core::prelude::*;
-use ctl_core::shell::Script;
-use lookup_core::code::CodeResult;
-use lookup_core::crawl::CrawlResult;
-use lookup_core::credentials::ProviderStatus;
-use lookup_core::credentials::github::GitHubAuthStatus;
-use lookup_core::decisions::DecideResult;
-use lookup_core::docs::DocsResult;
-use lookup_core::map::MapResult;
-use lookup_core::pkg::PkgResult;
-use lookup_core::render::{
-    append_decisions_section, format_markdown_link, join_paragraphs,
-    render_alexandria_tools_markdown, render_answer_body_markdown, render_code_body_markdown,
-    render_decide_body_markdown, render_docs_body_markdown, render_pkg_body_markdown,
-    render_search_body_markdown,
+use ctl_core::{prelude::*, shell::Script};
+use lookup_core::{
+    code::CodeResult,
+    crawl::CrawlResult,
+    credentials::{ProviderStatus, github::GitHubAuthStatus},
+    decisions::DecideResult,
+    docs::DocsResult,
+    map::MapResult,
+    pkg::PkgResult,
+    render::{
+        append_decisions_section, format_markdown_link, join_paragraphs,
+        render_alexandria_tools_markdown, render_answer_body_markdown, render_code_body_markdown,
+        render_decide_body_markdown, render_docs_body_markdown, render_pkg_body_markdown,
+        render_search_body_markdown,
+    },
 };
-use serde::ser::SerializeStruct;
-use serde::{Serialize, Serializer};
+use serde::{Serialize, Serializer, ser::SerializeStruct};
 use unixd::cache::Prune as CachePruneReport;
 
-use crate::answer::AnswerResult;
-use crate::fetch::FetchResult;
-use crate::search::SearchResult;
+use crate::{answer::AnswerResult, fetch::FetchResult, search::SearchResult};
 
 /// Unified command output rendered by `ctl-core`.
 #[derive(Debug, Serialize)]
@@ -319,7 +316,7 @@ impl Present for DecideOutput {
                 "state_bytes" => res.state_bytes.to_string(),
                 "answers" => res.answers.len().to_string(),
                 @if (let Some(usage) = res.usage) {
-                    "usage" => format!("{} in / {} out", usage.input_tokens, usage.output_tokens),
+                    "usage" => { #(usage.input_tokens) " in / " #(usage.output_tokens) " out" },
                 }
                 @if (!res.notes.is_empty()) {
                     "notes" => res.notes.join("; "),
@@ -501,20 +498,16 @@ impl Present for AuthStatusOutput {
         doc! {
             fields {
                 @for (entry in &self.providers) {
-                    entry.provider.as_str() => format!(
-                        "{} ({}, {})",
-                        if entry.configured { "configured" } else { "missing" },
-                        entry.source,
-                        entry.env_var,
-                    ),
+                    entry.provider.as_str() => {
+                        @if (entry.configured) { "configured" } else { "missing" }
+                        " (" #(entry.source) ", " #(entry.env_var) ")"
+                    },
                 }
                 @if (let Some(gh) = &self.github) {
-                    "github_auth" => format!(
-                        "{} ({}, host={})",
-                        if gh.configured { "configured" } else { "missing" },
-                        gh.source,
-                        gh.host,
-                    ),
+                    "github_auth" => {
+                        @if (gh.configured) { "configured" } else { "missing" }
+                        " (" #(gh.source) ", host=" #(gh.host) ")"
+                    },
                 }
             }
         }
