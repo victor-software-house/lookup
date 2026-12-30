@@ -498,7 +498,7 @@ async fn exa_agent_and_perplexity_async_sonar_poll_to_completion() {
         )
         .await
         .unwrap();
-    assert_eq!(exa_res.text, "Exa research brief.");
+    assert_eq!(exa_res.content, "Exa research brief.");
     assert_eq!(exa_res.citations.len(), 1);
     assert_eq!(exa_res.cost_usd, Some(0.05));
 
@@ -510,7 +510,11 @@ async fn exa_agent_and_perplexity_async_sonar_poll_to_completion() {
         .await
         .unwrap();
     assert_eq!(sonar_res.content, "Deep Sonar report.");
-    assert_eq!(sonar_res.citations, vec!["https://docs.example.test/sonar"]);
+    assert_eq!(sonar_res.citations.len(), 1);
+    assert_eq!(
+        sonar_res.citations[0].url,
+        "https://docs.example.test/sonar"
+    );
 
     let denied = client
         .exa_agent_run(ExaAgentRunRequest::new("blocked"), PaidMode::Disabled)
@@ -639,7 +643,7 @@ async fn parallel_tasks_and_responses_sdk_helpers_decode_outputs_and_citations()
         )
         .await
         .unwrap();
-    assert_eq!(resp_res.text, "Parallel response text.");
+    assert_eq!(resp_res.content, "Parallel response text.");
     assert_eq!(resp_res.citations[0].url, "https://docs.example.test/resp");
     server.verify().await;
 }

@@ -6,10 +6,10 @@ use super::LookupClient;
 use crate::{
     cache::PaidMode,
     providers::research::{
-        ExaAgentRunRequest, ExaAgentRunResult, ParallelResponseRequest, ParallelResponseResult,
-        ParallelTaskRunRequest, ParallelTaskRunResult, PerplexityAsyncSonarRequest,
-        PerplexityAsyncSonarResult, ResearchError, run_exa_agent, run_parallel_response,
-        run_parallel_task, run_perplexity_async_sonar,
+        ExaAgentRunRequest, ParallelResearchMode, ParallelResponseRequest, ParallelTaskRunRequest,
+        PerplexityAsyncSonarRequest, ResearchError, ResearchProvider, ResearchRequest,
+        ResearchResult, run_exa_agent, run_parallel_response, run_parallel_task,
+        run_perplexity_async_sonar,
     },
 };
 
@@ -25,7 +25,7 @@ impl LookupClient {
         &self,
         request: ExaAgentRunRequest,
         paid: PaidMode,
-    ) -> Result<ExaAgentRunResult, ResearchError> {
+    ) -> Result<ResearchResult, ResearchError> {
         if paid == PaidMode::Disabled {
             return Err(ResearchError::PaidDisabled { provider: "exa" });
         }
@@ -51,7 +51,7 @@ impl LookupClient {
         &self,
         request: PerplexityAsyncSonarRequest,
         paid: PaidMode,
-    ) -> Result<PerplexityAsyncSonarResult, ResearchError> {
+    ) -> Result<ResearchResult, ResearchError> {
         if paid == PaidMode::Disabled {
             return Err(ResearchError::PaidDisabled {
                 provider: "perplexity",
@@ -83,7 +83,7 @@ impl LookupClient {
         &self,
         request: ParallelTaskRunRequest,
         paid: PaidMode,
-    ) -> Result<ParallelTaskRunResult, ResearchError> {
+    ) -> Result<ResearchResult, ResearchError> {
         if paid == PaidMode::Disabled {
             return Err(ResearchError::PaidDisabled {
                 provider: "parallel",
@@ -114,7 +114,7 @@ impl LookupClient {
         &self,
         request: ParallelResponseRequest,
         paid: PaidMode,
-    ) -> Result<ParallelResponseResult, ResearchError> {
+    ) -> Result<ResearchResult, ResearchError> {
         if paid == PaidMode::Disabled {
             return Err(ResearchError::PaidDisabled {
                 provider: "parallel",
@@ -134,4 +134,140 @@ impl LookupClient {
         )
         .await
     }
+
+    /// Executes a unified research workflow across Exa `/agent/runs`,
+    /// Perplexity `/v1/async/sonar`, Parallel `/v1/tasks/runs`, or Parallel
+    /// `/v1/responses`, validating provider-specific option compatibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResearchError`] on incompatible provider flags, `--no-paid`,
+    /// missing credentials, or upstream execution failure/timeout.
+    pub async fn research(
+        &self,
+        request: ResearchRequest,
+        paid: PaidMode,
+    ) -> Result<ResearchResult, ResearchError> {
+        validate_research_flags(&request)?;
+        match request.provider {
+            ResearchProvider::Exa => {
+                let req = ExaAgentRunRequest::new(request.query)
+                    .maybe_effort(request.effort)
+                    .maybe_system_prompt(request.system_prompt)
+                    .maybe_output_schema(request.output_schema)
+                    .with_poll(request.poll);
+                self.exa_agent_run(req, paid).await
+            }
+            ResearchProvider::Perplexity => {
+                let mut req = PerplexityAsyncSonarRequest::new(request.query)
+                    .maybe_system_prompt(request.system_prompt)
+                    .with_poll(request.poll);
+                if let Some(model) = request.model {
+                    req.model = model;
+                }
+                self.perplexity_async_sonar(req, paid).await
+            }
+            ResearchProvider::Parallel => match request.mode.unwrap_or_default() {
+                ParallelResearchMode::Task => {
+                    let mut req =
+                        ParallelTaskRunRequest::new(request.query).with_poll(request.poll);
+                    if let Some(processor) = request.processor {
+                        req.processor = processor;
+                    }
+                    self.parallel_task_run(req, paid).await
+                }
+                ParallelResearchMode::Response => {
+                    let mut req = ParallelResponseRequest::new(request.query)
+                        .maybe_instructions(request.system_prompt)
+                        .with_timeout(request.poll.timeout);
+                    if let Some(model) = request.model {
+                        req.model = model;
+                    }
+                    self.parallel_response(req, paid).await
+                }
+            },
+        }
+    }
+}
+
+fn validate_research_flags(request: &ResearchRequest) -> Result<(), ResearchError> {
+    let rejected: Option<&str> = match request.provider {
+        ResearchProvider::Exa => [
+            (
+                request.mode.is_some(),
+                "`--mode` is only supported for `parallel`",
+            ),
+            (
+                request.model.is_some(),
+                "`--model` is not supported for `exa`",
+            ),
+            (
+                request.processor.is_some(),
+                "`--processor` is only supported for `parallel` task mode",
+            ),
+        ]
+        .into_iter()
+        .find_map(|(bad, msg)| bad.then_some(msg)),
+        ResearchProvider::Perplexity => [
+            (
+                request.mode.is_some(),
+                "`--mode` is only supported for `parallel`",
+            ),
+            (
+                request.effort.is_some(),
+                "`--effort` is only supported for `exa`",
+            ),
+            (
+                request.processor.is_some(),
+                "`--processor` is only supported for `parallel` task mode",
+            ),
+            (
+                request.output_schema.is_some(),
+                "`--output-schema` is only supported for `exa`",
+            ),
+        ]
+        .into_iter()
+        .find_map(|(bad, msg)| bad.then_some(msg)),
+        ResearchProvider::Parallel => match request.mode.unwrap_or_default() {
+            ParallelResearchMode::Task => [
+                (
+                    request.effort.is_some(),
+                    "`--effort` is only supported for `exa`",
+                ),
+                (
+                    request.model.is_some(),
+                    "`--model` is only supported for `perplexity` or `parallel` response mode",
+                ),
+                (
+                    request.system_prompt.is_some(),
+                    "`--system-prompt` is not supported for `parallel` task mode",
+                ),
+                (
+                    request.output_schema.is_some(),
+                    "`--output-schema` is only supported for `exa`",
+                ),
+            ]
+            .into_iter()
+            .find_map(|(bad, msg)| bad.then_some(msg)),
+            ParallelResearchMode::Response => [
+                (
+                    request.effort.is_some(),
+                    "`--effort` is only supported for `exa`",
+                ),
+                (
+                    request.processor.is_some(),
+                    "`--processor` is only supported for `parallel` task mode",
+                ),
+                (
+                    request.output_schema.is_some(),
+                    "`--output-schema` is only supported for `exa`",
+                ),
+            ]
+            .into_iter()
+            .find_map(|(bad, msg)| bad.then_some(msg)),
+        },
+    };
+    rejected.map_or(Ok(()), |msg| {
+        Err(ResearchError::InvalidInput(msg.to_owned()))
+    })
 }

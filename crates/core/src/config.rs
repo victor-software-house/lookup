@@ -699,11 +699,13 @@ fn validate_limits(config: &Config) -> Result<(), ConfigError> {
                 | "code"
                 | "pkg"
                 | "docs"
+                | "extract"
+                | "research"
         ) {
             return Err(ConfigError::Invalid {
                 key: "mcp.tools",
                 message: format!(
-                    "unknown MCP tool `{tool}`; expected fetch, search, synthesize, answer, decide, map, crawl, code, pkg, or docs"
+                    "unknown MCP tool `{tool}`; expected fetch, search, synthesize, answer, decide, map, crawl, code, pkg, docs, extract, or research"
                 ),
             });
         }

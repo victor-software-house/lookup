@@ -129,6 +129,25 @@ impl FirecrawlExtractRequest {
             timeout: Duration::from_secs(20),
         }
     }
+
+    /// Parses a JSON object string into a Firecrawl extract schema map.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FirecrawlBatchError::InvalidInput`] if `raw` is not valid
+    /// JSON or is not a JSON object.
+    pub fn parse_schema_json(raw: &str) -> Result<BTreeMap<String, Value>, FirecrawlBatchError> {
+        let parsed: Value =
+            serde_json::from_str(raw).map_err(|err| FirecrawlBatchError::InvalidSchemaJson {
+                detail: err.to_string(),
+            })?;
+        let Some(obj) = parsed.as_object() else {
+            return Err(FirecrawlBatchError::InvalidInput(
+                "extract schema must be a JSON object".to_owned(),
+            ));
+        };
+        Ok(obj.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
+    }
 }
 
 /// Result of a completed Firecrawl `/extract` job.
@@ -153,6 +172,12 @@ pub enum FirecrawlBatchError {
     /// Input parameters were invalid (empty URLs or missing prompt/schema).
     #[error("invalid Firecrawl batch request: {0}")]
     InvalidInput(String),
+    /// Caller-supplied extract schema was not valid JSON.
+    #[error("invalid JSON schema: {detail}")]
+    InvalidSchemaJson {
+        /// Underlying JSON parser detail.
+        detail: String,
+    },
     /// Firecrawl credentials or HTTP client initialization failed.
     #[error("Firecrawl client error: {0}")]
     Client(String),

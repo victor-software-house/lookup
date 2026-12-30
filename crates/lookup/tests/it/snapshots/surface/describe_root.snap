@@ -4251,6 +4251,648 @@ expression: __ctl_rendered
     },
     {
       "path": [
+        "extract"
+      ],
+      "about": "Extract structured JSON fields from one or more URLs via Firecrawl `/extract`",
+      "hidden": false,
+      "aliases": [],
+      "arguments": [
+        {
+          "id": "urls",
+          "index": 1,
+          "value_names": [
+            "URLS"
+          ],
+          "help": "Target URLs or URL globs to extract structured data from (1 to 20)",
+          "requirement": "required",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "prompt",
+          "long": "prompt",
+          "value_names": [
+            "PROMPT"
+          ],
+          "help": "Natural-language extraction prompt",
+          "env": "LOOKUP_PROMPT",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "schema",
+          "long": "schema",
+          "value_names": [
+            "SCHEMA"
+          ],
+          "help": "JSON object schema describing the fields to extract",
+          "env": "LOOKUP_SCHEMA",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "timeout",
+          "long": "timeout",
+          "value_names": [
+            "TIMEOUT"
+          ],
+          "help": "Per-request HTTP timeout in seconds (1 to 180; defaults to `[http].timeout`)",
+          "env": "LOOKUP_TIMEOUT",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_paid",
+          "long": "no-paid",
+          "value_names": [
+            "NO_PAID"
+          ],
+          "help": "Disable paid provider requests",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        }
+      ],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "no-paid": {
+            "default": false,
+            "description": "Disable paid provider requests",
+            "type": "boolean",
+            "x-ctl-flag": "--no-paid"
+          },
+          "prompt": {
+            "description": "Natural-language extraction prompt",
+            "type": "string",
+            "x-ctl-flag": "--prompt"
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          },
+          "schema": {
+            "description": "JSON object schema describing the fields to extract",
+            "type": "string",
+            "x-ctl-flag": "--schema"
+          },
+          "timeout": {
+            "description": "Per-request HTTP timeout in seconds (1 to 180; defaults to `[http].timeout`)",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--timeout"
+          },
+          "urls": {
+            "description": "Target URLs or URL globs to extract structured data from (1 to 20)",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-positional": 0
+          }
+        },
+        "required": [
+          "urls"
+        ],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": true
+      },
+      "errors": [
+        {
+          "kind": "invalid_config",
+          "exit_code": 1,
+          "description": "TOML config failed to load or validate"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "extract",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "research"
+      ],
+      "about": "Run bounded async or synchronous deep research via Exa `/agent/runs`, Perplexity `/v1/async/sonar`, or Parallel `/v1/tasks/runs` and `/v1/responses`",
+      "hidden": false,
+      "aliases": [],
+      "arguments": [
+        {
+          "id": "query",
+          "index": 1,
+          "value_names": [
+            "QUERY"
+          ],
+          "help": "Research query, prompt, or task input",
+          "requirement": "required",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "provider",
+          "long": "provider",
+          "value_names": [
+            "PROVIDER"
+          ],
+          "help": "Research provider (`exa`, `perplexity`, `parallel`)",
+          "env": "LOOKUP_PROVIDER",
+          "default_values": [
+            "exa"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "mode",
+          "long": "mode",
+          "value_names": [
+            "MODE"
+          ],
+          "help": "Execution mode for `--provider parallel` (`task` or `response`)",
+          "env": "LOOKUP_MODE",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "effort",
+          "long": "effort",
+          "value_names": [
+            "EFFORT"
+          ],
+          "help": "Effort tier for `--provider exa` (`minimal`, `low`, `medium`, `high`, `xhigh`, `auto`, `ultra`)",
+          "env": "LOOKUP_EFFORT",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "model",
+          "long": "model",
+          "value_names": [
+            "MODEL"
+          ],
+          "help": "Model name for `--provider perplexity` (default `sonar-deep-research`) or `--provider parallel --mode response` (default `speed`)",
+          "env": "LOOKUP_MODEL",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "processor",
+          "long": "processor",
+          "value_names": [
+            "PROCESSOR"
+          ],
+          "help": "Processor tier for `--provider parallel --mode task` (default `core`)",
+          "env": "LOOKUP_PROCESSOR",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "system_prompt",
+          "long": "system-prompt",
+          "value_names": [
+            "SYSTEM_PROMPT"
+          ],
+          "help": "Optional system prompt or instructions (`exa`, `perplexity`, or `parallel --mode response`)",
+          "env": "LOOKUP_SYSTEM_PROMPT",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "output_schema",
+          "long": "output-schema",
+          "value_names": [
+            "OUTPUT_SCHEMA"
+          ],
+          "help": "Optional JSON object schema for `--provider exa` (validated to <= 8 properties and depth <= 5)",
+          "env": "LOOKUP_OUTPUT_SCHEMA",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "poll_interval_ms",
+          "long": "poll-interval-ms",
+          "value_names": [
+            "POLL_INTERVAL_MS"
+          ],
+          "help": "Polling interval in milliseconds for async jobs (10 to 30000; default 1000)",
+          "env": "LOOKUP_POLL_INTERVAL_MS",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "timeout",
+          "long": "timeout",
+          "value_names": [
+            "TIMEOUT"
+          ],
+          "help": "Overall wall-clock timeout in seconds (1 to 600; default 120, or 60 for `parallel --mode response`)",
+          "env": "LOOKUP_TIMEOUT",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_paid",
+          "long": "no-paid",
+          "value_names": [
+            "NO_PAID"
+          ],
+          "help": "Disable paid provider requests",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        }
+      ],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "LOOKUP_FORMAT",
+          "possible_values": [
+            "json",
+            "markdown",
+            "text"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "LOOKUP_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "LOOKUP_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "LOOKUP_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "LOOKUP_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+          "env": "LOOKUP_CONFIG",
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "description": "Optional TOML configuration file path (overrides `LOOKUP_CONFIG`)",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "effort": {
+            "description": "Effort tier for `--provider exa` (`minimal`, `low`, `medium`, `high`, `xhigh`, `auto`, `ultra`)",
+            "type": "string",
+            "x-ctl-flag": "--effort"
+          },
+          "mode": {
+            "description": "Execution mode for `--provider parallel` (`task` or `response`)",
+            "type": "string",
+            "x-ctl-flag": "--mode"
+          },
+          "model": {
+            "description": "Model name for `--provider perplexity` (default `sonar-deep-research`) or `--provider parallel --mode response` (default `speed`)",
+            "type": "string",
+            "x-ctl-flag": "--model"
+          },
+          "no-paid": {
+            "default": false,
+            "description": "Disable paid provider requests",
+            "type": "boolean",
+            "x-ctl-flag": "--no-paid"
+          },
+          "output-schema": {
+            "description": "Optional JSON object schema for `--provider exa` (validated to <= 8 properties and depth <= 5)",
+            "type": "string",
+            "x-ctl-flag": "--output-schema"
+          },
+          "poll-interval-ms": {
+            "description": "Polling interval in milliseconds for async jobs (10 to 30000; default 1000)",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--poll-interval-ms"
+          },
+          "processor": {
+            "description": "Processor tier for `--provider parallel --mode task` (default `core`)",
+            "type": "string",
+            "x-ctl-flag": "--processor"
+          },
+          "provider": {
+            "default": "exa",
+            "description": "Research provider (`exa`, `perplexity`, `parallel`)",
+            "type": "string",
+            "x-ctl-flag": "--provider"
+          },
+          "query": {
+            "description": "Research query, prompt, or task input",
+            "type": "string",
+            "x-ctl-positional": 0
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          },
+          "system-prompt": {
+            "description": "Optional system prompt or instructions (`exa`, `perplexity`, or `parallel --mode response`)",
+            "type": "string",
+            "x-ctl-flag": "--system-prompt"
+          },
+          "timeout": {
+            "description": "Overall wall-clock timeout in seconds (1 to 600; default 120, or 60 for `parallel --mode response`)",
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--timeout"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": true
+      },
+      "errors": [
+        {
+          "kind": "invalid_config",
+          "exit_code": 1,
+          "description": "TOML config failed to load or validate"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "research",
+      "as_resource": false
+    },
+    {
+      "path": [
         "answer"
       ],
       "about": "Synthesize a cited web answer (default order: Perplexity Agent, Exa `/answer`)",

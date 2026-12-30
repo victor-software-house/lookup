@@ -7,6 +7,7 @@ mod decide;
 mod docs;
 pub mod output;
 mod pkg;
+mod research;
 mod search_args;
 mod skill;
 
@@ -32,8 +33,13 @@ use lookup_core::{
 use tokio::runtime::Builder;
 
 use self::{
-    auth::run_auth, code::run_code_cmd, daemon::run_daemon, decide::run_decide_cmd,
-    docs::run_docs_cmd, pkg::run_pkg_cmd,
+    auth::run_auth,
+    code::run_code_cmd,
+    daemon::run_daemon,
+    decide::run_decide_cmd,
+    docs::run_docs_cmd,
+    pkg::run_pkg_cmd,
+    research::{run_extract_cmd, run_research_cmd},
 };
 pub use self::{
     auth::{AuthAction, AuthLoginProvider, AuthLogoutProvider},
@@ -42,6 +48,7 @@ pub use self::{
     decide::DecideArgs,
     docs::DocsArgs,
     pkg::PkgArgs,
+    research::{ExtractArgs, ResearchArgs},
     search_args::{ExaExpansionArgs, FirecrawlSearchArgs, PerplexitySearchArgs, SearchFilterArgs},
 };
 use crate::{
@@ -99,6 +106,13 @@ pub enum Command {
     /// Synthesize a grounded Markdown brief across Exa deep (or auto) search
     /// results.
     Synthesize(SynthesizeArgs),
+    /// Extract structured JSON fields from one or more URLs via Firecrawl
+    /// `/extract`.
+    Extract(ExtractArgs),
+    /// Run bounded async or synchronous deep research via Exa `/agent/runs`,
+    /// Perplexity `/v1/async/sonar`, or Parallel `/v1/tasks/runs` and
+    /// `/v1/responses`.
+    Research(ResearchArgs),
     /// Synthesize a cited web answer (default order: Perplexity Agent, Exa
     /// `/answer`).
     Answer(AnswerArgs),
@@ -437,6 +451,8 @@ fn dispatch(cli: Cli) -> Result<CommandOutput> {
         Command::Pkg(args) => run_pkg_cmd(&args, &load()?).map(CommandOutput::Pkg),
         Command::Docs(args) => run_docs_cmd(&args, &load()?).map(CommandOutput::Docs),
         Command::Synthesize(args) => run_synthesize_cmd(&args, &load()?).map(CommandOutput::Search),
+        Command::Extract(args) => run_extract_cmd(&args, &load()?).map(CommandOutput::Extract),
+        Command::Research(args) => run_research_cmd(&args, &load()?).map(CommandOutput::Research),
         Command::Answer(args) => run_answer_cmd(&args, &load()?).map(CommandOutput::Answer),
         Command::Decide(args) => run_decide_cmd(&args, &load()?, daemon).map(CommandOutput::Decide),
         Command::Mcp(args) => run_mcp_cmd(&args, &load()?, daemon),

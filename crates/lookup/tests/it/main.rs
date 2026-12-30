@@ -16,5 +16,6 @@ mod exa_additional_queries;
 mod fetch;
 mod github_auth;
 mod paid_fetch;
+mod research_extract;
 mod search_answer;
 mod surface;

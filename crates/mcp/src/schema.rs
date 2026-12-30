@@ -16,8 +16,10 @@ use lookup_core::{
     decisions::{DecideResult, DecisionAnswer},
     docs::DocsResult,
     fetch::FetchResult,
+    firecrawl_batch::FirecrawlExtractResult,
     map::MapResult,
     pkg::PkgResult,
+    research::ResearchResult,
     search::SearchResult,
 };
 use rmcp::schemars::JsonSchema;
@@ -323,6 +325,48 @@ pub struct DocsToolOutput {
 
 impl From<DocsResult> for DocsToolOutput {
     fn from(result: DocsResult) -> Self {
+        Self {
+            result,
+            artifact_uri: None,
+        }
+    }
+}
+
+/// Structured output for the MCP `extract` tool.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct ExtractToolOutput {
+    /// Core Firecrawl `/extract` payload.
+    #[serde(flatten)]
+    pub result: FirecrawlExtractResult,
+    /// Canonical session artifact resource URI (`lookup://artifacts/<id>`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub artifact_uri: Option<String>,
+}
+
+impl From<FirecrawlExtractResult> for ExtractToolOutput {
+    fn from(result: FirecrawlExtractResult) -> Self {
+        Self {
+            result,
+            artifact_uri: None,
+        }
+    }
+}
+
+/// Structured output for the MCP `research` tool.
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct ResearchToolOutput {
+    /// Core unified research payload.
+    #[serde(flatten)]
+    pub result: ResearchResult,
+    /// Canonical session artifact resource URI (`lookup://artifacts/<id>`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub artifact_uri: Option<String>,
+}
+
+impl From<ResearchResult> for ResearchToolOutput {
+    fn from(result: ResearchResult) -> Self {
         Self {
             result,
             artifact_uri: None,

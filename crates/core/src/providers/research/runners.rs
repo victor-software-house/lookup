@@ -41,9 +41,9 @@ use serde_json::Value;
 use tokio::time::{sleep, timeout};
 
 use super::{
-    ExaAgentRunRequest, ExaAgentRunResult, ParallelResponseRequest, ParallelResponseResult,
-    ParallelTaskRunRequest, ParallelTaskRunResult, PerplexityAsyncSonarRequest,
-    PerplexityAsyncSonarResult, ResearchCitation, ResearchError,
+    ExaAgentRunRequest, ParallelResponseRequest, ParallelTaskRunRequest,
+    PerplexityAsyncSonarRequest, ResearchCitation, ResearchError, ResearchMode, ResearchProvider,
+    ResearchResult,
 };
 use crate::{
     client::render::join_paragraphs,
@@ -113,7 +113,7 @@ pub async fn run_exa_agent(
     base_url: &str,
     key: &str,
     request: &ExaAgentRunRequest,
-) -> Result<ExaAgentRunResult, ResearchError> {
+) -> Result<ResearchResult, ResearchError> {
     let body = build_exa_agent_body(request)?;
     let poll_interval = request.poll.validate()?;
     let http =
@@ -225,7 +225,7 @@ fn parse_exa_effort(raw: &str) -> AgentEffort {
     }
 }
 
-fn decode_exa_agent_run(run: AgentRun) -> ExaAgentRunResult {
+fn decode_exa_agent_run(run: AgentRun) -> ResearchResult {
     let structured = run
         .output
         .structured
@@ -241,10 +241,13 @@ fn decode_exa_agent_run(run: AgentRun) -> ExaAgentRunResult {
             url: cite.url,
         })
         .collect();
-    ExaAgentRunResult {
+    ResearchResult {
+        provider: ResearchProvider::Exa,
+        mode: ResearchMode::Agent,
         id: run.id,
         status: run.status.as_str().to_owned(),
-        text: run.output.text,
+        content: run.output.text,
+        model: None,
         structured,
         citations,
         cost_usd: Some(run.cost_dollars.total),
@@ -261,7 +264,7 @@ pub async fn run_perplexity_async_sonar(
     base_url: &str,
     key: &str,
     request: &PerplexityAsyncSonarRequest,
-) -> Result<PerplexityAsyncSonarResult, ResearchError> {
+) -> Result<ResearchResult, ResearchError> {
     if request.prompt.trim().is_empty() {
         return Err(ResearchError::InvalidInput(
             "Perplexity async sonar prompt must not be empty".to_owned(),
@@ -392,7 +395,7 @@ fn build_sonar_request(request: &PerplexityAsyncSonarRequest) -> AsyncApiChatCom
     }
 }
 
-fn decode_sonar_completed(job: AsyncApiChatCompletionsResponse) -> PerplexityAsyncSonarResult {
+fn decode_sonar_completed(job: AsyncApiChatCompletionsResponse) -> ResearchResult {
     let content = job
         .response
         .as_ref()
@@ -411,17 +414,23 @@ fn decode_sonar_completed(job: AsyncApiChatCompletionsResponse) -> PerplexityAsy
         .response
         .as_ref()
         .and_then(|resp| resp.citations.clone())
-        .unwrap_or_default();
+        .unwrap_or_default()
+        .into_iter()
+        .map(|url| ResearchCitation { title: None, url })
+        .collect();
     let cost_usd = job
         .response
         .as_ref()
         .and_then(|resp| resp.usage.as_ref())
         .map(|usage| usage.cost.total_cost);
-    PerplexityAsyncSonarResult {
+    ResearchResult {
+        provider: ResearchProvider::Perplexity,
+        mode: ResearchMode::AsyncSonar,
         id: job.id,
-        model: job.model,
         status: job.status.as_str().to_owned(),
         content,
+        model: Some(job.model),
+        structured: None,
         citations,
         cost_usd,
     }
@@ -437,7 +446,7 @@ pub async fn run_parallel_task(
     base_url: &str,
     key: &str,
     request: &ParallelTaskRunRequest,
-) -> Result<ParallelTaskRunResult, ResearchError> {
+) -> Result<ResearchResult, ResearchError> {
     if request.input.trim().is_empty() {
         return Err(ResearchError::InvalidInput(
             "Parallel task input must not be empty".to_owned(),
@@ -546,7 +555,7 @@ fn build_parallel_task_body(request: &ParallelTaskRunRequest) -> TaskRunInput {
     }
 }
 
-fn decode_parallel_task_result(result: TaskRunResult) -> ParallelTaskRunResult {
+fn decode_parallel_task_result(result: TaskRunResult) -> ResearchResult {
     let (content, structured, basis) = match result.output {
         TaskRunResultOutput::Text(out) => (out.content, None, out.basis),
         TaskRunResultOutput::Json(out) => {
@@ -559,13 +568,16 @@ fn decode_parallel_task_result(result: TaskRunResult) -> ParallelTaskRunResult {
             (rendered, Some(*raw), Vec::new())
         }
     };
-    ParallelTaskRunResult {
-        run_id: result.run.run_id,
-        processor: result.run.processor,
+    ResearchResult {
+        provider: ResearchProvider::Parallel,
+        mode: ResearchMode::Task,
+        id: result.run.run_id,
         status: result.run.status.as_str().to_owned(),
         content,
+        model: Some(result.run.processor),
         structured,
         citations: collect_basis_citations(basis),
+        cost_usd: None,
     }
 }
 
@@ -590,7 +602,7 @@ pub async fn run_parallel_response(
     base_url: &str,
     key: &str,
     request: &ParallelResponseRequest,
-) -> Result<ParallelResponseResult, ResearchError> {
+) -> Result<ResearchResult, ResearchError> {
     if request.input.trim().is_empty() {
         return Err(ResearchError::InvalidInput(
             "Parallel response input must not be empty".to_owned(),
@@ -651,15 +663,21 @@ pub async fn run_parallel_response(
             }
         }
     }
-    Ok(ParallelResponseResult {
+    Ok(ResearchResult {
+        provider: ResearchProvider::Parallel,
+        mode: ResearchMode::Response,
         id: response.id,
-        model: response
-            .model
-            .map_or_else(|| request.model.clone(), |m| m.as_str().to_owned()),
         status: response
             .status
             .map_or_else(|| "completed".to_owned(), |s| s.as_str().to_owned()),
-        text: join_paragraphs(&texts),
+        content: join_paragraphs(&texts),
+        model: Some(
+            response
+                .model
+                .map_or_else(|| request.model.clone(), |m| m.as_str().to_owned()),
+        ),
+        structured: None,
         citations,
+        cost_usd: None,
     })
 }

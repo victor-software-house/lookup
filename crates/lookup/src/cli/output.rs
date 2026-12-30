@@ -9,14 +9,16 @@ use lookup_core::{
     credentials::{ProviderStatus, github::GitHubAuthStatus},
     decisions::DecideResult,
     docs::DocsResult,
+    firecrawl_batch::FirecrawlExtractResult,
     map::MapResult,
     pkg::PkgResult,
     render::{
         append_decisions_section, format_markdown_link, join_paragraphs,
         render_alexandria_tools_markdown, render_answer_body_markdown, render_code_body_markdown,
-        render_decide_body_markdown, render_docs_body_markdown, render_pkg_body_markdown,
-        render_search_body_markdown,
+        render_decide_body_markdown, render_docs_body_markdown, render_extract_body_markdown,
+        render_pkg_body_markdown, render_research_body_markdown, render_search_body_markdown,
     },
+    research::ResearchResult,
 };
 use serde::{Serialize, Serializer, ser::SerializeStruct};
 use unixd::cache::Prune as CachePruneReport;
@@ -41,6 +43,10 @@ pub enum CommandOutput {
     Pkg(PkgOutput),
     /// Result of `lookup docs`.
     Docs(DocsOutput),
+    /// Result of `lookup extract`.
+    Extract(ExtractOutput),
+    /// Result of `lookup research`.
+    Research(ResearchOutput),
     /// Result of `lookup answer`.
     Answer(AnswerOutput),
     /// Result of `lookup decide`.
@@ -69,6 +75,8 @@ impl Present for CommandOutput {
             Self::Code(out) => out.present(),
             Self::Pkg(out) => out.present(),
             Self::Docs(out) => out.present(),
+            Self::Extract(out) => out.present(),
+            Self::Research(out) => out.present(),
             Self::Answer(out) => out.present(),
             Self::Decide(out) => out.present(),
             Self::AuthStatus(out) => out.present(),
@@ -479,6 +487,75 @@ impl Present for CrawlOutput {
                 }
             }
             verbatim { lines.join("\n") }
+        }
+    }
+}
+
+/// Output payload for `lookup extract`.
+#[derive(Debug, Serialize)]
+#[serde(transparent)]
+pub struct ExtractOutput(pub FirecrawlExtractResult);
+
+impl From<FirecrawlExtractResult> for ExtractOutput {
+    fn from(result: FirecrawlExtractResult) -> Self {
+        Self(result)
+    }
+}
+
+impl Present for ExtractOutput {
+    fn present(&self) -> Document {
+        let res = &self.0;
+        let body = render_extract_body_markdown(res);
+        doc! {
+            fields {
+                "job_id" => res.job_id.as_str(),
+                "fields" => res.extracted.len().to_string(),
+                @if (let Some(tokens) = res.tokens_used) {
+                    "tokens_used" => tokens.to_string(),
+                }
+                @if (!res.notes.is_empty()) {
+                    "notes" => res.notes.join("; "),
+                }
+            }
+            @if (!body.is_empty()) {
+                verbatim { body }
+            }
+        }
+    }
+}
+
+/// Output payload for `lookup research`.
+#[derive(Debug, Serialize)]
+#[serde(transparent)]
+pub struct ResearchOutput(pub ResearchResult);
+
+impl From<ResearchResult> for ResearchOutput {
+    fn from(result: ResearchResult) -> Self {
+        Self(result)
+    }
+}
+
+impl Present for ResearchOutput {
+    fn present(&self) -> Document {
+        let res = &self.0;
+        let body = render_research_body_markdown(res);
+        let cost_display = res.cost_usd.map(|cost| format!("{cost:.6}"));
+        doc! {
+            fields {
+                "provider" => res.provider.as_str(),
+                "mode" => res.mode.as_str(),
+                "id" => res.id.as_str(),
+                "status" => res.status.as_str(),
+                @if (let Some(model) = &res.model) {
+                    "model" => model.as_str(),
+                }
+                @if (let Some(cost) = cost_display.as_deref()) {
+                    "cost_usd" => cost,
+                }
+            }
+            @if (!body.is_empty()) {
+                verbatim { body }
+            }
         }
     }
 }

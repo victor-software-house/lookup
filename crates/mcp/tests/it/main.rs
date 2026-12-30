@@ -9,6 +9,7 @@ mod dev_indexes;
 mod firecrawl;
 mod protocol;
 mod provider_parity;
+mod research_extract;
 
 use std::{collections::BTreeMap, time::Duration};
 
@@ -231,7 +232,9 @@ async fn mcp_map_and_crawl_tools_advertise_and_execute() {
             "answer",
             "map",
             "crawl",
-            "decide"
+            "decide",
+            "extract",
+            "research"
         ]
     );
 

@@ -23,7 +23,20 @@ child_prefix_only = true
 ignore_query_params = true
 
 [mcp]
-tools = ["fetch", "search", "synthesize", "answer", "decide", "map", "crawl", "code", "pkg", "docs"]
+tools = [
+  "fetch",
+  "search",
+  "synthesize",
+  "answer",
+  "decide",
+  "map",
+  "crawl",
+  "code",
+  "pkg",
+  "docs",
+  "extract",
+  "research",
+]
 default_read_chars = 20_000
 max_read_chars = 40_000
 max_session_pages = 64

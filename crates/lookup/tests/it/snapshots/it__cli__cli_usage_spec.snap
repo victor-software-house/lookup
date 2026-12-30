@@ -296,7 +296,51 @@ cmd synthesize display_order=14 args_override_self=#false help="Synthesize a gro
     flag --refresh help="Bypass fresh cached entries and write the refreshed result"
     arg <QUERY> help="Research query to synthesize via Exa deep search"
 }
-cmd answer display_order=15 args_override_self=#false help="Synthesize a cited web answer (default order: Perplexity Agent, Exa `/answer`)" unknown_flags=error {
+cmd extract display_order=15 args_override_self=#false help="Extract structured JSON fields from one or more URLs via Firecrawl `/extract`" unknown_flags=error {
+    flag --prompt help="Natural-language extraction prompt" {
+        arg <PROMPT>
+    }
+    flag --schema help="JSON object schema describing the fields to extract" {
+        arg <SCHEMA>
+    }
+    flag --timeout help="Per-request HTTP timeout in seconds (1 to 180; defaults to `[http].timeout`)" {
+        arg <TIMEOUT>
+    }
+    flag --no-paid help="Disable paid provider requests"
+    arg <URLS>… help="Target URLs or URL globs to extract structured data from (1 to 20)" var=#true var_min=1 var_max=20
+}
+cmd research display_order=16 args_override_self=#false help="Run bounded async or synchronous deep research via Exa `/agent/runs`, Perplexity `/v1/async/sonar`, or Parallel `/v1/tasks/runs` and `/v1/responses`" unknown_flags=error {
+    flag --provider help="Research provider (`exa`, `perplexity`, `parallel`)" default=exa {
+        arg <PROVIDER>
+    }
+    flag --mode help="Execution mode for `--provider parallel` (`task` or `response`)" {
+        arg <MODE>
+    }
+    flag --effort help="Effort tier for `--provider exa` (`minimal`, `low`, `medium`, `high`, `xhigh`, `auto`, `ultra`)" {
+        arg <EFFORT>
+    }
+    flag --model help="Model name for `--provider perplexity` (default `sonar-deep-research`) or `--provider parallel --mode response` (default `speed`)" {
+        arg <MODEL>
+    }
+    flag --processor help="Processor tier for `--provider parallel --mode task` (default `core`)" {
+        arg <PROCESSOR>
+    }
+    flag --system-prompt help="Optional system prompt or instructions (`exa`, `perplexity`, or `parallel --mode response`)" {
+        arg <SYSTEM_PROMPT>
+    }
+    flag --output-schema help="Optional JSON object schema for `--provider exa` (validated to <= 8 properties and depth <= 5)" {
+        arg <OUTPUT_SCHEMA>
+    }
+    flag --poll-interval-ms help="Polling interval in milliseconds for async jobs (10 to 30000; default 1000)" {
+        arg <POLL_INTERVAL_MS>
+    }
+    flag --timeout help="Overall wall-clock timeout in seconds (1 to 600; default 120, or 60 for `parallel --mode response`)" {
+        arg <TIMEOUT>
+    }
+    flag --no-paid help="Disable paid provider requests"
+    arg <QUERY> help="Research query, prompt, or task input"
+}
+cmd answer display_order=17 args_override_self=#false help="Synthesize a cited web answer (default order: Perplexity Agent, Exa `/answer`)" unknown_flags=error {
     flag --provider help="Run one explicit answer provider (`perplexity`, `exa`) with no fallback" {
         arg <PROVIDER>
     }
@@ -308,7 +352,7 @@ cmd answer display_order=15 args_override_self=#false help="Synthesize a cited w
     flag --refresh help="Bypass fresh cached entries and write the refreshed result"
     arg <QUESTION> help="Natural-language question to answer with web citations"
 }
-cmd decide display_order=16 args_override_self=#false help="Evaluate typed System-1 decision questions (`noul`, `choice`, `score`) over text, a file, stdin, or a fetched URL" unknown_flags=error {
+cmd decide display_order=18 args_override_self=#false help="Evaluate typed System-1 decision questions (`noul`, `choice`, `score`) over text, a file, stdin, or a fetched URL" unknown_flags=error {
     flag --text help="Inline text state to evaluate (mutually exclusive with `--file`, `--url`, and piped stdin)" {
         conflicts "--file" "--url"
         arg <TEXT>
@@ -342,7 +386,7 @@ cmd decide display_order=16 args_override_self=#false help="Evaluate typed Syste
     complete file type=path
     complete questions_file type=path
 }
-cmd mcp display_order=17 args_override_self=#false help="Serve the Model Context Protocol (MCP) server over stdin/stdout" unknown_flags=error {
+cmd mcp display_order=19 args_override_self=#false help="Serve the Model Context Protocol (MCP) server over stdin/stdout" unknown_flags=error {
     flag --default-read-chars help="Default character window returned per MCP `fetch` call" {
         arg <DEFAULT_READ_CHARS>
     }
@@ -351,7 +395,7 @@ cmd mcp display_order=17 args_override_self=#false help="Serve the Model Context
     }
     flag --no-artifacts help="Disable bounded session `lookup://artifacts/{id}` JSON snapshots"
 }
-cmd auth display_order=18 subcommand_required=#true arg_required_else_help=#true args_override_self=#false help="Manage provider API keys in the native OS keystore" unknown_flags=error {
+cmd auth display_order=20 subcommand_required=#true arg_required_else_help=#true args_override_self=#false help="Manage provider API keys in the native OS keystore" unknown_flags=error {
     cmd set display_order=0 args_override_self=#false help="Store a provider API key or GitHub PAT in the native OS keystore (reads the key from stdin so secrets never appear on the command line)" unknown_flags=error {
         arg <PROVIDER> help="Provider name (`exa`, `perplexity`, `firecrawl`, `parallel`, `typesafe`, or `github`)"
     }
@@ -381,12 +425,12 @@ cmd auth display_order=18 subcommand_required=#true arg_required_else_help=#true
         }
     }
 }
-cmd cache display_order=19 subcommand_required=#true arg_required_else_help=#true args_override_self=#false help="Inspect or clean the on-disk `unixd-cache` store" unknown_flags=error {
+cmd cache display_order=21 subcommand_required=#true arg_required_else_help=#true args_override_self=#false help="Inspect or clean the on-disk `unixd-cache` store" unknown_flags=error {
     cmd path display_order=0 args_override_self=#false help="Print the cache root path and current entry count and size" unknown_flags=error
     cmd prune display_order=1 args_override_self=#false help="Remove expired, unused, and over-cap cache entries" unknown_flags=error
     cmd clear display_order=2 args_override_self=#false help="Remove every entry from the local cache" unknown_flags=error
 }
-cmd daemon display_order=20 subcommand_required=#true arg_required_else_help=#true args_override_self=#false help="Run or install the optional socket-activated `unixd` daemon" unknown_flags=error {
+cmd daemon display_order=22 subcommand_required=#true arg_required_else_help=#true args_override_self=#false help="Run or install the optional socket-activated `unixd` daemon" unknown_flags=error {
     cmd serve display_order=0 args_override_self=#false help="Serve `lookup` RPC requests over a per-user Unix socket" unknown_flags=error {
         flag --activated help="Adopt a socket-activated listener from `launchd` or `systemd --user`"
         flag --socket help="Explicit Unix socket path when running in managed mode" {
@@ -397,7 +441,7 @@ cmd daemon display_order=20 subcommand_required=#true arg_required_else_help=#tr
     cmd install display_order=1 args_override_self=#false help="Install the user service unit (`launchd` or `systemd --user`)" unknown_flags=error
     cmd uninstall display_order=2 args_override_self=#false help="Remove the user service unit" unknown_flags=error
 }
-cmd completion display_order=21 args_override_self=#false help="Print the script that loads shell completion for this command" unknown_flags=error {
+cmd completion display_order=23 args_override_self=#false help="Print the script that loads shell completion for this command" unknown_flags=error {
     arg <SHELL> help="Shell to load completion into: bash, zsh, fish, powershell, or elvish" {
         choices {
             choice bash help=Bash

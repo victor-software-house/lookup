@@ -212,7 +212,7 @@ fn custom_toml_overrides_providers_caches_http_crawl_daemon_secrets_and_mcp() {
         [mcp]
         tools = ["shell"]
     "#},
-    "invalid config key `mcp.tools`: unknown MCP tool `shell`; expected fetch, search, synthesize, answer, decide, map, crawl, code, pkg, or docs",
+    "invalid config key `mcp.tools`: unknown MCP tool `shell`; expected fetch, search, synthesize, answer, decide, map, crawl, code, pkg, docs, extract, or research",
 )]
 #[case::zero_timeout(
     indoc! {r#"

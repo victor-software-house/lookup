@@ -28,7 +28,7 @@ Define Firecrawl v2 search (`SearchProvider::Firecrawl`), Alexandria 0-credit to
 
 - **WHEN** a caller supplies `--gov-jurisdiction` or `--gov-court` with `--provider firecrawl`
 - **THEN** `lookup` calls `POST /search/gov` with those filters
-- **WHEN** a caller supplies `--paper-author` or `--paper-category` with `--provider firecrawl`
+- **WHEN** a caller supplies `--paper-author` or `--paper-category` with `--provider firecrawl`, no `--source` other than `papers`, and no `--domain-tools`
 - **THEN** `lookup` calls `GET /search/research/papers` with those query parameters
 
 ### Requirement: Strict keyless fallback only when no key is configured
