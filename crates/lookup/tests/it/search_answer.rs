@@ -443,6 +443,7 @@ async fn answer_perplexity_effort_and_profile_reach_request_and_cache() {
     let ep_effort = AnswerEndpoints {
         perplexity: pplx_effort.uri(),
         exa: pplx_effort.uri(),
+        ..AnswerEndpoints::default()
     };
     let first = answer_cached(
         &cache,
@@ -488,6 +489,7 @@ async fn answer_perplexity_effort_and_profile_reach_request_and_cache() {
     let ep_profile = AnswerEndpoints {
         perplexity: pplx_profile.uri(),
         exa: pplx_profile.uri(),
+        ..AnswerEndpoints::default()
     };
     let prof_ans = run_answer(
         &profile_query,
@@ -540,6 +542,7 @@ async fn answer_falls_back_to_exa_and_redacts_secrets(
     let endpoints = AnswerEndpoints {
         perplexity: exa.uri(),
         exa: exa.uri(),
+        ..AnswerEndpoints::default()
     };
     let ans = run_answer(&query, &order, None, PaidMode::Allowed, &keys, &endpoints)
         .await

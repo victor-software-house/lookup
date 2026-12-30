@@ -95,6 +95,7 @@ fn endpoints(pplx: &MockServer, exa: &MockServer) -> AnswerEndpoints {
     AnswerEndpoints {
         perplexity: pplx.uri(),
         exa: exa.uri(),
+        ..AnswerEndpoints::default()
     }
 }
 

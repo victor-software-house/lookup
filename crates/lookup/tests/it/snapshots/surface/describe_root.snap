@@ -4494,7 +4494,7 @@ expression: __ctl_rendered
       "hints": {
         "read_only": true,
         "destructive": false,
-        "idempotent": true,
+        "idempotent": false,
         "open_world": true
       },
       "errors": [
@@ -4519,7 +4519,7 @@ expression: __ctl_rendered
       "path": [
         "research"
       ],
-      "about": "Run bounded async or synchronous deep research via Exa `/agent/runs`, Perplexity `/v1/async/sonar`, or Parallel `/v1/tasks/runs` and `/v1/responses`",
+      "about": "Run bounded async or synchronous deep research via Exa `/agent/runs`, Perplexity `/v1/async/sonar`, or Parallel (`/v1/tasks/runs`, `/v1beta/findall/runs`, `/v1/responses`)",
       "hidden": false,
       "aliases": [],
       "arguments": [
@@ -4529,7 +4529,7 @@ expression: __ctl_rendered
           "value_names": [
             "QUERY"
           ],
-          "help": "Research query, prompt, or task input",
+          "help": "Research query, prompt, objective, or task input",
           "requirement": "required",
           "scope": "local",
           "hidden": false,
@@ -4557,7 +4557,7 @@ expression: __ctl_rendered
           "value_names": [
             "MODE"
           ],
-          "help": "Execution mode for `--provider parallel` (`task` or `response`)",
+          "help": "Execution mode for `--provider parallel` (`task`, `response`, or `findall`)",
           "env": "LOOKUP_MODE",
           "requirement": "optional",
           "scope": "local",
@@ -4596,7 +4596,7 @@ expression: __ctl_rendered
           "value_names": [
             "PROCESSOR"
           ],
-          "help": "Processor tier for `--provider parallel --mode task` (default `core`)",
+          "help": "Processor or generator tier for `--provider parallel` (`task` or `findall`; default `core`)",
           "env": "LOOKUP_PROCESSOR",
           "requirement": "optional",
           "scope": "local",
@@ -4624,6 +4624,45 @@ expression: __ctl_rendered
           ],
           "help": "Optional JSON object schema for `--provider exa` (validated to <= 8 properties and depth <= 5)",
           "env": "LOOKUP_OUTPUT_SCHEMA",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "candidate_category",
+          "long": "entity-type",
+          "value_names": [
+            "CANDIDATE_CATEGORY"
+          ],
+          "help": "Optional entity type for `--provider parallel --mode findall` (inferred via `/v1beta/findall/ingest` when omitted)",
+          "env": "LOOKUP_ENTITY_TYPE",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "match_conditions",
+          "long": "match-condition",
+          "value_names": [
+            "MATCH_CONDITIONS"
+          ],
+          "help": "Repeatable match condition (`name: description` or description) for `--provider parallel --mode findall`",
+          "env": "LOOKUP_MATCH_CONDITION",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "match_limit",
+          "long": "match-limit",
+          "value_names": [
+            "MATCH_LIMIT"
+          ],
+          "help": "Maximum matched entities for `--provider parallel --mode findall` (5 to 1000; default 20)",
+          "env": "LOOKUP_MATCH_LIMIT",
           "requirement": "optional",
           "scope": "local",
           "hidden": false,
@@ -4801,8 +4840,26 @@ expression: __ctl_rendered
             "type": "string",
             "x-ctl-flag": "--effort"
           },
+          "entity-type": {
+            "description": "Optional entity type for `--provider parallel --mode findall` (inferred via `/v1beta/findall/ingest` when omitted)",
+            "type": "string",
+            "x-ctl-flag": "--entity-type"
+          },
+          "match-condition": {
+            "description": "Repeatable match condition (`name: description` or description) for `--provider parallel --mode findall`",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-flag": "--match-condition"
+          },
+          "match-limit": {
+            "description": "Maximum matched entities for `--provider parallel --mode findall` (5 to 1000; default 20)",
+            "type": "integer",
+            "x-ctl-flag": "--match-limit"
+          },
           "mode": {
-            "description": "Execution mode for `--provider parallel` (`task` or `response`)",
+            "description": "Execution mode for `--provider parallel` (`task`, `response`, or `findall`)",
             "type": "string",
             "x-ctl-flag": "--mode"
           },
@@ -4829,7 +4886,7 @@ expression: __ctl_rendered
             "x-ctl-flag": "--poll-interval-ms"
           },
           "processor": {
-            "description": "Processor tier for `--provider parallel --mode task` (default `core`)",
+            "description": "Processor or generator tier for `--provider parallel` (`task` or `findall`; default `core`)",
             "type": "string",
             "x-ctl-flag": "--processor"
           },
@@ -4840,7 +4897,7 @@ expression: __ctl_rendered
             "x-ctl-flag": "--provider"
           },
           "query": {
-            "description": "Research query, prompt, or task input",
+            "description": "Research query, prompt, objective, or task input",
             "type": "string",
             "x-ctl-positional": 0
           },
@@ -4870,7 +4927,7 @@ expression: __ctl_rendered
       "hints": {
         "read_only": true,
         "destructive": false,
-        "idempotent": true,
+        "idempotent": false,
         "open_world": true
       },
       "errors": [
@@ -4895,7 +4952,7 @@ expression: __ctl_rendered
       "path": [
         "answer"
       ],
-      "about": "Synthesize a cited web answer (default order: Perplexity Agent, Exa `/answer`)",
+      "about": "Synthesize a cited web answer (default order: Perplexity Agent, Exa `/answer`; optional Parallel `/v1/responses`)",
       "hidden": false,
       "aliases": [],
       "arguments": [
@@ -4917,7 +4974,7 @@ expression: __ctl_rendered
           "value_names": [
             "PROVIDER"
           ],
-          "help": "Run one explicit answer provider (`perplexity`, `exa`) with no fallback",
+          "help": "Run one explicit answer provider (`perplexity`, `exa`, `parallel`) with no fallback",
           "env": "LOOKUP_PROVIDER",
           "requirement": "optional",
           "scope": "local",
@@ -5122,7 +5179,7 @@ expression: __ctl_rendered
             "x-ctl-flag": "--no-paid"
           },
           "provider": {
-            "description": "Run one explicit answer provider (`perplexity`, `exa`) with no fallback",
+            "description": "Run one explicit answer provider (`perplexity`, `exa`, `parallel`) with no fallback",
             "type": "string",
             "x-ctl-flag": "--provider"
           },

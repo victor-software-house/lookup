@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error as ThisError;
 use unixd::cache::{Cache, Error as CacheError, Key, Policy};
 
+pub use self::gitlab::{parse_glab_config_yml, read_glab_config_token};
 use crate::{
     cache::{
         CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheStatus, CacheableResult, CallTelemetry,
@@ -309,12 +310,19 @@ impl CodeCredentials {
                 }
             },
         );
-        let gitlab_token = gl_primary.or_else(|| {
-            broker
-                .reads_process_env()
-                .then(|| non_empty_env("GL_TOKEN"))
-                .flatten()
-        });
+        let gitlab_token = gl_primary
+            .or_else(|| {
+                broker
+                    .reads_process_env()
+                    .then(|| non_empty_env("GL_TOKEN"))
+                    .flatten()
+            })
+            .or_else(|| {
+                broker
+                    .reads_process_env()
+                    .then(|| read_glab_config_token(None, DEFAULT_GITLAB_BASE_URL))
+                    .flatten()
+            });
         Self {
             sourcegraph_token: sg,
             gitlab_token,
@@ -566,12 +574,21 @@ async fn run_single_engine(
             let resolved = match ctx.credentials.gitlab_token.as_deref() {
                 Some(tok) => Some(tok.to_owned()),
                 None => match ctx.secret_broker {
-                    Some(broker) => broker.resolve_key(ProviderKey::GitLab).await.or_else(|| {
-                        broker
-                            .reads_process_env()
-                            .then(|| non_empty_env("GL_TOKEN"))
-                            .flatten()
-                    }),
+                    Some(broker) => broker
+                        .resolve_key(ProviderKey::GitLab)
+                        .await
+                        .or_else(|| {
+                            broker
+                                .reads_process_env()
+                                .then(|| non_empty_env("GL_TOKEN"))
+                                .flatten()
+                        })
+                        .or_else(|| {
+                            broker
+                                .reads_process_env()
+                                .then(|| read_glab_config_token(None, &ctx.endpoints.gitlab))
+                                .flatten()
+                        }),
                     None => None,
                 },
             };

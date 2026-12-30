@@ -133,6 +133,10 @@ async fn mount_research_mocks(srv: &MockServer) {
         })))
         .mount(srv)
         .await;
+    mount_parallel_research_mocks(srv).await;
+}
+
+async fn mount_parallel_research_mocks(srv: &MockServer) {
     Mock::given(method("POST"))
         .and(path("/v1/tasks/runs"))
         .respond_with(ResponseTemplate::new(202).set_body_json(json!({
@@ -181,6 +185,41 @@ async fn mount_research_mocks(srv: &MockServer) {
                     "text": "Parallel response output.",
                     "annotations": []
                 }]
+            }]
+        })))
+        .mount(srv)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/v1beta/findall/runs"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "findall_id": "par-fa-1",
+            "generator": "core",
+            "status": {
+                "status": "completed",
+                "is_active": false,
+                "metrics": { "generated_candidates_count": 1, "matched_candidates_count": 1 }
+            }
+        })))
+        .mount(srv)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1beta/findall/runs/par-fa-1/result"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "run": {
+                "findall_id": "par-fa-1",
+                "generator": "core",
+                "status": {
+                    "status": "completed",
+                    "is_active": false,
+                    "metrics": { "generated_candidates_count": 1, "matched_candidates_count": 1 }
+                }
+            },
+            "candidates": [{
+                "candidate_id": "c-1",
+                "name": "Example Crate",
+                "url": "https://crates.example.test/example",
+                "description": "Fast crate",
+                "match_status": "matched"
             }]
         })))
         .mount(srv)
@@ -265,4 +304,26 @@ async fn mcp_research_executes_exa_perplexity_and_parallel_modes() {
         .await
         .unwrap();
     assert_eq!(par_resp.structured_content.unwrap()["mode"], "response");
+
+    let par_findall = mcp
+        .execute_research(ResearchToolParams {
+            query: "Find Rust HTTP crates".to_owned(),
+            provider: Some("parallel".to_owned()),
+            mode: Some("findall".to_owned()),
+            candidate_category: Some("crate".to_owned()),
+            match_conditions: vec!["rust: Written in Rust".to_owned()],
+            match_limit: Some(10),
+            poll_interval_ms: Some(10),
+            timeout_secs: Some(5),
+            ..ResearchToolParams::default()
+        })
+        .await
+        .unwrap();
+    assert_ne!(
+        par_findall.is_error,
+        Some(true),
+        "par_findall error: {:?}",
+        par_findall.content
+    );
+    assert_eq!(par_findall.structured_content.unwrap()["mode"], "findall");
 }

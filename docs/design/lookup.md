@@ -40,7 +40,7 @@ api-auth ──► exa-api        ┐
 |--:|:--|:--|:--|
 | 1 | `lookup fetch URL` | fast-fallback free order below | [Exa contents](https://exa.ai/docs/contents/quickstart), then [Perplexity Context](https://docs.perplexity.ai/docs/context/quickstart.md) ([Firecrawl scrape](https://docs.firecrawl.dev/features/scrape) and [Parallel extract](https://docs.parallel.ai/api-reference/extract) optional); optional `--decide` post-fetch evaluation |
 | 2 | `lookup search QUERY` | [DuckDuckGo](https://html.duckduckgo.com/html/), last resort | [Exa search](https://exa.ai/docs/search/quickstart) (`lite` default, `--type auto\|deep`, typed `--decision`), then [Perplexity Search](https://docs.perplexity.ai/docs/search/fast-search.md) (`fast` default) ([Parallel search](https://docs.parallel.ai/api-reference/search) optional); optional `--decide` post-search evaluation |
-| 3 | `lookup answer QUESTION` | none | [Perplexity Agent](https://docs.perplexity.ai/docs/agent-api/quickstart.md), then [Exa answer](https://exa.ai/docs/reference/answer.md) |
+| 3 | `lookup answer QUESTION` | none | [Perplexity Agent](https://docs.perplexity.ai/docs/agent-api/quickstart.md), then [Exa answer](https://exa.ai/docs/reference/answer.md); optional [Parallel responses](https://docs.parallel.ai/api-reference/responses) |
 | 4 | `lookup decide` | none | Short context (`<= 96 KiB`): [TypeSafe System One](https://api.typesafe.ai/docs) (`jev-latest`), then [Perplexity Decisions](https://docs.perplexity.ai/api-reference/decisions-post) (`pplx-decider-flash-latest`); long context (`> 96 KiB`): Perplexity (`pplx-decider-latest`), then TypeSafe long-context opt-in |
 | 5 | `lookup map URL` | `llms.txt`, `sitemap.xml` (including indexes), and optional 1-hop links | [Firecrawl map](https://docs.firecrawl.dev/features/map) |
 | 6 | `lookup crawl URL` | bounded BFS through the free-first `fetch` pipeline and cache | paid `fetch` fallbacks or Exa `/contents` `subpages` |
@@ -265,7 +265,7 @@ Any flag the chosen provider cannot honour is an error, not a silent drop.
 ### Answer
 
 `lookup answer QUESTION` returns answer prose and cited sources (`title`, `url`).
-Default order is Perplexity Agent (`POST /v1/agent`, honoring mutually exclusive `effort` or `profile`), then Exa `/answer` (`text: false`).
+Default order is Perplexity Agent (`POST /v1/agent`, honoring mutually exclusive `effort` or `profile`), then Exa `/answer` (`text: false`), with optional `--provider parallel` (`POST /v1/responses`).
 
 ### Typed Decisions (`lookup decide`, `fetch --decide`, `search --decide`, `search --decision`)
 

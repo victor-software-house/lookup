@@ -5,57 +5,78 @@ expression: __ctl_rendered
 Usage: lookup research [OPTIONS] <QUERY>
 
 Run bounded async or synchronous deep research via Exa `/agent/runs`, Perplexity
-`/v1/async/sonar`, or Parallel `/v1/tasks/runs` and `/v1/responses`
+`/v1/async/sonar`, or Parallel (`/v1/tasks/runs`, `/v1beta/findall/runs`,
+`/v1/responses`)
 
 Arguments
-┌──┬───────┬──┬───────────────────────────────────────┐
-│  ┆ QUERY ┆  ┆ Research query, prompt, or task input │
-└──┴───────┴──┴───────────────────────────────────────┘
+┌──┬───────┬──┬──────────────────────────────────────────────────┐
+│  ┆ QUERY ┆  ┆ Research query, prompt, objective, or task input │
+└──┴───────┴──┴──────────────────────────────────────────────────┘
 
 Options
-┌──┬────────────────────┬──────────────────┬───────────────────────────────────┐
-│  ┆ --provider         ┆ PROVIDER         ┆ Research provider (`exa`,         │
-│  ┆                    ┆                  ┆ `perplexity`, `parallel`)         │
-│  ┆                    ┆                  ┆ [default: exa] [env:              │
-│  ┆                    ┆                  ┆ LOOKUP_PROVIDER]                  │
-│  ┆ --mode             ┆ MODE             ┆ Execution mode for `--provider    │
-│  ┆                    ┆                  ┆ parallel` (`task` or `response`)  │
-│  ┆                    ┆                  ┆ [env: LOOKUP_MODE]                │
-│  ┆ --effort           ┆ EFFORT           ┆ Effort tier for `--provider exa`  │
-│  ┆                    ┆                  ┆ (`minimal`, `low`, `medium`,      │
-│  ┆                    ┆                  ┆ `high`, `xhigh`, `auto`, `ultra`) │
-│  ┆                    ┆                  ┆ [env: LOOKUP_EFFORT]              │
-│  ┆ --model            ┆ MODEL            ┆ Model name for `--provider        │
-│  ┆                    ┆                  ┆ perplexity` (default              │
-│  ┆                    ┆                  ┆ `sonar-deep-research`) or         │
-│  ┆                    ┆                  ┆ `--provider parallel --mode       │
-│  ┆                    ┆                  ┆ response` (default `speed`) [env: │
-│  ┆                    ┆                  ┆ LOOKUP_MODEL]                     │
-│  ┆ --processor        ┆ PROCESSOR        ┆ Processor tier for `--provider    │
-│  ┆                    ┆                  ┆ parallel --mode task` (default    │
-│  ┆                    ┆                  ┆ `core`) [env: LOOKUP_PROCESSOR]   │
-│  ┆ --system-prompt    ┆ SYSTEM_PROMPT    ┆ Optional system prompt or         │
-│  ┆                    ┆                  ┆ instructions (`exa`,              │
-│  ┆                    ┆                  ┆ `perplexity`, or `parallel --mode │
-│  ┆                    ┆                  ┆ response`) [env:                  │
-│  ┆                    ┆                  ┆ LOOKUP_SYSTEM_PROMPT]             │
-│  ┆ --output-schema    ┆ OUTPUT_SCHEMA    ┆ Optional JSON object schema for   │
-│  ┆                    ┆                  ┆ `--provider exa` (validated to <= │
-│  ┆                    ┆                  ┆ 8 properties and depth <= 5)      │
-│  ┆                    ┆                  ┆ [env: LOOKUP_OUTPUT_SCHEMA]       │
-│  ┆ --poll-interval-ms ┆ POLL_INTERVAL_MS ┆ Polling interval in milliseconds  │
-│  ┆                    ┆                  ┆ for async jobs (10 to 30000;      │
-│  ┆                    ┆                  ┆ default 1000) [env:               │
-│  ┆                    ┆                  ┆ LOOKUP_POLL_INTERVAL_MS]          │
-│  ┆ --timeout          ┆ TIMEOUT          ┆ Overall wall-clock timeout in     │
-│  ┆                    ┆                  ┆ seconds (1 to 600; default 120,   │
-│  ┆                    ┆                  ┆ or 60 for `parallel --mode        │
-│  ┆                    ┆                  ┆ response`) [env: LOOKUP_TIMEOUT]  │
-│  ┆ --no-paid          ┆                  ┆ Disable paid provider requests    │
-│  ┆ --config           ┆ CONFIG           ┆ Optional TOML configuration file  │
-│  ┆                    ┆                  ┆ path (overrides `LOOKUP_CONFIG`)  │
-│  ┆                    ┆                  ┆ [env: LOOKUP_CONFIG]              │
-└──┴────────────────────┴──────────────────┴───────────────────────────────────┘
+┌──┬────────────────────┬────────────────────┬─────────────────────────────────┐
+│  ┆ --provider         ┆ PROVIDER           ┆ Research provider (`exa`,       │
+│  ┆                    ┆                    ┆ `perplexity`, `parallel`)       │
+│  ┆                    ┆                    ┆ [default: exa] [env:            │
+│  ┆                    ┆                    ┆ LOOKUP_PROVIDER]                │
+│  ┆ --mode             ┆ MODE               ┆ Execution mode for `--provider  │
+│  ┆                    ┆                    ┆ parallel` (`task`, `response`,  │
+│  ┆                    ┆                    ┆ or `findall`) [env:             │
+│  ┆                    ┆                    ┆ LOOKUP_MODE]                    │
+│  ┆ --effort           ┆ EFFORT             ┆ Effort tier for `--provider     │
+│  ┆                    ┆                    ┆ exa` (`minimal`, `low`,         │
+│  ┆                    ┆                    ┆ `medium`, `high`, `xhigh`,      │
+│  ┆                    ┆                    ┆ `auto`, `ultra`) [env:          │
+│  ┆                    ┆                    ┆ LOOKUP_EFFORT]                  │
+│  ┆ --model            ┆ MODEL              ┆ Model name for `--provider      │
+│  ┆                    ┆                    ┆ perplexity` (default            │
+│  ┆                    ┆                    ┆ `sonar-deep-research`) or       │
+│  ┆                    ┆                    ┆ `--provider parallel --mode     │
+│  ┆                    ┆                    ┆ response` (default `speed`)     │
+│  ┆                    ┆                    ┆ [env: LOOKUP_MODEL]             │
+│  ┆ --processor        ┆ PROCESSOR          ┆ Processor or generator tier for │
+│  ┆                    ┆                    ┆ `--provider parallel` (`task`   │
+│  ┆                    ┆                    ┆ or `findall`; default `core`)   │
+│  ┆                    ┆                    ┆ [env: LOOKUP_PROCESSOR]         │
+│  ┆ --system-prompt    ┆ SYSTEM_PROMPT      ┆ Optional system prompt or       │
+│  ┆                    ┆                    ┆ instructions (`exa`,            │
+│  ┆                    ┆                    ┆ `perplexity`, or `parallel      │
+│  ┆                    ┆                    ┆ --mode response`) [env:         │
+│  ┆                    ┆                    ┆ LOOKUP_SYSTEM_PROMPT]           │
+│  ┆ --output-schema    ┆ OUTPUT_SCHEMA      ┆ Optional JSON object schema for │
+│  ┆                    ┆                    ┆ `--provider exa` (validated to  │
+│  ┆                    ┆                    ┆ <= 8 properties and depth <= 5) │
+│  ┆                    ┆                    ┆ [env: LOOKUP_OUTPUT_SCHEMA]     │
+│  ┆ --entity-type      ┆ CANDIDATE_CATEGORY ┆ Optional entity type for        │
+│  ┆                    ┆                    ┆ `--provider parallel --mode     │
+│  ┆                    ┆                    ┆ findall` (inferred via          │
+│  ┆                    ┆                    ┆ `/v1beta/findall/ingest` when   │
+│  ┆                    ┆                    ┆ omitted) [env:                  │
+│  ┆                    ┆                    ┆ LOOKUP_ENTITY_TYPE]             │
+│  ┆ --match-condition  ┆ MATCH_CONDITIONS   ┆ Repeatable match condition      │
+│  ┆                    ┆                    ┆ (`name: description` or         │
+│  ┆                    ┆                    ┆ description) for `--provider    │
+│  ┆                    ┆                    ┆ parallel --mode findall` [env:  │
+│  ┆                    ┆                    ┆ LOOKUP_MATCH_CONDITION]         │
+│  ┆ --match-limit      ┆ MATCH_LIMIT        ┆ Maximum matched entities for    │
+│  ┆                    ┆                    ┆ `--provider parallel --mode     │
+│  ┆                    ┆                    ┆ findall` (5 to 1000; default    │
+│  ┆                    ┆                    ┆ 20) [env: LOOKUP_MATCH_LIMIT]   │
+│  ┆ --poll-interval-ms ┆ POLL_INTERVAL_MS   ┆ Polling interval in             │
+│  ┆                    ┆                    ┆ milliseconds for async jobs (10 │
+│  ┆                    ┆                    ┆ to 30000; default 1000) [env:   │
+│  ┆                    ┆                    ┆ LOOKUP_POLL_INTERVAL_MS]        │
+│  ┆ --timeout          ┆ TIMEOUT            ┆ Overall wall-clock timeout in   │
+│  ┆                    ┆                    ┆ seconds (1 to 600; default 120, │
+│  ┆                    ┆                    ┆ or 60 for `parallel --mode      │
+│  ┆                    ┆                    ┆ response`) [env:                │
+│  ┆                    ┆                    ┆ LOOKUP_TIMEOUT]                 │
+│  ┆ --no-paid          ┆                    ┆ Disable paid provider requests  │
+│  ┆ --config           ┆ CONFIG             ┆ Optional TOML configuration     │
+│  ┆                    ┆                    ┆ file path (overrides            │
+│  ┆                    ┆                    ┆ `LOOKUP_CONFIG`) [env:          │
+│  ┆                    ┆                    ┆ LOOKUP_CONFIG]                  │
+└──┴────────────────────┴────────────────────┴─────────────────────────────────┘
 
 Output
 ┌────┬────────────┬──────────────────────┬─────────────────────────────────────┐

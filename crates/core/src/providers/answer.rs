@@ -28,7 +28,10 @@ use serde::{Deserialize, Serialize};
 use tokio::time;
 use unixd::cache::{Cache, Error as CacheError, Key, Policy};
 
-use super::provider_cache_part;
+use super::{
+    provider_cache_part,
+    research::{ParallelResponseRequest, run_parallel_response},
+};
 use crate::{
     cache::{
         CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheStatus, CacheableResult, CallTelemetry,
@@ -56,6 +59,8 @@ pub struct AnswerEndpoints {
     pub perplexity: String,
     /// Base URL for Exa `/answer`.
     pub exa: String,
+    /// Base URL for Parallel `/v1/responses`.
+    pub parallel: String,
 }
 
 impl Default for AnswerEndpoints {
@@ -63,6 +68,7 @@ impl Default for AnswerEndpoints {
         Self {
             perplexity: lookup_perplexity_api::BASE_URL.to_owned(),
             exa: lookup_exa_api::BASE_URL.to_owned(),
+            parallel: lookup_parallel_api::BASE_URL.to_owned(),
         }
     }
 }
@@ -309,6 +315,10 @@ async fn call_answer_provider(
         AnswerProvider::Exa => {
             let key = keys.require("EXA_API_KEY")?;
             answer_exa(client, &endpoints.exa, key, request).await
+        }
+        AnswerProvider::Parallel => {
+            let key = keys.require("PARALLEL_API_KEY")?;
+            answer_parallel(&endpoints.parallel, key, request).await
         }
     }
 }
@@ -574,6 +584,40 @@ async fn answer_exa(
         sources,
         notes: Vec::new(),
         telemetry: CallTelemetry::from_upstream_cost(cost_usd),
+    })
+}
+
+async fn answer_parallel(
+    base_url: &str,
+    key: &str,
+    request: &AnswerQuery,
+) -> Result<AnswerResult, String> {
+    let par_req =
+        ParallelResponseRequest::new(request.question.clone()).with_timeout(request.timeout);
+    let response = run_parallel_response(base_url, key, &par_req)
+        .await
+        .map_err(|err| err.to_string())?;
+    if response.content.trim().is_empty() {
+        return Err("Parallel response returned an empty answer".to_owned());
+    }
+    let sources = response
+        .citations
+        .into_iter()
+        .map(|cite| AnswerSource {
+            title: cite
+                .title
+                .filter(|t| !t.trim().is_empty())
+                .unwrap_or_else(|| cite.url.clone()),
+            url: cite.url,
+        })
+        .collect();
+    Ok(AnswerResult {
+        question: request.question.clone(),
+        method: "parallel-response".to_owned(),
+        answer: response.content,
+        sources,
+        notes: Vec::new(),
+        telemetry: None,
     })
 }
 

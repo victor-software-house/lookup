@@ -166,6 +166,34 @@ impl Client {
     ) -> TasksRunsResultGetV1TasksRunsRunIdResultGetRequest<'_> {
         TasksRunsResultGetV1TasksRunsRunIdResultGetRequest::new(self, params)
     }
+    #[must_use]
+    pub fn ingest_findall_run_v1beta_findall_ingest_post(
+        &self,
+        params: IngestFindallRunV1betaFindallIngestPostParams,
+    ) -> IngestFindallRunV1betaFindallIngestPostRequest<'_> {
+        IngestFindallRunV1betaFindallIngestPostRequest::new(self, params)
+    }
+    #[must_use]
+    pub fn findall_runs_v1_v1beta_findall_runs_post(
+        &self,
+        params: FindallRunsV1V1betaFindallRunsPostParams,
+    ) -> FindallRunsV1V1betaFindallRunsPostRequest<'_> {
+        FindallRunsV1V1betaFindallRunsPostRequest::new(self, params)
+    }
+    #[must_use]
+    pub fn findall_runs_v1_get_v1beta_findall_runs_findall_id_get(
+        &self,
+        params: FindallRunsV1GetV1betaFindallRunsFindallIdGetParams,
+    ) -> FindallRunsV1GetV1betaFindallRunsFindallIdGetRequest<'_> {
+        FindallRunsV1GetV1betaFindallRunsFindallIdGetRequest::new(self, params)
+    }
+    #[must_use]
+    pub fn get_findall_result_v1beta_findall_runs_findall_id_result_get(
+        &self,
+        params: GetFindallResultV1betaFindallRunsFindallIdResultGetParams,
+    ) -> GetFindallResultV1betaFindallRunsFindallIdResultGetRequest<'_> {
+        GetFindallResultV1betaFindallRunsFindallIdResultGetRequest::new(self, params)
+    }
 }
 /// The `reqwest` method for a declared one, for a caller that builds its own request or
 /// keys middleware by operation.
@@ -1200,6 +1228,580 @@ impl<'a> TasksRunsResultGetV1TasksRunsRunIdResultGetRequest<'a> {
                                 .map(
                                     TasksRunsResultGetV1TasksRunsRunIdResultGetError::UnprocessableEntity,
                                 ),
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
+    }
+}
+///
+/// The parameters of [`Client::ingest_findall_run_v1beta_findall_ingest_post`]: `POST /v1beta/findall/ingest`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct IngestFindallRunV1betaFindallIngestPostParams {
+    ///
+    /// Deprecated. Sent as the `parallel-beta` header parameter.
+    pub parallel_beta: ::std::option::Option<Option<String>>,
+    /// The request body. Required.
+    pub body: super::types::IngestInput,
+}
+///
+/// The prepared request for [`Client::ingest_findall_run_v1beta_findall_ingest_post`]: `POST /v1beta/findall/ingest`.
+///
+/// Holds the client and the operation's [`IngestFindallRunV1betaFindallIngestPostParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct IngestFindallRunV1betaFindallIngestPostRequest<'a> {
+    client: &'a Client,
+    params: IngestFindallRunV1betaFindallIngestPostParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+impl<'a> IngestFindallRunV1betaFindallIngestPostRequest<'a> {
+    fn new(
+        client: &'a Client,
+        params: IngestFindallRunV1betaFindallIngestPostParams,
+    ) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::FindAllSchema>,
+        Error<super::types::HttpValidationError>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("v1beta");
+            url.push('/');
+            url.push_str("findall");
+            url.push('/');
+            url.push_str("ingest");
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::POST, url);
+        if let ::std::option::Option::Some(value) = &self.params.parallel_beta {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            request = request
+                .header("parallel-beta", support::style::header_value(&value, false));
+        }
+        {
+            let body = &self.params.body;
+            request = request.json(body);
+        }
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self.client.credentials.send(request, &[&[0usize]]).await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            422u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading).await?,
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
+    }
+}
+/// The failures [`Client::findall_runs_v1_v1beta_findall_runs_post`] declares.
+#[derive(Debug, Clone)]
+pub enum FindallRunsV1V1betaFindallRunsPostError {
+    Status402(Box<super::types::ErrorResponse>),
+    UnprocessableEntity(Box<super::types::ErrorResponse>),
+    TooManyRequests(Box<super::types::ErrorResponse>),
+}
+///
+/// The parameters of [`Client::findall_runs_v1_v1beta_findall_runs_post`]: `POST /v1beta/findall/runs`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct FindallRunsV1V1betaFindallRunsPostParams {
+    ///
+    /// Deprecated. Sent as the `parallel-beta` header parameter.
+    pub parallel_beta: ::std::option::Option<Option<String>>,
+    /// The request body. Required.
+    pub body: super::types::FindAllRunInput,
+}
+///
+/// The prepared request for [`Client::findall_runs_v1_v1beta_findall_runs_post`]: `POST /v1beta/findall/runs`.
+///
+/// Holds the client and the operation's [`FindallRunsV1V1betaFindallRunsPostParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct FindallRunsV1V1betaFindallRunsPostRequest<'a> {
+    client: &'a Client,
+    params: FindallRunsV1V1betaFindallRunsPostParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+impl<'a> FindallRunsV1V1betaFindallRunsPostRequest<'a> {
+    fn new(
+        client: &'a Client,
+        params: FindallRunsV1V1betaFindallRunsPostParams,
+    ) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::FindAllRun>,
+        Error<FindallRunsV1V1betaFindallRunsPostError>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("v1beta");
+            url.push('/');
+            url.push_str("findall");
+            url.push('/');
+            url.push_str("runs");
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::POST, url);
+        if let ::std::option::Option::Some(value) = &self.params.parallel_beta {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            request = request
+                .header("parallel-beta", support::style::header_value(&value, false));
+        }
+        {
+            let body = &self.params.body;
+            request = request.json(body);
+        }
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self.client.credentials.send(request, &[&[0usize]]).await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            402u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(FindallRunsV1V1betaFindallRunsPostError::Status402),
+                        ),
+                    ),
+                )
+            }
+            422u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(
+                                    FindallRunsV1V1betaFindallRunsPostError::UnprocessableEntity,
+                                ),
+                        ),
+                    ),
+                )
+            }
+            429u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading)
+                                .await?
+                                .map(::std::boxed::Box::new)
+                                .map(
+                                    FindallRunsV1V1betaFindallRunsPostError::TooManyRequests,
+                                ),
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
+    }
+}
+///
+/// The parameters of [`Client::findall_runs_v1_get_v1beta_findall_runs_findall_id_get`]: `GET /v1beta/findall/runs/{findall_id}`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct FindallRunsV1GetV1betaFindallRunsFindallIdGetParams {
+    ///
+    /// Required. Sent as the `findall_id` path parameter.
+    pub findall_id: String,
+    ///
+    /// Deprecated. Sent as the `parallel-beta` header parameter.
+    pub parallel_beta: ::std::option::Option<Option<String>>,
+}
+///
+/// The prepared request for [`Client::findall_runs_v1_get_v1beta_findall_runs_findall_id_get`]: `GET /v1beta/findall/runs/{findall_id}`.
+///
+/// Holds the client and the operation's [`FindallRunsV1GetV1betaFindallRunsFindallIdGetParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct FindallRunsV1GetV1betaFindallRunsFindallIdGetRequest<'a> {
+    client: &'a Client,
+    params: FindallRunsV1GetV1betaFindallRunsFindallIdGetParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+impl<'a> FindallRunsV1GetV1betaFindallRunsFindallIdGetRequest<'a> {
+    fn new(
+        client: &'a Client,
+        params: FindallRunsV1GetV1betaFindallRunsFindallIdGetParams,
+    ) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::FindAllRun>,
+        Error<super::types::HttpValidationError>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("v1beta");
+            url.push('/');
+            url.push_str("findall");
+            url.push('/');
+            url.push_str("runs");
+            {
+                let mut segment = ::std::string::String::new();
+                {
+                    let value = &self.params.findall_id;
+                    let value = ::serde_json::to_value(value)
+                        .unwrap_or(::serde_json::Value::Null);
+                    segment
+                        .push_str(
+                            &support::style::path_segment(
+                                &value,
+                                support::style::Style::Simple,
+                                false,
+                            ),
+                        );
+                }
+                if matches!(segment.as_str(), "" | "." | "..") {
+                    return ::std::result::Result::Err(Error::UnsendablePath {
+                        parameter: "findall_id",
+                        rendered: segment,
+                    });
+                }
+                url.push('/');
+                url.push_str(&segment);
+            }
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::GET, url);
+        if let ::std::option::Option::Some(value) = &self.params.parallel_beta {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            request = request
+                .header("parallel-beta", support::style::header_value(&value, false));
+        }
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self.client.credentials.send(request, &[&[0usize]]).await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            422u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading).await?,
+                        ),
+                    ),
+                )
+            }
+            _ => {
+                ::std::result::Result::Err(
+                    Error::UnexpectedStatus(::std::boxed::Box::new(response)),
+                )
+            }
+        }
+    }
+}
+///
+/// The parameters of [`Client::get_findall_result_v1beta_findall_runs_findall_id_result_get`]: `GET /v1beta/findall/runs/{findall_id}/result`.
+///
+/// Every input the operation takes: a required one as a plain field, an optional one as an `Option`. The struct literal is the only constructor, so a call site names them all — an input the description adds later is a compile error here rather than a request quietly sent without it.
+#[derive(Debug, Clone)]
+pub struct GetFindallResultV1betaFindallRunsFindallIdResultGetParams {
+    ///
+    /// Required. Sent as the `findall_id` path parameter.
+    pub findall_id: String,
+    ///
+    /// Deprecated. Sent as the `parallel-beta` header parameter.
+    pub parallel_beta: ::std::option::Option<Option<String>>,
+}
+///
+/// The prepared request for [`Client::get_findall_result_v1beta_findall_runs_findall_id_result_get`]: `GET /v1beta/findall/runs/{findall_id}/result`.
+///
+/// Holds the client and the operation's [`GetFindallResultV1betaFindallRunsFindallIdResultGetParams`]. Everything the description declares lives on the params; what it does not — an extra header — is set here.
+#[derive(Debug, Clone)]
+pub struct GetFindallResultV1betaFindallRunsFindallIdResultGetRequest<'a> {
+    client: &'a Client,
+    params: GetFindallResultV1betaFindallRunsFindallIdResultGetParams,
+    headers: ::reqwest::header::HeaderMap,
+    reading: support::BodyReading,
+}
+impl<'a> GetFindallResultV1betaFindallRunsFindallIdResultGetRequest<'a> {
+    fn new(
+        client: &'a Client,
+        params: GetFindallResultV1betaFindallRunsFindallIdResultGetParams,
+    ) -> Self {
+        Self {
+            client,
+            params,
+            headers: ::reqwest::header::HeaderMap::new(),
+            reading: support::BodyReading::default(),
+        }
+    }
+    /// Set a header the description does not declare.
+    ///
+    /// A header the operation declares is a field of the params and belongs there; one
+    /// set here replaces everything the request assembled under the same name — a
+    /// declared header, the cookies, the body's content type. Typed as reqwest's own
+    /// name and value so an invalid header cannot exist to fail at send time.
+    #[must_use]
+    pub fn header(
+        mut self,
+        name: ::reqwest::header::HeaderName,
+        value: ::reqwest::header::HeaderValue,
+    ) -> Self {
+        self.headers.append(name, value);
+        self
+    }
+    /// Overrides [`Client::response_body_limit`]; `None` means unlimited, not inherited.
+    #[must_use]
+    pub fn response_body_limit(mut self, bytes: impl Into<Option<usize>>) -> Self {
+        self.reading = self.reading.limited(bytes.into());
+        self
+    }
+    /// Keep the body's bytes as they arrived, as [`ResponseValue::raw_body`].
+    #[must_use]
+    pub fn keep_raw_body(mut self) -> Self {
+        self.reading = self.reading.keeping();
+        self
+    }
+    /// Perform the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when the request fails, when the server answers with a status the
+    /// description declares as an error, when it answers with one the description does not
+    /// declare at all, or when a body does not match the shape the description states.
+    pub async fn send(
+        self,
+    ) -> ::std::result::Result<
+        ResponseValue<super::types::FindAllRunResult>,
+        Error<super::types::HttpValidationError>,
+    > {
+        let url = {
+            let mut url = ::std::string::String::from(self.client.base_url());
+            url.push('/');
+            url.push_str("v1beta");
+            url.push('/');
+            url.push_str("findall");
+            url.push('/');
+            url.push_str("runs");
+            {
+                let mut segment = ::std::string::String::new();
+                {
+                    let value = &self.params.findall_id;
+                    let value = ::serde_json::to_value(value)
+                        .unwrap_or(::serde_json::Value::Null);
+                    segment
+                        .push_str(
+                            &support::style::path_segment(
+                                &value,
+                                support::style::Style::Simple,
+                                false,
+                            ),
+                        );
+                }
+                if matches!(segment.as_str(), "" | "." | "..") {
+                    return ::std::result::Result::Err(Error::UnsendablePath {
+                        parameter: "findall_id",
+                        rendered: segment,
+                    });
+                }
+                url.push('/');
+                url.push_str(&segment);
+            }
+            url.push('/');
+            url.push_str("result");
+            url
+        };
+        let mut request = self.client.client().request(::reqwest::Method::GET, url);
+        if let ::std::option::Option::Some(value) = &self.params.parallel_beta {
+            let value = ::serde_json::to_value(value)
+                .unwrap_or(::serde_json::Value::Null);
+            request = request
+                .header("parallel-beta", support::style::header_value(&value, false));
+        }
+        if !self.headers.is_empty() {
+            request = request.headers(self.headers);
+        }
+        let response = self.client.credentials.send(request, &[&[0usize]]).await?;
+        let reading = self.reading.under(self.client.reading);
+        let status = response.status().as_u16();
+        match status {
+            200u16 => {
+                ::std::result::Result::Ok(support::decode_json(response, reading).await?)
+            }
+            422u16 => {
+                ::std::result::Result::Err(
+                    Error::Declared(
+                        ::std::boxed::Box::new(
+                            support::decode_json(response, reading).await?,
                         ),
                     ),
                 )

@@ -131,6 +131,8 @@ pub enum AnswerProvider {
     Perplexity,
     /// Exa `/answer`.
     Exa,
+    /// Parallel Responses API (`POST /v1/responses`).
+    Parallel,
 }
 
 impl AnswerProvider {
@@ -140,6 +142,7 @@ impl AnswerProvider {
         match self {
             Self::Perplexity => "PERPLEXITY_API_KEY",
             Self::Exa => "EXA_API_KEY",
+            Self::Parallel => "PARALLEL_API_KEY",
         }
     }
 }
@@ -151,7 +154,7 @@ impl FromStr for AnswerProvider {
         Self::parse_str(s).ok_or_else(|| ParseProviderError {
             command: "answer",
             rejected: s.trim().to_ascii_lowercase(),
-            allowed: "perplexity, exa",
+            allowed: "perplexity, exa, parallel",
         })
     }
 }

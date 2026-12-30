@@ -7,7 +7,7 @@ use lookup_core::{
     client::LookupClient,
     firecrawl_batch::FirecrawlExtractRequest,
     research::{
-        DEFAULT_RESEARCH_POLL_INTERVAL, DEFAULT_RESEARCH_TIMEOUT, ParallelResearchMode,
+        DEFAULT_RESEARCH_POLL_INTERVAL, FindAllMatchCondition, ParallelResearchMode,
         ResearchPollConfig, ResearchProvider, ResearchRequest,
     },
 };
@@ -84,12 +84,13 @@ pub struct ExtractToolParams {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct ResearchToolParams {
-    /// Research query, prompt, or task input.
+    /// Research query, prompt, objective, or task input.
     pub query: String,
     /// Research provider (`exa`, `perplexity`, `parallel`; default `exa`).
     #[serde(default)]
     pub provider: Option<String>,
-    /// Optional execution mode for `parallel` (`task` or `response`).
+    /// Optional execution mode for `parallel` (`task`, `response`, or
+    /// `findall`).
     #[serde(default)]
     pub mode: Option<String>,
     /// Optional Exa effort tier (`minimal`, `low`, `medium`, `high`, `xhigh`,
@@ -99,7 +100,8 @@ pub struct ResearchToolParams {
     /// Optional model name (Perplexity async sonar or Parallel response).
     #[serde(default)]
     pub model: Option<String>,
-    /// Optional Parallel task processor tier (default `core`).
+    /// Optional Parallel task processor or `FindAll` generator tier (default
+    /// `core`).
     #[serde(default)]
     pub processor: Option<String>,
     /// Optional system prompt or instructions.
@@ -108,6 +110,17 @@ pub struct ResearchToolParams {
     /// Optional JSON object schema for Exa `/agent/runs`.
     #[serde(default)]
     pub output_schema: Option<String>,
+    /// Optional entity type for Parallel `FindAll` (`mode = "findall"`).
+    #[serde(default, rename = "entity_type")]
+    pub candidate_category: Option<String>,
+    /// Optional match conditions (`name: description` or description) for
+    /// Parallel `FindAll` (`mode = "findall"`).
+    #[serde(default)]
+    pub match_conditions: Vec<String>,
+    /// Optional maximum matched entities (`5..=1000`) for Parallel `FindAll`
+    /// (`mode = "findall"`).
+    #[serde(default)]
+    pub match_limit: Option<i64>,
     /// Optional polling interval in milliseconds (`10..=30000`, default 1000).
     #[serde(default)]
     pub poll_interval_ms: Option<u64>,
@@ -132,7 +145,7 @@ pub(crate) fn append_tools(enabled: &HashSet<String>, tools: &mut Vec<Tool>) {
         tools.push(build_tool::<ResearchToolParams, ResearchToolOutput>(
             "research",
             "Bounded Deep Research",
-            "Run bounded async or synchronous research across Exa /agent/runs, Perplexity /v1/async/sonar, Parallel /v1/tasks/runs, and Parallel /v1/responses.",
+            "Run bounded async or synchronous research across Exa /agent/runs, Perplexity /v1/async/sonar, Parallel /v1/tasks/runs, Parallel /v1beta/findall/runs, and Parallel /v1/responses.",
             ToolBehavior::DynamicWeb,
         ));
     }
@@ -201,11 +214,7 @@ pub(crate) async fn run_research_tool(
         ),
         None => None,
     };
-    let default_timeout = match (provider, mode.unwrap_or_default()) {
-        (ResearchProvider::Parallel, ParallelResearchMode::Response) => Duration::from_secs(60),
-        (ResearchProvider::Exa | ResearchProvider::Perplexity, _)
-        | (ResearchProvider::Parallel, ParallelResearchMode::Task) => DEFAULT_RESEARCH_TIMEOUT,
-    };
+    let default_timeout = provider.default_timeout(mode);
     let poll = ResearchPollConfig {
         poll_interval: params
             .poll_interval_ms
@@ -216,6 +225,15 @@ pub(crate) async fn run_research_tool(
             .timeout_secs
             .map_or(default_timeout, |s| Duration::from_secs(s.clamp(1, 600))),
     };
+    let match_conditions = params
+        .match_conditions
+        .iter()
+        .enumerate()
+        .map(|(idx, raw)| {
+            FindAllMatchCondition::parse_spec(raw, idx)
+                .map_err(|err| McpError::invalid_params(err.to_string(), None))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
     let request = ResearchRequest::new(provider, params.query)
         .maybe_mode(mode)
         .maybe_effort(params.effort)
@@ -223,6 +241,9 @@ pub(crate) async fn run_research_tool(
         .maybe_processor(params.processor)
         .maybe_system_prompt(params.system_prompt)
         .maybe_output_schema(params.output_schema)
+        .maybe_candidate_category(params.candidate_category)
+        .with_match_conditions(match_conditions)
+        .maybe_match_limit(params.match_limit)
         .with_poll(poll);
     let paid = if params.no_paid { PaidMode::Disabled } else { PaidMode::Allowed };
     match client.research(request, paid).await {
