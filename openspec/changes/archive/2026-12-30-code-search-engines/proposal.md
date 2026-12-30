@@ -30,15 +30,15 @@ None.
 - CLI & MCP (`lookup`, `lookup-mcp`): adds `lookup code` and the read-only `code` MCP tool (included in default `[mcp].tools`).
 - Safety: never calls anti-bot-gated `grep.app/api/search` (uses official `https://mcp.grep.app`); every authenticated call uses `RedirectPolicy::none()`.
 
-[github-auth]: ../../../crates/core/src/credentials/github.rs
-[openapi-providers]: ../../../.config/openapi-providers.toml
-[firecrawl-api]: ../../../crates/firecrawl-api/src/lib.rs
-[config-code]: ../../../crates/core/src/config/code.rs
-[config-limits]: ../../../crates/core/src/config/limits.rs
-[credentials-rs]: ../../../crates/core/src/credentials.rs
-[providers-code]: ../../../crates/core/src/providers/code.rs
-[client-rs]: ../../../crates/core/src/client.rs
-[cli-code]: ../../../crates/lookup/src/cli/code.rs
-[mcp-lib]: ../../../crates/mcp/src/lib.rs
-[cli-skill]: ../../../crates/lookup/src/cli/skill.rs
-[design-doc]: ../../../docs/design/lookup.md
+[github-auth]: ../../../../crates/core/src/credentials/github.rs
+[openapi-providers]: ../../../../.config/openapi-providers.toml
+[firecrawl-api]: ../../../../crates/firecrawl-api/src/lib.rs
+[config-code]: ../../../../crates/core/src/config/code.rs
+[config-limits]: ../../../../crates/core/src/config/limits.rs
+[credentials-rs]: ../../../../crates/core/src/credentials.rs
+[providers-code]: ../../../../crates/core/src/providers/code.rs
+[client-rs]: ../../../../crates/core/src/client.rs
+[cli-code]: ../../../../crates/lookup/src/cli/code.rs
+[mcp-lib]: ../../../../crates/mcp/src/lib.rs
+[cli-skill]: ../../../../crates/lookup/src/cli/skill.rs
+[design-doc]: ../../../../docs/design/lookup.md

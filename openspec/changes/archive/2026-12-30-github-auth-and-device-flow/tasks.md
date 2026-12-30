@@ -30,14 +30,14 @@
   Verify: `INSTA_UPDATE=no mise run -c verify` and `mise run specs ::: specs:budget` pass with zero errors.
   Evidence (2026-12-28 UTC): `INSTA_UPDATE=no mise run -c verify` and `mise run specs ::: specs:budget` exited 0 on Linux (x86_64).
 
-[config-github]: ../../../crates/core/src/config/github.rs
-[config-rs]: ../../../crates/core/src/config.rs
-[defaults-toml]: ../../../crates/core/src/assets/defaults.toml
-[github-app-manifest]: ../../../config/github-app.json
-[credentials-rs]: ../../../crates/core/src/credentials.rs
-[credentials-github]: ../../../crates/core/src/credentials/github.rs
-[credentials-github-oauth]: ../../../crates/core/src/credentials/github_oauth.rs
-[site-github]: ../../../crates/core/src/fetch/sites/github.rs
-[cli-auth]: ../../../crates/lookup/src/cli/auth.rs
-[cli-skill]: ../../../crates/lookup/src/cli/skill.rs
-[design-doc]: ../../../docs/design/lookup.md
+[config-github]: ../../../../crates/core/src/config/github.rs
+[config-rs]: ../../../../crates/core/src/config.rs
+[defaults-toml]: ../../../../crates/core/src/assets/defaults.toml
+[github-app-manifest]: ../../../../config/github-app.json
+[credentials-rs]: ../../../../crates/core/src/credentials.rs
+[credentials-github]: ../../../../crates/core/src/credentials/github.rs
+[credentials-github-oauth]: ../../../../crates/core/src/credentials/github_oauth.rs
+[site-github]: ../../../../crates/core/src/fetch/sites/github.rs
+[cli-auth]: ../../../../crates/lookup/src/cli/auth.rs
+[cli-skill]: ../../../../crates/lookup/src/cli/skill.rs
+[design-doc]: ../../../../docs/design/lookup.md

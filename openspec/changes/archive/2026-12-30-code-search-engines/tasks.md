@@ -30,16 +30,16 @@
   Verify: `INSTA_UPDATE=no mise run -c verify` and `mise run specs ::: specs:budget` pass with zero errors.
   Evidence (2026-12-28 UTC): Updated skill, design doc, rustdoc, changeset, and snapshots; `deny`, `deny:advisories`, `format`, `lint`, `test`, `test:doc`, `doc`, `check:features`, `check:docs`, `generate:check`, `specs`, and `specs:budget` all passed.
 
-[openapi-providers]: ../../../.config/openapi-providers.toml
-[firecrawl-generated]: ../../../crates/firecrawl-api/src/generated.rs
-[config-code]: ../../../crates/core/src/config/code.rs
-[config-limits]: ../../../crates/core/src/config/limits.rs
-[defaults-toml]: ../../../crates/core/src/assets/defaults.toml
-[credentials-rs]: ../../../crates/core/src/credentials.rs
-[providers-code]: ../../../crates/core/src/providers/code.rs
-[client-rs]: ../../../crates/core/src/client.rs
-[cli-code]: ../../../crates/lookup/src/cli/code.rs
-[cli-output]: ../../../crates/lookup/src/cli/output.rs
-[mcp-lib]: ../../../crates/mcp/src/lib.rs
-[cli-skill]: ../../../crates/lookup/src/cli/skill.rs
-[design-doc]: ../../../docs/design/lookup.md
+[openapi-providers]: ../../../../.config/openapi-providers.toml
+[firecrawl-generated]: ../../../../crates/firecrawl-api/src/generated.rs
+[config-code]: ../../../../crates/core/src/config/code.rs
+[config-limits]: ../../../../crates/core/src/config/limits.rs
+[defaults-toml]: ../../../../crates/core/src/assets/defaults.toml
+[credentials-rs]: ../../../../crates/core/src/credentials.rs
+[providers-code]: ../../../../crates/core/src/providers/code.rs
+[client-rs]: ../../../../crates/core/src/client.rs
+[cli-code]: ../../../../crates/lookup/src/cli/code.rs
+[cli-output]: ../../../../crates/lookup/src/cli/output.rs
+[mcp-lib]: ../../../../crates/mcp/src/lib.rs
+[cli-skill]: ../../../../crates/lookup/src/cli/skill.rs
+[design-doc]: ../../../../docs/design/lookup.md

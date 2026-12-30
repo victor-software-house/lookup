@@ -38,24 +38,24 @@
   Linux and all updated snapshots are reviewed.
   *Evidence (2026-12-28 UTC):* Wired CLI, MCP, [`skill.rs`][skill], [`docs/design/lookup.md`][design-doc], and `.changeset/dev-package-docs-indexes.md`; reviewed all 12 new/updated snapshots; `mise run -c verify` and `openspec validate --all --strict` passed on Linux (x86_64).
 
-[root-toml]: ../../../Cargo.toml
-[core-toml]: ../../../crates/core/Cargo.toml
-[http]: ../../../crates/core/src/http.rs
-[sites]: ../../../crates/core/src/fetch/sites.rs
-[packages]: ../../../crates/core/src/fetch/sites/packages.rs
-[creds]: ../../../crates/core/src/credentials.rs
-[providers]: ../../../crates/core/src/providers.rs
-[cfg-dev]: ../../../crates/core/src/config/dev_indexes.rs
-[cfg-limits]: ../../../crates/core/src/config/limits.rs
-[defaults]: ../../../crates/core/src/assets/defaults.toml
-[pkg-mod]: ../../../crates/core/src/providers/pkg.rs
-[docs-mod]: ../../../crates/core/src/providers/docs.rs
-[client-dev]: ../../../crates/core/src/client/dev_indexes.rs
-[core-tests]: ../../../crates/core/tests/it/dev_indexes.rs
-[cfg-tests]: ../../../crates/lookup/tests/it/config.rs
-[cli-pkg]: ../../../crates/lookup/src/cli/pkg.rs
-[cli-docs]: ../../../crates/lookup/src/cli/docs.rs
-[mcp-pkg]: ../../../crates/mcp/src/pkg.rs
-[mcp-docs]: ../../../crates/mcp/src/docs.rs
-[skill]: ../../../crates/lookup/src/cli/skill.rs
-[design-doc]: ../../../docs/design/lookup.md
+[root-toml]: ../../../../Cargo.toml
+[core-toml]: ../../../../crates/core/Cargo.toml
+[http]: ../../../../crates/core/src/http.rs
+[sites]: ../../../../crates/core/src/fetch/sites.rs
+[packages]: ../../../../crates/core/src/fetch/sites/packages.rs
+[creds]: ../../../../crates/core/src/credentials.rs
+[providers]: ../../../../crates/core/src/providers.rs
+[cfg-dev]: ../../../../crates/core/src/config/dev_indexes.rs
+[cfg-limits]: ../../../../crates/core/src/config/limits.rs
+[defaults]: ../../../../crates/core/src/assets/defaults.toml
+[pkg-mod]: ../../../../crates/core/src/providers/pkg.rs
+[docs-mod]: ../../../../crates/core/src/providers/docs.rs
+[client-dev]: ../../../../crates/core/src/client/dev_indexes.rs
+[core-tests]: ../../../../crates/core/tests/it/dev_indexes.rs
+[cfg-tests]: ../../../../crates/lookup/tests/it/config.rs
+[cli-pkg]: ../../../../crates/lookup/src/cli/pkg.rs
+[cli-docs]: ../../../../crates/lookup/src/cli/docs.rs
+[mcp-pkg]: ../../../../crates/mcp/src/pkg.rs
+[mcp-docs]: ../../../../crates/mcp/src/docs.rs
+[skill]: ../../../../crates/lookup/src/cli/skill.rs
+[design-doc]: ../../../../docs/design/lookup.md

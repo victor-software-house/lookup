@@ -32,12 +32,12 @@ None.
 - Security: tokens are strictly host-scoped, never sent over redirects (`RedirectPolicy::none()`), stored only in `SecretBroker` / `unixd-secrets` (zero plaintext token files), and redacted across all `Debug`, `Display`, error, and cache surfaces.
 - Downstream slices: PR 2 (`lookup code`) reuses `GitHubAuth` and `GitHubRateLimitTracker` directly for authenticated GitHub code search.
 
-[site-github]: ../../../crates/core/src/fetch/sites/github.rs
-[credentials]: ../../../crates/core/src/credentials.rs
-[config-github]: ../../../crates/core/src/config/github.rs
-[defaults-toml]: ../../../crates/core/src/assets/defaults.toml
-[github-app-manifest]: ../../../config/github-app.json
-[credentials-github]: ../../../crates/core/src/credentials/github.rs
-[credentials-github-oauth]: ../../../crates/core/src/credentials/github_oauth.rs
-[cli-skill]: ../../../crates/lookup/src/cli/skill.rs
-[design-doc]: ../../../docs/design/lookup.md
+[site-github]: ../../../../crates/core/src/fetch/sites/github.rs
+[credentials]: ../../../../crates/core/src/credentials.rs
+[config-github]: ../../../../crates/core/src/config/github.rs
+[defaults-toml]: ../../../../crates/core/src/assets/defaults.toml
+[github-app-manifest]: ../../../../config/github-app.json
+[credentials-github]: ../../../../crates/core/src/credentials/github.rs
+[credentials-github-oauth]: ../../../../crates/core/src/credentials/github_oauth.rs
+[cli-skill]: ../../../../crates/lookup/src/cli/skill.rs
+[design-doc]: ../../../../docs/design/lookup.md

@@ -27,19 +27,19 @@
   Verify: Linux verification (`deny`, `format`, `lint`, `test`, `test:doc`, `doc`, `check:features`, `check:docs`, `generate:check`) and `specs` / `specs:budget` pass.
   Evidence (2026-12-28 UTC): Updated skill, design doc, rustdoc, changeset, and 5 reviewed snapshots; all Linux verification gates, `specs`, and `specs:budget` passed.
 
-[codegen-main]: ../../../codegen/src/main.rs
-[codegen-emit]: ../../../codegen/src/emit.rs
-[client-template]: ../../../codegen/templates/client_mod.rs.j2
-[openapi-providers]: ../../../.config/openapi-providers.toml
-[firecrawl-api]: ../../../crates/firecrawl-api/src/lib.rs
-[config-firecrawl]: ../../../crates/core/src/config/firecrawl.rs
-[defaults-toml]: ../../../crates/core/src/assets/defaults.toml
-[firecrawl-search]: ../../../crates/core/src/providers/firecrawl_search.rs
-[providers-search]: ../../../crates/core/src/providers/search.rs
-[firecrawl-batch]: ../../../crates/core/src/paid_fetch/firecrawl_batch.rs
-[client-rs]: ../../../crates/core/src/client.rs
-[cli-rs]: ../../../crates/lookup/src/cli.rs
-[cli-output]: ../../../crates/lookup/src/cli/output.rs
-[mcp-lib]: ../../../crates/mcp/src/lib.rs
-[cli-skill]: ../../../crates/lookup/src/cli/skill.rs
-[design-doc]: ../../../docs/design/lookup.md
+[codegen-main]: ../../../../codegen/src/main.rs
+[codegen-emit]: ../../../../codegen/src/emit.rs
+[client-template]: ../../../../codegen/templates/client_mod.rs.j2
+[openapi-providers]: ../../../../.config/openapi-providers.toml
+[firecrawl-api]: ../../../../crates/firecrawl-api/src/lib.rs
+[config-firecrawl]: ../../../../crates/core/src/config/firecrawl.rs
+[defaults-toml]: ../../../../crates/core/src/assets/defaults.toml
+[firecrawl-search]: ../../../../crates/core/src/providers/firecrawl_search.rs
+[providers-search]: ../../../../crates/core/src/providers/search.rs
+[firecrawl-batch]: ../../../../crates/core/src/paid_fetch/firecrawl_batch.rs
+[client-rs]: ../../../../crates/core/src/client.rs
+[cli-rs]: ../../../../crates/lookup/src/cli.rs
+[cli-output]: ../../../../crates/lookup/src/cli/output.rs
+[mcp-lib]: ../../../../crates/mcp/src/lib.rs
+[cli-skill]: ../../../../crates/lookup/src/cli/skill.rs
+[design-doc]: ../../../../docs/design/lookup.md

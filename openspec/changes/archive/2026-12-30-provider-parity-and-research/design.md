@@ -89,8 +89,8 @@ under 800 lines) with typed bounded pollers and strict secret redaction:
 All polling loops enforce explicit `poll_interval` and `timeout` caps, redact
 API keys from errors, and keep zero file sizes past the 800-line structure cap.
 
-[providers-toml]: ../../../.config/openapi-providers.toml
-[config]: ../../../crates/core/src/config.rs
-[decide-parallel]: ../../../crates/core/src/providers/decisions/parallel.rs
-[research-mod]: ../../../crates/core/src/providers/research.rs
-[client-research]: ../../../crates/core/src/client/research.rs
+[providers-toml]: ../../../../.config/openapi-providers.toml
+[config]: ../../../../crates/core/src/config.rs
+[decide-parallel]: ../../../../crates/core/src/providers/decisions/parallel.rs
+[research-mod]: ../../../../crates/core/src/providers/research.rs
+[client-research]: ../../../../crates/core/src/client/research.rs
