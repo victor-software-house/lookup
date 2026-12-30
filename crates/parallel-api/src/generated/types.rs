@@ -1200,6 +1200,52 @@ impl serde::Serialize for ErrorResponseType {
         serializer.serialize_str(self.as_str())
     }
 }
+/// Generated from `/components/schemas/ExcludeCandidate`.
+#[derive(Clone, Debug, Default)]
+pub struct ExcludeCandidate {
+    pub name: String,
+    pub url: String,
+}
+impl<'de> super::support::Assemble<'de> for ExcludeCandidate {
+    const NAME: &'static str = "ExcludeCandidate";
+    const FIELDS: &'static [&'static str] = &["name", "url"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            name: buffer.take("name")?,
+            url: buffer.take("url")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for ExcludeCandidate {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for ExcludeCandidate {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 2usize;
+        let mut state = serializer.serialize_struct("ExcludeCandidate", count)?;
+        state.serialize_field("name", &self.name)?;
+        state.serialize_field("url", &self.url)?;
+        state.end()
+    }
+}
 /// Generated from `/components/schemas/ExtractError`.
 #[derive(Clone, Debug, Default)]
 pub struct ExtractError {
@@ -1329,6 +1375,1234 @@ impl serde::Serialize for FieldBasis {
         }
         state.serialize_field("field", &self.field)?;
         state.serialize_field("reasoning", &self.reasoning)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/FindAllCandidate`.
+#[derive(Clone, Debug)]
+pub struct FindAllCandidate {
+    pub basis: Option<Vec<FieldBasis>>,
+    pub candidate_id: String,
+    pub description: Option<String>,
+    pub match_status: FindAllCandidateMatchStatus,
+    pub name: String,
+    pub output: Option<std::collections::BTreeMap<String, serde_json::Value>>,
+    pub url: String,
+}
+impl<'de> super::support::Assemble<'de> for FindAllCandidate {
+    const NAME: &'static str = "FindAllCandidate";
+    const FIELDS: &'static [&'static str] = &[
+        "basis",
+        "candidate_id",
+        "description",
+        "match_status",
+        "name",
+        "output",
+        "url",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            basis: buffer.take("basis")?,
+            candidate_id: buffer.take("candidate_id")?,
+            description: buffer.take("description")?,
+            match_status: buffer.take("match_status")?,
+            name: buffer.take("name")?,
+            output: buffer.take("output")?,
+            url: buffer.take("url")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for FindAllCandidate {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for FindAllCandidate {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 4usize;
+        if self.basis.is_some() {
+            count += 1;
+        }
+        if self.description.is_some() {
+            count += 1;
+        }
+        if self.output.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("FindAllCandidate", count)?;
+        if self.basis.is_some() {
+            state.serialize_field("basis", &self.basis)?;
+        } else {
+            state.skip_field("basis")?;
+        }
+        state.serialize_field("candidate_id", &self.candidate_id)?;
+        if self.description.is_some() {
+            state.serialize_field("description", &self.description)?;
+        } else {
+            state.skip_field("description")?;
+        }
+        state.serialize_field("match_status", &self.match_status)?;
+        state.serialize_field("name", &self.name)?;
+        if self.output.is_some() {
+            state.serialize_field("output", &self.output)?;
+        } else {
+            state.skip_field("output")?;
+        }
+        state.serialize_field("url", &self.url)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/FindAllCandidate/properties/match_status`.
+#[derive(Clone, Debug)]
+pub enum FindAllCandidateMatchStatus {
+    Generated,
+    Matched,
+    Unmatched,
+    Discarded,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl FindAllCandidateMatchStatus {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Generated => "generated",
+            Self::Matched => "matched",
+            Self::Unmatched => "unmatched",
+            Self::Discarded => "discarded",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for FindAllCandidateMatchStatus {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "FindAllCandidateMatchStatus",
+                |name| match name {
+                    "generated" => Some(Self::Generated),
+                    "matched" => Some(Self::Matched),
+                    "unmatched" => Some(Self::Unmatched),
+                    "discarded" => Some(Self::Discarded),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for FindAllCandidateMatchStatus {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/FindAllCandidateMetrics`.
+#[derive(Clone, Debug, Default)]
+pub struct FindAllCandidateMetrics {
+    ///
+    /// The server assumes `0` when this member is absent.
+    pub generated_candidates_count: Option<i64>,
+    ///
+    /// The server assumes `0` when this member is absent.
+    pub matched_candidates_count: Option<i64>,
+}
+impl<'de> super::support::Assemble<'de> for FindAllCandidateMetrics {
+    const NAME: &'static str = "FindAllCandidateMetrics";
+    const FIELDS: &'static [&'static str] = &[
+        "generated_candidates_count",
+        "matched_candidates_count",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            generated_candidates_count: buffer.take("generated_candidates_count")?,
+            matched_candidates_count: buffer.take("matched_candidates_count")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for FindAllCandidateMetrics {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for FindAllCandidateMetrics {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 0usize;
+        if self.generated_candidates_count.is_some() {
+            count += 1;
+        }
+        if self.matched_candidates_count.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("FindAllCandidateMetrics", count)?;
+        if self.generated_candidates_count.is_some() {
+            state
+                .serialize_field(
+                    "generated_candidates_count",
+                    &self.generated_candidates_count,
+                )?;
+        } else {
+            state.skip_field("generated_candidates_count")?;
+        }
+        if self.matched_candidates_count.is_some() {
+            state
+                .serialize_field(
+                    "matched_candidates_count",
+                    &self.matched_candidates_count,
+                )?;
+        } else {
+            state.skip_field("matched_candidates_count")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/FindAllEnrichInput`.
+#[derive(Clone, Debug, Default)]
+pub struct FindAllEnrichInput {
+    pub mcp_servers: Option<Vec<McpServer>>,
+    pub output_schema: JsonSchema,
+    ///
+    /// The server assumes `"core"` when this member is absent.
+    pub processor: Option<String>,
+}
+impl<'de> super::support::Assemble<'de> for FindAllEnrichInput {
+    const NAME: &'static str = "FindAllEnrichInput";
+    const FIELDS: &'static [&'static str] = &[
+        "mcp_servers",
+        "output_schema",
+        "processor",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            mcp_servers: buffer.take("mcp_servers")?,
+            output_schema: buffer.take("output_schema")?,
+            processor: buffer.take("processor")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for FindAllEnrichInput {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for FindAllEnrichInput {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 1usize;
+        if self.mcp_servers.is_some() {
+            count += 1;
+        }
+        if self.processor.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("FindAllEnrichInput", count)?;
+        if self.mcp_servers.is_some() {
+            state.serialize_field("mcp_servers", &self.mcp_servers)?;
+        } else {
+            state.skip_field("mcp_servers")?;
+        }
+        state.serialize_field("output_schema", &self.output_schema)?;
+        if self.processor.is_some() {
+            state.serialize_field("processor", &self.processor)?;
+        } else {
+            state.skip_field("processor")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/McpServer`.
+#[derive(Clone, Debug, Default)]
+pub struct McpServer {
+    pub allowed_tools: Option<Vec<String>>,
+    pub headers: Option<std::collections::BTreeMap<String, String>>,
+    pub name: String,
+    ///
+    /// The server assumes `"url"` when this member is absent.
+    pub type_: Option<ActionSearchSourceType>,
+    pub url: String,
+}
+impl<'de> super::support::Assemble<'de> for McpServer {
+    const NAME: &'static str = "McpServer";
+    const FIELDS: &'static [&'static str] = &[
+        "allowed_tools",
+        "headers",
+        "name",
+        "type",
+        "url",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            allowed_tools: buffer.take("allowed_tools")?,
+            headers: buffer.take("headers")?,
+            name: buffer.take("name")?,
+            type_: buffer.take("type")?,
+            url: buffer.take("url")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for McpServer {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for McpServer {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 2usize;
+        if self.allowed_tools.is_some() {
+            count += 1;
+        }
+        if self.headers.is_some() {
+            count += 1;
+        }
+        if self.type_.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("McpServer", count)?;
+        if self.allowed_tools.is_some() {
+            state.serialize_field("allowed_tools", &self.allowed_tools)?;
+        } else {
+            state.skip_field("allowed_tools")?;
+        }
+        if self.headers.is_some() {
+            state.serialize_field("headers", &self.headers)?;
+        } else {
+            state.skip_field("headers")?;
+        }
+        state.serialize_field("name", &self.name)?;
+        if self.type_.is_some() {
+            state.serialize_field("type", &self.type_)?;
+        } else {
+            state.skip_field("type")?;
+        }
+        state.serialize_field("url", &self.url)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/JsonSchema`.
+#[derive(Clone, Debug, Default)]
+pub struct JsonSchema {
+    pub json_schema: std::collections::BTreeMap<String, serde_json::Value>,
+    ///
+    /// The server assumes `"json"` when this member is absent.
+    pub type_: Option<JsonSchemaType>,
+}
+impl<'de> super::support::Assemble<'de> for JsonSchema {
+    const NAME: &'static str = "JsonSchema";
+    const FIELDS: &'static [&'static str] = &["json_schema", "type"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            json_schema: buffer.take("json_schema")?,
+            type_: buffer.take("type")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for JsonSchema {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for JsonSchema {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 1usize;
+        if self.type_.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("JsonSchema", count)?;
+        state.serialize_field("json_schema", &self.json_schema)?;
+        if self.type_.is_some() {
+            state.serialize_field("type", &self.type_)?;
+        } else {
+            state.skip_field("type")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/JsonSchema/properties/type`.
+#[derive(Clone, Debug)]
+pub enum JsonSchemaType {
+    Json,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl JsonSchemaType {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Json => "json",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for JsonSchemaType {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "JsonSchemaType",
+                |name| match name {
+                    "json" => Some(Self::Json),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for JsonSchemaType {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/FindAllRun`.
+#[derive(Clone, Debug)]
+pub struct FindAllRun {
+    pub created_at: Option<String>,
+    pub findall_id: String,
+    pub generator: FindAllRunGenerator,
+    pub metadata: Option<std::collections::BTreeMap<String, FindAllRunMetadata0Value>>,
+    pub modified_at: Option<String>,
+    pub status: FindAllRunStatus,
+}
+impl<'de> super::support::Assemble<'de> for FindAllRun {
+    const NAME: &'static str = "FindAllRun";
+    const FIELDS: &'static [&'static str] = &[
+        "created_at",
+        "findall_id",
+        "generator",
+        "metadata",
+        "modified_at",
+        "status",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            created_at: buffer.take("created_at")?,
+            findall_id: buffer.take("findall_id")?,
+            generator: buffer.take("generator")?,
+            metadata: buffer.take("metadata")?,
+            modified_at: buffer.take("modified_at")?,
+            status: buffer.take("status")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for FindAllRun {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for FindAllRun {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 3usize;
+        if self.created_at.is_some() {
+            count += 1;
+        }
+        if self.metadata.is_some() {
+            count += 1;
+        }
+        if self.modified_at.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("FindAllRun", count)?;
+        if self.created_at.is_some() {
+            state.serialize_field("created_at", &self.created_at)?;
+        } else {
+            state.skip_field("created_at")?;
+        }
+        state.serialize_field("findall_id", &self.findall_id)?;
+        state.serialize_field("generator", &self.generator)?;
+        if self.metadata.is_some() {
+            state.serialize_field("metadata", &self.metadata)?;
+        } else {
+            state.skip_field("metadata")?;
+        }
+        if self.modified_at.is_some() {
+            state.serialize_field("modified_at", &self.modified_at)?;
+        } else {
+            state.skip_field("modified_at")?;
+        }
+        state.serialize_field("status", &self.status)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/FindAllRun/properties/generator`.
+#[derive(Clone, Debug)]
+pub enum FindAllRunGenerator {
+    Base,
+    Core,
+    Pro,
+    Preview,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl FindAllRunGenerator {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Base => "base",
+            Self::Core => "core",
+            Self::Pro => "pro",
+            Self::Preview => "preview",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for FindAllRunGenerator {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "FindAllRunGenerator",
+                |name| match name {
+                    "base" => Some(Self::Base),
+                    "core" => Some(Self::Core),
+                    "pro" => Some(Self::Pro),
+                    "preview" => Some(Self::Preview),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for FindAllRunGenerator {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/FindAllRun/properties/metadata/anyOf/0/additionalProperties`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum FindAllRunMetadata0Value {
+    Text(Box<String>),
+    Integer(Box<i64>),
+    Number(Box<f64>),
+    Boolean(Box<bool>),
+    /// A payload that fits no variant's shape, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
+    Unknown(Box<serde_json::Value>),
+}
+/// Generated from `/components/schemas/FindAllRunStatus`.
+#[derive(Clone, Debug)]
+pub struct FindAllRunStatus {
+    pub is_active: bool,
+    pub metrics: FindAllCandidateMetrics,
+    pub status: FindAllRunStatusStatus,
+    pub termination_reason: Option<FindAllRunStatusTerminationReason0>,
+}
+impl<'de> super::support::Assemble<'de> for FindAllRunStatus {
+    const NAME: &'static str = "FindAllRunStatus";
+    const FIELDS: &'static [&'static str] = &[
+        "is_active",
+        "metrics",
+        "status",
+        "termination_reason",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            is_active: buffer.take("is_active")?,
+            metrics: buffer.take("metrics")?,
+            status: buffer.take("status")?,
+            termination_reason: buffer.take("termination_reason")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for FindAllRunStatus {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for FindAllRunStatus {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 3usize;
+        if self.termination_reason.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("FindAllRunStatus", count)?;
+        state.serialize_field("is_active", &self.is_active)?;
+        state.serialize_field("metrics", &self.metrics)?;
+        state.serialize_field("status", &self.status)?;
+        if self.termination_reason.is_some() {
+            state.serialize_field("termination_reason", &self.termination_reason)?;
+        } else {
+            state.skip_field("termination_reason")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/FindAllRunStatus/properties/status`.
+#[derive(Clone, Debug)]
+pub enum FindAllRunStatusStatus {
+    Queued,
+    ActionRequired,
+    Running,
+    Completed,
+    Failed,
+    Cancelling,
+    Cancelled,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl FindAllRunStatusStatus {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Queued => "queued",
+            Self::ActionRequired => "action_required",
+            Self::Running => "running",
+            Self::Completed => "completed",
+            Self::Failed => "failed",
+            Self::Cancelling => "cancelling",
+            Self::Cancelled => "cancelled",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for FindAllRunStatusStatus {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "FindAllRunStatusStatus",
+                |name| match name {
+                    "queued" => Some(Self::Queued),
+                    "action_required" => Some(Self::ActionRequired),
+                    "running" => Some(Self::Running),
+                    "completed" => Some(Self::Completed),
+                    "failed" => Some(Self::Failed),
+                    "cancelling" => Some(Self::Cancelling),
+                    "cancelled" => Some(Self::Cancelled),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for FindAllRunStatusStatus {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/FindAllRunStatus/properties/termination_reason/anyOf/0`.
+#[derive(Clone, Debug)]
+pub enum FindAllRunStatusTerminationReason0 {
+    LowMatchRate,
+    MatchLimitMet,
+    CandidatesExhausted,
+    UserCancelled,
+    ErrorOccurred,
+    Timeout,
+    InsufficientFunds,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl FindAllRunStatusTerminationReason0 {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::LowMatchRate => "low_match_rate",
+            Self::MatchLimitMet => "match_limit_met",
+            Self::CandidatesExhausted => "candidates_exhausted",
+            Self::UserCancelled => "user_cancelled",
+            Self::ErrorOccurred => "error_occurred",
+            Self::Timeout => "timeout",
+            Self::InsufficientFunds => "insufficient_funds",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for FindAllRunStatusTerminationReason0 {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "FindAllRunStatusTerminationReason0",
+                |name| match name {
+                    "low_match_rate" => Some(Self::LowMatchRate),
+                    "match_limit_met" => Some(Self::MatchLimitMet),
+                    "candidates_exhausted" => Some(Self::CandidatesExhausted),
+                    "user_cancelled" => Some(Self::UserCancelled),
+                    "error_occurred" => Some(Self::ErrorOccurred),
+                    "timeout" => Some(Self::Timeout),
+                    "insufficient_funds" => Some(Self::InsufficientFunds),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for FindAllRunStatusTerminationReason0 {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/FindAllRunInput`.
+#[derive(Clone, Debug)]
+pub struct FindAllRunInput {
+    pub entity_type: String,
+    pub exclude_list: Option<Vec<ExcludeCandidate>>,
+    pub generator: FindAllRunGenerator,
+    pub match_conditions: Vec<MatchCondition>,
+    pub match_limit: i64,
+    pub memory_scope_key: Option<String>,
+    pub metadata: Option<std::collections::BTreeMap<String, FindAllRunMetadata0Value>>,
+    pub objective: String,
+    pub webhook: Option<Webhook>,
+}
+impl<'de> super::support::Assemble<'de> for FindAllRunInput {
+    const NAME: &'static str = "FindAllRunInput";
+    const FIELDS: &'static [&'static str] = &[
+        "entity_type",
+        "exclude_list",
+        "generator",
+        "match_conditions",
+        "match_limit",
+        "memory_scope_key",
+        "metadata",
+        "objective",
+        "webhook",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            entity_type: buffer.take("entity_type")?,
+            exclude_list: buffer.take("exclude_list")?,
+            generator: buffer.take("generator")?,
+            match_conditions: buffer.take("match_conditions")?,
+            match_limit: buffer.take("match_limit")?,
+            memory_scope_key: buffer.take("memory_scope_key")?,
+            metadata: buffer.take("metadata")?,
+            objective: buffer.take("objective")?,
+            webhook: buffer.take("webhook")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for FindAllRunInput {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for FindAllRunInput {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 5usize;
+        if self.exclude_list.is_some() {
+            count += 1;
+        }
+        if self.memory_scope_key.is_some() {
+            count += 1;
+        }
+        if self.metadata.is_some() {
+            count += 1;
+        }
+        if self.webhook.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("FindAllRunInput", count)?;
+        state.serialize_field("entity_type", &self.entity_type)?;
+        if self.exclude_list.is_some() {
+            state.serialize_field("exclude_list", &self.exclude_list)?;
+        } else {
+            state.skip_field("exclude_list")?;
+        }
+        state.serialize_field("generator", &self.generator)?;
+        state.serialize_field("match_conditions", &self.match_conditions)?;
+        state.serialize_field("match_limit", &self.match_limit)?;
+        if self.memory_scope_key.is_some() {
+            state.serialize_field("memory_scope_key", &self.memory_scope_key)?;
+        } else {
+            state.skip_field("memory_scope_key")?;
+        }
+        if self.metadata.is_some() {
+            state.serialize_field("metadata", &self.metadata)?;
+        } else {
+            state.skip_field("metadata")?;
+        }
+        state.serialize_field("objective", &self.objective)?;
+        if self.webhook.is_some() {
+            state.serialize_field("webhook", &self.webhook)?;
+        } else {
+            state.skip_field("webhook")?;
+        }
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/MatchCondition`.
+#[derive(Clone, Debug, Default)]
+pub struct MatchCondition {
+    pub description: String,
+    pub name: String,
+}
+impl<'de> super::support::Assemble<'de> for MatchCondition {
+    const NAME: &'static str = "MatchCondition";
+    const FIELDS: &'static [&'static str] = &["description", "name"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            description: buffer.take("description")?,
+            name: buffer.take("name")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for MatchCondition {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for MatchCondition {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let count = 2usize;
+        let mut state = serializer.serialize_struct("MatchCondition", count)?;
+        state.serialize_field("description", &self.description)?;
+        state.serialize_field("name", &self.name)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/Webhook`.
+#[derive(Clone, Debug, Default)]
+pub struct Webhook {
+    ///
+    /// The server assumes `[]` when this member is absent.
+    pub event_types: Option<Vec<WebhookEventTypesItem>>,
+    pub url: String,
+}
+impl<'de> super::support::Assemble<'de> for Webhook {
+    const NAME: &'static str = "Webhook";
+    const FIELDS: &'static [&'static str] = &["event_types", "url"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            event_types: buffer.take("event_types")?,
+            url: buffer.take("url")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for Webhook {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for Webhook {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 1usize;
+        if self.event_types.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("Webhook", count)?;
+        if self.event_types.is_some() {
+            state.serialize_field("event_types", &self.event_types)?;
+        } else {
+            state.skip_field("event_types")?;
+        }
+        state.serialize_field("url", &self.url)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/Webhook/properties/event_types/items`.
+#[derive(Clone, Debug)]
+pub enum WebhookEventTypesItem {
+    TaskRunStatus,
+    /// A value the description does not list, kept exactly as it arrived.
+    ///
+    /// Written back unchanged, so a value round-trips whether or not the
+    /// description knows it, and a request can carry one the description has
+    /// not caught up with.
+    Unknown(String),
+}
+impl WebhookEventTypesItem {
+    /// The string this value puts on the wire: the `enum` value the document declares,
+    /// not the Rust variant name — or the unlisted value itself.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::TaskRunStatus => "task_run.status",
+            Self::Unknown(value) => value,
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for WebhookEventTypesItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(
+            deserializer,
+            super::support::OpenVariants::new(
+                "WebhookEventTypesItem",
+                |name| match name {
+                    "task_run.status" => Some(Self::TaskRunStatus),
+                    _ => None,
+                },
+                Self::Unknown,
+            ),
+        )
+    }
+}
+impl serde::Serialize for WebhookEventTypesItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+/// Generated from `/components/schemas/FindAllRunResult`.
+#[derive(Clone, Debug)]
+pub struct FindAllRunResult {
+    pub candidates: Vec<FindAllCandidate>,
+    pub last_event_id: Option<String>,
+    pub run: FindAllRun,
+}
+impl<'de> super::support::Assemble<'de> for FindAllRunResult {
+    const NAME: &'static str = "FindAllRunResult";
+    const FIELDS: &'static [&'static str] = &["candidates", "last_event_id", "run"];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            candidates: buffer.take("candidates")?,
+            last_event_id: buffer.take("last_event_id")?,
+            run: buffer.take("run")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for FindAllRunResult {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for FindAllRunResult {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 2usize;
+        if self.last_event_id.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("FindAllRunResult", count)?;
+        state.serialize_field("candidates", &self.candidates)?;
+        if self.last_event_id.is_some() {
+            state.serialize_field("last_event_id", &self.last_event_id)?;
+        } else {
+            state.skip_field("last_event_id")?;
+        }
+        state.serialize_field("run", &self.run)?;
+        state.end()
+    }
+}
+/// Generated from `/components/schemas/FindAllSchema`.
+#[derive(Clone, Debug, Default)]
+pub struct FindAllSchema {
+    pub enrichments: Option<Vec<FindAllEnrichInput>>,
+    pub entity_type: String,
+    ///
+    /// The server assumes `"core"` when this member is absent.
+    pub generator: Option<FindAllRunGenerator>,
+    pub match_conditions: Vec<MatchCondition>,
+    pub match_limit: Option<i64>,
+    pub objective: String,
+}
+impl<'de> super::support::Assemble<'de> for FindAllSchema {
+    const NAME: &'static str = "FindAllSchema";
+    const FIELDS: &'static [&'static str] = &[
+        "enrichments",
+        "entity_type",
+        "generator",
+        "match_conditions",
+        "match_limit",
+        "objective",
+    ];
+    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(Self {
+            enrichments: buffer.take("enrichments")?,
+            entity_type: buffer.take("entity_type")?,
+            generator: buffer.take("generator")?,
+            match_conditions: buffer.take("match_conditions")?,
+            match_limit: buffer.take("match_limit")?,
+            objective: buffer.take("objective")?,
+        })
+    }
+}
+impl<'de> serde::Deserialize<'de> for FindAllSchema {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use super::support::Assemble as _;
+        serde::Deserializer::deserialize_struct(
+            deserializer,
+            Self::NAME,
+            Self::FIELDS,
+            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
+        )
+    }
+}
+impl serde::Serialize for FindAllSchema {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let mut count = 3usize;
+        if self.enrichments.is_some() {
+            count += 1;
+        }
+        if self.generator.is_some() {
+            count += 1;
+        }
+        if self.match_limit.is_some() {
+            count += 1;
+        }
+        let mut state = serializer.serialize_struct("FindAllSchema", count)?;
+        if self.enrichments.is_some() {
+            state.serialize_field("enrichments", &self.enrichments)?;
+        } else {
+            state.skip_field("enrichments")?;
+        }
+        state.serialize_field("entity_type", &self.entity_type)?;
+        if self.generator.is_some() {
+            state.serialize_field("generator", &self.generator)?;
+        } else {
+            state.skip_field("generator")?;
+        }
+        state.serialize_field("match_conditions", &self.match_conditions)?;
+        if self.match_limit.is_some() {
+            state.serialize_field("match_limit", &self.match_limit)?;
+        } else {
+            state.skip_field("match_limit")?;
+        }
+        state.serialize_field("objective", &self.objective)?;
         state.end()
     }
 }
@@ -2311,28 +3585,24 @@ impl serde::Serialize for IncompleteDetailsReason0 {
         serializer.serialize_str(self.as_str())
     }
 }
-/// Generated from `/components/schemas/JsonSchema`.
+/// Generated from `/components/schemas/IngestInput`.
 #[derive(Clone, Debug, Default)]
-pub struct JsonSchema {
-    pub json_schema: std::collections::BTreeMap<String, serde_json::Value>,
-    ///
-    /// The server assumes `"json"` when this member is absent.
-    pub type_: Option<JsonSchemaType>,
+pub struct IngestInput {
+    pub objective: String,
 }
-impl<'de> super::support::Assemble<'de> for JsonSchema {
-    const NAME: &'static str = "JsonSchema";
-    const FIELDS: &'static [&'static str] = &["json_schema", "type"];
+impl<'de> super::support::Assemble<'de> for IngestInput {
+    const NAME: &'static str = "IngestInput";
+    const FIELDS: &'static [&'static str] = &["objective"];
     fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
     where
         E: serde::de::Error,
     {
         Ok(Self {
-            json_schema: buffer.take("json_schema")?,
-            type_: buffer.take("type")?,
+            objective: buffer.take("objective")?,
         })
     }
 }
-impl<'de> serde::Deserialize<'de> for JsonSchema {
+impl<'de> serde::Deserialize<'de> for IngestInput {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
@@ -2346,72 +3616,16 @@ impl<'de> serde::Deserialize<'de> for JsonSchema {
         )
     }
 }
-impl serde::Serialize for JsonSchema {
+impl serde::Serialize for IngestInput {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: serde::Serializer,
     {
         use serde::ser::SerializeStruct as _;
-        let mut count = 1usize;
-        if self.type_.is_some() {
-            count += 1;
-        }
-        let mut state = serializer.serialize_struct("JsonSchema", count)?;
-        state.serialize_field("json_schema", &self.json_schema)?;
-        if self.type_.is_some() {
-            state.serialize_field("type", &self.type_)?;
-        } else {
-            state.skip_field("type")?;
-        }
+        let count = 1usize;
+        let mut state = serializer.serialize_struct("IngestInput", count)?;
+        state.serialize_field("objective", &self.objective)?;
         state.end()
-    }
-}
-/// Generated from `/components/schemas/JsonSchema/properties/type`.
-#[derive(Clone, Debug)]
-pub enum JsonSchemaType {
-    Json,
-    /// A value the description does not list, kept exactly as it arrived.
-    ///
-    /// Written back unchanged, so a value round-trips whether or not the
-    /// description knows it, and a request can carry one the description has
-    /// not caught up with.
-    Unknown(String),
-}
-impl JsonSchemaType {
-    /// The string this value puts on the wire: the `enum` value the document declares,
-    /// not the Rust variant name — or the unlisted value itself.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        match self {
-            Self::Json => "json",
-            Self::Unknown(value) => value,
-        }
-    }
-}
-impl<'de> serde::Deserialize<'de> for JsonSchemaType {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        serde::Deserializer::deserialize_str(
-            deserializer,
-            super::support::OpenVariants::new(
-                "JsonSchemaType",
-                |name| match name {
-                    "json" => Some(Self::Json),
-                    _ => None,
-                },
-                Self::Unknown,
-            ),
-        )
-    }
-}
-impl serde::Serialize for JsonSchemaType {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        serializer.serialize_str(self.as_str())
     }
 }
 /// Generated from `/components/schemas/McpListToolsTool`.
@@ -2532,90 +3746,6 @@ impl serde::Serialize for McpProtocolError {
         let mut state = serializer.serialize_struct("McpProtocolError", count)?;
         state.serialize_field("code", &self.code)?;
         state.serialize_field("message", &self.message)?;
-        state.end()
-    }
-}
-/// Generated from `/components/schemas/McpServer`.
-#[derive(Clone, Debug, Default)]
-pub struct McpServer {
-    pub allowed_tools: Option<Vec<String>>,
-    pub headers: Option<std::collections::BTreeMap<String, String>>,
-    pub name: String,
-    ///
-    /// The server assumes `"url"` when this member is absent.
-    pub type_: Option<ActionSearchSourceType>,
-    pub url: String,
-}
-impl<'de> super::support::Assemble<'de> for McpServer {
-    const NAME: &'static str = "McpServer";
-    const FIELDS: &'static [&'static str] = &[
-        "allowed_tools",
-        "headers",
-        "name",
-        "type",
-        "url",
-    ];
-    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
-    where
-        E: serde::de::Error,
-    {
-        Ok(Self {
-            allowed_tools: buffer.take("allowed_tools")?,
-            headers: buffer.take("headers")?,
-            name: buffer.take("name")?,
-            type_: buffer.take("type")?,
-            url: buffer.take("url")?,
-        })
-    }
-}
-impl<'de> serde::Deserialize<'de> for McpServer {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        use super::support::Assemble as _;
-        serde::Deserializer::deserialize_struct(
-            deserializer,
-            Self::NAME,
-            Self::FIELDS,
-            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
-        )
-    }
-}
-impl serde::Serialize for McpServer {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        use serde::ser::SerializeStruct as _;
-        let mut count = 2usize;
-        if self.allowed_tools.is_some() {
-            count += 1;
-        }
-        if self.headers.is_some() {
-            count += 1;
-        }
-        if self.type_.is_some() {
-            count += 1;
-        }
-        let mut state = serializer.serialize_struct("McpServer", count)?;
-        if self.allowed_tools.is_some() {
-            state.serialize_field("allowed_tools", &self.allowed_tools)?;
-        } else {
-            state.skip_field("allowed_tools")?;
-        }
-        if self.headers.is_some() {
-            state.serialize_field("headers", &self.headers)?;
-        } else {
-            state.skip_field("headers")?;
-        }
-        state.serialize_field("name", &self.name)?;
-        if self.type_.is_some() {
-            state.serialize_field("type", &self.type_)?;
-        } else {
-            state.skip_field("type")?;
-        }
-        state.serialize_field("url", &self.url)?;
         state.end()
     }
 }
@@ -6340,11 +7470,11 @@ pub struct TaskRun {
     pub error: Option<Error>,
     pub interaction_id: String,
     pub is_active: bool,
-    pub metadata: Option<std::collections::BTreeMap<String, TaskRunMetadata0Value>>,
+    pub metadata: Option<std::collections::BTreeMap<String, FindAllRunMetadata0Value>>,
     pub modified_at: Option<String>,
     pub processor: String,
     pub run_id: String,
-    pub status: TaskRunStatus,
+    pub status: FindAllRunStatusStatus,
     pub taskgroup_id: Option<String>,
     pub warnings: Option<Vec<Warning>>,
 }
@@ -6444,85 +7574,6 @@ impl serde::Serialize for TaskRun {
             state.skip_field("warnings")?;
         }
         state.end()
-    }
-}
-/// Generated from `/components/schemas/TaskRun/properties/metadata/anyOf/0/additionalProperties`.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-#[serde(untagged)]
-pub enum TaskRunMetadata0Value {
-    Text(Box<String>),
-    Integer(Box<i64>),
-    Number(Box<f64>),
-    Boolean(Box<bool>),
-    /// A payload that fits no variant's shape, kept exactly as it arrived.
-    ///
-    /// Written back unchanged, so a value round-trips whether or not the description knows its shape.
-    Unknown(Box<serde_json::Value>),
-}
-/// Generated from `/components/schemas/TaskRun/properties/status`.
-#[derive(Clone, Debug)]
-pub enum TaskRunStatus {
-    Queued,
-    ActionRequired,
-    Running,
-    Completed,
-    Failed,
-    Cancelling,
-    Cancelled,
-    /// A value the description does not list, kept exactly as it arrived.
-    ///
-    /// Written back unchanged, so a value round-trips whether or not the
-    /// description knows it, and a request can carry one the description has
-    /// not caught up with.
-    Unknown(String),
-}
-impl TaskRunStatus {
-    /// The string this value puts on the wire: the `enum` value the document declares,
-    /// not the Rust variant name — or the unlisted value itself.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        match self {
-            Self::Queued => "queued",
-            Self::ActionRequired => "action_required",
-            Self::Running => "running",
-            Self::Completed => "completed",
-            Self::Failed => "failed",
-            Self::Cancelling => "cancelling",
-            Self::Cancelled => "cancelled",
-            Self::Unknown(value) => value,
-        }
-    }
-}
-impl<'de> serde::Deserialize<'de> for TaskRunStatus {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        serde::Deserializer::deserialize_str(
-            deserializer,
-            super::support::OpenVariants::new(
-                "TaskRunStatus",
-                |name| match name {
-                    "queued" => Some(Self::Queued),
-                    "action_required" => Some(Self::ActionRequired),
-                    "running" => Some(Self::Running),
-                    "completed" => Some(Self::Completed),
-                    "failed" => Some(Self::Failed),
-                    "cancelling" => Some(Self::Cancelling),
-                    "cancelled" => Some(Self::Cancelled),
-                    _ => None,
-                },
-                Self::Unknown,
-            ),
-        )
-    }
-}
-impl serde::Serialize for TaskRunStatus {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        serializer.serialize_str(self.as_str())
     }
 }
 /// Generated from `/components/schemas/Warning`.
@@ -6646,7 +7697,7 @@ pub struct TaskRunInput {
     pub input: TaskRunInputInput,
     pub mcp_servers: Option<Vec<McpServer>>,
     pub memory_scope_key: Option<String>,
-    pub metadata: Option<std::collections::BTreeMap<String, TaskRunMetadata0Value>>,
+    pub metadata: Option<std::collections::BTreeMap<String, FindAllRunMetadata0Value>>,
     pub previous_interaction_id: Option<String>,
     pub processor: String,
     pub source_policy: Option<SourcePolicy>,
@@ -7042,109 +8093,6 @@ impl serde::Serialize for TaskSpecOutputSchema {
             Self::Text2(value) => serde::Serialize::serialize(value, serializer),
             Self::Unknown(value) => serde::Serialize::serialize(value, serializer),
         }
-    }
-}
-/// Generated from `/components/schemas/Webhook`.
-#[derive(Clone, Debug, Default)]
-pub struct Webhook {
-    ///
-    /// The server assumes `[]` when this member is absent.
-    pub event_types: Option<Vec<WebhookEventTypesItem>>,
-    pub url: String,
-}
-impl<'de> super::support::Assemble<'de> for Webhook {
-    const NAME: &'static str = "Webhook";
-    const FIELDS: &'static [&'static str] = &["event_types", "url"];
-    fn assemble<E>(buffer: &mut super::support::Buffer<'de>) -> Result<Self, E>
-    where
-        E: serde::de::Error,
-    {
-        Ok(Self {
-            event_types: buffer.take("event_types")?,
-            url: buffer.take("url")?,
-        })
-    }
-}
-impl<'de> serde::Deserialize<'de> for Webhook {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        use super::support::Assemble as _;
-        serde::Deserializer::deserialize_struct(
-            deserializer,
-            Self::NAME,
-            Self::FIELDS,
-            super::support::BufferVisitor::<Self>::new(super::support::Unknown::Ignore),
-        )
-    }
-}
-impl serde::Serialize for Webhook {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        use serde::ser::SerializeStruct as _;
-        let mut count = 1usize;
-        if self.event_types.is_some() {
-            count += 1;
-        }
-        let mut state = serializer.serialize_struct("Webhook", count)?;
-        if self.event_types.is_some() {
-            state.serialize_field("event_types", &self.event_types)?;
-        } else {
-            state.skip_field("event_types")?;
-        }
-        state.serialize_field("url", &self.url)?;
-        state.end()
-    }
-}
-/// Generated from `/components/schemas/Webhook/properties/event_types/items`.
-#[derive(Clone, Debug)]
-pub enum WebhookEventTypesItem {
-    TaskRunStatus,
-    /// A value the description does not list, kept exactly as it arrived.
-    ///
-    /// Written back unchanged, so a value round-trips whether or not the
-    /// description knows it, and a request can carry one the description has
-    /// not caught up with.
-    Unknown(String),
-}
-impl WebhookEventTypesItem {
-    /// The string this value puts on the wire: the `enum` value the document declares,
-    /// not the Rust variant name — or the unlisted value itself.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        match self {
-            Self::TaskRunStatus => "task_run.status",
-            Self::Unknown(value) => value,
-        }
-    }
-}
-impl<'de> serde::Deserialize<'de> for WebhookEventTypesItem {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        serde::Deserializer::deserialize_str(
-            deserializer,
-            super::support::OpenVariants::new(
-                "WebhookEventTypesItem",
-                |name| match name {
-                    "task_run.status" => Some(Self::TaskRunStatus),
-                    _ => None,
-                },
-                Self::Unknown,
-            ),
-        )
-    }
-}
-impl serde::Serialize for WebhookEventTypesItem {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        serializer.serialize_str(self.as_str())
     }
 }
 /// Generated from `/components/schemas/TaskRunJsonOutput`.

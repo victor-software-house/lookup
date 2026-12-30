@@ -110,11 +110,11 @@ pub enum Command {
     /// `/extract`.
     Extract(ExtractArgs),
     /// Run bounded async or synchronous deep research via Exa `/agent/runs`,
-    /// Perplexity `/v1/async/sonar`, or Parallel `/v1/tasks/runs` and
-    /// `/v1/responses`.
+    /// Perplexity `/v1/async/sonar`, or Parallel (`/v1/tasks/runs`,
+    /// `/v1beta/findall/runs`, `/v1/responses`).
     Research(ResearchArgs),
     /// Synthesize a cited web answer (default order: Perplexity Agent, Exa
-    /// `/answer`).
+    /// `/answer`; optional Parallel `/v1/responses`).
     Answer(AnswerArgs),
     /// Evaluate typed System-1 decision questions (`noul`, `choice`, `score`)
     /// over text, a file, stdin, or a fetched URL.
@@ -343,7 +343,8 @@ pub struct SynthesizeArgs {
 pub struct AnswerArgs {
     /// Natural-language question to answer with web citations.
     pub question: String,
-    /// Run one explicit answer provider (`perplexity`, `exa`) with no fallback.
+    /// Run one explicit answer provider (`perplexity`, `exa`, `parallel`) with
+    /// no fallback.
     #[arg(long)]
     pub provider: Option<AnswerProvider>,
     /// Request timeout in seconds (1 to 60; defaults to 30 s).

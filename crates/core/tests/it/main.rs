@@ -18,6 +18,7 @@ mod firecrawl_search;
 mod github_auth;
 mod kody_fixes;
 mod map_crawl;
+mod parallel_findall_glab;
 mod provider_parity;
 mod research_and_parallel;
 mod sites;
@@ -333,7 +334,7 @@ fn enum_from_str_trims_case_insensitively_and_formats_errors() {
     assert_snapshot!(errors, @"
     unknown fetch provider `bogus` (expected one of: exa, perplexity, firecrawl, parallel)
     unknown search provider `bogus` (expected one of: exa, perplexity, parallel, firecrawl, duckduckgo)
-    unknown answer provider `bogus` (expected one of: perplexity, exa)
+    unknown answer provider `bogus` (expected one of: perplexity, exa, parallel)
     unknown decide provider `bogus` (expected one of: typesafe, perplexity, parallel)
     unknown exa.search provider `bogus` (expected one of: instant, fast, lite, auto, deep-lite, deep, deep-reasoning)
     unknown parallel.search provider `bogus` (expected one of: turbo, fast, basic, advanced)

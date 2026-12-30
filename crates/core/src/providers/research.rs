@@ -1,7 +1,8 @@
 //! Bounded asynchronous research workflows over Exa `/agent/runs`,
-//! Perplexity `/v1/async/sonar`, Parallel `/v1/tasks/runs`, and synchronous
-//! Parallel `/v1/responses`.
+//! Perplexity `/v1/async/sonar`, Parallel `/v1/tasks/runs`, Parallel
+//! `/v1beta/findall/runs`, and synchronous Parallel `/v1/responses`.
 
+mod findall;
 mod runners;
 
 use std::time::Duration;
@@ -11,8 +12,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use thiserror::Error as ThisError;
 
-pub use self::runners::{
-    run_exa_agent, run_parallel_response, run_parallel_task, run_perplexity_async_sonar,
+pub use self::{
+    findall::run_parallel_findall,
+    runners::{
+        run_exa_agent, run_parallel_response, run_parallel_task, run_perplexity_async_sonar,
+    },
 };
 
 /// Default poll interval for async research endpoints (1 second).
@@ -32,6 +36,16 @@ pub enum ResearchError {
     InvalidSchema {
         /// Underlying JSON schema parse detail.
         detail: String,
+    },
+    /// Caller-supplied Parallel `FindAll` match limit is out of bounds.
+    #[error("Parallel FindAll match_limit {limit} must be between {min} and {max}")]
+    InvalidMatchLimit {
+        /// Requested limit.
+        limit: i64,
+        /// Minimum allowed limit.
+        min: i64,
+        /// Maximum allowed limit.
+        max: i64,
     },
     /// Paid access is disabled via `--no-paid`.
     #[error("provider `{provider}` requires paid access and `--no-paid` is set")]
@@ -221,6 +235,84 @@ impl ParallelResponseRequest {
     }
 }
 
+/// One named match condition for a Parallel `FindAll` run
+/// (`POST /v1beta/findall/runs`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+pub struct FindAllMatchCondition {
+    /// Short identifier for the condition.
+    pub name: String,
+    /// Natural-language criterion an entity must satisfy.
+    pub description: String,
+}
+
+impl FindAllMatchCondition {
+    /// Parses a CLI/MCP condition string formatted as `name: description` or a
+    /// bare description (assigned `condition_<index>`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResearchError::InvalidInput`] if the description is blank.
+    pub fn parse_spec(raw: &str, index: usize) -> Result<Self, ResearchError> {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            return Err(ResearchError::InvalidInput(
+                "FindAll match condition must not be empty".to_owned(),
+            ));
+        }
+        let (name, description) = match trimmed.split_once(':') {
+            Some((lhs, rhs))
+                if !lhs.trim().is_empty()
+                    && !rhs.trim().is_empty()
+                    && lhs
+                        .trim()
+                        .chars()
+                        .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-')) =>
+            {
+                (lhs.trim().to_owned(), rhs.trim().to_owned())
+            }
+            Some(_) | None => (format!("condition_{}", index + 1), trimmed.to_owned()),
+        };
+        Ok(Self { name, description })
+    }
+}
+
+/// Request parameters for Parallel `FindAll` (`/v1beta/findall/ingest` +
+/// `/v1beta/findall/runs` + status/result polling).
+#[derive(Clone, Debug, PartialEq, Eq, With)]
+pub struct ParallelFindAllRequest {
+    /// Natural-language objective describing entities to discover.
+    pub objective: String,
+    /// Optional explicit entity type (inferred via `/v1beta/findall/ingest`
+    /// when omitted).
+    pub candidate_category: Option<String>,
+    /// Optional explicit match conditions (inferred via
+    /// `/v1beta/findall/ingest` when empty).
+    #[bok(iter)]
+    pub match_conditions: Vec<FindAllMatchCondition>,
+    /// Generator tier (`base`, `core`, `pro`, `preview`; default `core`).
+    pub generator: String,
+    /// Maximum matched entities (`5..=1000`, default `20`).
+    pub match_limit: i64,
+    /// Polling interval and timeout bounds.
+    pub poll: ResearchPollConfig,
+}
+
+impl ParallelFindAllRequest {
+    /// Creates a default Parallel `FindAll` request for `objective`.
+    #[must_use]
+    pub fn new(objective: impl Into<String>) -> Self {
+        Self {
+            objective: objective.into(),
+            candidate_category: None,
+            match_conditions: Vec::new(),
+            generator: "core".to_owned(),
+            match_limit: 20,
+            poll: ResearchPollConfig::default(),
+        }
+    }
+}
+
 /// Research provider selected by `lookup research` and the MCP `research` tool.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, EnumStr)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
@@ -231,8 +323,24 @@ pub enum ResearchProvider {
     Exa,
     /// Perplexity async `/v1/async/sonar`.
     Perplexity,
-    /// Parallel `/v1/tasks/runs` or synchronous `/v1/responses`.
+    /// Parallel `/v1/tasks/runs`, `/v1beta/findall/runs`, or synchronous
+    /// `/v1/responses`.
     Parallel,
+}
+
+impl ResearchProvider {
+    /// Returns the default wall-clock timeout for `(provider, mode)`.
+    #[must_use]
+    pub const fn default_timeout(self, mode: Option<ParallelResearchMode>) -> Duration {
+        match (self, mode) {
+            (Self::Parallel, Some(ParallelResearchMode::Response)) => Duration::from_secs(60),
+            (Self::Exa | Self::Perplexity, _)
+            | (
+                Self::Parallel,
+                None | Some(ParallelResearchMode::Task | ParallelResearchMode::FindAll),
+            ) => DEFAULT_RESEARCH_TIMEOUT,
+        }
+    }
 }
 
 /// Concrete upstream endpoint mode that produced a [`ResearchResult`].
@@ -248,6 +356,9 @@ pub enum ResearchMode {
     Task,
     /// Parallel synchronous `/v1/responses`.
     Response,
+    /// Parallel async `/v1beta/findall/runs`.
+    #[bok(rename = "findall")]
+    FindAll,
 }
 
 /// Execution mode for `ResearchProvider::Parallel`.
@@ -260,30 +371,44 @@ pub enum ParallelResearchMode {
     Task,
     /// Synchronous response (`POST /v1/responses`).
     Response,
+    /// Async entity discovery (`POST /v1beta/findall/runs` + status/result
+    /// polling).
+    #[bok(rename = "findall")]
+    FindAll,
 }
 
 /// Unified request for [`crate::client::LookupClient::research`], `lookup
 /// research`, and the MCP `research` tool.
 #[derive(Clone, Debug, PartialEq, Eq, With)]
 pub struct ResearchRequest {
-    /// Research query, prompt, or task input.
+    /// Research query, prompt, objective, or task input.
     pub query: String,
     /// Target provider (`exa`, `perplexity`, or `parallel`).
     pub provider: ResearchProvider,
-    /// Optional execution mode for `parallel` (`task` or `response`).
+    /// Optional execution mode for `parallel` (`task`, `response`, or
+    /// `findall`).
     pub mode: Option<ParallelResearchMode>,
     /// Optional Exa effort tier (`minimal`, `low`, `medium`, `high`, `xhigh`,
     /// `auto`, `ultra`).
     pub effort: Option<String>,
     /// Optional model name (Perplexity async sonar or Parallel response).
     pub model: Option<String>,
-    /// Optional Parallel task processor tier (default `core`).
+    /// Optional Parallel task processor or `FindAll` generator tier (default
+    /// `core`).
     pub processor: Option<String>,
     /// Optional system prompt / instructions (Exa, Perplexity, or Parallel
     /// response).
     pub system_prompt: Option<String>,
     /// Optional JSON object schema for Exa `/agent/runs`.
     pub output_schema: Option<String>,
+    /// Optional entity type for Parallel `FindAll` (`--mode findall`).
+    pub candidate_category: Option<String>,
+    /// Optional match conditions for Parallel `FindAll` (`--mode findall`).
+    #[bok(iter)]
+    pub match_conditions: Vec<FindAllMatchCondition>,
+    /// Optional match limit (`5..=1000`) for Parallel `FindAll` (`--mode
+    /// findall`).
+    pub match_limit: Option<i64>,
     /// Polling interval and wall-clock timeout bounds.
     pub poll: ResearchPollConfig,
 }
@@ -301,6 +426,9 @@ impl ResearchRequest {
             processor: None,
             system_prompt: None,
             output_schema: None,
+            candidate_category: None,
+            match_conditions: Vec::new(),
+            match_limit: None,
             poll: ResearchPollConfig::default(),
         }
     }

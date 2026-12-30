@@ -3,6 +3,10 @@
 
 use std::{
     collections::{BTreeSet, HashMap},
+    env,
+    fs::File,
+    io::Read as _,
+    path::{Path, PathBuf},
     sync::Arc,
     time::Instant,
 };
@@ -23,6 +27,154 @@ const MAX_GITLAB_SEARCH_BYTES: usize = 4 * 1024 * 1024;
 
 /// Maximum concurrent `/api/v4/projects/{id}` slug lookups per global search.
 const MAX_GITLAB_SLUG_CONCURRENCY: usize = 6;
+
+/// Maximum `glab-cli/config.yml` bytes read (256 KiB).
+const MAX_GLAB_CONFIG_BYTES: u64 = 256 * 1024;
+
+/// Parses a host-scoped `token:` value from a `glab` CLI `config.yml` document
+/// without adding a YAML parser dependency.
+#[must_use]
+pub fn parse_glab_config_yml(content: &str, host: &str) -> Option<String> {
+    let target = normalize_gitlab_host(host);
+    if target.is_empty() {
+        return None;
+    }
+    let mut in_hosts = false;
+    let mut hosts_indent = 0usize;
+    let mut in_target = false;
+    let mut target_indent = 0usize;
+
+    for raw_line in content.lines() {
+        let trimmed_end = raw_line.trim_end();
+        let trimmed = trimmed_end.trim_start();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        let indent = trimmed_end.len().saturating_sub(trimmed.len());
+        if !in_hosts {
+            if indent == 0 && trimmed.trim_end_matches(':') == "hosts" {
+                in_hosts = true;
+                hosts_indent = indent;
+            }
+            continue;
+        }
+        if indent <= hosts_indent {
+            break;
+        }
+        if in_target && indent <= target_indent {
+            break;
+        }
+        if !in_target {
+            if let Some((raw_host, rest)) = trimmed.split_once(':')
+                && rest.trim().is_empty()
+                && normalize_gitlab_host(unquote_scalar(raw_host.trim())) == target
+            {
+                in_target = true;
+                target_indent = indent;
+            }
+            continue;
+        }
+        if let Some((key, val)) = trimmed.split_once(':')
+            && key.trim() == "token"
+        {
+            let cleaned = strip_yaml_scalar(val);
+            if !cleaned.is_empty() {
+                return Some(cleaned);
+            }
+        }
+    }
+    None
+}
+
+/// Reads a host-scoped token for `base_url` from `override_path` or the
+/// standard `glab` CLI `config.yml` paths (`$GLAB_CONFIG_DIR`,
+/// `$XDG_CONFIG_HOME/glab-cli`, `~/.config/glab-cli`, and macOS
+/// `~/Library/Application Support/glab-cli`).
+#[must_use]
+pub fn read_glab_config_token(override_path: Option<&Path>, base_url: &str) -> Option<String> {
+    let host = extract_gitlab_host(base_url);
+    if host.is_empty() {
+        return None;
+    }
+    let candidates: Vec<PathBuf> =
+        override_path.map_or_else(default_glab_config_paths, |path| vec![path.to_path_buf()]);
+    for path in candidates {
+        let Ok(file) = File::open(&path) else {
+            continue;
+        };
+        let mut buf = String::new();
+        if file
+            .take(MAX_GLAB_CONFIG_BYTES)
+            .read_to_string(&mut buf)
+            .is_ok()
+            && let Some(token) = parse_glab_config_yml(&buf, &host)
+        {
+            return Some(token);
+        }
+    }
+    None
+}
+
+fn default_glab_config_paths() -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    if let Some(dir) = env::var_os("GLAB_CONFIG_DIR").filter(|val| !val.is_empty()) {
+        paths.push(PathBuf::from(dir).join("config.yml"));
+        return paths;
+    }
+    if let Some(xdg) = env::var_os("XDG_CONFIG_HOME").filter(|val| !val.is_empty()) {
+        paths.push(PathBuf::from(xdg).join("glab-cli").join("config.yml"));
+    }
+    if let Some(home) = env::var_os("HOME").filter(|val| !val.is_empty()) {
+        let home_path = Path::new(&home);
+        paths.push(home_path.join(".config/glab-cli/config.yml"));
+        paths.push(home_path.join("Library/Application Support/glab-cli/config.yml"));
+    }
+    paths
+}
+
+fn extract_gitlab_host(base_url: &str) -> String {
+    Url::parse(base_url.trim())
+        .ok()
+        .and_then(|url| url.host_str().map(str::to_owned))
+        .map_or_else(
+            || normalize_gitlab_host(base_url),
+            |host| normalize_gitlab_host(&host),
+        )
+}
+
+fn normalize_gitlab_host(raw: &str) -> String {
+    raw.trim()
+        .trim_start_matches("https://")
+        .trim_start_matches("http://")
+        .trim_end_matches('/')
+        .split('/')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase()
+}
+
+fn strip_yaml_scalar(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.starts_with('#') {
+        return String::new();
+    }
+    if (trimmed.starts_with('"') && trimmed.ends_with('"') && trimmed.len() >= 2)
+        || (trimmed.starts_with('\'') && trimmed.ends_with('\'') && trimmed.len() >= 2)
+    {
+        return unquote_scalar(trimmed).to_owned();
+    }
+    trimmed
+        .split(" #")
+        .next()
+        .map_or_else(String::new, |val| val.trim().to_owned())
+}
+
+fn unquote_scalar(raw: &str) -> &str {
+    raw.strip_prefix('"')
+        .and_then(|s| s.strip_suffix('"'))
+        .or_else(|| raw.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')))
+        .unwrap_or(raw)
+}
 
 #[derive(Deserialize)]
 struct GitLabBlobEntry {
@@ -73,7 +225,7 @@ pub(super) async fn search_gitlab(
 ) -> Result<Vec<CodeHit>, String> {
     let Some(secret) = token.map(str::trim).filter(|s| !s.is_empty()) else {
         return Err(
-            "gitlab search requires authentication (set `GITLAB_TOKEN` or run `lookup auth set gitlab`)"
+            "gitlab search requires authentication (set `GITLAB_TOKEN`, log in with `glab auth login`, or run `lookup auth set gitlab`)"
                 .to_owned(),
         );
     };

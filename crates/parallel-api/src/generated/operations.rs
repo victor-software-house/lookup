@@ -16,6 +16,10 @@ pub enum Operation {
     TasksRunsPostV1TasksRunsPost,
     TasksRunsGetV1TasksRunsRunIdGet,
     TasksRunsResultGetV1TasksRunsRunIdResultGet,
+    IngestFindallRunV1betaFindallIngestPost,
+    FindallRunsV1V1betaFindallRunsPost,
+    FindallRunsV1GetV1betaFindallRunsFindallIdGet,
+    GetFindallResultV1betaFindallRunsFindallIdResultGet,
 }
 /// One route `server::router()` registers: the operations a real router accepted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -27,6 +31,10 @@ pub enum Route {
     TasksRunsPostV1TasksRunsPost,
     TasksRunsGetV1TasksRunsRunIdGet,
     TasksRunsResultGetV1TasksRunsRunIdResultGet,
+    IngestFindallRunV1betaFindallIngestPost,
+    FindallRunsV1V1betaFindallRunsPost,
+    FindallRunsV1GetV1betaFindallRunsFindallIdGet,
+    GetFindallResultV1betaFindallRunsFindallIdResultGet,
 }
 /// The HTTP method an operation is declared under: the eight path-item methods progeny
 /// supports. A method a later specification adds is a new variant, and therefore a
@@ -81,7 +89,7 @@ struct Entry {
     route: ::std::option::Option<Route>,
 }
 /// The facts of every operation, indexed by its discriminant.
-static TABLE: [Entry; 7] = [
+static TABLE: [Entry; 11] = [
     Entry {
         rust_name: "grounded_decisions_v1_decisions_post",
         method: Method::Post,
@@ -126,9 +134,39 @@ static TABLE: [Entry; 7] = [
             Route::TasksRunsResultGetV1TasksRunsRunIdResultGet,
         ),
     },
+    Entry {
+        rust_name: "ingest_findall_run_v1beta_findall_ingest_post",
+        method: Method::Post,
+        path: "/v1beta/findall/ingest",
+        route: ::std::option::Option::Some(
+            Route::IngestFindallRunV1betaFindallIngestPost,
+        ),
+    },
+    Entry {
+        rust_name: "findall_runs_v1_v1beta_findall_runs_post",
+        method: Method::Post,
+        path: "/v1beta/findall/runs",
+        route: ::std::option::Option::Some(Route::FindallRunsV1V1betaFindallRunsPost),
+    },
+    Entry {
+        rust_name: "findall_runs_v1_get_v1beta_findall_runs_findall_id_get",
+        method: Method::Get,
+        path: "/v1beta/findall/runs/{findall_id}",
+        route: ::std::option::Option::Some(
+            Route::FindallRunsV1GetV1betaFindallRunsFindallIdGet,
+        ),
+    },
+    Entry {
+        rust_name: "get_findall_result_v1beta_findall_runs_findall_id_result_get",
+        method: Method::Get,
+        path: "/v1beta/findall/runs/{findall_id}/result",
+        route: ::std::option::Option::Some(
+            Route::GetFindallResultV1betaFindallRunsFindallIdResultGet,
+        ),
+    },
 ];
 /// The operation behind every route, indexed by the route's discriminant.
-static ROUTES: [Operation; 7] = [
+static ROUTES: [Operation; 11] = [
     Operation::GroundedDecisionsV1DecisionsPost,
     Operation::ExtractV1ExtractPost,
     Operation::CreateResponseV1ResponsesPost,
@@ -136,6 +174,10 @@ static ROUTES: [Operation; 7] = [
     Operation::TasksRunsPostV1TasksRunsPost,
     Operation::TasksRunsGetV1TasksRunsRunIdGet,
     Operation::TasksRunsResultGetV1TasksRunsRunIdResultGet,
+    Operation::IngestFindallRunV1betaFindallIngestPost,
+    Operation::FindallRunsV1V1betaFindallRunsPost,
+    Operation::FindallRunsV1GetV1betaFindallRunsFindallIdGet,
+    Operation::GetFindallResultV1betaFindallRunsFindallIdResultGet,
 ];
 impl Operation {
     /// Every operation, in the model's order: by path template, then by method in the
@@ -148,6 +190,10 @@ impl Operation {
         Self::TasksRunsPostV1TasksRunsPost,
         Self::TasksRunsGetV1TasksRunsRunIdGet,
         Self::TasksRunsResultGetV1TasksRunsRunIdResultGet,
+        Self::IngestFindallRunV1betaFindallIngestPost,
+        Self::FindallRunsV1V1betaFindallRunsPost,
+        Self::FindallRunsV1GetV1betaFindallRunsFindallIdGet,
+        Self::GetFindallResultV1betaFindallRunsFindallIdResultGet,
     ];
     /// The Rust name progeny gave the operation: the client method, the server trait
     /// method, the `pagination` configuration key, and the label a server `Rejection`
@@ -184,6 +230,10 @@ impl Route {
         Self::TasksRunsPostV1TasksRunsPost,
         Self::TasksRunsGetV1TasksRunsRunIdGet,
         Self::TasksRunsResultGetV1TasksRunsRunIdResultGet,
+        Self::IngestFindallRunV1betaFindallIngestPost,
+        Self::FindallRunsV1V1betaFindallRunsPost,
+        Self::FindallRunsV1GetV1betaFindallRunsFindallIdGet,
+        Self::GetFindallResultV1betaFindallRunsFindallIdResultGet,
     ];
     /// The operation this route serves.
     #[must_use]

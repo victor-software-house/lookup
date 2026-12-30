@@ -393,10 +393,10 @@ pub(crate) fn command_meta() -> Vec<CommandMeta> {
             .hints(network_read)
             .error(invalid_config.clone()),
         CommandMeta::new(["extract"])
-            .hints(network_read)
+            .hints(CommandHints::new().read_only().open_world())
             .error(invalid_config.clone()),
         CommandMeta::new(["research"])
-            .hints(network_read)
+            .hints(CommandHints::new().read_only().open_world())
             .error(invalid_config.clone()),
         CommandMeta::new(["answer"])
             .hints(network_read)

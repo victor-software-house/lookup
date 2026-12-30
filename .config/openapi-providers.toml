@@ -80,4 +80,8 @@ required_paths = [
   "/v1/tasks/runs/{run_id}",
   "/v1/tasks/runs/{run_id}/result",
   "/v1/responses",
+  "/v1beta/findall/ingest",
+  "/v1beta/findall/runs",
+  "/v1beta/findall/runs/{findall_id}",
+  "/v1beta/findall/runs/{findall_id}/result",
 ]

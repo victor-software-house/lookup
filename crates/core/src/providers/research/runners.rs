@@ -21,8 +21,9 @@ use lookup_parallel_api::{
         TasksRunsPostV1TasksRunsPostParams, TasksRunsResultGetV1TasksRunsRunIdResultGetParams,
     },
     types::{
-        FieldBasis, ResponseCreateRequest, ResponseCreateRequestInput, ResponseOutputItem,
-        TaskRunInput, TaskRunInputInput, TaskRunResult, TaskRunResultOutput, TaskRunStatus,
+        FieldBasis, FindAllRunStatusStatus as TaskRunStatus, ResponseCreateRequest,
+        ResponseCreateRequestInput, ResponseOutputItem, TaskRunInput, TaskRunInputInput,
+        TaskRunResult, TaskRunResultOutput,
     },
 };
 use lookup_perplexity_api::{
@@ -59,7 +60,7 @@ fn timeout_error(provider: &'static str, run_id: &str, started: Instant) -> Rese
     }
 }
 
-async fn wait_next_poll(
+pub(super) async fn wait_next_poll(
     provider: &'static str,
     run_id: &str,
     started: Instant,
@@ -77,7 +78,7 @@ async fn wait_next_poll(
     Ok(())
 }
 
-async fn run_before_deadline<T, E, F>(
+pub(super) async fn run_before_deadline<T, E, F>(
     provider: &'static str,
     run_id: &str,
     started: Instant,
@@ -581,7 +582,7 @@ fn decode_parallel_task_result(result: TaskRunResult) -> ResearchResult {
     }
 }
 
-fn collect_basis_citations(basis: Vec<FieldBasis>) -> Vec<ResearchCitation> {
+pub(super) fn collect_basis_citations(basis: Vec<FieldBasis>) -> Vec<ResearchCitation> {
     basis
         .into_iter()
         .flat_map(|field| field.citations.unwrap_or_default())

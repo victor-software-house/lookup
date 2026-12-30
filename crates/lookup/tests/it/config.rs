@@ -190,7 +190,7 @@ fn custom_toml_overrides_providers_caches_http_crawl_daemon_secrets_and_mcp() {
         [answer]
         order = ["duckduckgo"]
     "#},
-    "invalid config key `answer.order`: unknown answer provider `duckduckgo` (expected one of: perplexity, exa)",
+    "invalid config key `answer.order`: unknown answer provider `duckduckgo` (expected one of: perplexity, exa, parallel)",
 )]
 #[case::duplicate_paid_fetch(
     indoc! {r#"

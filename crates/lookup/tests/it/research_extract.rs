@@ -39,10 +39,18 @@ use super::common;
 )]
 #[case::processor_on_response(
     &["research", "topic", "--provider", "parallel", "--mode", "response", "--processor", "pro"],
-    "`--processor` is only supported for `parallel` task mode"
+    "`--processor` is only supported for `parallel` task or findall mode"
 )]
 #[case::model_on_task(
     &["research", "topic", "--provider", "parallel", "--mode", "task", "--model", "speed"],
+    "`--model` is only supported for `perplexity` or `parallel` response mode"
+)]
+#[case::entity_type_on_exa(
+    &["research", "topic", "--provider", "exa", "--entity-type", "company"],
+    "`--entity-type`, `--match-condition`, and `--match-limit` are only supported for `parallel` findall mode"
+)]
+#[case::model_on_findall(
+    &["research", "topic", "--provider", "parallel", "--mode", "findall", "--model", "speed"],
     "`--model` is only supported for `perplexity` or `parallel` response mode"
 )]
 #[case::no_paid_blocks_research(

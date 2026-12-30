@@ -9,7 +9,7 @@ use lookup_core::{
     config::Config,
     firecrawl_batch::FirecrawlExtractRequest,
     research::{
-        DEFAULT_RESEARCH_POLL_INTERVAL, DEFAULT_RESEARCH_TIMEOUT, ParallelResearchMode,
+        DEFAULT_RESEARCH_POLL_INTERVAL, FindAllMatchCondition, ParallelResearchMode,
         ResearchPollConfig, ResearchProvider, ResearchRequest,
     },
 };
@@ -39,15 +39,17 @@ pub struct ExtractArgs {
 }
 
 /// Arguments for `lookup research` (Exa `/agent/runs`, Perplexity
-/// `/v1/async/sonar`, Parallel `/v1/tasks/runs`, and Parallel `/v1/responses`).
+/// `/v1/async/sonar`, Parallel `/v1/tasks/runs`, Parallel
+/// `/v1beta/findall/runs`, and Parallel `/v1/responses`).
 #[derive(Debug, Args)]
 pub struct ResearchArgs {
-    /// Research query, prompt, or task input.
+    /// Research query, prompt, objective, or task input.
     pub query: String,
     /// Research provider (`exa`, `perplexity`, `parallel`).
     #[arg(long, default_value = "exa")]
     pub provider: ResearchProvider,
-    /// Execution mode for `--provider parallel` (`task` or `response`).
+    /// Execution mode for `--provider parallel` (`task`, `response`, or
+    /// `findall`).
     #[arg(long)]
     pub mode: Option<ParallelResearchMode>,
     /// Effort tier for `--provider exa` (`minimal`, `low`, `medium`, `high`,
@@ -58,7 +60,8 @@ pub struct ResearchArgs {
     /// or `--provider parallel --mode response` (default `speed`).
     #[arg(long)]
     pub model: Option<String>,
-    /// Processor tier for `--provider parallel --mode task` (default `core`).
+    /// Processor or generator tier for `--provider parallel` (`task` or
+    /// `findall`; default `core`).
     #[arg(long)]
     pub processor: Option<String>,
     /// Optional system prompt or instructions (`exa`, `perplexity`, or
@@ -69,6 +72,18 @@ pub struct ResearchArgs {
     /// properties and depth <= 5).
     #[arg(long = "output-schema")]
     pub output_schema: Option<String>,
+    /// Optional entity type for `--provider parallel --mode findall` (inferred
+    /// via `/v1beta/findall/ingest` when omitted).
+    #[arg(long = "entity-type")]
+    pub candidate_category: Option<String>,
+    /// Repeatable match condition (`name: description` or description) for
+    /// `--provider parallel --mode findall`.
+    #[arg(long = "match-condition")]
+    pub match_conditions: Vec<String>,
+    /// Maximum matched entities for `--provider parallel --mode findall`
+    /// (5 to 1000; default 20).
+    #[arg(long = "match-limit", value_parser = clap::value_parser!(i64).range(5..=1000))]
+    pub match_limit: Option<i64>,
     /// Polling interval in milliseconds for async jobs (10 to 30000; default
     /// 1000).
     #[arg(long = "poll-interval-ms", value_parser = clap::value_parser!(u64).range(10..=30_000))]
@@ -110,17 +125,22 @@ pub(super) fn run_extract_cmd(args: &ExtractArgs, config: &Config) -> Result<Ext
 }
 
 pub(super) fn run_research_cmd(args: &ResearchArgs, config: &Config) -> Result<ResearchOutput> {
-    let default_timeout = match (args.provider, args.mode.unwrap_or_default()) {
-        (ResearchProvider::Parallel, ParallelResearchMode::Response) => Duration::from_secs(60),
-        (ResearchProvider::Exa | ResearchProvider::Perplexity, _)
-        | (ResearchProvider::Parallel, ParallelResearchMode::Task) => DEFAULT_RESEARCH_TIMEOUT,
-    };
+    let default_timeout = args.provider.default_timeout(args.mode);
     let poll = ResearchPollConfig {
         poll_interval: args
             .poll_interval_ms
             .map_or(DEFAULT_RESEARCH_POLL_INTERVAL, Duration::from_millis),
         timeout: args.timeout.map_or(default_timeout, Duration::from_secs),
     };
+    let match_conditions = args
+        .match_conditions
+        .iter()
+        .enumerate()
+        .map(|(idx, raw)| {
+            FindAllMatchCondition::parse_spec(raw, idx)
+                .map_err(|err| command_error("invalid_match_condition".to_owned(), err.to_string()))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
     let request = ResearchRequest::new(args.provider, args.query.clone())
         .maybe_mode(args.mode)
         .maybe_effort(args.effort.clone())
@@ -128,6 +148,9 @@ pub(super) fn run_research_cmd(args: &ResearchArgs, config: &Config) -> Result<R
         .maybe_processor(args.processor.clone())
         .maybe_system_prompt(args.system_prompt.clone())
         .maybe_output_schema(args.output_schema.clone())
+        .maybe_candidate_category(args.candidate_category.clone())
+        .with_match_conditions(match_conditions)
+        .maybe_match_limit(args.match_limit)
         .with_poll(poll);
     let paid = if args.no_paid { PaidMode::Disabled } else { PaidMode::Allowed };
     let client = build_sdk_client(config, DaemonRouting::Direct)?;

@@ -309,11 +309,11 @@ cmd extract display_order=15 args_override_self=#false help="Extract structured 
     flag --no-paid help="Disable paid provider requests"
     arg <URLS>… help="Target URLs or URL globs to extract structured data from (1 to 20)" var=#true var_min=1 var_max=20
 }
-cmd research display_order=16 args_override_self=#false help="Run bounded async or synchronous deep research via Exa `/agent/runs`, Perplexity `/v1/async/sonar`, or Parallel `/v1/tasks/runs` and `/v1/responses`" unknown_flags=error {
+cmd research display_order=16 args_override_self=#false help="Run bounded async or synchronous deep research via Exa `/agent/runs`, Perplexity `/v1/async/sonar`, or Parallel (`/v1/tasks/runs`, `/v1beta/findall/runs`, `/v1/responses`)" unknown_flags=error {
     flag --provider help="Research provider (`exa`, `perplexity`, `parallel`)" default=exa {
         arg <PROVIDER>
     }
-    flag --mode help="Execution mode for `--provider parallel` (`task` or `response`)" {
+    flag --mode help="Execution mode for `--provider parallel` (`task`, `response`, or `findall`)" {
         arg <MODE>
     }
     flag --effort help="Effort tier for `--provider exa` (`minimal`, `low`, `medium`, `high`, `xhigh`, `auto`, `ultra`)" {
@@ -322,7 +322,7 @@ cmd research display_order=16 args_override_self=#false help="Run bounded async 
     flag --model help="Model name for `--provider perplexity` (default `sonar-deep-research`) or `--provider parallel --mode response` (default `speed`)" {
         arg <MODEL>
     }
-    flag --processor help="Processor tier for `--provider parallel --mode task` (default `core`)" {
+    flag --processor help="Processor or generator tier for `--provider parallel` (`task` or `findall`; default `core`)" {
         arg <PROCESSOR>
     }
     flag --system-prompt help="Optional system prompt or instructions (`exa`, `perplexity`, or `parallel --mode response`)" {
@@ -331,6 +331,15 @@ cmd research display_order=16 args_override_self=#false help="Run bounded async 
     flag --output-schema help="Optional JSON object schema for `--provider exa` (validated to <= 8 properties and depth <= 5)" {
         arg <OUTPUT_SCHEMA>
     }
+    flag --entity-type help="Optional entity type for `--provider parallel --mode findall` (inferred via `/v1beta/findall/ingest` when omitted)" {
+        arg <CANDIDATE_CATEGORY>
+    }
+    flag --match-condition help="Repeatable match condition (`name: description` or description) for `--provider parallel --mode findall`" var=#true {
+        arg <MATCH_CONDITIONS>… var=#true
+    }
+    flag --match-limit help="Maximum matched entities for `--provider parallel --mode findall` (5 to 1000; default 20)" {
+        arg <MATCH_LIMIT>
+    }
     flag --poll-interval-ms help="Polling interval in milliseconds for async jobs (10 to 30000; default 1000)" {
         arg <POLL_INTERVAL_MS>
     }
@@ -338,10 +347,10 @@ cmd research display_order=16 args_override_self=#false help="Run bounded async 
         arg <TIMEOUT>
     }
     flag --no-paid help="Disable paid provider requests"
-    arg <QUERY> help="Research query, prompt, or task input"
+    arg <QUERY> help="Research query, prompt, objective, or task input"
 }
-cmd answer display_order=17 args_override_self=#false help="Synthesize a cited web answer (default order: Perplexity Agent, Exa `/answer`)" unknown_flags=error {
-    flag --provider help="Run one explicit answer provider (`perplexity`, `exa`) with no fallback" {
+cmd answer display_order=17 args_override_self=#false help="Synthesize a cited web answer (default order: Perplexity Agent, Exa `/answer`; optional Parallel `/v1/responses`)" unknown_flags=error {
+    flag --provider help="Run one explicit answer provider (`perplexity`, `exa`, `parallel`) with no fallback" {
         arg <PROVIDER>
     }
     flag --timeout help="Request timeout in seconds (1 to 60; defaults to 30 s)" {

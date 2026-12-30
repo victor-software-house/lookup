@@ -1,7 +1,10 @@
 //! Shared Markdown rendering and text helpers used across `lookup-core`,
 //! `lookup`, and `lookup-mcp`.
 
-use std::{collections::BTreeMap, fmt::Write as _};
+use std::{
+    collections::{BTreeMap, HashSet},
+    fmt::Write as _,
+};
 
 use url::Url;
 
@@ -340,12 +343,14 @@ pub fn render_extract_body_markdown(result: &FirecrawlExtractResult) -> String {
 pub fn render_research_body_markdown(result: &ResearchResult) -> String {
     let mut sections = Vec::new();
     let trimmed = result.content.trim();
-    if !trimmed.is_empty() {
+    let pretty_structured = result
+        .structured
+        .as_ref()
+        .and_then(|value| serde_json::to_string_pretty(value).ok());
+    if !trimmed.is_empty() && pretty_structured.as_deref() != Some(trimmed) {
         sections.push(trimmed.to_owned());
     }
-    if let Some(structured) = &result.structured
-        && let Ok(pretty) = serde_json::to_string_pretty(structured)
-    {
+    if let Some(pretty) = pretty_structured {
         sections.push(
             [
                 "## Structured Output",
@@ -358,8 +363,14 @@ pub fn render_research_body_markdown(result: &ResearchResult) -> String {
         );
     }
     if !result.citations.is_empty() {
+        let mut seen = HashSet::new();
         let mut lines = vec!["## Citations".to_owned(), String::new()];
-        for (idx, cite) in result.citations.iter().enumerate() {
+        for (idx, cite) in result
+            .citations
+            .iter()
+            .filter(|cite| seen.insert(cite.url.as_str()))
+            .enumerate()
+        {
             let label = cite
                 .title
                 .as_deref()

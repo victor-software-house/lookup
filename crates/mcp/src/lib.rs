@@ -257,7 +257,7 @@ pub struct SearchToolParams {
 pub struct AnswerToolParams {
     /// Natural-language question to answer with web citations.
     pub question: String,
-    /// Optional explicit answer provider (`perplexity`, `exa`).
+    /// Optional explicit answer provider (`perplexity`, `exa`, `parallel`).
     #[serde(default)]
     pub provider: Option<String>,
     /// Disable paid providers.
