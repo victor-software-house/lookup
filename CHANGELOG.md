@@ -1,5 +1,9 @@
 # Changelog
 
+## lookup [0.0.1-rc.14](https://github.com/victor-software-house/lookup/compare/v0.0.1-rc.13...v0.0.1-rc.14) - 2026-12-30
+
+- Upgrade `unixd` to `0.1.0-rc.4` and `ctl-core` to `0.9.0-rc.31`, ensuring private `0700` daemon socket directories and omitting the repeated skill summary below the heading ([`2464908`](https://github.com/victor-software-house/lookup/commit/2464908c943423530c38a65686928fb25273da74)).
+
 ## lookup [0.0.1-rc.13](https://github.com/victor-software-house/lookup/compare/v0.0.1-rc.12...v0.0.1-rc.13) - 2026-12-29
 
 ### Changed
