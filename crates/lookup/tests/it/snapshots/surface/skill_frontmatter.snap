@@ -12,8 +12,6 @@ allowed-tools: Bash(lookup:*)
 
 # lookup
 
-Search, fetch, scrape, crawl, map, answer, and evaluate web content from the terminal, trying free sources first. Use when reading documentation pages as Markdown, searching the web, running cited answers or typed decisions, or managing lookup auth, cache, and daemon.
-
 ## Routing rules
 
 - `lookup fetch` and `lookup map` try free sources first (`llms.txt`, content negotiation, HTML readability, and site handlers) before any paid fallback.

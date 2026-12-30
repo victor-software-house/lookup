@@ -1,0 +1,64 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: rust-no-indoc-assert-eq
+language: rust
+severity: warning
+message: Test uses assert_eq! with indoc!/formatdoc!; prefer insta::assert_snapshot!
+note: >-
+  Lock user-facing multi-line output with insta::assert_snapshot! (inline
+  up to 10 lines, file snapshot beyond) instead of hand-maintained indoc! or
+  formatdoc! strings inside assert_eq!.
+ignores:
+  - "**/test_support/**"
+  - "**/*-test-support/**"
+  - "**/tests/it/common.rs"
+  - "**/tests/it/common/**"
+  - "**/fixture.rs"
+  - "**/ctl-fixture/**"
+  - "crates/api-auth/src/support.rs"
+  - "crates/exa-api/src/generated.rs"
+  - "crates/exa-api/src/generated/**"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated/**"
+  - "crates/firecrawl-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated/**"
+  - "crates/typesafe-api/src/generated.rs"
+  - "crates/typesafe-api/src/generated/**"
+  - "crates/parallel-api/src/generated.rs"
+  - "crates/parallel-api/src/generated/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
+  - "crates/*/tests/it/fixtures/**"
+utils:
+  test-fn-attr:
+    all:
+      - kind: attribute_item
+      - regex: '^\#\[(?:[A-Za-z0-9_]+::)*(?:test|rstest)(?:\s*\([^)]*\))?\]$'
+  attr-stop:
+    not:
+      any:
+        - kind: attribute_item
+        - kind: line_comment
+        - kind: block_comment
+rule:
+  all:
+    - kind: macro_invocation
+    - has:
+        field: macro
+        regex: '^(?:(?:core|std)::)?assert_eq$'
+    - has:
+        kind: token_tree
+        has:
+          kind: identifier
+          regex: '^(?:indoc|formatdoc)$'
+          precedes:
+            regex: '^!$'
+            stopBy: neighbor
+    - inside:
+        stopBy: end
+        kind: function_item
+        any:
+          - matches: rust-in-test-code
+          - follows:
+              matches: test-fn-attr
+              stopBy:
+                matches: attr-stop

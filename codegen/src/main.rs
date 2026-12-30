@@ -4,10 +4,12 @@
 mod emit;
 mod slice;
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
-use std::process::ExitCode;
-use std::{env, fs, io};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    env, fs, io,
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
 
 use emit::{KeylessSupport, emit_provider_files, render_support_module, require_progeny_file};
 use progeny::{
@@ -163,11 +165,12 @@ fn run() -> Result<(), CodegenError> {
         )?;
 
         let generated_root = root.join(&provider.generated_path);
-        let src_dir = generated_root.parent().ok_or_else(|| {
-            CodegenError::MissingGeneratedParent {
-                provider: provider.name.clone(),
-            }
-        })?;
+        let src_dir =
+            generated_root
+                .parent()
+                .ok_or_else(|| CodegenError::MissingGeneratedParent {
+                    provider: provider.name.clone(),
+                })?;
         managed_dirs.push(src_dir.join("generated"));
 
         for (rel, content) in emitted {

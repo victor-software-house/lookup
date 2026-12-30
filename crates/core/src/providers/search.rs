@@ -8,8 +8,7 @@
 
 mod validation;
 
-use std::collections::BTreeMap;
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 
 use bok::With;
 use jiff::civil::Date as CivilDate;
@@ -21,29 +20,35 @@ use unixd::cache::{Cache, Error as CacheError, Key, Policy};
 pub(crate) use self::validation::{
     resolved_exa_search_mode, validate_additional_queries, validate_provider_flags,
 };
-use super::duckduckgo::search_duckduckgo;
-pub use super::duckduckgo::{DUCKDUCKGO_URL, parse_duckduckgo_html};
-use super::exa_search::search_exa;
-pub use super::exa_search::{
-    ExaCategory, MAX_EXA_OUTPUT_SCHEMA_DEPTH, MAX_EXA_OUTPUT_SCHEMA_PROPERTIES,
-    validate_exa_output_schema,
+use super::{
+    duckduckgo::search_duckduckgo,
+    exa_search::search_exa,
+    firecrawl_search::{AlexandriaToolContract, FirecrawlSearchOptions, search_firecrawl},
+    parallel_search::search_parallel,
+    perplexity_search::search_perplexity,
+    provider_cache_part,
 };
-use super::firecrawl_search::{AlexandriaToolContract, FirecrawlSearchOptions, search_firecrawl};
-use super::parallel_search::search_parallel;
-use super::perplexity_search::search_perplexity;
-pub use super::perplexity_search::{PerplexityRecency, PerplexitySearchOptions};
-use super::provider_cache_part;
-use crate::cache::{
-    CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheStatus, CacheableResult, CallTelemetry,
-    PaidMode, cached_request,
+pub use super::{
+    duckduckgo::{DUCKDUCKGO_URL, parse_duckduckgo_html},
+    exa_search::{
+        ExaCategory, MAX_EXA_OUTPUT_SCHEMA_DEPTH, MAX_EXA_OUTPUT_SCHEMA_PROPERTIES,
+        validate_exa_output_schema,
+    },
+    perplexity_search::{PerplexityRecency, PerplexitySearchOptions},
 };
-use crate::config::{
-    ExaSearchMode, HttpConfig, ParallelSearchMode, PerplexitySearchMode, SearchProvider,
-    walk_providers,
+use crate::{
+    cache::{
+        CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheStatus, CacheableResult, CallTelemetry,
+        PaidMode, cached_request,
+    },
+    config::{
+        ExaSearchMode, HttpConfig, ParallelSearchMode, PerplexitySearchMode, SearchProvider,
+        walk_providers,
+    },
+    decisions::{DecisionAnswer, DecisionCalibration},
+    http::build_fetch_client_with,
+    paid_fetch::{PaidKeys, build_paid_client},
 };
-use crate::decisions::{DecisionAnswer, DecisionCalibration};
-use crate::http::build_fetch_client_with;
-use crate::paid_fetch::{PaidKeys, build_paid_client};
 
 /// Freshness horizon for `lookup search` responses (1 hour).
 pub const SEARCH_FRESH: Duration = Duration::from_hours(1);

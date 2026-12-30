@@ -121,6 +121,8 @@ if [ "${#noext[@]}" -gt 0 ]; then
     for file in "${noext[@]}"; do
       if [ "$is_task_rule" -eq 1 ]; then
         case $file in
+          .mise-tasks/lib/* | ./.mise-tasks/lib/*) continue ;;
+          .mise-tasks/* | ./.mise-tasks/*) ;;
           mise-tasks/lib/* | ./mise-tasks/lib/*) continue ;;
           mise-tasks/* | ./mise-tasks/*) ;;
           *) continue ;;

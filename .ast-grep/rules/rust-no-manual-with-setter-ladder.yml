@@ -1,0 +1,200 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: no-manual-with-setter-ladder
+language: rust
+severity: error
+message: Derive bok::With instead of writing 3 or more manual with_* field setters
+note: >-
+  Writing 3 or more sibling `with_*` methods that only assign one field on
+  `mut self` and return `self` duplicates what `#[derive(bok::With)]` generates
+  with doc comments, `#[must_use]`, and zero-arg bool toggles. Replace the
+  setter ladder with `#[derive(bok::With)]`.
+ignores:
+  - "crates/api-auth/src/support.rs"
+  - "crates/exa-api/src/generated.rs"
+  - "crates/exa-api/src/generated/**"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated/**"
+  - "crates/firecrawl-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated/**"
+  - "crates/typesafe-api/src/generated.rs"
+  - "crates/typesafe-api/src/generated/**"
+  - "crates/parallel-api/src/generated.rs"
+  - "crates/parallel-api/src/generated/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
+  - "crates/*/tests/it/fixtures/**"
+utils:
+  with-setter-1:
+    kind: function_item
+    all:
+      - has:
+          kind: visibility_modifier
+          stopBy: neighbor
+      - has:
+          field: name
+          kind: identifier
+          regex: '^with_'
+      - has:
+          field: return_type
+          kind: type_identifier
+          regex: '^Self$'
+      - any:
+          - all:
+              - has:
+                  field: parameters
+                  pattern:
+                    context: 'fn f(mut self, $ARG1: $TY1) {}'
+                    selector: parameters
+              - has:
+                  field: body
+                  any:
+                    - pattern:
+                        context: 'fn f() { self.$FIELD1 = $ARG1; self }'
+                        selector: block
+                    - pattern:
+                        context: 'fn f() { self.$FIELD1 = $ARG1.into(); self }'
+                        selector: block
+                    - pattern:
+                        context: 'fn f() { self.$FIELD1 = Some($ARG1); self }'
+                        selector: block
+                    - pattern:
+                        context: 'fn f() { self.$FIELD1 = Some($ARG1.into()); self }'
+                        selector: block
+          - all:
+              - has:
+                  field: parameters
+                  pattern:
+                    context: 'fn f(mut self) {}'
+                    selector: parameters
+              - has:
+                  field: body
+                  any:
+                    - pattern:
+                        context: 'fn f() { self.$FIELD1 = true; self }'
+                        selector: block
+                    - pattern:
+                        context: 'fn f() { self.$FIELD1 = false; self }'
+                        selector: block
+  with-setter-2:
+    kind: function_item
+    all:
+      - has:
+          kind: visibility_modifier
+          stopBy: neighbor
+      - has:
+          field: name
+          kind: identifier
+          regex: '^with_'
+      - has:
+          field: return_type
+          kind: type_identifier
+          regex: '^Self$'
+      - any:
+          - all:
+              - has:
+                  field: parameters
+                  pattern:
+                    context: 'fn f(mut self, $ARG2: $TY2) {}'
+                    selector: parameters
+              - has:
+                  field: body
+                  any:
+                    - pattern:
+                        context: 'fn f() { self.$FIELD2 = $ARG2; self }'
+                        selector: block
+                    - pattern:
+                        context: 'fn f() { self.$FIELD2 = $ARG2.into(); self }'
+                        selector: block
+                    - pattern:
+                        context: 'fn f() { self.$FIELD2 = Some($ARG2); self }'
+                        selector: block
+                    - pattern:
+                        context: 'fn f() { self.$FIELD2 = Some($ARG2.into()); self }'
+                        selector: block
+          - all:
+              - has:
+                  field: parameters
+                  pattern:
+                    context: 'fn f(mut self) {}'
+                    selector: parameters
+              - has:
+                  field: body
+                  any:
+                    - pattern:
+                        context: 'fn f() { self.$FIELD2 = true; self }'
+                        selector: block
+                    - pattern:
+                        context: 'fn f() { self.$FIELD2 = false; self }'
+                        selector: block
+  with-setter-3:
+    kind: function_item
+    all:
+      - has:
+          kind: visibility_modifier
+          stopBy: neighbor
+      - has:
+          field: name
+          kind: identifier
+          regex: '^with_'
+      - has:
+          field: return_type
+          kind: type_identifier
+          regex: '^Self$'
+      - any:
+          - all:
+              - has:
+                  field: parameters
+                  pattern:
+                    context: 'fn f(mut self, $ARG3: $TY3) {}'
+                    selector: parameters
+              - has:
+                  field: body
+                  any:
+                    - pattern:
+                        context: 'fn f() { self.$FIELD3 = $ARG3; self }'
+                        selector: block
+                    - pattern:
+                        context: 'fn f() { self.$FIELD3 = $ARG3.into(); self }'
+                        selector: block
+                    - pattern:
+                        context: 'fn f() { self.$FIELD3 = Some($ARG3); self }'
+                        selector: block
+                    - pattern:
+                        context: 'fn f() { self.$FIELD3 = Some($ARG3.into()); self }'
+                        selector: block
+          - all:
+              - has:
+                  field: parameters
+                  pattern:
+                    context: 'fn f(mut self) {}'
+                    selector: parameters
+              - has:
+                  field: body
+                  any:
+                    - pattern:
+                        context: 'fn f() { self.$FIELD3 = true; self }'
+                        selector: block
+                    - pattern:
+                        context: 'fn f() { self.$FIELD3 = false; self }'
+                        selector: block
+rule:
+  kind: impl_item
+  all:
+    - not:
+        has:
+          field: trait
+          regex: '.+'
+          stopBy: neighbor
+    - has:
+        field: body
+        kind: declaration_list
+        has:
+          all:
+            - matches: with-setter-1
+            - precedes:
+                stopBy: end
+                all:
+                  - matches: with-setter-2
+                  - precedes:
+                      stopBy: end
+                      matches: with-setter-3

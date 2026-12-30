@@ -1,19 +1,23 @@
 //! Integration tests for bounded HTTP 429 `Retry-After` retries on Perplexity
 //! `lookup answer` before falling back to Exa.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
-
-use lookup::answer::{AnswerEndpoints, AnswerQuery, AnswerResult, AnswerRetryPolicy, run_answer};
-use lookup::cache::PaidMode;
-use lookup::client::{AnswerCallOptions, LookupClient};
-use lookup::config::{
-    AnswerConfig, Config, PerplexityEffort, PerplexityTarget, default_answer_order,
+use std::{
+    sync::atomic::{AtomicUsize, Ordering},
+    time::{Duration, Instant},
 };
-use lookup::paid_fetch::PaidKeys;
+
+use lookup::{
+    answer::{AnswerEndpoints, AnswerQuery, AnswerResult, AnswerRetryPolicy, run_answer},
+    cache::PaidMode,
+    client::{AnswerCallOptions, LookupClient},
+    config::{AnswerConfig, Config, PerplexityEffort, PerplexityTarget, default_answer_order},
+    paid_fetch::PaidKeys,
+};
 use rstest::rstest;
-use wiremock::matchers::{header, method, path};
-use wiremock::{Mock, MockServer, Request, Respond, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, Request, Respond, ResponseTemplate,
+    matchers::{header, method, path},
+};
 
 const PPLX_SECRET: &str = "pplx-retry-429-secret-999";
 const EXA_SECRET: &str = "exa-retry-429-secret-111";

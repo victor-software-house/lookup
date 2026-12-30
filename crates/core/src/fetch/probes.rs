@@ -2,18 +2,22 @@
 //! of the free fetch pipeline, with deterministic priority ordering and
 //! definitive-miss recording into [`HostCapabilityCache`].
 
-use std::collections::HashSet;
-use std::mem;
-use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::{
+    collections::HashSet,
+    mem,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use reqwest::Client;
 use tokio::task::JoinSet;
 use url::Url;
 
 use super::{FetchOptions, FetchResult, record_fallback, result_from_probe_payload};
-use crate::http::{HttpError, HttpOutcome, HttpRequestOptions, MediaClass, get_text_with};
-use crate::quality::passes_quality_gate;
+use crate::{
+    http::{HttpError, HttpOutcome, HttpRequestOptions, MediaClass, get_text_with},
+    quality::passes_quality_gate,
+};
 
 /// Per-probe timeout ceiling for concurrent `llms-full.txt` / `llms.txt` /
 /// `llms.md` discovery when `probe_timeout` is shorter.
@@ -195,21 +199,19 @@ pub(super) async fn probe_llms_txt(
     final_url: &Url,
     fallback: &mut Option<FetchResult>,
 ) -> Option<FetchResult> {
-    if ctx
+    let skip = ctx
         .options
         .host_cache
         .as_deref()
-        .is_some_and(|cache| cache.skip_llms_txt(final_url))
-    {
-        return None;
-    }
-    let candidates: Vec<(Url, &'static str)> = derive_llms_probe_urls(final_url)
-        .into_iter()
-        .map(|u| (u, "llms-txt"))
-        .collect();
-    if candidates.is_empty() {
-        return None;
-    }
+        .is_some_and(|cache| cache.skip_llms_txt(final_url));
+    let candidates: Vec<(Url, &'static str)> = (!skip)
+        .then(|| {
+            derive_llms_probe_urls(final_url)
+                .into_iter()
+                .map(|u| (u, "llms-txt"))
+                .collect::<Vec<_>>()
+        })
+        .filter(|list| !list.is_empty())?;
     let left = ctx.deadline.checked_duration_since(Instant::now())?;
     let probe_timeout = ctx.options.probe_timeout;
     let cap = if probe_timeout.is_zero() {
@@ -217,10 +219,7 @@ pub(super) async fn probe_llms_txt(
     } else {
         probe_timeout.max(LLMS_PROBE_TIMEOUT)
     };
-    let probe_budget = left.min(cap);
-    if probe_budget.is_zero() {
-        return None;
-    }
+    let probe_budget = Some(left.min(cap)).filter(|budget| !budget.is_zero())?;
     let probe_deadline = Instant::now() + probe_budget;
 
     let report = run_ordered_probes(ctx, candidates, probe_deadline, None, fallback).await;

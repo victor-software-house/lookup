@@ -1,36 +1,39 @@
 //! Exa `/search` provider implementation (`lite`, `auto`, `deep`, Decisions,
 //! warnings, and notices).
 
-use std::collections::BTreeMap;
-use std::str::FromStr;
+use std::{collections::BTreeMap, str::FromStr};
 
 use bok::EnumStr;
-use jiff::Timestamp;
-use jiff::civil::Date as CivilDate;
-use lookup_exa_api::client::SearchParams;
-use lookup_exa_api::types::{
-    AnswerResponseAnswer, ContentsOptions, ContentsOptionsHighlights0, DecisionAnswerOutput,
-    DecisionChoiceQuestion, DecisionNoulQuestion, DecisionNoulQuestionCriteria,
-    DecisionQuestion as ExaDecisionQuestion, DecisionScoreQuestion, DecisionsInput,
-    OutputSchemaObject, SearchDecisionsOutput, SearchRequest, SearchRequestCategory0,
-    SearchRequestOutputSchema0, SearchRequestType, SearchResponse, SearchSynthesisOutputOutput,
+use jiff::{Timestamp, civil::Date as CivilDate};
+use lookup_exa_api::{
+    ApiKey as ExaKey, Client as ExaClient,
+    client::SearchParams,
+    types::{
+        AnswerResponseAnswer, ContentsOptions, ContentsOptionsHighlights0, DecisionAnswerOutput,
+        DecisionChoiceQuestion, DecisionNoulQuestion, DecisionNoulQuestionCriteria,
+        DecisionQuestion as ExaDecisionQuestion, DecisionScoreQuestion, DecisionsInput,
+        OutputSchemaObject, SearchDecisionsOutput, SearchRequest, SearchRequestCategory0,
+        SearchRequestOutputSchema0, SearchRequestType, SearchResponse, SearchSynthesisOutputOutput,
+    },
 };
-use lookup_exa_api::{ApiKey as ExaKey, Client as ExaClient};
 use reqwest::Client;
-use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::ParseProviderError;
-use super::search::{
-    SearchHit, SearchQuery, SearchResult, SearchSynthesis, SynthesisCitation, SynthesisGrounding,
-    resolved_exa_search_mode, validate_additional_queries,
+use super::{
+    ParseProviderError,
+    search::{
+        SearchHit, SearchQuery, SearchResult, SearchSynthesis, SynthesisCitation,
+        SynthesisGrounding, resolved_exa_search_mode, validate_additional_queries,
+    },
 };
-use crate::cache::CallTelemetry;
-use crate::config::ExaSearchMode;
-use crate::decisions::{
-    DecisionAnswer, DecisionCalibration, DecisionQuestion, NoulCriteria, parse_decision_specs,
+use crate::{
+    cache::CallTelemetry,
+    config::ExaSearchMode,
+    decisions::{
+        DecisionAnswer, DecisionCalibration, DecisionQuestion, NoulCriteria, parse_decision_specs,
+    },
+    paid_fetch::redact_secret,
 };
-use crate::paid_fetch::redact_secret;
 
 /// Conservative client-side maximum total property definitions allowed inside
 /// an Exa `outputSchema` tree (upstream rejects over 10 with undocumented
@@ -52,9 +55,15 @@ const ALLOWED_EXA_SCHEMA_KEYS: &[&str] = &[
 ];
 
 /// Exa `/search` content category filter.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
-#[bok(rename_all = "kebab-case", copy, trim, case_insensitive, no_from_str)]
-#[serde(rename_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, EnumStr)]
+#[bok(
+    rename_all = "kebab-case",
+    copy,
+    trim,
+    case_insensitive,
+    no_from_str,
+    serde
+)]
 pub enum ExaCategory {
     /// Company pages and corporate sites.
     Company,
@@ -106,17 +115,17 @@ impl ExaCategory {
 /// any schema guard rule.
 pub fn validate_exa_output_schema(raw: &str) -> Result<OutputSchemaObject, String> {
     let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return Err("Exa `--output-schema` must not be empty".to_owned());
-    }
+    (!trimmed.is_empty())
+        .then_some(())
+        .ok_or_else(|| "Exa `--output-schema` must not be empty".to_owned())?;
     let parsed: Value = serde_json::from_str(trimmed)
         .map_err(|err| format!("invalid Exa `--output-schema` JSON: {err}"))?;
-    let Some(root) = parsed.as_object() else {
-        return Err("Exa `--output-schema` must be a JSON object".to_owned());
-    };
-    if root.get("type").and_then(Value::as_str) != Some("object") {
-        return Err(r#"Exa `--output-schema` root must set `"type": "object"`"#.to_owned());
-    }
+    let root = parsed
+        .as_object()
+        .ok_or_else(|| "Exa `--output-schema` must be a JSON object".to_owned())?;
+    (root.get("type").and_then(Value::as_str) == Some("object"))
+        .then_some(())
+        .ok_or_else(|| r#"Exa `--output-schema` root must set `"type": "object"`"#.to_owned())?;
     let mut total_props = 0usize;
     validate_schema_node(&parsed, 1, &mut total_props)?;
     serde_json::from_value::<OutputSchemaObject>(parsed)

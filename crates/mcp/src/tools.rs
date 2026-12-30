@@ -1,42 +1,45 @@
 //! MCP `synthesize`, batch `fetch`, `map`, and `crawl` tool schemas and
 //! handlers.
 
-use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
-use lookup_core::cache::{CachePolicy, PaidMode};
-use lookup_core::client::{
-    CrawlCallOptions, FetchCallOptions, LookupClient, MapCallOptions, SearchCallOptions,
-    SynthesizeCallOptions,
+use lookup_core::{
+    cache::{CachePolicy, PaidMode},
+    client::{
+        CrawlCallOptions, FetchCallOptions, LookupClient, MapCallOptions, SearchCallOptions,
+        SynthesizeCallOptions,
+    },
+    config::{DecideProvider, ExaSearchMode, FirecrawlSearchLane, SearchProvider},
+    crawl::CrawlProgress,
+    decisions::DecisionAnswer,
+    fetch::FetchResult,
+    firecrawl_search::{FirecrawlSearchCategory, FirecrawlSearchOptions, FirecrawlSearchSource},
+    search::{ExaCategory, PerplexityRecency, PerplexitySearchOptions},
 };
-use lookup_core::config::{DecideProvider, ExaSearchMode, FirecrawlSearchLane, SearchProvider};
-use lookup_core::crawl::CrawlProgress;
-use lookup_core::decisions::DecisionAnswer;
-use lookup_core::fetch::FetchResult;
-use lookup_core::firecrawl_search::{
-    FirecrawlSearchCategory, FirecrawlSearchOptions, FirecrawlSearchSource,
+use rmcp::{
+    ErrorData as McpError,
+    model::{CallToolResult, ContentBlock},
+    schemars::JsonSchema,
 };
-use lookup_core::search::{ExaCategory, PerplexityRecency, PerplexitySearchOptions};
-use rmcp::ErrorData as McpError;
-use rmcp::model::{CallToolResult, ContentBlock};
-use rmcp::schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::Value;
-use tokio::sync::{Semaphore, mpsc};
-use tokio::task::JoinSet;
+use tokio::{
+    sync::{Semaphore, mpsc},
+    task::JoinSet,
+};
 
-use crate::render::{
-    page_resource, render_batch_fetch_markdown, render_crawl_markdown, render_map_markdown,
-    render_search_markdown,
-};
-use crate::schema::{
-    BatchFetchEntry, BatchFetchToolOutput, CrawlToolOutput, FetchToolOutput, MapToolOutput,
-    SearchToolOutput,
-};
-use crate::store::{SessionArtifactStore, SessionPageStore};
 use crate::{
-    ProgressReporter, SearchToolParams, record_artifact_block, structured_success_with_blocks,
-    tool_error,
+    ProgressReporter, SearchToolParams, record_artifact_block,
+    render::{
+        page_resource, render_batch_fetch_markdown, render_crawl_markdown, render_map_markdown,
+        render_search_markdown,
+    },
+    schema::{
+        BatchFetchEntry, BatchFetchToolOutput, CrawlToolOutput, FetchToolOutput, MapToolOutput,
+        SearchToolOutput,
+    },
+    store::{SessionArtifactStore, SessionPageStore},
+    structured_success_with_blocks, tool_error,
 };
 
 /// Builds [`SearchCallOptions`] from MCP [`SearchToolParams`].

@@ -1,14 +1,17 @@
 //! Bounded byte- and entry-weighted in-memory hot cache for `lookup daemon`
 //! built on `quick_cache` (`[cache.memory]`).
 
-use std::fmt;
-use std::time::{Duration, Instant};
+use std::{
+    fmt,
+    time::{Duration, Instant},
+};
 
-use quick_cache::sync::{Cache as QuickCache, DefaultLifecycle};
-use quick_cache::{DefaultHashBuilder, OptionsBuilder, Weighter};
+use quick_cache::{
+    DefaultHashBuilder, OptionsBuilder, Weighter,
+    sync::{Cache as QuickCache, DefaultLifecycle},
+};
 
-use crate::config::MemoryCacheConfig;
-use crate::fetch::FetchResult;
+use crate::{config::MemoryCacheConfig, fetch::FetchResult};
 
 #[derive(Clone, Debug)]
 struct MemoryEntry {
@@ -92,22 +95,18 @@ impl MemoryHotCache {
     /// Stores `result` in RAM for `fresh_ttl` unless its size exceeds
     /// `max_bytes` or `fresh_ttl` is zero.
     pub fn insert(&self, key: String, result: FetchResult, fresh_ttl: Duration) {
-        let Some(cache) = &self.cache else {
+        let Some(cache) = self.cache.as_ref().filter(|_| !fresh_ttl.is_zero()) else {
             return;
         };
-        if fresh_ttl.is_zero() {
-            return;
-        }
         let bytes = estimate_bytes(&key, &result);
-        if bytes > self.max_bytes {
-            return;
+        if bytes <= self.max_bytes {
+            let entry = MemoryEntry {
+                result,
+                expires_at: Instant::now() + fresh_ttl,
+                weight_bytes: bytes.max(1),
+            };
+            cache.insert(key, entry);
         }
-        let entry = MemoryEntry {
-            result,
-            expires_at: Instant::now() + fresh_ttl,
-            weight_bytes: bytes.max(1),
-        };
-        cache.insert(key, entry);
     }
 
     /// Returns the current number of entries held in RAM.

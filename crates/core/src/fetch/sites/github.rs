@@ -13,8 +13,7 @@ use serde::Deserialize;
 use url::Url;
 
 use super::{GitHubTarget, SiteContext, SiteOutput, is_safe_segment, join_base, push_paragraph};
-use crate::credentials::github::GitHubGetRequest;
-use crate::fetch::FetchResult;
+use crate::{credentials::github::GitHubGetRequest, fetch::FetchResult};
 
 const RESERVED_TOP_LEVEL: &[&str] = &[
     "about",
@@ -48,19 +47,16 @@ const RESERVED_TOP_LEVEL: &[&str] = &[
 ];
 
 pub(super) fn match_github(host: &str, segments: &[&str]) -> Option<GitHubTarget> {
-    if host != "github.com" && host != "www.github.com" {
-        return None;
-    }
-    let [owner, raw_repo, rest @ ..] = segments else {
+    let [owner, raw_repo, rest @ ..] =
+        (matches!(host, "github.com" | "www.github.com").then_some(segments))?
+    else {
         return None;
     };
     let repo = raw_repo.trim_end_matches(".git");
-    if !is_safe_segment(owner)
-        || !is_safe_segment(repo)
-        || RESERVED_TOP_LEVEL.contains(&owner.to_ascii_lowercase().as_str())
-    {
-        return None;
-    }
+    (is_safe_segment(owner)
+        && is_safe_segment(repo)
+        && !RESERVED_TOP_LEVEL.contains(&owner.to_ascii_lowercase().as_str()))
+    .then_some(())?;
 
     match rest {
         [] => Some(GitHubTarget::Repo {

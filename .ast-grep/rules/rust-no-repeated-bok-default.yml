@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: no-repeated-bok-default
+language: rust
+severity: warning
+message: '4 or more #[bok(default)] field attributes on one struct; hoist to #[bok(on(_, default))]'
+note: >-
+  Use container-level #[bok(on(_, default))] (or #[bok(on(T, default))]
+  for one field type) instead of repeating #[bok(default)] on 4 or more
+  fields, and mark individual required fields with #[bok(required)].
+ignores:
+  - "crates/api-auth/src/support.rs"
+  - "crates/exa-api/src/generated.rs"
+  - "crates/exa-api/src/generated/**"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated/**"
+  - "crates/firecrawl-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated/**"
+  - "crates/typesafe-api/src/generated.rs"
+  - "crates/typesafe-api/src/generated/**"
+  - "crates/parallel-api/src/generated.rs"
+  - "crates/parallel-api/src/generated/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
+  - "crates/*/tests/it/fixtures/**"
+utils:
+  bok-default-attr:
+    kind: attribute_item
+    regex: '^#\[bok\((?:[^)]*,\s*)?default(?:\s*,|\s*\))'
+rule:
+  kind: struct_item
+  has:
+    field: body
+    kind: field_declaration_list
+    has:
+      all:
+        - matches: bok-default-attr
+        - precedes:
+            stopBy: end
+            all:
+              - matches: bok-default-attr
+              - precedes:
+                  stopBy: end
+                  all:
+                    - matches: bok-default-attr
+                    - precedes:
+                        stopBy: end
+                        matches: bok-default-attr

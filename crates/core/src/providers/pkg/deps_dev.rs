@@ -5,8 +5,7 @@ use std::time::Instant;
 
 use reqwest::header::ACCEPT;
 use serde::Deserialize;
-use url::Url;
-use url::form_urlencoded::byte_serialize;
+use url::{Url, form_urlencoded::byte_serialize};
 
 use super::{PkgAdvisory, PkgHit, PkgQuery};
 use crate::http::{build_index_client, read_bounded_utf8};

@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: rust-early-return-guard
+language: rust
+utils:
+  direct-return-block:
+    kind: block
+    has:
+      stopBy: neighbor
+      any:
+        - kind: return_expression
+        - all:
+            - kind: expression_statement
+            - has:
+                kind: return_expression
+                stopBy: neighbor
+  bare-if-early-return:
+    kind: if_expression
+    all:
+      - not:
+          has:
+            field: alternative
+            kind: else_clause
+      - has:
+          field: consequence
+          matches: direct-return-block
+rule:
+  any:
+    - all:
+        - kind: let_declaration
+        - has:
+            field: alternative
+            matches: direct-return-block
+    - matches: bare-if-early-return
+    - all:
+        - kind: expression_statement
+        - has:
+            stopBy: neighbor
+            matches: bare-if-early-return

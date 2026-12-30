@@ -1,20 +1,22 @@
 //! Resource, cache, HTTP, crawl, daemon, secret, and MCP configuration tables
 //! loaded from `config.toml` (`LKP-010`).
 
-use std::fmt;
-use std::time::Duration;
+use std::{fmt, time::Duration};
 
 use bok::{Defaults, With};
-use serde::Deserialize;
-use serde::de::{Deserializer, Error as DeError, MapAccess, Visitor};
-use unixd::cache::Limits as DiskCacheLimits;
-use unixd::os::duration::deserialize as deserialize_duration;
-use unixd::protocol::{Lifecycle as DaemonLifecycle, Limits as DaemonLimits};
-use unixd::secrets::SecretLimits;
+use serde::{
+    Deserialize,
+    de::{Deserializer, Error as DeError, MapAccess, Visitor},
+};
+use unixd::{
+    cache::Limits as DiskCacheLimits,
+    os::duration::deserialize as deserialize_duration,
+    protocol::{Lifecycle as DaemonLifecycle, Limits as DaemonLimits},
+    secrets::SecretLimits,
+};
 
 use super::{ConfigError, EmptyPolicy, parse_provider_list};
-use crate::decisions::DecisionCalibration;
-use crate::providers::DecideProvider;
+use crate::{decisions::DecisionCalibration, providers::DecideProvider};
 
 /// Default decision-provider order for states at or under
 /// [`DecideConfig::long_context_bytes`] (96 KiB).
@@ -118,12 +120,12 @@ impl RawDecideConfig {
         let long_context_bytes = self
             .long_context_bytes
             .unwrap_or(defaults.long_context_bytes);
-        if long_context_bytes == 0 {
-            return Err(ConfigError::Invalid {
+        (long_context_bytes > 0)
+            .then_some(())
+            .ok_or_else(|| ConfigError::Invalid {
                 key: "decide.long_context_bytes",
                 message: "must be at least 1 byte".to_owned(),
-            });
-        }
+            })?;
         let typesafe_model = non_empty_model(
             "decide.typesafe_model",
             self.typesafe_model,
@@ -150,36 +152,36 @@ impl RawDecideConfig {
         let noul_unsettled_high = self
             .noul_unsettled_high
             .unwrap_or(defaults.calibration.noul_unsettled_high);
-        if !noul_unsettled_low.is_finite()
-            || !noul_unsettled_high.is_finite()
-            || !(0.0..=1.0).contains(&noul_unsettled_low)
-            || !(0.0..=1.0).contains(&noul_unsettled_high)
-            || noul_unsettled_low >= noul_unsettled_high
-        {
-            return Err(ConfigError::Invalid {
+        let valid_band = noul_unsettled_low.is_finite()
+            && noul_unsettled_high.is_finite()
+            && (0.0..=1.0).contains(&noul_unsettled_low)
+            && (0.0..=1.0).contains(&noul_unsettled_high)
+            && noul_unsettled_low < noul_unsettled_high;
+        valid_band
+            .then_some(())
+            .ok_or_else(|| ConfigError::Invalid {
                 key: "decide.noul_unsettled_low",
                 message: "must satisfy 0.0 <= noul_unsettled_low < noul_unsettled_high <= 1.0"
                     .to_owned(),
-            });
-        }
+            })?;
         let min_confidence = self
             .min_confidence
             .unwrap_or(defaults.calibration.min_confidence);
-        if !min_confidence.is_finite() || !(0.0..=1.0).contains(&min_confidence) {
-            return Err(ConfigError::Invalid {
+        (min_confidence.is_finite() && (0.0..=1.0).contains(&min_confidence))
+            .then_some(())
+            .ok_or_else(|| ConfigError::Invalid {
                 key: "decide.min_confidence",
                 message: "must be a finite number between 0.0 and 1.0".to_owned(),
-            });
-        }
+            })?;
         let exa_dilution_limit = self
             .exa_dilution_limit
             .unwrap_or(defaults.exa_dilution_limit);
-        if exa_dilution_limit == 0 {
-            return Err(ConfigError::Invalid {
+        (exa_dilution_limit > 0)
+            .then_some(())
+            .ok_or_else(|| ConfigError::Invalid {
                 key: "decide.exa_dilution_limit",
                 message: "must be at least 1".to_owned(),
-            });
-        }
+            })?;
         Ok(DecideConfig {
             short_order,
             long_order,

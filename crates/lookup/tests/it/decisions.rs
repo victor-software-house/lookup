@@ -2,22 +2,24 @@
 //! listing `typesafe`, `fetch --decide` mutual-exclusion with `--subpages`,
 //! plain-JSON errors under `CLICOLOR_FORCE=1`, and `DecideOutput` rendering.
 
-use std::collections::BTreeMap;
-use std::io::Write as _;
-use std::process::Stdio;
+use std::{collections::BTreeMap, io::Write as _, process::Stdio};
 
 use ctl_core::prelude::Present as _;
 use indoc::indoc;
-use lookup::decisions::{
-    DecideResult, DecideRoute, DecideUsage, DecisionAnswer, DecisionCalibration, DecisionWarning,
+use lookup::{
+    decisions::{
+        DecideResult, DecideRoute, DecideUsage, DecisionAnswer, DecisionCalibration,
+        DecisionWarning,
+    },
+    output::DecideOutput,
 };
-use lookup::output::DecideOutput;
 use serde_json::{Value, json};
-use wiremock::matchers::{method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{method, path},
+};
 
-use super::cli::lookup_cmd;
-use super::common;
+use super::{cli::lookup_cmd, common};
 
 #[test]
 fn decide_cli_enforces_flag_validation_plain_json_errors_and_lists_typesafe_in_auth_status() {

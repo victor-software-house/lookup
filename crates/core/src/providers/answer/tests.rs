@@ -1,11 +1,15 @@
 use std::time::Duration;
 
-use lookup_perplexity_api::client::CreateAgentParams;
-use lookup_perplexity_api::types::{Input, ResponsesRequest};
-use lookup_perplexity_api::{ApiKey as PerplexityKey, Client as PerplexityClient};
+use lookup_perplexity_api::{
+    ApiKey as PerplexityKey, Client as PerplexityClient,
+    client::CreateAgentParams,
+    types::{Input, ResponsesRequest},
+};
 use reqwest::Client;
-use wiremock::matchers::{method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{method, path},
+};
 
 use super::perplexity_429_delay;
 

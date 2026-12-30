@@ -2,9 +2,11 @@
 //! `lookup search` and `lookup synthesize`.
 
 use ctl_core::prelude::*;
-use lookup_core::config::FirecrawlSearchLane;
-use lookup_core::firecrawl_search::{FirecrawlSearchCategory, FirecrawlSearchSource};
-use lookup_core::search::{ExaCategory, PerplexityRecency};
+use lookup_core::{
+    config::FirecrawlSearchLane,
+    firecrawl_search::{FirecrawlSearchCategory, FirecrawlSearchSource},
+    search::{ExaCategory, PerplexityRecency},
+};
 
 /// Shared domain and date filter flags flattened into `search` and
 /// `synthesize`.

@@ -6,28 +6,31 @@
 //! `FIRECRAWL_API_KEY` is configured and `[firecrawl].keyless_fallback` is
 //! enabled.
 
-use std::collections::BTreeMap;
-use std::str::FromStr;
+use std::{collections::BTreeMap, str::FromStr};
 
 use bok::{EnumStr, With};
 use jiff::civil::Date as CivilDate;
-use lookup_firecrawl_api::client::{
-    GovSearchPostParams, ResearchSearchPapersParams, SearchAndScrapeParams,
+use lookup_firecrawl_api::{
+    ApiKey as FirecrawlKey, Client as FirecrawlClient,
+    client::{GovSearchPostParams, ResearchSearchPapersParams, SearchAndScrapeParams},
+    types::{
+        DiscoveredTool, GovSearchPostBody, GovSearchPostBodySources, GovSearchSourcesItem, Papers,
+        ResearchPaperResult, SearchAndScrapeBody, SearchAndScrapeBodyCategories,
+        SearchAndScrapeBodyCategories0Item, SearchAndScrapeBodyDate, SearchAndScrapeBodyLane,
+        SearchAndScrapeBodySourcesItem, SearchAndScrapeResponse200Data,
+    },
 };
-use lookup_firecrawl_api::types::{
-    DiscoveredTool, GovSearchPostBody, GovSearchPostBodySources, GovSearchSourcesItem, Papers,
-    ResearchPaperResult, SearchAndScrapeBody, SearchAndScrapeBodyCategories,
-    SearchAndScrapeBodyCategories0Item, SearchAndScrapeBodyDate, SearchAndScrapeBodyLane,
-    SearchAndScrapeBodySourcesItem, SearchAndScrapeResponse200Data,
-};
-use lookup_firecrawl_api::{ApiKey as FirecrawlKey, Client as FirecrawlClient};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 
-use super::ParseProviderError;
-use super::search::{SearchHit, SearchQuery, SearchResult};
-use crate::config::{FirecrawlConfig, FirecrawlSearchLane};
-use crate::paid_fetch::redact_secret;
+use super::{
+    ParseProviderError,
+    search::{SearchHit, SearchQuery, SearchResult},
+};
+use crate::{
+    config::{FirecrawlConfig, FirecrawlSearchLane},
+    paid_fetch::redact_secret,
+};
 
 /// Diagnostic note recorded whenever Firecrawl runs in no-key fallback mode.
 pub const KEYLESS_FALLBACK_NOTE: &str =
@@ -646,20 +649,29 @@ fn paper_to_search_hit(paper: ResearchPaperResult) -> SearchHit {
 }
 
 fn resolve_paper_url(paper: &ResearchPaperResult) -> String {
-    if let Some(ids) = &paper.ids {
-        if let Some(url) = ids.get("url").and_then(|list| list.first()) {
-            return url.clone();
-        }
-        if let Some(doi) = ids.get("doi").and_then(|list| list.first()) {
-            return format!("https://doi.org/{doi}");
-        }
-        if let Some(arxiv) = ids.get("arxiv").and_then(|list| list.first()) {
-            return format!("https://arxiv.org/abs/{arxiv}");
-        }
-    }
-    if paper.primary_id.starts_with("http://") || paper.primary_id.starts_with("https://") {
-        paper.primary_id.clone()
-    } else {
-        format!("https://arxiv.org/abs/{}", paper.primary_id)
-    }
+    paper
+        .ids
+        .as_ref()
+        .and_then(|ids| {
+            ids.get("url")
+                .and_then(|list| list.first())
+                .cloned()
+                .or_else(|| {
+                    ids.get("doi")
+                        .and_then(|list| list.first())
+                        .map(|doi| format!("https://doi.org/{doi}"))
+                })
+                .or_else(|| {
+                    ids.get("arxiv")
+                        .and_then(|list| list.first())
+                        .map(|arxiv| format!("https://arxiv.org/abs/{arxiv}"))
+                })
+        })
+        .unwrap_or_else(|| {
+            if paper.primary_id.starts_with("http://") || paper.primary_id.starts_with("https://") {
+                paper.primary_id.clone()
+            } else {
+                format!("https://arxiv.org/abs/{}", paper.primary_id)
+            }
+        })
 }

@@ -1,13 +1,13 @@
 //! Integration tests for the MCP `code` tool (structuredContent, Markdown
 //! rendering, session artifact linkage, and invalid parameter errors).
 
-use lookup_core::client::LookupClient;
-use lookup_core::code::CodeEndpoints;
-use lookup_core::config::Config;
+use lookup_core::{client::LookupClient, code::CodeEndpoints, config::Config};
 use lookup_mcp::{CodeToolParams, LookupMcpServer};
 use serde_json::json;
-use wiremock::matchers::{body_string_contains, method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{body_string_contains, method, path},
+};
 
 #[tokio::test]
 async fn mcp_code_tool_returns_structured_hits_markdown_and_artifact() {

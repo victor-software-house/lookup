@@ -5,10 +5,12 @@
 use std::time::Duration;
 
 use indoc::indoc;
-use lookup_core::client::LookupClient;
-use lookup_core::config::{Config, HttpConfig, McpConfig};
-use lookup_core::paid_fetch::{PaidEndpoints, PaidKeys};
-use lookup_core::search::SearchEndpoints;
+use lookup_core::{
+    client::LookupClient,
+    config::{Config, HttpConfig, McpConfig},
+    paid_fetch::{PaidEndpoints, PaidKeys},
+    search::SearchEndpoints,
+};
 use lookup_mcp::{
     ARTIFACT_URI_PREFIX, FetchToolParams, LEGACY_PAGE_URI_PREFIX, LookupMcpServer, PAGE_URI_PREFIX,
     SearchToolParams, SessionArtifactStore,
@@ -16,13 +18,17 @@ use lookup_mcp::{
 use rmcp::ServiceExt as _;
 use serde_json::{Value, json};
 use tempfile::Builder as TempDirBuilder;
-use tokio::io::{
-    AsyncBufReadExt as _, AsyncWriteExt as _, BufReader, DuplexStream, ReadHalf, WriteHalf, duplex,
-    split,
+use tokio::{
+    io::{
+        AsyncBufReadExt as _, AsyncWriteExt as _, BufReader, DuplexStream, ReadHalf, WriteHalf,
+        duplex, split,
+    },
+    task::JoinHandle,
 };
-use tokio::task::JoinHandle;
-use wiremock::matchers::{body_partial_json, method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{body_partial_json, method, path},
+};
 
 struct DuplexMcpClient {
     reader: BufReader<ReadHalf<DuplexStream>>,

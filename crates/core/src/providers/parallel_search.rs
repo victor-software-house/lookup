@@ -5,16 +5,17 @@
 use std::collections::BTreeMap;
 
 use jiff::civil::Date as CivilDate;
-use lookup_parallel_api::client::V1SearchV1SearchPostParams;
-use lookup_parallel_api::types::{
-    AdvancedSearchSettings, FetchPolicy, SourcePolicy, V1SearchRequest, V1SearchRequestMode0,
+use lookup_parallel_api::{
+    ApiKey as ParallelKey, Client as ParallelClient,
+    client::V1SearchV1SearchPostParams,
+    types::{
+        AdvancedSearchSettings, FetchPolicy, SourcePolicy, V1SearchRequest, V1SearchRequestMode0,
+    },
 };
-use lookup_parallel_api::{ApiKey as ParallelKey, Client as ParallelClient};
 use reqwest::Client;
 
 use super::search::{SearchHit, SearchQuery, SearchResult, validate_additional_queries};
-use crate::config::ParallelSearchMode;
-use crate::paid_fetch::redact_secret;
+use crate::{config::ParallelSearchMode, paid_fetch::redact_secret};
 
 pub(crate) async fn search_parallel(
     http: &Client,

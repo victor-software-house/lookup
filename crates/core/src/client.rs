@@ -12,62 +12,71 @@ pub mod render;
 mod research;
 mod site;
 
-use std::collections::BTreeMap;
-use std::env;
-use std::path::PathBuf;
-use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::{
+    collections::BTreeMap,
+    env,
+    path::PathBuf,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use reqwest::{Client, StatusCode};
-use unixd::cache::{Cache, Policy};
-use unixd::tokio::AsyncRpcError;
+use unixd::{
+    cache::{Cache, Policy},
+    tokio::AsyncRpcError,
+};
 use url::Url;
 
-pub use self::builder::{ClientBuildError, LookupClientBuilder};
-pub use self::options::{
-    AnswerCallOptions, CodeCallOptions, CrawlCallOptions, DecideCallOptions, DocsCallOptions,
-    FetchCallOptions, MapCallOptions, PkgCallOptions, SearchCallOptions, SynthesizeCallOptions,
+pub use self::{
+    builder::{ClientBuildError, LookupClientBuilder},
+    options::{
+        AnswerCallOptions, CodeCallOptions, CrawlCallOptions, DecideCallOptions, DocsCallOptions,
+        FetchCallOptions, MapCallOptions, PkgCallOptions, SearchCallOptions, SynthesizeCallOptions,
+    },
 };
-use crate::answer::{
-    AnswerEndpoints, AnswerError, AnswerQuery, AnswerResult, AnswerRetryPolicy, answer_cache_key,
-    run_answer,
+use crate::{
+    answer::{
+        AnswerEndpoints, AnswerError, AnswerQuery, AnswerResult, AnswerRetryPolicy,
+        answer_cache_key, run_answer,
+    },
+    cache::{
+        CachePolicy, CacheSpec, CacheStatus, CallTelemetry, PaidMode, cached_request,
+        fetch_cached_with_ttl_lazy,
+    },
+    code::{
+        CodeCredentials, CodeEndpoints, CodeError, CodeResult, CodeRunContext, code_cache_key,
+        run_code_search,
+    },
+    config::{Config, SearchProvider, load_config},
+    credentials::{SecretBroker, github::GitHubAuth},
+    daemon::{DaemonRequest, default_socket_path, try_daemon_fetch},
+    decisions::{
+        DecideEndpoints, DecideError, DecideQuery, DecideResult, DecisionCalibration,
+        DecisionQuestion, decide_cache_key, parse_decision_specs, parse_decision_specs_with_prefix,
+        run_decide,
+    },
+    docs::DocsEndpoints,
+    fetch::{
+        FetchError, FetchOptions, FetchResult, FreeFetchOutcome, HostCapabilityCache, normalize_url,
+    },
+    http::HttpError,
+    paid_fetch::{
+        LazyPaidFetchOptions, LazyPaidKeys, PaidEndpoints, PaidKeys, fetch_with_paid_lazy,
+        firecrawl_batch::{
+            FirecrawlBatchError, FirecrawlBatchScrapeRequest, FirecrawlBatchScrapeResult,
+            FirecrawlExtractRequest, FirecrawlExtractResult, batch_scrape_firecrawl,
+            extract_firecrawl,
+        },
+    },
+    pkg::PkgEndpoints,
+    providers::firecrawl_search::KeylessPolicy,
+    render::format_search_evidence,
+    search::{
+        SearchEndpoints, SearchError, SearchQuery, SearchResult, resolved_exa_search_mode,
+        run_search, search_cache_key,
+    },
+    ssrf::{HostPolicy, check_url_syntax},
 };
-use crate::cache::{
-    CachePolicy, CacheSpec, CacheStatus, CallTelemetry, PaidMode, cached_request,
-    fetch_cached_with_ttl_lazy,
-};
-use crate::code::{
-    CodeCredentials, CodeEndpoints, CodeError, CodeResult, CodeRunContext, code_cache_key,
-    run_code_search,
-};
-use crate::config::{Config, SearchProvider, load_config};
-use crate::credentials::SecretBroker;
-use crate::credentials::github::GitHubAuth;
-use crate::daemon::{DaemonRequest, default_socket_path, try_daemon_fetch};
-use crate::decisions::{
-    DecideEndpoints, DecideError, DecideQuery, DecideResult, DecisionCalibration, DecisionQuestion,
-    decide_cache_key, parse_decision_specs, parse_decision_specs_with_prefix, run_decide,
-};
-use crate::docs::DocsEndpoints;
-use crate::fetch::{
-    FetchError, FetchOptions, FetchResult, FreeFetchOutcome, HostCapabilityCache, normalize_url,
-};
-use crate::http::HttpError;
-use crate::paid_fetch::firecrawl_batch::{
-    FirecrawlBatchError, FirecrawlBatchScrapeRequest, FirecrawlBatchScrapeResult,
-    FirecrawlExtractRequest, FirecrawlExtractResult, batch_scrape_firecrawl, extract_firecrawl,
-};
-use crate::paid_fetch::{
-    LazyPaidFetchOptions, LazyPaidKeys, PaidEndpoints, PaidKeys, fetch_with_paid_lazy,
-};
-use crate::pkg::PkgEndpoints;
-use crate::providers::firecrawl_search::KeylessPolicy;
-use crate::render::format_search_evidence;
-use crate::search::{
-    SearchEndpoints, SearchError, SearchQuery, SearchResult, resolved_exa_search_mode, run_search,
-    search_cache_key,
-};
-use crate::ssrf::{HostPolicy, check_url_syntax};
 
 /// Default HTTP timeout applied when a search runs on Exa `type=deep` (via
 /// `synthesize`, explicit `--type deep`, config, `additionalQueries`, or

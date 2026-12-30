@@ -4,10 +4,13 @@ use std::path::PathBuf;
 
 use anyhow::Result;
 use ctl_core::prelude::*;
-use lookup_core::cache::resolve_cache_root;
-use lookup_core::config::Config;
-use lookup_core::daemon::{
-    DaemonBind, default_socket_path, install_service, serve_daemon_with_config, uninstall_service,
+use lookup_core::{
+    cache::resolve_cache_root,
+    config::Config,
+    daemon::{
+        DaemonBind, default_socket_path, install_service, serve_daemon_with_config,
+        uninstall_service,
+    },
 };
 use unixd::os::shutdown::Shutdown;
 

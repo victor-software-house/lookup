@@ -1,43 +1,53 @@
 //! Optional per-user Unix-socket daemon built on `unixd` (`unixd-tokio`
 //! + `unixd-service` + `unixd-os`) for cross-invocation request coalescing.
 
-use std::error::Error;
-use std::ffi::OsString;
-use std::os::unix::net::UnixListener as StdUnixListener;
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::time::Duration;
-use std::{env, fmt, fs, io};
+use std::{
+    env,
+    error::Error,
+    ffi::OsString,
+    fmt, fs, io,
+    os::unix::net::UnixListener as StdUnixListener,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
 
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use tokio::time;
-use unixd::cache::{Cache, Error as CacheError, Policy};
-use unixd::os::lock::{InstanceLock, LockError};
-use unixd::os::private::{PathError, ensure_private_dir};
-use unixd::os::runtime::RuntimeDir;
-use unixd::os::shutdown::Shutdown;
-use unixd::os::socket::{SocketProbe, bind_private_socket, probe_socket};
-use unixd::protocol::{Failure, Lifecycle, Limits, Protocol};
-use unixd::service::{
-    InstallError, InstallOptions, Service, adopt_activated_listener, install, uninstall,
-};
-use unixd::tokio::{
-    AsyncFlightError, AsyncRpcClient, AsyncRpcError, AsyncRpcHandler, AsyncRpcServer,
-    AsyncSingleFlight,
+use unixd::{
+    cache::{Cache, Error as CacheError, Policy},
+    os::{
+        lock::{InstanceLock, LockError},
+        private::{PathError, ensure_private_dir},
+        runtime::RuntimeDir,
+        shutdown::Shutdown,
+        socket::{SocketProbe, bind_private_socket, probe_socket},
+    },
+    protocol::{Failure, Lifecycle, Limits, Protocol},
+    service::{
+        InstallError, InstallOptions, Service, adopt_activated_listener, install, uninstall,
+    },
+    tokio::{
+        AsyncFlightError, AsyncRpcClient, AsyncRpcError, AsyncRpcHandler, AsyncRpcServer,
+        AsyncSingleFlight,
+    },
 };
 
-use crate::cache::{
-    CachePolicy, CacheStatus, CallTelemetry, MemoryHotCache, PaidMode, fetch_cache_key_for_options,
-    fetch_cached_with_ttl_lazy, open_cache, open_cache_with_limits,
+use crate::{
+    cache::{
+        CachePolicy, CacheStatus, CallTelemetry, MemoryHotCache, PaidMode,
+        fetch_cache_key_for_options, fetch_cached_with_ttl_lazy, open_cache,
+        open_cache_with_limits,
+    },
+    config::{Config, HttpConfig, PaidFetchProvider, TtlWindow},
+    credentials::SecretBroker,
+    fetch::{FetchError, FetchOptions, FetchResult, HostCapabilityCache, normalize_url},
+    http::{HttpError, build_fetch_client, build_fetch_client_with},
+    paid_fetch::{LazyPaidFetchOptions, LazyPaidKeys, PaidEndpoints},
+    providers::firecrawl_search::KeylessPolicy,
+    ssrf::{HostPolicy, check_url_syntax},
 };
-use crate::config::{Config, HttpConfig, PaidFetchProvider, TtlWindow};
-use crate::credentials::SecretBroker;
-use crate::fetch::{FetchError, FetchOptions, FetchResult, HostCapabilityCache, normalize_url};
-use crate::http::{HttpError, build_fetch_client, build_fetch_client_with};
-use crate::paid_fetch::{LazyPaidFetchOptions, LazyPaidKeys, PaidEndpoints};
-use crate::providers::firecrawl_search::KeylessPolicy;
-use crate::ssrf::{HostPolicy, check_url_syntax};
 
 /// Wire protocol version spoken between `lookup` CLI and `lookup daemon`.
 pub const LOOKUP_PROTOCOL: Protocol = Protocol::new(1);
@@ -585,6 +595,14 @@ fn map_path_err(error: PathError) -> DaemonError {
     }
 }
 
+fn ensure_socket_dir(socket_path: &Path) -> Result<&Path, DaemonError> {
+    let Some(dir) = socket_path.parent() else {
+        return Err(DaemonError::UnsafePath);
+    };
+    ensure_private_dir(dir).map_err(map_path_err)?;
+    Ok(dir)
+}
+
 fn acquire_listener(bind: DaemonBind) -> Result<(StdUnixListener, ManagedGuard), DaemonError> {
     match bind {
         DaemonBind::Activated => {
@@ -598,10 +616,7 @@ fn acquire_listener(bind: DaemonBind) -> Result<(StdUnixListener, ManagedGuard),
             ))
         }
         DaemonBind::Managed(socket_path) => {
-            let Some(dir) = socket_path.parent() else {
-                return Err(DaemonError::UnsafePath);
-            };
-            ensure_private_dir(dir).map_err(map_path_err)?;
+            let dir = ensure_socket_dir(&socket_path)?;
             let lock =
                 InstanceLock::try_acquire(dir.join("daemon.lock")).map_err(|err| match err {
                     LockError::AlreadyHeld => DaemonError::AlreadyRunning,
@@ -625,6 +640,7 @@ fn acquire_listener(bind: DaemonBind) -> Result<(StdUnixListener, ManagedGuard),
             ))
         }
         DaemonBind::Bound(socket_path) => {
+            ensure_socket_dir(&socket_path)?;
             let listener = bind_private_socket(&socket_path).map_err(map_path_err)?;
             Ok((
                 listener,

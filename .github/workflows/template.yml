@@ -42,14 +42,13 @@ jobs:
   # It installs its tools through the release mirror with a session token.
   template:
     if: ${{ !github.event.pull_request.draft }}
-    uses: victor-software-house/actions/.github/workflows/template-check.yml@dbc39e68f816870345dc407de5a2cb2d45722cc6 # main, 2026-12-26
+    uses: victor-software-house/actions/.github/workflows/template-check.yml@9ba015b38d940ed2341c1432d01bb101b305e87e # main, 2026-12-29
     permissions:
       contents: read
       # The mise action exchanges it for the mirror's session token.
       id-token: write
       issues: write
     with:
-      mise-version: 2026.12.18
       runner: ubuntu-26.04
       # A pull request that changes none of these files skips the check, which
       # still reports. The list has every file the template renders, whole
@@ -70,7 +69,6 @@ jobs:
         sgconfig.yml
         .lefthook/**
         .miserc.toml
-        .oxfmtrc.json
         .rumdl.toml
         .typos.toml
         Cargo.toml
@@ -80,6 +78,7 @@ jobs:
         deny.toml
         knip.jsonc
         lefthook.yml
+        .mise-tasks/**
         mise-tasks/**
         mise.ci.toml
         mise.checks.toml
@@ -87,13 +86,11 @@ jobs:
         mise.semver.toml
         mise.dev.toml
         mise.toml
-        oxlint.config.ts
         rust-toolchain.toml
         rustfmt.toml
         stylex.plugin.ts
         tombi.toml
         tsconfig.json
-        tsdown.config.ts
     secrets:
       RELEASE_MIRROR_URL: ${{ secrets.RELEASE_MIRROR_URL }}
       RELEASE_MIRROR_CI_KEY: ${{ secrets.RELEASE_MIRROR_CI_KEY }}

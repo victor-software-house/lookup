@@ -1,23 +1,27 @@
 //! GitHub App OAuth Device Flow ([RFC 8628](https://datatracker.ietf.org/doc/html/rfc8628))
 //! and rotating refresh-token exchange backed by [`super::SecretBroker`].
 
-use std::collections::HashMap;
-use std::fmt;
-use std::sync::Mutex;
-use std::time::{Duration, Instant as StdInstant, SystemTime, UNIX_EPOCH};
+use std::{
+    collections::HashMap,
+    fmt,
+    sync::Mutex,
+    time::{Duration, Instant as StdInstant, SystemTime, UNIX_EPOCH},
+};
 
-use reqwest::Client;
-use reqwest::header::{ACCEPT, CONTENT_TYPE};
+use reqwest::{
+    Client,
+    header::{ACCEPT, CONTENT_TYPE},
+};
 use serde::{Deserialize, Serialize};
 use tokio::time::{self, Instant};
 use unixd::secrets::Zeroize as _;
-use url::Url;
-use url::form_urlencoded::Serializer;
+use url::{Url, form_urlencoded::Serializer};
 
-use super::github::GitHubAuthError;
-use super::{SecretBroker, non_empty_env};
-use crate::config::{GitHubConfig, normalize_github_host};
-use crate::http::read_bounded_utf8;
+use super::{SecretBroker, github::GitHubAuthError, non_empty_env};
+use crate::{
+    config::{GitHubConfig, normalize_github_host},
+    http::read_bounded_utf8,
+};
 
 /// Default lead time before token expiry that triggers a single-flight
 /// `refresh_token` exchange (120 seconds).
@@ -232,39 +236,43 @@ async fn resolve_oauth_client_id_with_defaults(
     env_policy: EnvReadPolicy,
     origin_security: OriginSecurity,
 ) -> Result<String, GitHubAuthError> {
-    if let Some(id) = explicit.map(str::trim).filter(|val| !val.is_empty()) {
-        return Ok(id.to_owned());
+    let direct = explicit
+        .map(str::trim)
+        .filter(|val| !val.is_empty())
+        .map(str::to_owned)
+        .or_else(|| {
+            (env_policy == EnvReadPolicy::Enabled)
+                .then(|| non_empty_env("LOOKUP_GITHUB_CLIENT_ID"))
+                .flatten()
+                .map(|id| id.trim().to_owned())
+        });
+    if let Some(id) = direct {
+        return Ok(id);
     }
-    if env_policy == EnvReadPolicy::Enabled
-        && let Some(id) = non_empty_env("LOOKUP_GITHUB_CLIENT_ID")
-    {
-        return Ok(id.trim().to_owned());
-    }
+
     let configured = config.oauth_client_id.trim();
     let default_id = baked_default.oauth_client_id.trim();
     let manifest_url = config.oauth_client_id_url.trim();
     let uses_default_manifest = manifest_url == baked_default.oauth_client_id_url.trim();
 
     if !configured.is_empty() && configured != default_id {
-        return Ok(configured.to_owned());
-    }
-    if host != "github.com" {
+        Ok(configured.to_owned())
+    } else if host != "github.com" {
         if manifest_url.is_empty() || uses_default_manifest {
-            return Err(GitHubAuthError::MissingClientId);
-        }
-        return fetch_client_id_manifest(client, manifest_url, origin_security).await;
-    }
-    if manifest_url.is_empty() {
-        return if configured.is_empty() {
             Err(GitHubAuthError::MissingClientId)
         } else {
-            Ok(configured.to_owned())
-        };
-    }
-    match fetch_client_id_manifest(client, manifest_url, origin_security).await {
-        Ok(live_id) => Ok(live_id),
-        Err(_) if uses_default_manifest && !configured.is_empty() => Ok(configured.to_owned()),
-        Err(err) => Err(err),
+            fetch_client_id_manifest(client, manifest_url, origin_security).await
+        }
+    } else if manifest_url.is_empty() {
+        (!configured.is_empty())
+            .then(|| configured.to_owned())
+            .ok_or(GitHubAuthError::MissingClientId)
+    } else {
+        match fetch_client_id_manifest(client, manifest_url, origin_security).await {
+            Ok(live_id) => Ok(live_id),
+            Err(_) if uses_default_manifest && !configured.is_empty() => Ok(configured.to_owned()),
+            Err(err) => Err(err),
+        }
     }
 }
 
@@ -277,12 +285,12 @@ async fn fetch_client_id_manifest(
         url: manifest_url.to_owned(),
         detail: err.to_string(),
     })?;
-    if parsed.scheme() != "https" && origin_security == OriginSecurity::HttpsOnly {
-        return Err(GitHubAuthError::InvalidEndpoint {
+    (parsed.scheme() == "https" || origin_security != OriginSecurity::HttpsOnly)
+        .then_some(())
+        .ok_or_else(|| GitHubAuthError::InvalidEndpoint {
             url: manifest_url.to_owned(),
             detail: "manifest URL must use https".to_owned(),
-        });
-    }
+        })?;
     let response = client
         .get(parsed)
         .timeout(MANIFEST_FETCH_TIMEOUT)
@@ -294,12 +302,13 @@ async fn fetch_client_id_manifest(
             detail: err.to_string(),
         })?;
     let status = response.status();
-    if !status.is_success() {
-        return Err(GitHubAuthError::ManifestFetch {
+    status
+        .is_success()
+        .then_some(())
+        .ok_or_else(|| GitHubAuthError::ManifestFetch {
             url: manifest_url.to_owned(),
             detail: format!("HTTP {}", status.as_u16()),
-        });
-    }
+        })?;
     let body = read_small_text(response).await?;
     let manifest: GitHubAppManifest =
         serde_json::from_str(&body).map_err(|err| GitHubAuthError::ManifestFetch {
@@ -307,10 +316,9 @@ async fn fetch_client_id_manifest(
             detail: err.to_string(),
         })?;
     let trimmed = manifest.client_id.trim();
-    if trimmed.is_empty() {
-        return Err(GitHubAuthError::MissingClientId);
-    }
-    Ok(trimmed.to_owned())
+    (!trimmed.is_empty())
+        .then(|| trimmed.to_owned())
+        .ok_or(GitHubAuthError::MissingClientId)
 }
 
 /// Runs the full RFC 8628 Device Flow against `oauth_base` (typically
@@ -390,11 +398,11 @@ async fn poll_device_token(
 
     loop {
         let now = Instant::now();
-        if now >= deadline {
-            return Err(GitHubAuthError::DeviceFlowExpired);
-        }
-        let sleep_for = interval.min(deadline.saturating_duration_since(now));
-        time::sleep(sleep_for).await;
+        let remaining = deadline
+            .checked_duration_since(now)
+            .filter(|dur| !dur.is_zero())
+            .ok_or(GitHubAuthError::DeviceFlowExpired)?;
+        time::sleep(interval.min(remaining)).await;
 
         let form_body = Serializer::new(String::new())
             .append_pair("client_id", client_id)
@@ -412,37 +420,38 @@ async fn poll_device_token(
             .map_err(|source| GitHubAuthError::Http { source })?;
         let status = response.status();
         let raw = read_small_text(response).await?;
-        if !status.is_success() {
-            return Err(GitHubAuthError::HttpStatus {
+        status
+            .is_success()
+            .then_some(())
+            .ok_or_else(|| GitHubAuthError::HttpStatus {
                 status: status.as_u16(),
-                detail: raw,
-            });
-        }
+                detail: raw.clone(),
+            })?;
         let parsed: TokenExchangeResponse =
             serde_json::from_str(&raw).map_err(|err| GitHubAuthError::InvalidResponse {
                 detail: err.to_string(),
             })?;
 
-        if let Some(session) = session_from_exchange(host, client_id, &parsed) {
-            return Ok(session);
-        }
-
-        match parsed.error.as_deref() {
-            Some("authorization_pending") => {}
-            Some("slow_down") => {
+        match (
+            session_from_exchange(host, client_id, &parsed),
+            parsed.error.as_deref(),
+        ) {
+            (Some(session), _) => return Ok(session),
+            (None, Some("authorization_pending")) => {}
+            (None, Some("slow_down")) => {
                 interval = parsed
                     .interval
                     .map_or_else(|| interval + Duration::from_secs(5), Duration::from_secs);
             }
-            Some("expired_token") => return Err(GitHubAuthError::DeviceFlowExpired),
-            Some("access_denied") => return Err(GitHubAuthError::DeviceFlowDenied),
-            Some(code) => {
+            (None, Some("expired_token")) => return Err(GitHubAuthError::DeviceFlowExpired),
+            (None, Some("access_denied")) => return Err(GitHubAuthError::DeviceFlowDenied),
+            (None, Some(code)) => {
                 return Err(GitHubAuthError::DeviceFlowRejected {
                     code: code.to_owned(),
                     description: parsed.error_description.unwrap_or_default(),
                 });
             }
-            None => {
+            (None, None) => {
                 return Err(GitHubAuthError::InvalidResponse {
                     detail: "token response contained neither access_token nor error".to_owned(),
                 });
@@ -463,16 +472,14 @@ pub(crate) async fn refresh_oauth_session(
     oauth_base: &str,
     current: &GitHubOAuthSession,
 ) -> Result<GitHubOAuthSession, GitHubAuthError> {
-    let Some(refresh_token) = current
+    let refresh_token = current
         .refresh_token
         .as_deref()
         .map(str::trim)
         .filter(|val| !val.is_empty())
-    else {
-        return Err(GitHubAuthError::RefreshFailed {
+        .ok_or_else(|| GitHubAuthError::RefreshFailed {
             detail: "stored session has no refresh_token".to_owned(),
-        });
-    };
+        })?;
     let token_url = join_oauth_endpoint(oauth_base, "/login/oauth/access_token")?;
     let form_body = Serializer::new(String::new())
         .append_pair("client_id", &current.client_id)
@@ -490,22 +497,22 @@ pub(crate) async fn refresh_oauth_session(
         .map_err(|source| GitHubAuthError::Http { source })?;
     let status = response.status();
     let raw = read_small_text(response).await?;
-    if !status.is_success() {
-        return Err(GitHubAuthError::RefreshFailed {
+    status
+        .is_success()
+        .then_some(())
+        .ok_or_else(|| GitHubAuthError::RefreshFailed {
             detail: format!("HTTP {}: {raw}", status.as_u16()),
-        });
-    }
+        })?;
     let parsed: TokenExchangeResponse =
         serde_json::from_str(&raw).map_err(|err| GitHubAuthError::InvalidResponse {
             detail: err.to_string(),
         })?;
-    if let Some(session) = session_from_exchange(&current.host, &current.client_id, &parsed) {
-        return Ok(session);
-    }
-    let code = parsed.error.unwrap_or_else(|| "unknown_error".to_owned());
-    let desc = parsed.error_description.unwrap_or_default();
-    let detail = if desc.is_empty() { code } else { format!("{code}: {desc}") };
-    Err(GitHubAuthError::RefreshFailed { detail })
+    session_from_exchange(&current.host, &current.client_id, &parsed).ok_or_else(|| {
+        let code = parsed.error.unwrap_or_else(|| "unknown_error".to_owned());
+        let desc = parsed.error_description.unwrap_or_default();
+        let detail = if desc.is_empty() { code } else { format!("{code}: {desc}") };
+        GitHubAuthError::RefreshFailed { detail }
+    })
 }
 
 fn session_from_exchange(

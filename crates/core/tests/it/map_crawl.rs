@@ -5,15 +5,19 @@
 //! query-param dedup, and SSRF host bounds).
 
 use indoc::{formatdoc, indoc};
-use lookup_core::cache::{CachePolicy, PaidMode};
-use lookup_core::client::{CrawlCallOptions, LookupClient, MapCallOptions};
-use lookup_core::config::{Config, HttpConfig};
-use lookup_core::crawl::CrawlError;
-use lookup_core::map::MapError;
-use lookup_core::paid_fetch::{PaidEndpoints, PaidKeys};
+use lookup_core::{
+    cache::{CachePolicy, PaidMode},
+    client::{CrawlCallOptions, LookupClient, MapCallOptions},
+    config::{Config, HttpConfig},
+    crawl::CrawlError,
+    map::MapError,
+    paid_fetch::{PaidEndpoints, PaidKeys},
+};
 use serde_json::json;
-use wiremock::matchers::{header, method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{header, method, path},
+};
 
 #[tokio::test]
 async fn map_discovers_and_filters_from_llms_txt_nested_sitemap_and_html_links() {

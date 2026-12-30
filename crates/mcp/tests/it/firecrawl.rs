@@ -1,14 +1,15 @@
 //! Synthetic `.test` integration tests for MCP `search` with Firecrawl
 //! Alexandria tool discovery.
 
-use lookup_core::client::LookupClient;
-use lookup_core::config::Config;
-use lookup_core::paid_fetch::PaidKeys;
-use lookup_core::search::SearchEndpoints;
+use lookup_core::{
+    client::LookupClient, config::Config, paid_fetch::PaidKeys, search::SearchEndpoints,
+};
 use lookup_mcp::{LookupMcpServer, SearchToolParams};
 use serde_json::json;
-use wiremock::matchers::{method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{method, path},
+};
 
 #[tokio::test]
 async fn mcp_search_firecrawl_returns_structured_alexandria_tools_and_markdown() {

@@ -28,41 +28,48 @@ mod firecrawl;
 mod github;
 mod limits;
 
-use std::collections::HashSet;
-use std::error::Error;
-use std::hash::Hash;
-use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
-use std::str::FromStr;
-use std::time::Duration;
-use std::{env, fmt, fs, io};
+use std::{
+    collections::HashSet,
+    env,
+    error::Error,
+    fmt, fs,
+    hash::Hash,
+    io::{self, ErrorKind},
+    path::{Path, PathBuf},
+    str::FromStr,
+    time::Duration,
+};
 
 use bok::{EnumStr, With};
 use serde::Deserialize;
 use unixd::os::duration::deserialize as deserialize_duration;
 
-use self::code::RawCodeConfig;
-pub use self::code::{
-    CodeConfig, DEFAULT_CODE_LIMIT, DEFAULT_GITLAB_BASE_URL, DEFAULT_GREP_APP_MCP_URL,
-    DEFAULT_SOURCEGRAPH_ENDPOINT, MAX_CODE_LIMIT, default_code_order,
+use self::{
+    code::RawCodeConfig,
+    dev_indexes::{RawDocsConfig, RawPkgConfig},
+    limits::RawDecideConfig,
 };
-pub use self::dev_indexes::{
-    DEFAULT_CONTEXT7_URL, DEFAULT_CRATES_IO_URL, DEFAULT_DEEPWIKI_MCP_URL, DEFAULT_DEPS_DEV_URL,
-    DEFAULT_DOCS_RS_URL, DEFAULT_INDEX_LIMIT, DEFAULT_NPM_REGISTRY_URL, DEFAULT_OSV_URL,
-    DEFAULT_PKG_GO_DEV_URL, DocsConfig, MAX_INDEX_LIMIT, PkgConfig, default_docs_order,
-    default_pkg_order,
-};
-use self::dev_indexes::{RawDocsConfig, RawPkgConfig};
-pub use self::firecrawl::{
-    DEFAULT_FIRECRAWL_BATCH_POLL_INTERVAL, DEFAULT_FIRECRAWL_BATCH_TIMEOUT, FirecrawlConfig,
-    FirecrawlSearchLane,
-};
-pub use self::github::{GitHubConfig, default_api_base_for_host, normalize_github_host};
-use self::limits::RawDecideConfig;
-pub use self::limits::{
-    CacheConfig, CacheTtls, CrawlConfig, DaemonConfig, DecideConfig, HttpConfig, McpConfig,
-    MemoryCacheConfig, SecretsConfig, TtlWindow, default_decide_long_order,
-    default_decide_short_order,
+pub use self::{
+    code::{
+        CodeConfig, DEFAULT_CODE_LIMIT, DEFAULT_GITLAB_BASE_URL, DEFAULT_GREP_APP_MCP_URL,
+        DEFAULT_SOURCEGRAPH_ENDPOINT, MAX_CODE_LIMIT, default_code_order,
+    },
+    dev_indexes::{
+        DEFAULT_CONTEXT7_URL, DEFAULT_CRATES_IO_URL, DEFAULT_DEEPWIKI_MCP_URL,
+        DEFAULT_DEPS_DEV_URL, DEFAULT_DOCS_RS_URL, DEFAULT_INDEX_LIMIT, DEFAULT_NPM_REGISTRY_URL,
+        DEFAULT_OSV_URL, DEFAULT_PKG_GO_DEV_URL, DocsConfig, MAX_INDEX_LIMIT, PkgConfig,
+        default_docs_order, default_pkg_order,
+    },
+    firecrawl::{
+        DEFAULT_FIRECRAWL_BATCH_POLL_INTERVAL, DEFAULT_FIRECRAWL_BATCH_TIMEOUT, FirecrawlConfig,
+        FirecrawlSearchLane,
+    },
+    github::{GitHubConfig, default_api_base_for_host, normalize_github_host},
+    limits::{
+        CacheConfig, CacheTtls, CrawlConfig, DaemonConfig, DecideConfig, HttpConfig, McpConfig,
+        MemoryCacheConfig, SecretsConfig, TtlWindow, default_decide_long_order,
+        default_decide_short_order,
+    },
 };
 pub use crate::providers::{
     AnswerProvider, CodeProvider, DecideProvider, DocsProvider, PaidFetchProvider,
@@ -71,9 +78,15 @@ pub use crate::providers::{
 };
 
 /// Exa `/search` mode.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, EnumStr)]
-#[bok(rename_all = "kebab-case", copy, trim, case_insensitive, no_from_str)]
-#[serde(rename_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, EnumStr)]
+#[bok(
+    rename_all = "kebab-case",
+    copy,
+    trim,
+    case_insensitive,
+    no_from_str,
+    deserialize
+)]
 pub enum ExaSearchMode {
     /// Sub-second low-latency cached search.
     Instant,
@@ -123,9 +136,8 @@ impl FromStr for ExaSearchMode {
 }
 
 /// Perplexity Search API `search_type`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, EnumStr)]
-#[bok(rename_all = "lowercase", copy, no_from_str)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, EnumStr)]
+#[bok(rename_all = "lowercase", copy, no_from_str, deserialize)]
 pub enum PerplexitySearchMode {
     /// Low-latency, low-cost search (`$1 / 1k`).
     #[default]
@@ -135,9 +147,8 @@ pub enum PerplexitySearchMode {
 }
 
 /// Perplexity Agent API effort level (also accepted under the `preset` alias).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, EnumStr)]
-#[bok(rename_all = "lowercase", copy, no_from_str)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, EnumStr)]
+#[bok(rename_all = "lowercase", copy, no_from_str, deserialize)]
 pub enum PerplexityEffort {
     /// Lowest latency and cost.
     #[default]
@@ -260,9 +271,15 @@ pub struct ExaConfig {
 }
 
 /// Parallel `/v1/search` mode (`turbo`, `fast`, `basic`, or `advanced`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, EnumStr)]
-#[bok(rename_all = "lowercase", copy, trim, case_insensitive, no_from_str)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, EnumStr)]
+#[bok(
+    rename_all = "lowercase",
+    copy,
+    trim,
+    case_insensitive,
+    no_from_str,
+    deserialize
+)]
 pub enum ParallelSearchMode {
     /// Fastest response tier.
     Turbo,
@@ -487,19 +504,20 @@ pub fn default_config_path() -> Option<PathBuf> {
 ///
 /// Returns [`ConfigError`] if reading, parsing, or validating fails.
 pub fn load_config(explicit_path: Option<&Path>) -> Result<Config, ConfigError> {
-    if let Some(path) = explicit_path {
-        return load_config_file(path);
-    }
-    if let Some(env_path) = env::var_os("LOOKUP_CONFIG").filter(|val| !val.is_empty()) {
-        return load_config_file(Path::new(&env_path));
-    }
-    let Some(path) = default_config_path() else {
-        return Ok(Config::default());
-    };
-    match fs::read_to_string(&path) {
-        Ok(text) => parse_config(&text),
-        Err(err) if err.kind() == ErrorKind::NotFound => Ok(Config::default()),
-        Err(source) => Err(ConfigError::Io { path, source }),
+    match (
+        explicit_path,
+        env::var_os("LOOKUP_CONFIG").filter(|val| !val.is_empty()),
+    ) {
+        (Some(path), _) => load_config_file(path),
+        (None, Some(env_path)) => load_config_file(Path::new(&env_path)),
+        (None, None) => default_config_path().map_or_else(
+            || Ok(Config::default()),
+            |path| match fs::read_to_string(&path) {
+                Ok(text) => parse_config(&text),
+                Err(err) if err.kind() == ErrorKind::NotFound => Ok(Config::default()),
+                Err(source) => Err(ConfigError::Io { path, source }),
+            },
+        ),
     }
 }
 
@@ -613,61 +631,58 @@ fn resolve_perplexity_target(raw: RawPerplexityConfig) -> Result<PerplexityTarge
 }
 
 fn validate_limits(config: &Config) -> Result<(), ConfigError> {
-    if let Some(max_age) = config.parallel.max_age_seconds
-        && max_age < 600
-    {
-        return Err(ConfigError::Invalid {
-            key: "parallel.max_age_seconds",
-            message: "must be at least 600 seconds".to_owned(),
-        });
-    }
-    if config.http.timeout.is_zero() {
-        return Err(ConfigError::Invalid {
-            key: "http.timeout",
-            message: "timeout must be greater than zero".to_owned(),
-        });
-    }
-    if config.http.max_body_bytes == 0 {
-        return Err(ConfigError::Invalid {
-            key: "http.max_body_bytes",
-            message: "max_body_bytes must be greater than zero".to_owned(),
-        });
-    }
-    if config.crawl.max_pages == 0 || config.crawl.concurrency == 0 {
-        return Err(ConfigError::Invalid {
-            key: "crawl",
-            message: "`crawl.max_pages` and `crawl.concurrency` must be at least 1".to_owned(),
-        });
-    }
-    if config.daemon.limits.max_concurrent_rpc == 0 || config.daemon.limits.max_frame_bytes == 0 {
-        return Err(ConfigError::Invalid {
-            key: "daemon",
-            message: "`daemon.max_concurrent_rpc` and `daemon.max_frame_bytes` must be at least 1"
-                .to_owned(),
-        });
-    }
-    if let Some(cmd) = &config.secrets.command
-        && cmd.first().is_none_or(|arg| arg.trim().is_empty())
-    {
-        return Err(ConfigError::Invalid {
-            key: "secrets.command",
-            message: "secret command must contain a non-empty program name".to_owned(),
-        });
-    }
-    if config.mcp.default_read_chars == 0
-        || config.mcp.default_read_chars > config.mcp.max_read_chars
-    {
-        return Err(ConfigError::Invalid {
-            key: "mcp.default_read_chars",
-            message: "must be between 1 and `mcp.max_read_chars`".to_owned(),
-        });
-    }
-    if config.mcp.max_session_pages == 0 || config.mcp.max_session_bytes == 0 {
-        return Err(ConfigError::Invalid {
-            key: "mcp",
-            message: "`mcp.max_session_pages` and `mcp.max_session_bytes` must be at least 1"
-                .to_owned(),
-        });
+    let checks: [(bool, &'static str, &'static str); 8] = [
+        (
+            config.parallel.max_age_seconds.is_none_or(|age| age >= 600),
+            "parallel.max_age_seconds",
+            "must be at least 600 seconds",
+        ),
+        (
+            !config.http.timeout.is_zero(),
+            "http.timeout",
+            "timeout must be greater than zero",
+        ),
+        (
+            config.http.max_body_bytes > 0,
+            "http.max_body_bytes",
+            "max_body_bytes must be greater than zero",
+        ),
+        (
+            config.crawl.max_pages > 0 && config.crawl.concurrency > 0,
+            "crawl",
+            "`crawl.max_pages` and `crawl.concurrency` must be at least 1",
+        ),
+        (
+            config.daemon.limits.max_concurrent_rpc > 0 && config.daemon.limits.max_frame_bytes > 0,
+            "daemon",
+            "`daemon.max_concurrent_rpc` and `daemon.max_frame_bytes` must be at least 1",
+        ),
+        (
+            config
+                .secrets
+                .command
+                .as_ref()
+                .is_none_or(|cmd| cmd.first().is_some_and(|arg| !arg.trim().is_empty())),
+            "secrets.command",
+            "secret command must contain a non-empty program name",
+        ),
+        (
+            config.mcp.default_read_chars > 0
+                && config.mcp.default_read_chars <= config.mcp.max_read_chars,
+            "mcp.default_read_chars",
+            "must be between 1 and `mcp.max_read_chars`",
+        ),
+        (
+            config.mcp.max_session_pages > 0 && config.mcp.max_session_bytes > 0,
+            "mcp",
+            "`mcp.max_session_pages` and `mcp.max_session_bytes` must be at least 1",
+        ),
+    ];
+    for (ok, key, message) in checks {
+        ok.then_some(()).ok_or_else(|| ConfigError::Invalid {
+            key,
+            message: message.to_owned(),
+        })?;
     }
     config.github.validate()?;
     config.firecrawl.validate()?;

@@ -2,8 +2,10 @@
 
 use std::io::{self, Write as _};
 
-use ctl_core::document::Block;
-use ctl_core::format::{Format, FormatName, Formats, JSON, MARKDOWN, Output, Sink};
+use ctl_core::{
+    document::Block,
+    format::{Format, FormatName, Formats, JSON, MARKDOWN, Output, Sink},
+};
 
 /// `text`: body with a short header (`url`, `final_url`, `content_type`,
 /// `method`, `notes`).

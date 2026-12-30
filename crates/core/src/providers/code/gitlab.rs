@@ -1,21 +1,22 @@
 //! GitLab v4 search API adapter (`/api/v4/search`, project-scoped, and
 //! group-scoped search with `zoekt` regex support).
 
-use std::collections::{BTreeSet, HashMap};
-use std::sync::Arc;
-use std::time::Instant;
+use std::{
+    collections::{BTreeSet, HashMap},
+    sync::Arc,
+    time::Instant,
+};
 
-use reqwest::Client;
-use reqwest::header::{ACCEPT, HeaderValue};
+use reqwest::{
+    Client,
+    header::{ACCEPT, HeaderValue},
+};
 use serde::Deserialize;
-use tokio::sync::Semaphore;
-use tokio::task::JoinSet;
-use url::Url;
-use url::form_urlencoded::byte_serialize;
+use tokio::{sync::Semaphore, task::JoinSet};
+use url::{Url, form_urlencoded::byte_serialize};
 
 use super::{CodeHit, CodeQuery, CodeSearchScope};
-use crate::http::read_bounded_utf8;
-use crate::paid_fetch::build_paid_client;
+use crate::{http::read_bounded_utf8, paid_fetch::build_paid_client};
 
 /// Maximum GitLab search JSON payload read (4 MiB).
 const MAX_GITLAB_SEARCH_BYTES: usize = 4 * 1024 * 1024;

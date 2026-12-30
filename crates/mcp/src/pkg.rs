@@ -2,20 +2,24 @@
 
 use std::time::Duration;
 
-use lookup_core::cache::CachePolicy;
-use lookup_core::client::{LookupClient, PkgCallOptions};
-use lookup_core::config::{MAX_INDEX_LIMIT, PkgProvider};
-use lookup_core::pkg::{PkgEcosystem, PkgQuery};
-use rmcp::ErrorData as McpError;
-use rmcp::model::{CallToolResult, ContentBlock};
-use rmcp::schemars::JsonSchema;
+use lookup_core::{
+    cache::CachePolicy,
+    client::{LookupClient, PkgCallOptions},
+    config::{MAX_INDEX_LIMIT, PkgProvider},
+    pkg::{PkgEcosystem, PkgQuery},
+};
+use rmcp::{
+    ErrorData as McpError,
+    model::{CallToolResult, ContentBlock},
+    schemars::JsonSchema,
+};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::render::render_pkg_markdown;
-use crate::schema::PkgToolOutput;
-use crate::store::SessionArtifactStore;
-use crate::{record_artifact_block, structured_success_with_blocks, tool_error};
+use crate::{
+    record_artifact_block, render::render_pkg_markdown, schema::PkgToolOutput,
+    store::SessionArtifactStore, structured_success_with_blocks, tool_error,
+};
 
 /// Input parameters for the MCP `pkg` tool.
 #[derive(Clone, Debug, Default, Deserialize, JsonSchema)]

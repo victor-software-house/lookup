@@ -4,19 +4,23 @@
 
 use std::collections::BTreeMap;
 
-use lookup_perplexity_api::client::ContextParams;
-use lookup_perplexity_api::types::{
-    ContextCriteriaOutcomes, ContextCriteriaQuestion, ContextCriteriaQuestionType,
-    ContextHighlights, ContextRequest, ContextRequestFormatsItem, ContextStatusType,
+use lookup_perplexity_api::{
+    ApiKey as PerplexityKey, Client as PerplexityClient,
+    client::ContextParams,
+    types::{
+        ContextCriteriaOutcomes, ContextCriteriaQuestion, ContextCriteriaQuestionType,
+        ContextHighlights, ContextRequest, ContextRequestFormatsItem, ContextStatusType,
+    },
 };
-use lookup_perplexity_api::{ApiKey as PerplexityKey, Client as PerplexityClient};
 use reqwest::Client;
 use url::Url;
 
 use super::redact_secret;
-use crate::cache::CallTelemetry;
-use crate::decisions::{DecisionAnswer, DecisionQuestion, parse_decision_specs};
-use crate::fetch::{FetchOptions, FetchResult};
+use crate::{
+    cache::CallTelemetry,
+    decisions::{DecisionAnswer, DecisionQuestion, parse_decision_specs},
+    fetch::{FetchOptions, FetchResult},
+};
 
 pub(super) async fn fetch_via_perplexity(
     http: &Client,

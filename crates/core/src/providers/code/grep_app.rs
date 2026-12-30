@@ -10,8 +10,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::{CodeHit, CodeQuery, CodeSearchScope};
-use crate::http::read_bounded_utf8;
-use crate::paid_fetch::build_paid_client;
+use crate::{http::read_bounded_utf8, paid_fetch::build_paid_client};
 
 /// Maximum response bytes accepted from `mcp.grep.app` (2 MiB).
 const MAX_MCP_BODY_BYTES: usize = 2 * 1024 * 1024;
@@ -45,17 +44,17 @@ pub(super) async fn search_grep_app(
     endpoint: &str,
     query: &CodeQuery,
 ) -> Result<Vec<CodeHit>, String> {
-    if query.scope != CodeSearchScope::Code {
-        return Err(format!(
-            "grep-app only supports `--kind code` (not `{}`)",
-            query.scope.as_str()
-        ));
-    }
-    if query.org.is_some() {
-        return Err(
-            "grep-app does not support `--org`; use `--repo <owner>/` or github".to_owned(),
-        );
-    }
+    (query.scope == CodeSearchScope::Code)
+        .then_some(())
+        .ok_or_else(|| {
+            format!(
+                "grep-app only supports `--kind code` (not `{}`)",
+                query.scope.as_str()
+            )
+        })?;
+    query.org.is_none().then_some(()).ok_or_else(|| {
+        "grep-app does not support `--org`; use `--repo <owner>/` or github".to_owned()
+    })?;
 
     let client = build_paid_client(query.timeout).map_err(|err| err.to_string())?;
     let payload = build_grep_app_payload(query);
@@ -74,16 +73,16 @@ pub(super) async fn search_grep_app(
     let (body, _) = read_bounded_utf8(response, deadline, MAX_MCP_BODY_BYTES)
         .await
         .map_err(|err| format!("response read failed: {err}"))?;
-    if !status.is_success() {
-        return Err(format!("HTTP {}", status.as_u16()));
-    }
+    status
+        .is_success()
+        .then_some(())
+        .ok_or_else(|| format!("HTTP {}", status.as_u16()))?;
 
     let envelope = parse_mcp_envelope(&body)?;
-    if let Some(err) = envelope.error {
-        return Err(format!("MCP error {}: {}", err.code, err.message));
-    }
-    let Some(result) = envelope.result else {
-        return Err("MCP response omitted `result`".to_owned());
+    let result = match (envelope.error, envelope.result) {
+        (Some(err), _) => return Err(format!("MCP error {}: {}", err.code, err.message)),
+        (None, Some(result)) => result,
+        (None, None) => return Err("MCP response omitted `result`".to_owned()),
     };
     let text_blocks: Vec<&str> = result
         .content
@@ -91,10 +90,10 @@ pub(super) async fn search_grep_app(
         .filter_map(|entry| entry.text.as_deref())
         .filter(|text| !text.trim().is_empty())
         .collect();
-    if result.is_error {
+    (!result.is_error).then_some(()).ok_or_else(|| {
         let msg = text_blocks.join("; ");
-        return Err(if msg.is_empty() { "grep.app MCP returned error".to_owned() } else { msg });
-    }
+        if msg.is_empty() { "grep.app MCP returned error".to_owned() } else { msg }
+    })?;
 
     let limit = usize::try_from(query.limit).unwrap_or(10);
     let mut hits = Vec::new();

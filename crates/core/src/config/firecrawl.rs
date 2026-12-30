@@ -1,8 +1,7 @@
 //! Firecrawl v2 search, keyless fallback, and batch polling configuration
 //! (`[firecrawl]`).
 
-use std::str::FromStr;
-use std::time::Duration;
+use std::{str::FromStr, time::Duration};
 
 use bok::{EnumStr, With};
 use serde::Deserialize;
@@ -20,9 +19,15 @@ pub const DEFAULT_FIRECRAWL_BATCH_POLL_INTERVAL: Duration = Duration::from_secs(
 pub const DEFAULT_FIRECRAWL_BATCH_TIMEOUT: Duration = Duration::from_secs(45);
 
 /// Firecrawl `/search` lane (`instant` or `ultra`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Deserialize, EnumStr)]
-#[bok(rename_all = "lowercase", copy, trim, case_insensitive, no_from_str)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, EnumStr)]
+#[bok(
+    rename_all = "lowercase",
+    copy,
+    trim,
+    case_insensitive,
+    no_from_str,
+    deserialize
+)]
 pub enum FirecrawlSearchLane {
     /// Standard low-latency lane (`2 credits / 10 results`).
     #[default]
@@ -73,24 +78,23 @@ impl Default for FirecrawlConfig {
 
 impl FirecrawlConfig {
     pub(super) fn validate(&self) -> Result<(), ConfigError> {
-        if self.batch_poll_interval.is_zero() {
-            return Err(ConfigError::Invalid {
+        (!self.batch_poll_interval.is_zero())
+            .then_some(())
+            .ok_or_else(|| ConfigError::Invalid {
                 key: "firecrawl.batch_poll_interval",
                 message: "must be greater than zero".to_owned(),
-            });
-        }
-        if self.batch_timeout.is_zero() {
-            return Err(ConfigError::Invalid {
+            })?;
+        (!self.batch_timeout.is_zero())
+            .then_some(())
+            .ok_or_else(|| ConfigError::Invalid {
                 key: "firecrawl.batch_timeout",
                 message: "must be greater than zero".to_owned(),
-            });
-        }
-        if self.batch_poll_interval > self.batch_timeout {
-            return Err(ConfigError::Invalid {
+            })?;
+        (self.batch_poll_interval <= self.batch_timeout)
+            .then_some(())
+            .ok_or_else(|| ConfigError::Invalid {
                 key: "firecrawl.batch_poll_interval",
                 message: "must not exceed `firecrawl.batch_timeout`".to_owned(),
-            });
-        }
-        Ok(())
+            })
     }
 }

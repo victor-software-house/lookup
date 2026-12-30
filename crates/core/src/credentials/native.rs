@@ -112,10 +112,10 @@ async fn platform_delete(service: &str, account: &str) -> Result<bool, Credentia
 
 #[cfg(target_os = "macos")]
 fn macos_get(service: &str, account: &str) -> Result<Option<KeystoreRead>, CredentialError> {
-    use apple_native_keyring_store::keychain::Store as KeychainStore;
-    use apple_native_keyring_store::protected::Store as ProtectedStore;
-    use keyring_core::Error as KeyringError;
-    use keyring_core::api::CredentialStoreApi as _;
+    use apple_native_keyring_store::{
+        keychain::Store as KeychainStore, protected::Store as ProtectedStore,
+    };
+    use keyring_core::{Error as KeyringError, api::CredentialStoreApi as _};
 
     if let Ok(store) = ProtectedStore::new()
         && let Ok(entry) = store.build(service, account, None)
@@ -158,8 +158,9 @@ fn macos_get(service: &str, account: &str) -> Result<Option<KeystoreRead>, Crede
 
 #[cfg(target_os = "macos")]
 fn macos_set(service: &str, account: &str, secret: &str) -> Result<&'static str, CredentialError> {
-    use apple_native_keyring_store::keychain::Store as KeychainStore;
-    use apple_native_keyring_store::protected::Store as ProtectedStore;
+    use apple_native_keyring_store::{
+        keychain::Store as KeychainStore, protected::Store as ProtectedStore,
+    };
     use keyring_core::api::CredentialStoreApi as _;
 
     if let Ok(store) = ProtectedStore::new()
@@ -196,10 +197,10 @@ fn macos_set(service: &str, account: &str, secret: &str) -> Result<&'static str,
 
 #[cfg(target_os = "macos")]
 fn macos_delete(service: &str, account: &str) -> Result<bool, CredentialError> {
-    use apple_native_keyring_store::keychain::Store as KeychainStore;
-    use apple_native_keyring_store::protected::Store as ProtectedStore;
-    use keyring_core::Error as KeyringError;
-    use keyring_core::api::CredentialStoreApi as _;
+    use apple_native_keyring_store::{
+        keychain::Store as KeychainStore, protected::Store as ProtectedStore,
+    };
+    use keyring_core::{Error as KeyringError, api::CredentialStoreApi as _};
 
     let mut deleted = false;
     if let Ok(store) = ProtectedStore::new()
@@ -396,8 +397,7 @@ fn linux_keyutils_get(
     service: &str,
     account: &str,
 ) -> Result<Option<KeystoreRead>, CredentialError> {
-    use keyring_core::Error as KeyringError;
-    use keyring_core::api::CredentialStoreApi as _;
+    use keyring_core::{Error as KeyringError, api::CredentialStoreApi as _};
     use linux_keyutils_keyring_store::Store;
 
     let store = Store::new().map_err(|err| CredentialError::KeystoreUnavailable {
@@ -457,8 +457,7 @@ fn linux_keyutils_set(
 
 #[cfg(target_os = "linux")]
 fn linux_keyutils_delete(service: &str, account: &str) -> Result<bool, CredentialError> {
-    use keyring_core::Error as KeyringError;
-    use keyring_core::api::CredentialStoreApi as _;
+    use keyring_core::{Error as KeyringError, api::CredentialStoreApi as _};
     use linux_keyutils_keyring_store::Store;
 
     let store = Store::new().map_err(|err| CredentialError::KeystoreUnavailable {

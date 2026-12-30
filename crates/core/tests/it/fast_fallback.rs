@@ -4,26 +4,31 @@
 //! revalidation, daemon `quick_cache` hot tier, and per-origin host capability
 //! cache.
 
-use std::collections::BTreeMap;
-use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::{
+    collections::BTreeMap,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use indoc::indoc;
-use lookup_core::cache::{
-    CachePolicy, MemoryHotCache, PaidMode, fetch_cached_with_client, open_cache,
+use lookup_core::{
+    cache::{CachePolicy, MemoryHotCache, PaidMode, fetch_cached_with_client, open_cache},
+    config::{Config, HttpConfig, MemoryCacheConfig, PaidFetchProvider},
+    daemon::{DaemonRequest, LookupRpcHandler},
+    fetch::{
+        FetchError, FetchOptions, FetchResult, HostCapabilityCache, fetch_free,
+        fetch_free_with_client,
+    },
+    http::build_fetch_client_with,
+    paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys, fetch_with_paid},
+    ssrf::HostPolicy,
 };
-use lookup_core::config::{Config, HttpConfig, MemoryCacheConfig, PaidFetchProvider};
-use lookup_core::daemon::{DaemonRequest, LookupRpcHandler};
-use lookup_core::fetch::{
-    FetchError, FetchOptions, FetchResult, HostCapabilityCache, fetch_free, fetch_free_with_client,
-};
-use lookup_core::http::build_fetch_client_with;
-use lookup_core::paid_fetch::{PaidEndpoints, PaidFetchOptions, PaidKeys, fetch_with_paid};
-use lookup_core::ssrf::HostPolicy;
 use serde_json::json;
 use unixd::tokio::AsyncRpcHandler as _;
-use wiremock::matchers::{header, method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{header, method, path},
+};
 
 use super::common;
 

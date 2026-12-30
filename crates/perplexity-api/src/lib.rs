@@ -39,8 +39,10 @@
 
 mod generated;
 
-pub use generated::client::{Client, Error, ResponseValue};
-pub use generated::{client, operations, types};
+pub use generated::{
+    client::{self, Client, Error, ResponseValue},
+    operations, types,
+};
 
 /// Perplexity's production base URL.
 pub const BASE_URL: &str = "https://api.perplexity.ai";

@@ -1,13 +1,17 @@
 //! Paid Firecrawl Alexandria developer documentation search adapter
 //! (`POST /search/developer`) backed by `lookup-firecrawl-api`.
 
-use lookup_firecrawl_api::client::DeveloperSearchPostParams;
-use lookup_firecrawl_api::types::{DeveloperSearchPostBody, DeveloperSearchTypesItem};
-use lookup_firecrawl_api::{ApiKey as FirecrawlKey, Client as FirecrawlClient};
+use lookup_firecrawl_api::{
+    ApiKey as FirecrawlKey, Client as FirecrawlClient,
+    client::DeveloperSearchPostParams,
+    types::{DeveloperSearchPostBody, DeveloperSearchTypesItem},
+};
 
 use super::{DocsHit, DocsQuery};
-use crate::client::render::join_paragraphs;
-use crate::paid_fetch::{build_paid_client, redact_secret};
+use crate::{
+    client::render::join_paragraphs,
+    paid_fetch::{build_paid_client, redact_secret},
+};
 
 pub(super) async fn search_alexandria_docs(
     base_url: &str,

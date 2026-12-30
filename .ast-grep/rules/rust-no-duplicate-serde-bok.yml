@@ -1,0 +1,74 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: no-duplicate-serde-bok
+language: rust
+severity: error
+message: 'Use #[bok(serde)] instead of duplicating serde derive or attributes on an EnumStr enum'
+note: >-
+  bok::EnumStr emits Serialize and zero-allocation Deserialize directly from
+  one set of canonical names, aliases, trim, and case rules via #[bok(serde)],
+  #[bok(serialize)], or #[bok(deserialize)] (or [workspace.metadata.bok.enum_str]).
+  Remove Serialize/Deserialize derives and duplicate #[serde(rename_all/rename/
+  alias/try_from)] attributes so wire strings cannot drift. Enums that also
+  derive JsonSchema are exempt.
+ignores:
+  - "crates/api-auth/src/support.rs"
+  - "crates/exa-api/src/generated.rs"
+  - "crates/exa-api/src/generated/**"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated/**"
+  - "crates/firecrawl-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated/**"
+  - "crates/typesafe-api/src/generated.rs"
+  - "crates/typesafe-api/src/generated/**"
+  - "crates/parallel-api/src/generated.rs"
+  - "crates/parallel-api/src/generated/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
+  - "crates/*/tests/it/fixtures/**"
+rule:
+  all:
+    - kind: enum_item
+    - follows:
+        kind: attribute_item
+        regex: 'derive\([^)]*\bEnumStr\b'
+        stopBy:
+          not:
+            any:
+              - kind: attribute_item
+              - kind: line_comment
+              - kind: block_comment
+    - not:
+        follows:
+          kind: attribute_item
+          regex: '\b(?:JsonSchema|schemars)\b'
+          stopBy:
+            not:
+              any:
+                - kind: attribute_item
+                - kind: line_comment
+                - kind: block_comment
+    - any:
+        - follows:
+            kind: attribute_item
+            regex: 'derive\([^)]*\b(?:Serialize|Deserialize)\b'
+            stopBy:
+              not:
+                any:
+                  - kind: attribute_item
+                  - kind: line_comment
+                  - kind: block_comment
+        - follows:
+            kind: attribute_item
+            regex: '\bserde\s*\([^)]*\b(?:rename_all|rename|alias|try_from|into)\b'
+            stopBy:
+              not:
+                any:
+                  - kind: attribute_item
+                  - kind: line_comment
+                  - kind: block_comment
+        - has:
+            field: body
+            kind: enum_variant_list
+            has:
+              kind: attribute_item
+              regex: '\bserde\s*\([^)]*\b(?:rename|alias)\b'

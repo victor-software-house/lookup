@@ -43,11 +43,9 @@ pub(super) async fn search_deepwiki(
     query: &DocsQuery,
 ) -> Result<Vec<DocsHit>, String> {
     let repo = query.query.trim().trim_matches('/');
-    if !is_owner_repo_slug(repo) {
-        return Err(format!(
-            "deepwiki requires an `owner/repo` slug (got `{repo}`)"
-        ));
-    }
+    is_owner_repo_slug(repo)
+        .then_some(())
+        .ok_or_else(|| format!("deepwiki requires an `owner/repo` slug (got `{repo}`)"))?;
 
     let payload = build_deepwiki_payload(repo, query.topic.as_deref());
     let client = build_index_client(query.timeout, user_agent).map_err(|err| err.to_string())?;
@@ -64,16 +62,16 @@ pub(super) async fn search_deepwiki(
     let (body, _) = read_bounded_utf8(response, deadline, MAX_DEEPWIKI_BYTES)
         .await
         .map_err(|err| format!("response read failed: {err}"))?;
-    if !status.is_success() {
-        return Err(format!("HTTP {}", status.as_u16()));
-    }
+    status
+        .is_success()
+        .then_some(())
+        .ok_or_else(|| format!("HTTP {}", status.as_u16()))?;
 
     let envelope = parse_mcp_envelope(&body)?;
-    if let Some(err) = envelope.error {
-        return Err(format!("MCP error {}: {}", err.code, err.message));
-    }
-    let Some(result) = envelope.result else {
-        return Err("MCP response omitted `result`".to_owned());
+    let result = match (envelope.error, envelope.result) {
+        (Some(err), _) => return Err(format!("MCP error {}: {}", err.code, err.message)),
+        (None, Some(result)) => result,
+        (None, None) => return Err("MCP response omitted `result`".to_owned()),
     };
     let blocks: Vec<&str> = result
         .content
@@ -81,10 +79,10 @@ pub(super) async fn search_deepwiki(
         .filter_map(|entry| entry.text.as_deref())
         .filter(|text| !text.trim().is_empty())
         .collect();
-    if result.is_error {
+    (!result.is_error).then_some(()).ok_or_else(|| {
         let msg = blocks.join("; ");
-        return Err(if msg.is_empty() { "DeepWiki MCP returned error".to_owned() } else { msg });
-    }
+        if msg.is_empty() { "DeepWiki MCP returned error".to_owned() } else { msg }
+    })?;
     if blocks.is_empty() {
         return Ok(Vec::new());
     }

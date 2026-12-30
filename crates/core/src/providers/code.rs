@@ -8,26 +8,25 @@ mod gitlab;
 mod grep_app;
 mod sourcegraph;
 
-use std::fmt;
-use std::str::FromStr;
-use std::time::Duration;
+use std::{fmt, str::FromStr, time::Duration};
 
 use bok::{EnumStr, With};
 use serde::{Deserialize, Serialize};
 use thiserror::Error as ThisError;
 use unixd::cache::{Cache, Error as CacheError, Key, Policy};
 
-use crate::cache::{
-    CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheStatus, CacheableResult, CallTelemetry,
-    PaidMode, cached_request,
+use crate::{
+    cache::{
+        CACHE_SCHEMA_VERSION, CachePolicy, CacheSpec, CacheStatus, CacheableResult, CallTelemetry,
+        PaidMode, cached_request,
+    },
+    config::{
+        CodeConfig, DEFAULT_CODE_LIMIT, DEFAULT_GITLAB_BASE_URL, DEFAULT_GREP_APP_MCP_URL,
+        DEFAULT_SOURCEGRAPH_ENDPOINT, MAX_CODE_LIMIT,
+    },
+    credentials::{ProviderKey, SecretBroker, github::GitHubAuth, non_empty_env},
+    providers::{CodeProvider, ParseProviderError, ProviderSpec, provider_cache_part},
 };
-use crate::config::{
-    CodeConfig, DEFAULT_CODE_LIMIT, DEFAULT_GITLAB_BASE_URL, DEFAULT_GREP_APP_MCP_URL,
-    DEFAULT_SOURCEGRAPH_ENDPOINT, MAX_CODE_LIMIT,
-};
-use crate::credentials::github::GitHubAuth;
-use crate::credentials::{ProviderKey, SecretBroker, non_empty_env};
-use crate::providers::{CodeProvider, ParseProviderError, ProviderSpec, provider_cache_part};
 
 /// Search target scope for `lookup code --kind`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
@@ -449,15 +448,16 @@ pub async fn run_code_search(
     request: &CodeQuery,
     ctx: &CodeRunContext<'_>,
 ) -> Result<CodeResult, CodeError> {
-    if request.query.trim().is_empty() {
-        return Err(CodeError::EmptyQuery);
-    }
-    if !(1..=MAX_CODE_LIMIT).contains(&request.limit) {
-        return Err(CodeError::InvalidLimit {
+    (!request.query.trim().is_empty())
+        .then_some(())
+        .ok_or(CodeError::EmptyQuery)?;
+    (1..=MAX_CODE_LIMIT)
+        .contains(&request.limit)
+        .then_some(())
+        .ok_or(CodeError::InvalidLimit {
             limit: request.limit,
             max: MAX_CODE_LIMIT,
-        });
-    }
+        })?;
 
     if let Some(provider) = ctx.only {
         if ctx.paid == PaidMode::Disabled && provider.is_paid() {

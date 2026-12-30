@@ -2,30 +2,33 @@
 //! `DecideProvider::Parallel`, Exa `outputSchema` client guard, and bounded
 //! async research SDK helpers.
 
-use std::collections::BTreeMap;
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 
 use indoc::indoc;
-use lookup_core::cache::PaidMode;
-use lookup_core::client::{DecideCallOptions, FetchCallOptions, LookupClient, SearchCallOptions};
-use lookup_core::config::{
-    Config, DecideProvider, ExaSearchMode, HttpConfig, PaidFetchProvider, SearchProvider,
-    parse_config,
-};
-use lookup_core::decisions::{DecideEndpoints, DecisionAnswer, DecisionQuestion, NoulVerdict};
-use lookup_core::paid_fetch::{PaidEndpoints, PaidKeys};
-use lookup_core::research::{
-    ExaAgentRunRequest, ParallelResponseRequest, ParallelTaskRunRequest,
-    PerplexityAsyncSonarRequest, ResearchError, ResearchPollConfig,
-};
-use lookup_core::search::{
-    ExaCategory, PerplexityRecency, PerplexitySearchOptions, SearchEndpoints,
-    validate_exa_output_schema,
+use lookup_core::{
+    cache::PaidMode,
+    client::{DecideCallOptions, FetchCallOptions, LookupClient, SearchCallOptions},
+    config::{
+        Config, DecideProvider, ExaSearchMode, HttpConfig, PaidFetchProvider, SearchProvider,
+        parse_config,
+    },
+    decisions::{DecideEndpoints, DecisionAnswer, DecisionQuestion, NoulVerdict},
+    paid_fetch::{PaidEndpoints, PaidKeys},
+    research::{
+        ExaAgentRunRequest, ParallelResponseRequest, ParallelTaskRunRequest,
+        PerplexityAsyncSonarRequest, ResearchError, ResearchPollConfig,
+    },
+    search::{
+        ExaCategory, PerplexityRecency, PerplexitySearchOptions, SearchEndpoints,
+        validate_exa_output_schema,
+    },
 };
 use rstest::rstest;
 use serde_json::json;
-use wiremock::matchers::{body_partial_json, header, method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{body_partial_json, header, method, path},
+};
 
 #[rstest]
 #[case::valid_object(

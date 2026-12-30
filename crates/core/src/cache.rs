@@ -5,13 +5,14 @@
 pub mod memory;
 mod telemetry;
 
-use std::env;
-use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::{
+    env,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use reqwest::{Client, StatusCode};
-use serde::Serialize;
-use serde::de::DeserializeOwned;
+use serde::{Serialize, de::DeserializeOwned};
 use tokio::task;
 use unixd::cache::{
     Cache, Error as CacheError, Failure as CacheFailure, Key, Limits as CacheLimits, Lookup,
@@ -19,15 +20,20 @@ use unixd::cache::{
 };
 use url::Url;
 
-pub use self::memory::MemoryHotCache;
-pub use self::telemetry::{CacheStatus, CallTelemetry};
-use crate::config::{HttpConfig, PaidFetchProvider, default_fetch_paid_order};
-use crate::fetch::{
-    FetchError, FetchOptions, FetchResult, FreeFetchOutcome, fetch_free_conditional, normalize_url,
+pub use self::{
+    memory::MemoryHotCache,
+    telemetry::{CacheStatus, CallTelemetry},
 };
-use crate::http::{HttpError, build_fetch_client_with};
-use crate::paid_fetch::{PaidFetchOptions, PaidKeySource, fetch_with_paid_lazy};
-use crate::ssrf::{HostPolicy, check_url_syntax};
+use crate::{
+    config::{HttpConfig, PaidFetchProvider, default_fetch_paid_order},
+    fetch::{
+        FetchError, FetchOptions, FetchResult, FreeFetchOutcome, fetch_free_conditional,
+        normalize_url,
+    },
+    http::{HttpError, build_fetch_client_with},
+    paid_fetch::{PaidFetchOptions, PaidKeySource, fetch_with_paid_lazy},
+    ssrf::{HostPolicy, check_url_syntax},
+};
 
 /// Schema version for serialized cache entries.
 pub const CACHE_SCHEMA_VERSION: u32 = 2;
@@ -405,16 +411,18 @@ where
     F: FnOnce(Option<T>) -> Fut,
     Fut: Future<Output = Result<T, E>>,
 {
-    if spec.policy == CachePolicy::Bypass {
-        return produce(None)
-            .await
-            .map(|value| uncached_outcome(value, CacheStatus::Bypass));
-    }
-
-    let Ok(key) = key else {
-        return produce(None)
-            .await
-            .map(|value| uncached_outcome(value, CacheStatus::Miss));
+    let key = match (spec.policy, key) {
+        (CachePolicy::Bypass, _) => {
+            return produce(None)
+                .await
+                .map(|value| uncached_outcome(value, CacheStatus::Bypass));
+        }
+        (_, Err(_)) => {
+            return produce(None)
+                .await
+                .map(|value| uncached_outcome(value, CacheStatus::Miss));
+        }
+        (_, Ok(key)) => key,
     };
 
     if spec.policy == CachePolicy::Normal {
@@ -433,18 +441,15 @@ where
 
     let lock_cache = spec.cache.clone();
     let lock_key = key.clone();
-    let Ok(Ok(lock)) = task::spawn_blocking(move || lock_cache.lock(&lock_key)).await else {
-        return produce(None)
-            .await
-            .map(|value| uncached_outcome(value, CacheStatus::Miss));
-    };
-
-    let Ok((lock, under_lock)) = task::spawn_blocking(move || {
+    let locked = task::spawn_blocking(move || {
+        let lock = lock_cache.lock(&lock_key).ok()?;
         let state = lock.lookup::<T>();
-        (lock, state)
+        Some((lock, state))
     })
     .await
-    else {
+    .ok()
+    .flatten();
+    let Some((lock, under_lock)) = locked else {
         return produce(None)
             .await
             .map(|value| uncached_outcome(value, CacheStatus::Miss));

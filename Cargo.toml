@@ -26,7 +26,7 @@ bok = { version = "0.0.5", default-features = false, features = [
   "alloc",
   "with",
   "enum-str",
-  "defaults-toml"
+  "defaults-toml",
 ] }
 indoc = "2.0.8"
 insta = { version = "1.49.0", features = ["json"] }
@@ -52,7 +52,7 @@ serde_json = { version = "1.0.157", default-features = false, features = ["std"]
 tempfile = "3.27.0"
 thiserror = { version = "2.0.21", default-features = false }
 tokio = { version = "1.54.1", default-features = false }
-unixd = { version = "0.1.0-rc.2", default-features = false }
+unixd = { version = "0.1.0-rc.4", default-features = false }
 url = "2.5.9"
 wiremock = "0.6.5"
 
@@ -67,6 +67,9 @@ missing_debug_implementations = "deny"
 unreachable_pub = "deny"
 rust_2018_idioms = { level = "deny", priority = -1 }
 ambiguous_negative_literals = "deny"
+deprecated = "deny"
+deprecated_in_future = "deny"
+deprecated_safe = "deny"
 explicit_outlives_requirements = "deny"
 macro_use_extern_crate = "deny"
 meta_variable_misuse = "deny"

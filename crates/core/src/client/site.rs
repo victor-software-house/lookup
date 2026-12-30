@@ -6,14 +6,16 @@ use std::time::Instant;
 use tokio::sync::mpsc;
 
 use super::LookupClient;
-use crate::cache::{CacheStatus, CallTelemetry};
-use crate::client::{CrawlCallOptions, MapCallOptions};
-use crate::fetch::crawl::{
-    CrawlError, CrawlOptions, CrawlProgress, CrawlResult, crawl_site_with_progress,
+use crate::{
+    cache::{CacheStatus, CallTelemetry},
+    client::{CrawlCallOptions, MapCallOptions},
+    fetch::{
+        crawl::{CrawlError, CrawlOptions, CrawlProgress, CrawlResult, crawl_site_with_progress},
+        map::{MapError, MapOptions, MapResult, map_urls_lazy},
+    },
+    paid_fetch::LazyPaidKeys,
+    ssrf::HostPolicy,
 };
-use crate::fetch::map::{MapError, MapOptions, MapResult, map_urls_lazy};
-use crate::paid_fetch::LazyPaidKeys;
-use crate::ssrf::HostPolicy;
 
 impl LookupClient {
     /// Discovers candidate URLs on a seed host using free sources (`llms.txt`,

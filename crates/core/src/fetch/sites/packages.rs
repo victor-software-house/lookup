@@ -8,8 +8,7 @@ use serde_json::Value;
 use url::Url;
 
 use super::{SiteContext, SiteMatch, SiteOutput, is_safe_segment, join_base, push_paragraph};
-use crate::fetch::FetchResult;
-use crate::fetch::extract::inspect_html;
+use crate::fetch::{FetchResult, extract::inspect_html};
 
 pub(super) fn match_package_site(host: &str, segments: &[&str]) -> Option<SiteMatch> {
     match host {

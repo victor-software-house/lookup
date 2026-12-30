@@ -2,20 +2,24 @@
 
 use std::time::Duration;
 
-use lookup_core::cache::{CachePolicy, PaidMode};
-use lookup_core::client::{CodeCallOptions, LookupClient};
-use lookup_core::code::{CodeQuery, CodeSearchScope};
-use lookup_core::config::{CodeProvider, MAX_CODE_LIMIT};
-use rmcp::ErrorData as McpError;
-use rmcp::model::{CallToolResult, ContentBlock};
-use rmcp::schemars::JsonSchema;
+use lookup_core::{
+    cache::{CachePolicy, PaidMode},
+    client::{CodeCallOptions, LookupClient},
+    code::{CodeQuery, CodeSearchScope},
+    config::{CodeProvider, MAX_CODE_LIMIT},
+};
+use rmcp::{
+    ErrorData as McpError,
+    model::{CallToolResult, ContentBlock},
+    schemars::JsonSchema,
+};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::render::render_code_markdown;
-use crate::schema::CodeToolOutput;
-use crate::store::SessionArtifactStore;
-use crate::{record_artifact_block, structured_success_with_blocks, tool_error};
+use crate::{
+    record_artifact_block, render::render_code_markdown, schema::CodeToolOutput,
+    store::SessionArtifactStore, structured_success_with_blocks, tool_error,
+};
 
 /// Input parameters for the MCP `code` tool.
 #[derive(Clone, Debug, Deserialize, JsonSchema)]

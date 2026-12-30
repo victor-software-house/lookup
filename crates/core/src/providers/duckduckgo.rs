@@ -3,10 +3,8 @@
 
 use std::collections::BTreeMap;
 
-use reqwest::Client;
-use reqwest::header::CONTENT_TYPE;
-use url::Url;
-use url::form_urlencoded::Serializer as FormSerializer;
+use reqwest::{Client, header::CONTENT_TYPE};
+use url::{Url, form_urlencoded::Serializer as FormSerializer};
 use yolowhtml::yolowhtml_dom::Html;
 
 use super::search::{SearchHit, SearchQuery, SearchResult};
@@ -38,18 +36,17 @@ pub(crate) async fn search_duckduckgo(
                 "duckduckgo request failed ({err}); set `EXA_API_KEY` or `PERPLEXITY_API_KEY` for a contracted search API"
             )
         })?;
-    if !response.status().is_success() {
-        return Err(format!(
+    response.status().is_success().then_some(()).ok_or_else(|| {
+        format!(
             "duckduckgo returned HTTP {}; set `EXA_API_KEY` or `PERPLEXITY_API_KEY` for a contracted search API",
             response.status()
-        ));
-    }
-    if response
+        )
+    })?;
+    response
         .content_length()
-        .is_some_and(|len| len > MAX_DDG_HTML_BYTES_U64)
-    {
-        return Err("duckduckgo response exceeded 5 MiB size limit".to_owned());
-    }
+        .is_none_or(|len| len <= MAX_DDG_HTML_BYTES_U64)
+        .then_some(())
+        .ok_or_else(|| "duckduckgo response exceeded 5 MiB size limit".to_owned())?;
 
     let mut bytes = Vec::new();
     while let Some(chunk) = response
@@ -64,12 +61,10 @@ pub(crate) async fn search_duckduckgo(
     }
     let html = String::from_utf8_lossy(&bytes);
     let hits = parse_duckduckgo_html(&html, usize::try_from(request.limit).unwrap_or(10));
-    if hits.is_empty() {
-        return Err(
-            "duckduckgo returned no parseable results; set `EXA_API_KEY` or `PERPLEXITY_API_KEY`"
-                .to_owned(),
-        );
-    }
+    (!hits.is_empty()).then_some(()).ok_or_else(|| {
+        "duckduckgo returned no parseable results; set `EXA_API_KEY` or `PERPLEXITY_API_KEY`"
+            .to_owned()
+    })?;
     Ok(SearchResult {
         query: request.query.clone(),
         method: "duckduckgo".to_owned(),

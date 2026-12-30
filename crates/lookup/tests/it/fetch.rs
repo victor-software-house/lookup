@@ -4,17 +4,21 @@
 use std::time::Duration;
 
 use indoc::{formatdoc, indoc};
-use lookup::fetch::{
-    FetchError, FetchOptions, derive_llms_probe_urls, derive_md_probe_url, fetch_free,
-    find_alternate_markdown_links, normalize_url,
+use lookup::{
+    fetch::{
+        FetchError, FetchOptions, derive_llms_probe_urls, derive_md_probe_url, fetch_free,
+        find_alternate_markdown_links, normalize_url,
+    },
+    http::HttpError,
+    quality::{is_low_quality, passes_quality_gate},
+    ssrf::HostPolicy,
 };
-use lookup::http::HttpError;
-use lookup::quality::{is_low_quality, passes_quality_gate};
-use lookup::ssrf::HostPolicy;
 use rstest::rstest;
 use url::Url;
-use wiremock::matchers::{method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{method, path},
+};
 
 fn local_fetch_options() -> FetchOptions {
     FetchOptions {

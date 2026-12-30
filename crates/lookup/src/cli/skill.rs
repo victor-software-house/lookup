@@ -1,8 +1,10 @@
 //! Progressive `SKILL.md` declaration and command catalog metadata for
 //! `lookup`.
 
-use ctl_core::catalog::{CommandHints, CommandMeta, ErrorKindDoc, Exposure};
-use ctl_core::prelude::*;
+use ctl_core::{
+    catalog::{CommandHints, CommandMeta, ErrorKindDoc, Exposure},
+    prelude::*,
+};
 
 /// Builds the three-tier progressive skill document served by `lookup skill`.
 pub(crate) fn doc() -> SkillDoc {

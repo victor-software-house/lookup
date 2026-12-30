@@ -5,15 +5,19 @@ use std::time::Instant;
 
 use unixd::cache::Policy;
 
-use super::LookupClient;
-use super::options::{DocsCallOptions, PkgCallOptions};
-use crate::cache::{CachePolicy, CacheSpec, CallTelemetry, PaidMode, cached_request};
-use crate::docs::{
-    DocsCredentials, DocsEndpoints, DocsError, DocsResult, DocsRunContext, docs_cache_key,
-    run_docs_search,
+use super::{
+    LookupClient,
+    options::{DocsCallOptions, PkgCallOptions},
 };
-use crate::http::effective_user_agent;
-use crate::pkg::{PkgEndpoints, PkgError, PkgResult, PkgRunContext, pkg_cache_key, run_pkg_search};
+use crate::{
+    cache::{CachePolicy, CacheSpec, CallTelemetry, PaidMode, cached_request},
+    docs::{
+        DocsCredentials, DocsEndpoints, DocsError, DocsResult, DocsRunContext, docs_cache_key,
+        run_docs_search,
+    },
+    http::effective_user_agent,
+    pkg::{PkgEndpoints, PkgError, PkgResult, PkgRunContext, pkg_cache_key, run_pkg_search},
+};
 
 impl LookupClient {
     /// Searches free package registries (`crates-io`, `npm`, `pkg-go-dev`,

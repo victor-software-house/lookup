@@ -2,9 +2,7 @@
 //! with bounded pure-Rust `ruzstd` decompression for `application/zstd`
 //! payloads.
 
-use std::collections::BTreeMap;
-use std::io::Read as _;
-use std::time::Instant;
+use std::{collections::BTreeMap, io::Read as _, time::Instant};
 
 use reqwest::header::{ACCEPT, CONTENT_TYPE};
 use ruzstd::decoding::StreamingDecoder;
@@ -58,9 +56,9 @@ pub(super) async fn search_docs_rs(
     query: &DocsQuery,
 ) -> Result<Vec<DocsHit>, String> {
     let crate_name = query.query.trim();
-    if !is_valid_crate_name(crate_name) {
-        return Err(format!("`{crate_name}` is not a valid Rust crate name"));
-    }
+    is_valid_crate_name(crate_name)
+        .then_some(())
+        .ok_or_else(|| format!("`{crate_name}` is not a valid Rust crate name"))?;
     let version = query
         .version
         .as_deref()
@@ -89,12 +87,13 @@ pub(super) async fn search_docs_rs(
     let (raw, truncated) = read_bounded_bytes(response, deadline, MAX_COMPRESSED_BYTES)
         .await
         .map_err(|err| format!("response read failed: {err}"))?;
-    if !status.is_success() {
-        return Err(format!("HTTP {}", status.as_u16()));
-    }
-    if truncated {
-        return Err("docs.rs rustdoc payload exceeded 16 MiB compressed cap".to_owned());
-    }
+    status
+        .is_success()
+        .then_some(())
+        .ok_or_else(|| format!("HTTP {}", status.as_u16()))?;
+    (!truncated)
+        .then_some(())
+        .ok_or_else(|| "docs.rs rustdoc payload exceeded 16 MiB compressed cap".to_owned())?;
 
     let is_zstd = content_type.contains("zstd") || raw.starts_with(&ZSTD_MAGIC);
     let parsed: RustdocCrate = task::spawn_blocking(move || {

@@ -1,28 +1,31 @@
 //! Subprocess CLI tests for `lookup`: `--format text|json|markdown`,
 //! `CLICOLOR_FORCE=1` plain-JSON guarantee, and flag validation.
 
-use std::collections::BTreeMap;
-use std::process::Command;
+use std::{collections::BTreeMap, process::Command};
 
 use ctl_core::prelude::Present as _;
 use indoc::{formatdoc, indoc};
-use lookup::answer::{AnswerResult, AnswerSource};
-use lookup::cli;
-use lookup::crawl::{CrawlResult, CrawledPage};
-use lookup::credentials::{ProviderKey, ProviderStatus};
-use lookup::decisions::{DecideResult, DecideRoute, DecisionAnswer, DecisionCalibration};
-use lookup::fetch::FetchResult;
-use lookup::map::{MapLink, MapResult};
-use lookup::output::{
-    AnswerOutput, AuthStatusOutput, CachePathOutput, CachePruneOutput, CommandOutput, CrawlOutput,
-    DecideOutput, FetchOutput, MapOutput, SearchOutput, StatusOutput,
+use lookup::{
+    answer::{AnswerResult, AnswerSource},
+    cli,
+    crawl::{CrawlResult, CrawledPage},
+    credentials::{ProviderKey, ProviderStatus},
+    decisions::{DecideResult, DecideRoute, DecisionAnswer, DecisionCalibration},
+    fetch::FetchResult,
+    map::{MapLink, MapResult},
+    output::{
+        AnswerOutput, AuthStatusOutput, CachePathOutput, CachePruneOutput, CommandOutput,
+        CrawlOutput, DecideOutput, FetchOutput, MapOutput, SearchOutput, StatusOutput,
+    },
+    search::{SearchHit, SearchResult},
 };
-use lookup::search::{SearchHit, SearchResult};
 use rstest::rstest;
 use serde_json::Value;
 use unixd::cache::Prune as CachePruneReport;
-use wiremock::matchers::{method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{method, path},
+};
 
 use super::common;
 

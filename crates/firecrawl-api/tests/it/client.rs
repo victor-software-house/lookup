@@ -3,15 +3,17 @@
 
 use std::fmt::{Debug, Display};
 
-use lookup_firecrawl_api::client::{ScrapeAndExtractFromUrlError, ScrapeAndExtractFromUrlParams};
-use lookup_firecrawl_api::types::{
-    ScrapeAndExtractFromUrlBody, ScrapeAndExtractFromUrlResponse400, ScrapeResponse,
+use lookup_firecrawl_api::{
+    ApiKey, Client, Error, InvalidApiKey,
+    client::{ScrapeAndExtractFromUrlError, ScrapeAndExtractFromUrlParams},
+    types::{ScrapeAndExtractFromUrlBody, ScrapeAndExtractFromUrlResponse400, ScrapeResponse},
 };
-use lookup_firecrawl_api::{ApiKey, Client, Error, InvalidApiKey};
 use reqwest::Client as HttpClient;
 use rstest::rstest;
-use wiremock::matchers::{header, method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{header, method, path},
+};
 
 const KEY: &str = "fc-test-secret-key-456789";
 

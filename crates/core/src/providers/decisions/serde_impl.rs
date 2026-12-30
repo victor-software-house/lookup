@@ -5,8 +5,10 @@
 
 use std::collections::BTreeMap;
 
-use serde::Deserialize;
-use serde::de::{DeserializeOwned, Deserializer, Error as DeError};
+use serde::{
+    Deserialize,
+    de::{DeserializeOwned, Deserializer, Error as DeError},
+};
 use serde_json::{Map, Value};
 
 use super::{DecisionAnswer, DecisionQuestion, NoulCriteria, NoulVerdict};

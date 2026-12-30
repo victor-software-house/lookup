@@ -8,8 +8,16 @@ note: >-
   environment instead of setting `MISE_ENV` inside a `mise-tasks/` script.
 files:
   - "mise-tasks/**"
+  - ".mise-tasks/**"
+  - "mise/tasks/**"
+  - ".mise/tasks/**"
+  - ".config/mise/tasks/**"
 ignores:
   - "mise-tasks/lib/**"
+  - ".mise-tasks/lib/**"
+  - "mise/tasks/lib/**"
+  - ".mise/tasks/lib/**"
+  - ".config/mise/tasks/lib/**"
 rule:
   kind: variable_assignment
   has:

@@ -4,11 +4,12 @@
 use bok::With;
 use serde::Deserialize;
 
-use super::code::validate_endpoint_url;
-use super::{ConfigError, EmptyPolicy, parse_provider_list};
-use crate::docs::DocsEndpoints;
-use crate::pkg::PkgEndpoints;
-use crate::providers::{DocsProvider, PkgProvider};
+use super::{ConfigError, EmptyPolicy, code::validate_endpoint_url, parse_provider_list};
+use crate::{
+    docs::DocsEndpoints,
+    pkg::PkgEndpoints,
+    providers::{DocsProvider, PkgProvider},
+};
 
 /// Default `crates.io` base URL.
 pub const DEFAULT_CRATES_IO_URL: &str = "https://crates.io";

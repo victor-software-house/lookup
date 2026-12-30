@@ -4,9 +4,11 @@ use std::time::Duration;
 
 use anyhow::Result;
 use ctl_core::prelude::*;
-use lookup_core::client::DocsCallOptions;
-use lookup_core::config::{Config, DocsProvider, MAX_INDEX_LIMIT};
-use lookup_core::docs::DocsQuery;
+use lookup_core::{
+    client::DocsCallOptions,
+    config::{Config, DocsProvider, MAX_INDEX_LIMIT},
+    docs::DocsQuery,
+};
 
 use super::{DaemonRouting, ExecutionArgs, build_sdk_client, command_error, run_async};
 use crate::output::DocsOutput;

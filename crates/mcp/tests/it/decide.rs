@@ -3,15 +3,19 @@
 //! `page_id`), and `search` with `decide`.
 
 use indoc::indoc;
-use lookup_core::client::{ClientBuildError, LookupClient};
-use lookup_core::config::{Config, HttpConfig};
-use lookup_core::decisions::DecideEndpoints;
-use lookup_core::paid_fetch::PaidKeys;
-use lookup_core::search::SearchEndpoints;
+use lookup_core::{
+    client::{ClientBuildError, LookupClient},
+    config::{Config, HttpConfig},
+    decisions::DecideEndpoints,
+    paid_fetch::PaidKeys,
+    search::SearchEndpoints,
+};
 use lookup_mcp::{DecideToolParams, FetchToolParams, LookupMcpServer, SearchToolParams};
 use serde_json::json;
-use wiremock::matchers::{header, method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{header, method, path},
+};
 
 const TS_KEY: &str = "mcp-ts-secret-key";
 

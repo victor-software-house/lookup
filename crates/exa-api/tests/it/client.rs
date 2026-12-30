@@ -7,13 +7,17 @@
 use std::fmt::{Debug, Display};
 
 use insta::assert_snapshot;
-use lookup_exa_api::client::{AnswerParams, GetContentsParams, SearchError, SearchParams};
-use lookup_exa_api::types::{AnswerRequest, ContentsRequest, SearchRequest, SearchResponse};
-use lookup_exa_api::{ApiKey, Client, Error, InvalidApiKey};
+use lookup_exa_api::{
+    ApiKey, Client, Error, InvalidApiKey,
+    client::{AnswerParams, GetContentsParams, SearchError, SearchParams},
+    types::{AnswerRequest, ContentsRequest, SearchRequest, SearchResponse},
+};
 use reqwest::Client as HttpClient;
 use rstest::rstest;
-use wiremock::matchers::{header, method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{header, method, path},
+};
 
 const KEY: &str = "exa-test-key-123";
 

@@ -5,26 +5,29 @@
 //! automatic failover, secret-free caching, Exa inline typed Decisions +
 //! dilution warning, and `fetch`/`search` `--decide` composition.
 
-use std::collections::BTreeMap;
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 
 use indoc::indoc;
-use lookup_core::cache::{CachePolicy, CacheStatus, PaidMode, open_cache};
-use lookup_core::client::{ClientBuildError, FetchCallOptions, LookupClient, SearchCallOptions};
-use lookup_core::config::{Config, DecideConfig, DecideProvider, HttpConfig, parse_config};
-use lookup_core::credentials::ProviderKey;
-use lookup_core::decisions::{
-    DecideEndpoints, DecideError, DecideQuery, DecideRoute, DecisionAnswer, DecisionCalibration,
-    DecisionQuestion, NoulVerdict, decide_cache_key, decide_cached_with_ttl, parse_decision_specs,
-    parse_questions_json, run_decide,
+use lookup_core::{
+    cache::{CachePolicy, CacheStatus, PaidMode, open_cache},
+    client::{ClientBuildError, FetchCallOptions, LookupClient, SearchCallOptions},
+    config::{Config, DecideConfig, DecideProvider, HttpConfig, parse_config},
+    credentials::ProviderKey,
+    decisions::{
+        DecideEndpoints, DecideError, DecideQuery, DecideRoute, DecisionAnswer,
+        DecisionCalibration, DecisionQuestion, NoulVerdict, decide_cache_key,
+        decide_cached_with_ttl, parse_decision_specs, parse_questions_json, run_decide,
+    },
+    paid_fetch::PaidKeys,
+    search::SearchEndpoints,
 };
-use lookup_core::paid_fetch::PaidKeys;
-use lookup_core::search::SearchEndpoints;
 use rstest::rstest;
 use serde_json::json;
 use unixd::cache::Policy;
-use wiremock::matchers::{body_partial_json, header, header_exists, method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{body_partial_json, header, header_exists, method, path},
+};
 
 use super::common;
 

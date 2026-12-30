@@ -1,0 +1,189 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rust_rule.json
+id: no-passthrough-wrapper
+language: rust
+severity: error
+message: Re-export `$FN` with `pub use` instead of writing a pass-through wrapper function
+note: >-
+  A public or crate-visible free function whose body only forwards its exact
+  parameters unchanged to a same-named function in another module or crate
+  duplicates the signature and docs for no gain. Replace it with `pub use`
+  (or `#[doc(inline)] pub use`), widening an internal module's item to `pub`
+  while keeping the module itself private.
+ignores:
+  - "crates/api-auth/src/support.rs"
+  - "crates/exa-api/src/generated.rs"
+  - "crates/exa-api/src/generated/**"
+  - "crates/perplexity-api/src/generated.rs"
+  - "crates/perplexity-api/src/generated/**"
+  - "crates/firecrawl-api/src/generated.rs"
+  - "crates/firecrawl-api/src/generated/**"
+  - "crates/typesafe-api/src/generated.rs"
+  - "crates/typesafe-api/src/generated/**"
+  - "crates/parallel-api/src/generated.rs"
+  - "crates/parallel-api/src/generated/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
+  - "crates/*/tests/it/fixtures/**"
+rule:
+  all:
+    - kind: function_item
+    - has:
+        kind: visibility_modifier
+        stopBy: neighbor
+    - not:
+        inside:
+          any:
+            - kind: impl_item
+            - kind: trait_item
+          stopBy: end
+    - not:
+        has:
+          kind: function_modifiers
+          stopBy: neighbor
+          has:
+            kind: extern_modifier
+    - not:
+        has:
+          kind: type_parameters
+          stopBy: neighbor
+    - not:
+        follows:
+          kind: attribute_item
+          regex: 'no_mangle|export_name|cfg\('
+          stopBy:
+            not:
+              any:
+                - kind: attribute_item
+                - kind: line_comment
+                - kind: block_comment
+    - has:
+        field: name
+        kind: identifier
+        pattern: $FN
+    - any:
+        - all:
+            - has:
+                field: parameters
+                pattern:
+                  context: 'fn f() {}'
+                  selector: parameters
+            - has:
+                field: body
+                any:
+                  - pattern:
+                      context: 'fn f() { $MOD::$FN() }'
+                      selector: block
+                  - pattern:
+                      context: 'fn f() { return $MOD::$FN(); }'
+                      selector: block
+                  - pattern:
+                      context: 'async fn f() { $MOD::$FN().await }'
+                      selector: block
+                  - pattern:
+                      context: 'async fn f() { return $MOD::$FN().await; }'
+                      selector: block
+        - all:
+            - has:
+                field: parameters
+                pattern:
+                  context: 'fn f($A: $TA) {}'
+                  selector: parameters
+            - has:
+                field: body
+                any:
+                  - pattern:
+                      context: 'fn f() { $MOD::$FN($A) }'
+                      selector: block
+                  - pattern:
+                      context: 'fn f() { return $MOD::$FN($A); }'
+                      selector: block
+                  - pattern:
+                      context: 'async fn f() { $MOD::$FN($A).await }'
+                      selector: block
+                  - pattern:
+                      context: 'async fn f() { return $MOD::$FN($A).await; }'
+                      selector: block
+        - all:
+            - has:
+                field: parameters
+                pattern:
+                  context: 'fn f($A: $TA, $B: $TB) {}'
+                  selector: parameters
+            - has:
+                field: body
+                any:
+                  - pattern:
+                      context: 'fn f() { $MOD::$FN($A, $B) }'
+                      selector: block
+                  - pattern:
+                      context: 'fn f() { return $MOD::$FN($A, $B); }'
+                      selector: block
+                  - pattern:
+                      context: 'async fn f() { $MOD::$FN($A, $B).await }'
+                      selector: block
+                  - pattern:
+                      context: 'async fn f() { return $MOD::$FN($A, $B).await; }'
+                      selector: block
+        - all:
+            - has:
+                field: parameters
+                pattern:
+                  context: 'fn f($A: $TA, $B: $TB, $C: $TC) {}'
+                  selector: parameters
+            - has:
+                field: body
+                any:
+                  - pattern:
+                      context: 'fn f() { $MOD::$FN($A, $B, $C) }'
+                      selector: block
+                  - pattern:
+                      context: 'fn f() { return $MOD::$FN($A, $B, $C); }'
+                      selector: block
+                  - pattern:
+                      context: 'async fn f() { $MOD::$FN($A, $B, $C).await }'
+                      selector: block
+                  - pattern:
+                      context: 'async fn f() { return $MOD::$FN($A, $B, $C).await; }'
+                      selector: block
+        - all:
+            - has:
+                field: parameters
+                pattern:
+                  context: 'fn f($A: $TA, $B: $TB, $C: $TC, $D: $TD) {}'
+                  selector: parameters
+            - has:
+                field: body
+                any:
+                  - pattern:
+                      context: 'fn f() { $MOD::$FN($A, $B, $C, $D) }'
+                      selector: block
+                  - pattern:
+                      context: 'fn f() { return $MOD::$FN($A, $B, $C, $D); }'
+                      selector: block
+                  - pattern:
+                      context: 'async fn f() { $MOD::$FN($A, $B, $C, $D).await }'
+                      selector: block
+                  - pattern:
+                      context: 'async fn f() { return $MOD::$FN($A, $B, $C, $D).await; }'
+                      selector: block
+        - all:
+            - has:
+                field: parameters
+                pattern:
+                  context: 'fn f($A: $TA, $B: $TB, $C: $TC, $D: $TD, $E: $TE) {}'
+                  selector: parameters
+            - has:
+                field: body
+                any:
+                  - pattern:
+                      context: 'fn f() { $MOD::$FN($A, $B, $C, $D, $E) }'
+                      selector: block
+                  - pattern:
+                      context: 'fn f() { return $MOD::$FN($A, $B, $C, $D, $E); }'
+                      selector: block
+                  - pattern:
+                      context: 'async fn f() { $MOD::$FN($A, $B, $C, $D, $E).await }'
+                      selector: block
+                  - pattern:
+                      context: 'async fn f() { return $MOD::$FN($A, $B, $C, $D, $E).await; }'
+                      selector: block

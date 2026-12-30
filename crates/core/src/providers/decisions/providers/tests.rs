@@ -6,11 +6,11 @@ use lookup_typesafe_api::types::{Answer as TsAnswer, ScoreAnswerLegendValue as T
 use rstest::{Context, rstest};
 use serde_json::{Value, json};
 
-use super::super::NoulCriteria;
 use super::{
     DecisionCalibration, DecisionQuestion, build_perplexity_questions, build_typesafe_questions,
     decode_perplexity_answer, decode_typesafe_answer, render_ts_legend,
 };
+use crate::providers::decisions::NoulCriteria;
 
 fn sample_questions() -> BTreeMap<String, DecisionQuestion> {
     BTreeMap::from([

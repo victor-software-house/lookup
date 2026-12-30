@@ -3,28 +3,27 @@
 //! `deps-dev`, `osv`), and `lookup docs` (`context7` keyed/keyless, `docs-rs`
 //! pure-Rust `ruzstd` `.json.zst`, `deepwiki` MCP, and `alexandria`).
 
-use std::sync::Arc;
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use indoc::indoc;
-use lookup_core::cache::{CachePolicy, CacheStatus, PaidMode};
-use lookup_core::client::{DocsCallOptions, LookupClient, PkgCallOptions};
-use lookup_core::config::{Config, DocsProvider, HttpConfig, PkgProvider, SecretsConfig};
-use lookup_core::credentials::{ProviderKey, SecretBroker};
-use lookup_core::docs::{
-    DocsCredentials, DocsEndpoints, DocsError, DocsQuery, DocsRunContext, run_docs_search,
+use lookup_core::{
+    cache::{CachePolicy, CacheStatus, PaidMode},
+    client::{DocsCallOptions, LookupClient, PkgCallOptions},
+    config::{Config, DocsProvider, HttpConfig, PkgProvider, SecretsConfig},
+    credentials::{ProviderKey, SecretBroker},
+    docs::{DocsCredentials, DocsEndpoints, DocsError, DocsQuery, DocsRunContext, run_docs_search},
+    fetch::FetchOptions,
+    http::{build_fetch_client_with, effective_user_agent},
+    paid_fetch::PaidKeys,
+    pkg::{PkgEcosystem, PkgEndpoints, PkgError, PkgQuery, PkgRunContext, run_pkg_search},
+    sites::{SiteEndpoints, SiteMatch, fetch_site, match_site},
 };
-use lookup_core::fetch::FetchOptions;
-use lookup_core::http::{build_fetch_client_with, effective_user_agent};
-use lookup_core::paid_fetch::PaidKeys;
-use lookup_core::pkg::{
-    PkgEcosystem, PkgEndpoints, PkgError, PkgQuery, PkgRunContext, run_pkg_search,
-};
-use lookup_core::sites::{SiteEndpoints, SiteMatch, fetch_site, match_site};
 use serde_json::json;
 use url::Url;
-use wiremock::matchers::{body_string_contains, header, method, path, query_param};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{body_string_contains, header, method, path, query_param},
+};
 
 use super::common;
 

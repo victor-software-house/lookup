@@ -5,19 +5,21 @@
 use std::fmt::{Debug, Display};
 
 use jiff::civil::Date;
-use lookup_parallel_api::client::{
-    ExtractV1ExtractPostParams, V1SearchV1SearchPostError, V1SearchV1SearchPostParams,
+use lookup_parallel_api::{
+    ApiKey, Client, Error, InvalidApiKey,
+    client::{ExtractV1ExtractPostParams, V1SearchV1SearchPostError, V1SearchV1SearchPostParams},
+    types::{
+        AdvancedExtractSettings, AdvancedExtractSettingsFullContent, AdvancedSearchSettings,
+        FetchPolicy, SourcePolicy, V1ExtractRequest, V1SearchRequest, V1SearchRequestMode0,
+    },
 };
-use lookup_parallel_api::types::{
-    AdvancedExtractSettings, AdvancedExtractSettingsFullContent, AdvancedSearchSettings,
-    FetchPolicy, SourcePolicy, V1ExtractRequest, V1SearchRequest, V1SearchRequestMode0,
-};
-use lookup_parallel_api::{ApiKey, Client, Error, InvalidApiKey};
 use reqwest::Client as HttpClient;
 use rstest::rstest;
 use serde_json::json;
-use wiremock::matchers::{body_json, header, method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{body_json, header, method, path},
+};
 
 const KEY: &str = "parallel-test-secret-key-987654";
 

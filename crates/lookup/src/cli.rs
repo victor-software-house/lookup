@@ -10,49 +10,46 @@ mod pkg;
 mod search_args;
 mod skill;
 
-use std::env;
-use std::ffi::OsString;
-use std::path::PathBuf;
-use std::time::Duration;
+use std::{env, ffi::OsString, path::PathBuf, time::Duration};
 
 use anyhow::{Error, Result};
-use ctl_core::completion::CompletionCommand;
-use ctl_core::prelude::*;
-use ctl_core::shell;
-use lookup_core::cache::{CachePolicy, PaidMode, open_cache_with_limits, resolve_cache_root};
-use lookup_core::client::{
-    AnswerCallOptions, CrawlCallOptions, FetchCallOptions, LookupClient, MapCallOptions,
-    SearchCallOptions, SynthesizeCallOptions,
+use ctl_core::{completion::CompletionCommand, prelude::*, shell};
+use lookup_core::{
+    cache::{CachePolicy, PaidMode, open_cache_with_limits, resolve_cache_root},
+    client::{
+        AnswerCallOptions, CrawlCallOptions, FetchCallOptions, LookupClient, MapCallOptions,
+        SearchCallOptions, SynthesizeCallOptions,
+    },
+    config::{
+        AnswerProvider, Config, DecideProvider, ExaSearchMode, PaidFetchProvider, SearchProvider,
+        load_config,
+    },
+    daemon::{DaemonFetchError, default_socket_path},
+    fetch::FetchError,
+    firecrawl_search::FirecrawlSearchOptions,
+    search::PerplexitySearchOptions,
 };
-use lookup_core::config::{
-    AnswerProvider, Config, DecideProvider, ExaSearchMode, PaidFetchProvider, SearchProvider,
-    load_config,
-};
-use lookup_core::daemon::{DaemonFetchError, default_socket_path};
-use lookup_core::fetch::FetchError;
-use lookup_core::firecrawl_search::FirecrawlSearchOptions;
-use lookup_core::search::PerplexitySearchOptions;
 use tokio::runtime::Builder;
 
-use self::auth::run_auth;
-pub use self::auth::{AuthAction, AuthLoginProvider, AuthLogoutProvider};
-pub use self::code::CodeArgs;
-use self::code::run_code_cmd;
-pub use self::daemon::DaemonAction;
-use self::daemon::run_daemon;
-pub use self::decide::DecideArgs;
-use self::decide::run_decide_cmd;
-pub use self::docs::DocsArgs;
-use self::docs::run_docs_cmd;
-pub use self::pkg::PkgArgs;
-use self::pkg::run_pkg_cmd;
-pub use self::search_args::{
-    ExaExpansionArgs, FirecrawlSearchArgs, PerplexitySearchArgs, SearchFilterArgs,
+use self::{
+    auth::run_auth, code::run_code_cmd, daemon::run_daemon, decide::run_decide_cmd,
+    docs::run_docs_cmd, pkg::run_pkg_cmd,
 };
-use crate::format::formats;
-use crate::output::{
-    AnswerOutput, CachePathOutput, CachePruneOutput, CommandOutput, CrawlOutput, FetchOutput,
-    MapOutput, SearchOutput, StatusOutput,
+pub use self::{
+    auth::{AuthAction, AuthLoginProvider, AuthLogoutProvider},
+    code::CodeArgs,
+    daemon::DaemonAction,
+    decide::DecideArgs,
+    docs::DocsArgs,
+    pkg::PkgArgs,
+    search_args::{ExaExpansionArgs, FirecrawlSearchArgs, PerplexitySearchArgs, SearchFilterArgs},
+};
+use crate::{
+    format::formats,
+    output::{
+        AnswerOutput, CachePathOutput, CachePruneOutput, CommandOutput, CrawlOutput, FetchOutput,
+        MapOutput, SearchOutput, StatusOutput,
+    },
 };
 
 /// Command-line interface for `lookup`.

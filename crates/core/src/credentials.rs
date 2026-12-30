@@ -21,40 +21,36 @@ mod github_error;
 pub mod github_oauth;
 mod github_rate_limit;
 pub mod native;
+mod secret_io;
 
-use std::collections::HashMap;
-use std::io::BufRead;
-use std::path::{Path, PathBuf};
-use std::pin::Pin;
-use std::process::Stdio;
-use std::str::FromStr;
-use std::string::FromUtf8Error;
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
-use std::{env, fmt, fs, io};
+use std::{
+    collections::HashMap,
+    env, fmt,
+    io::{self, BufRead},
+    path::PathBuf,
+    pin::Pin,
+    str::FromStr,
+    string::FromUtf8Error,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
 
 use bok::EnumStr;
 use serde::{Deserialize, Serialize};
 use thiserror::Error as ThisError;
-use tokio::io::AsyncReadExt as _;
-use tokio::process::Command;
-use tokio::time;
-use unixd::secrets::{Epoch, SecretBox, SecretLimits, SecretStore, Zeroize as _};
-use unixd::tokio::AsyncSingleFlight;
+use unixd::{
+    secrets::{Epoch, SecretBox, SecretLimits, SecretStore, Zeroize as _},
+    tokio::AsyncSingleFlight,
+};
 
-pub use self::github_oauth::FreshReadMode;
-pub use self::native::NativeKeystore;
-use crate::config::SecretsConfig;
-use crate::paid_fetch::PaidKeys;
+pub(crate) use self::secret_io::non_empty_env;
+use self::secret_io::{read_secret_file, run_secret_command};
+pub use self::{github_oauth::FreshReadMode, native::NativeKeystore, secret_io::read_secret_line};
+use crate::{config::SecretsConfig, paid_fetch::PaidKeys};
 
 /// Service identifier under which `lookup` stores provider keys in OS
 /// keystores.
 pub const SERVICE_NAME: &str = "lookup";
-
-/// Maximum secret byte length accepted from `secrets.command` or
-/// `$CREDENTIALS_DIRECTORY` files (8 KiB).
-const MAX_SECRET_BYTES: usize = 8 * 1024;
-const MAX_SECRET_BYTES_U64: u64 = 8 * 1024;
 
 /// Default short negative-cache TTL so unconfigured providers do not re-spawn
 /// `secrets.command` or re-query D-Bus/Keychain on every request.
@@ -62,9 +58,15 @@ const DEFAULT_NEGATIVE_TTL: Duration = Duration::from_mins(1);
 
 /// Paid provider whose API key is managed by `lookup auth` and resolved by
 /// [`SecretBroker`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
-#[bok(rename_all = "lowercase", copy, trim, case_insensitive, no_from_str)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, EnumStr)]
+#[bok(
+    rename_all = "lowercase",
+    copy,
+    trim,
+    case_insensitive,
+    no_from_str,
+    serde
+)]
 pub enum ProviderKey {
     /// Exa (`EXA_API_KEY`).
     Exa,
@@ -522,24 +524,32 @@ impl SecretBroker {
             return None;
         }
         let epoch = self.store.as_ref().map(|store| store.epoch());
+        self.resolve_uncached_non_env_account(account)
+            .await
+            .map_or_else(
+                || {
+                    self.record_negative(account);
+                    None
+                },
+                |val| {
+                    self.cache_secret(account, &val, epoch);
+                    Some(val)
+                },
+            )
+    }
+
+    async fn resolve_uncached_non_env_account(&self, account: &str) -> Option<String> {
         if let Some(val) = self.resolve_via_command(account).await {
-            self.cache_secret(account, &val, epoch);
-            return Some(val);
-        }
-        if let Some(val) = self.read_credentials_dir(account) {
-            self.cache_secret(account, &val, epoch);
-            return Some(val);
-        }
-        if let Ok(Some(mut read)) = self.backend.get(SERVICE_NAME, account).await {
+            Some(val)
+        } else if let Some(val) = self.read_credentials_dir(account) {
+            Some(val)
+        } else if let Ok(Some(mut read)) = self.backend.get(SERVICE_NAME, account).await {
             let trimmed = read.secret.trim().to_owned();
             read.secret.zeroize();
-            if !trimmed.is_empty() {
-                self.cache_secret(account, &trimmed, epoch);
-                return Some(trimmed);
-            }
+            (!trimmed.is_empty()).then_some(trimmed)
+        } else {
+            None
         }
-        self.record_negative(account);
-        None
     }
 
     /// Reports whether process environment variables are enabled on this
@@ -685,115 +695,4 @@ fn open_secret_store(limits: SecretLimits) -> Option<SecretStore<String>> {
         })
         .ok()
     })
-}
-
-async fn run_secret_command(
-    argv: &[String],
-    account: &str,
-    timeout: Duration,
-) -> Result<Option<String>, String> {
-    let Some((program, rest)) = argv.split_first() else {
-        return Ok(None);
-    };
-    let mut cmd = Command::new(program);
-    cmd.args(rest)
-        .arg(account)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .kill_on_drop(true);
-    let mut child = cmd
-        .spawn()
-        .map_err(|err| format!("failed to spawn secrets.command: {err}"))?;
-    let Some(stdout) = child.stdout.take() else {
-        return Err("secrets.command stdout pipe unavailable".to_owned());
-    };
-
-    let read_and_wait = async move {
-        let mut buf = Vec::with_capacity(MAX_SECRET_BYTES + 1);
-        let mut limited = stdout.take(MAX_SECRET_BYTES_U64 + 1);
-        if let Err(err) = limited.read_to_end(&mut buf).await {
-            buf.zeroize();
-            return Err(format!("secrets.command I/O error: {err}"));
-        }
-        if buf.len() > MAX_SECRET_BYTES {
-            buf.zeroize();
-            let _ = child.kill().await;
-            return Err("secrets.command output exceeded 8 KiB limit".to_owned());
-        }
-        let status = match child.wait().await {
-            Ok(status) => status,
-            Err(err) => {
-                buf.zeroize();
-                return Err(format!("secrets.command wait error: {err}"));
-            }
-        };
-        if !status.success() {
-            buf.zeroize();
-            return Err(format!("secrets.command exited with status {status}"));
-        }
-        let mut text = match String::from_utf8(buf) {
-            Ok(text) => text,
-            Err(err) => {
-                err.into_bytes().zeroize();
-                return Err("secrets.command produced non-UTF-8 output".to_owned());
-            }
-        };
-        let trimmed = text.trim().to_owned();
-        text.zeroize();
-        Ok((!trimmed.is_empty()).then_some(trimmed))
-    };
-
-    if timeout.is_zero() {
-        read_and_wait.await
-    } else {
-        time::timeout(timeout, read_and_wait)
-            .await
-            .map_err(|_elapsed| "secrets.command timed out".to_owned())?
-    }
-}
-
-/// Reads a single trimmed, non-empty secret line from `reader` (for example
-/// stdin during `lookup auth set`), zeroizing the raw line buffer before
-/// returning.
-///
-/// # Errors
-///
-/// Returns [`CredentialError::Io`] on read failure,
-/// [`CredentialError::EmptySecret`] when blank, or [`CredentialError::Backend`]
-/// if the input exceeds 8 KiB.
-pub fn read_secret_line(mut reader: impl BufRead) -> Result<String, CredentialError> {
-    let mut raw = String::new();
-    let read_res = reader.read_line(&mut raw);
-    if let Err(err) = read_res {
-        raw.zeroize();
-        return Err(CredentialError::Io(err));
-    }
-    if raw.len() > MAX_SECRET_BYTES {
-        raw.zeroize();
-        return Err(CredentialError::Backend(
-            "API key input exceeded 8 KiB limit".to_owned(),
-        ));
-    }
-    let trimmed = raw.trim().to_owned();
-    raw.zeroize();
-    if trimmed.is_empty() {
-        return Err(CredentialError::EmptySecret);
-    }
-    Ok(trimmed)
-}
-
-fn read_secret_file(path: &Path) -> Option<String> {
-    let meta = fs::metadata(path).ok()?;
-    if !meta.is_file() || meta.len() > MAX_SECRET_BYTES_U64 {
-        return None;
-    }
-    let mut raw = fs::read_to_string(path).ok()?;
-    let trimmed = raw.trim().to_owned();
-    raw.zeroize();
-    (!trimmed.is_empty()).then_some(trimmed)
-}
-
-pub(crate) fn non_empty_env(name: &str) -> Option<String> {
-    env::var(name).ok().filter(|val| !val.trim().is_empty())
 }

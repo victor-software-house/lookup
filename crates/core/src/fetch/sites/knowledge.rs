@@ -1,9 +1,7 @@
 //! Knowledge, research, and standards site handlers (`stackoverflow`,
 //! `wikipedia`, `arxiv`, and `rfc`).
 
-use std::cmp::Reverse;
-use std::collections::BTreeMap;
-use std::fmt::Write as _;
+use std::{cmp::Reverse, collections::BTreeMap, fmt::Write as _};
 
 use serde::Deserialize;
 use url::Url;
@@ -16,44 +14,40 @@ use super::{
 use crate::fetch::FetchResult;
 
 pub(super) fn match_knowledge_site(host: &str, segments: &[&str]) -> Option<SiteMatch> {
-    if let Some(site_param) = match_stackexchange_host(host)
-        && matches!(segments.first().copied(), Some("questions" | "q"))
-    {
-        let question_id = segments.get(1)?.parse::<u64>().ok()?;
-        return Some(SiteMatch::StackOverflow {
-            site_param,
-            question_id,
-        });
-    }
+    match_stackoverflow(host, segments)
+        .or_else(|| match_wikipedia(host, segments))
+        .or_else(|| match_arxiv(host, segments))
+        .or_else(|| match_rfc(host, segments).map(|number| SiteMatch::Rfc { number }))
+}
 
-    if let Some(lang) = match_wikipedia_lang(host)
-        && segments.first().copied() == Some("wiki")
-        && let Some(title) = segments.get(1)
-        && is_safe_segment(title)
-    {
-        return Some(SiteMatch::Wikipedia {
-            lang,
-            title: (*title).to_owned(),
-        });
-    }
+fn match_stackoverflow(host: &str, segments: &[&str]) -> Option<SiteMatch> {
+    let site_param = match_stackexchange_host(host)?;
+    matches!(segments.first().copied(), Some("questions" | "q")).then_some(())?;
+    let question_id = segments.get(1)?.parse::<u64>().ok()?;
+    Some(SiteMatch::StackOverflow {
+        site_param,
+        question_id,
+    })
+}
 
-    if (host == "arxiv.org" || host == "www.arxiv.org")
-        && let ["abs" | "pdf" | "html", tail @ ..] = segments
-        && !tail.is_empty()
-        && tail.iter().all(|s| is_safe_segment(s))
-    {
-        let raw = tail.join("/");
-        let id = raw.trim_end_matches(".pdf").to_owned();
-        if !id.is_empty() {
-            return Some(SiteMatch::Arxiv { id });
-        }
-    }
+fn match_wikipedia(host: &str, segments: &[&str]) -> Option<SiteMatch> {
+    let lang = match_wikipedia_lang(host)?;
+    (segments.first().copied() == Some("wiki")).then_some(())?;
+    let title = segments.get(1).copied().filter(|t| is_safe_segment(t))?;
+    Some(SiteMatch::Wikipedia {
+        lang,
+        title: title.to_owned(),
+    })
+}
 
-    if let Some(number) = match_rfc(host, segments) {
-        return Some(SiteMatch::Rfc { number });
-    }
-
-    None
+fn match_arxiv(host: &str, segments: &[&str]) -> Option<SiteMatch> {
+    matches!(host, "arxiv.org" | "www.arxiv.org").then_some(())?;
+    let ["abs" | "pdf" | "html", tail @ ..] = segments else {
+        return None;
+    };
+    (!tail.is_empty() && tail.iter().all(|s| is_safe_segment(s))).then_some(())?;
+    let id = tail.join("/").trim_end_matches(".pdf").to_owned();
+    (!id.is_empty()).then_some(SiteMatch::Arxiv { id })
 }
 
 fn match_stackexchange_host(host: &str) -> Option<String> {

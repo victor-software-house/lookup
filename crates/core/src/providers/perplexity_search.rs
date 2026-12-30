@@ -1,30 +1,37 @@
 //! Perplexity `/search` provider implementation (`fast` and `web` modes,
 //! publication date bounds, recency window, language, and country filters).
 
-use std::collections::BTreeMap;
-use std::str::FromStr;
+use std::{collections::BTreeMap, str::FromStr};
 
 use bok::{EnumStr, With};
 use jiff::civil::Date as CivilDate;
-use lookup_perplexity_api::client::SearchSearchPostParams;
-use lookup_perplexity_api::types::{
-    ApiChatCompletionsRequestStop, ApiSearchRequest, ApiSearchRequestSearchType,
-    SearchRecencyFilter,
+use lookup_perplexity_api::{
+    ApiKey as PerplexityKey, Client as PerplexityClient,
+    client::SearchSearchPostParams,
+    types::{
+        ApiChatCompletionsRequestStop, ApiSearchRequest, ApiSearchRequestSearchType,
+        SearchRecencyFilter,
+    },
 };
-use lookup_perplexity_api::{ApiKey as PerplexityKey, Client as PerplexityClient};
 use reqwest::Client;
-use serde::{Deserialize, Serialize};
 
-use super::ParseProviderError;
-use super::search::{SearchHit, SearchQuery, SearchResult};
-use crate::config::PerplexitySearchMode;
-use crate::paid_fetch::redact_secret;
+use super::{
+    ParseProviderError,
+    search::{SearchHit, SearchQuery, SearchResult},
+};
+use crate::{config::PerplexitySearchMode, paid_fetch::redact_secret};
 
 /// Perplexity `/search` recency filter (`hour`, `day`, `week`, `month`,
 /// `year`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, EnumStr)]
-#[bok(rename_all = "lowercase", copy, trim, case_insensitive, no_from_str)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, EnumStr)]
+#[bok(
+    rename_all = "lowercase",
+    copy,
+    trim,
+    case_insensitive,
+    no_from_str,
+    serde
+)]
 pub enum PerplexityRecency {
     /// Results from the past hour.
     Hour,
@@ -79,19 +86,18 @@ impl PerplexitySearchOptions {
     #[must_use]
     pub fn first_exclusive_flag(&self) -> Option<&'static str> {
         if self.recency.is_some() {
-            return Some("--recency");
-        }
-        if !self.languages.is_empty() {
-            return Some("--lang");
-        }
-        if self
+            Some("--recency")
+        } else if !self.languages.is_empty() {
+            Some("--lang")
+        } else if self
             .country
             .as_deref()
             .is_some_and(|c| !c.trim().is_empty())
         {
-            return Some("--country");
+            Some("--country")
+        } else {
+            None
         }
-        None
     }
 
     /// Encodes active Perplexity filters into a deterministic cache-key part.

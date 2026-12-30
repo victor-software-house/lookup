@@ -1,15 +1,12 @@
 //! GitHub REST `X-RateLimit-*` and `Retry-After` header parsing and in-memory
 //! per-`(host, resource)` tracking.
 
-use std::collections::BTreeMap;
-use std::sync::Mutex;
+use std::{collections::BTreeMap, sync::Mutex};
 
-use reqwest::StatusCode;
-use reqwest::header::HeaderMap;
+use reqwest::{StatusCode, header::HeaderMap};
 use serde::{Deserialize, Serialize};
 
-use crate::config::normalize_github_host;
-use crate::http::parse_retry_after_raw;
+use crate::{config::normalize_github_host, http::parse_retry_after_raw};
 
 /// Snapshot of GitHub REST rate-limit headers for one `(host, resource)`
 /// bucket.

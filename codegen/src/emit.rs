@@ -6,8 +6,10 @@ use std::collections::BTreeMap;
 use askama::Template;
 use camino::{Utf8Path, Utf8PathBuf};
 use quote::ToTokens;
-use syn::visit_mut::{self, VisitMut};
-use syn::{Attribute, File, ImplItem, Item, ItemImpl, Type, Visibility, parse_quote};
+use syn::{
+    Attribute, File, ImplItem, Item, ItemImpl, Type, Visibility, parse_quote,
+    visit_mut::{self, VisitMut},
+};
 
 use crate::CodegenError;
 

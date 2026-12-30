@@ -4,17 +4,17 @@
 //! `/v0/item/{id}.json`, and fetches a bounded comment tree (top-level comments
 //! plus one level of replies) concurrently via `JoinSet`.
 
-use std::collections::HashMap;
-use std::fmt::Write as _;
-use std::time::Duration;
+use std::{collections::HashMap, fmt::Write as _, time::Duration};
 
 use serde::Deserialize;
 use tokio::task::JoinSet;
 use url::Url;
 
 use super::{SiteContext, SiteOutput, html_fragment_to_markdown, join_base, push_paragraph};
-use crate::fetch::FetchResult;
-use crate::http::{HttpOutcome, HttpRequestOptions, get_text_with};
+use crate::{
+    fetch::FetchResult,
+    http::{HttpOutcome, HttpRequestOptions, get_text_with},
+};
 
 const MAX_TOP_LEVEL_COMMENTS: usize = 20;
 const MAX_REPLIES_PER_COMMENT: usize = 6;

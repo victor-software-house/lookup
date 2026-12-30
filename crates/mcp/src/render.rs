@@ -1,28 +1,29 @@
 //! Clean Markdown, telemetry, and MCP `2026-07-28` `Resource` /
 //! `ResourceTemplate` renderers for `lookup-mcp` tool responses.
 
-use std::collections::BTreeMap;
-use std::fmt::Write as _;
+use std::{collections::BTreeMap, fmt::Write as _};
 
-use lookup_core::answer::AnswerResult;
-use lookup_core::cache::CallTelemetry;
-use lookup_core::code::CodeResult;
-use lookup_core::crawl::CrawlResult;
-use lookup_core::decisions::{DecideResult, DecisionAnswer};
-use lookup_core::docs::DocsResult;
-use lookup_core::map::MapResult;
-use lookup_core::pkg::PkgResult;
-use lookup_core::render::{
-    append_decisions_section, render_alexandria_tools_markdown, render_answer_body_markdown,
-    render_code_body_markdown, render_decide_body_markdown, render_docs_body_markdown,
-    render_pkg_body_markdown, render_search_body_markdown,
+use lookup_core::{
+    answer::AnswerResult,
+    cache::CallTelemetry,
+    code::CodeResult,
+    crawl::CrawlResult,
+    decisions::{DecideResult, DecisionAnswer},
+    docs::DocsResult,
+    map::MapResult,
+    pkg::PkgResult,
+    render::{
+        append_decisions_section, render_alexandria_tools_markdown, render_answer_body_markdown,
+        render_code_body_markdown, render_decide_body_markdown, render_docs_body_markdown,
+        render_pkg_body_markdown, render_search_body_markdown,
+    },
+    search::SearchResult,
 };
-use lookup_core::search::SearchResult;
 use rmcp::model::{Annotations, Resource, ResourceTemplate, Role};
 
-use crate::schema::{BatchFetchEntry, FetchToolOutput};
-use crate::store::{
-    ARTIFACT_URI_PREFIX, ArtifactMeta, PAGE_URI_PREFIX, SessionArtifactStore, StoredPage,
+use crate::{
+    schema::{BatchFetchEntry, FetchToolOutput},
+    store::{ARTIFACT_URI_PREFIX, ArtifactMeta, PAGE_URI_PREFIX, SessionArtifactStore, StoredPage},
 };
 
 /// Builds the MCP [`Resource`] metadata representing a retained session page

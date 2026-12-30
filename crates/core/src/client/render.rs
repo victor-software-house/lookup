@@ -1,18 +1,19 @@
 //! Shared Markdown rendering and text helpers used across `lookup-core`,
 //! `lookup`, and `lookup-mcp`.
 
-use std::collections::BTreeMap;
-use std::fmt::Write as _;
+use std::{collections::BTreeMap, fmt::Write as _};
 
 use url::Url;
 
-use crate::answer::AnswerSource;
-use crate::code::CodeHit;
-use crate::decisions::{DecideResult, DecisionAnswer};
-use crate::docs::DocsHit;
-use crate::firecrawl_search::AlexandriaToolContract;
-use crate::pkg::PkgHit;
-use crate::search::{SearchHit, SearchResult, SearchSynthesis};
+use crate::{
+    answer::AnswerSource,
+    code::CodeHit,
+    decisions::{DecideResult, DecisionAnswer},
+    docs::DocsHit,
+    firecrawl_search::AlexandriaToolContract,
+    pkg::PkgHit,
+    search::{SearchHit, SearchResult, SearchSynthesis},
+};
 
 /// Joins non-empty text blocks with blank lines (`\n\n`).
 #[must_use]

@@ -38,6 +38,22 @@ highlight = "all"
 deny = [
     { crate = "openssl", reason = "TLS is rustls" },
     { crate = "native-tls", reason = "TLS is rustls" },
+    { crate = "miette", reason = "use thiserror 2 and annotate-snippets" },
+    { crate = "snafu", reason = "use thiserror 2 (avoids syn 2)" },
+    { crate = "color-eyre", reason = "use ctl-core and annotate-snippets" },
+    { crate = "ariadne", reason = "use annotate-snippets (shares anstyle)" },
+    { crate = "codespan-reporting", reason = "use annotate-snippets (shares anstyle)" },
+    { crate = "bon", reason = "use bok (builder feature, syn 3)" },
+    { crate = "typed-builder", reason = "use bok (builder feature, syn 3)" },
+    { crate = "derive_builder", reason = "use bok (builder feature, syn 3)" },
+    { crate = "strum", reason = "use bok (enum-str feature, syn 3)" },
+    { crate = "strum_macros", reason = "use bok (enum-str feature, syn 3)" },
+    { crate = "getset", reason = "use bok (getter feature, syn 3)" },
+    { crate = "derive-getters", reason = "use bok (getter feature, syn 3)" },
+    { crate = "o2o", reason = "compose structs or use bok::Partial instead of shadow DTO mappers" },
+    { crate = "structural-convert", reason = "compose structs or use bok::Partial instead of shadow DTO mappers" },
+    { crate = "struct-mapper", reason = "compose structs or use bok::Partial instead of shadow DTO mappers" },
+    { crate = "frunk", reason = "compose structs or use bok::Partial instead of shadow DTO mappers" },
 ]
 skip = [
     { crate = "syn@2", reason = "reqwest 0.13.5 reaches syn 2 through tracing-attributes 0.1.31 and jni-macros 0.22.4 while serde_derive 1.0.230 and thiserror-impl 2.0.21 require syn 3" },

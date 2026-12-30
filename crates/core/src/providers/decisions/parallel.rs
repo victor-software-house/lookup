@@ -3,19 +3,26 @@
 
 use std::collections::BTreeMap;
 
-use lookup_parallel_api::client::GroundedDecisionsV1DecisionsPostParams;
-use lookup_parallel_api::types::{
-    DecisionState, GroundedChoiceQuestion, GroundedDecisionRequest, GroundedDecisionRequestMode,
-    GroundedDecisionRequestQuestionsValue, GroundedDecisionResponseAnswersValue,
-    GroundedNoulCriteria, GroundedNoulQuestion, GroundedScoreQuestion,
+use lookup_parallel_api::{
+    ApiKey as ParallelKey, Client as ParallelClient,
+    client::GroundedDecisionsV1DecisionsPostParams,
+    types::{
+        DecisionState, GroundedChoiceQuestion, GroundedDecisionRequest,
+        GroundedDecisionRequestMode, GroundedDecisionRequestQuestionsValue,
+        GroundedDecisionResponseAnswersValue, GroundedNoulCriteria, GroundedNoulQuestion,
+        GroundedScoreQuestion,
+    },
 };
-use lookup_parallel_api::{ApiKey as ParallelKey, Client as ParallelClient};
 
-use super::providers::ProviderCallContext;
-use super::{DecideResult, DecideRoute, DecideUsage, DecisionAnswer, DecisionCalibration};
-use crate::config::DecideProvider;
-use crate::decisions::{DecisionQuestion, NoulCriteria};
-use crate::paid_fetch::redact_secret;
+use super::{
+    DecideResult, DecideRoute, DecideUsage, DecisionAnswer, DecisionCalibration,
+    providers::ProviderCallContext,
+};
+use crate::{
+    config::DecideProvider,
+    decisions::{DecisionQuestion, NoulCriteria},
+    paid_fetch::redact_secret,
+};
 
 pub(super) async fn call_parallel(
     ctx: &ProviderCallContext<'_>,
