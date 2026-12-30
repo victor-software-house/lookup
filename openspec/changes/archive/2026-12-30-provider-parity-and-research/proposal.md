@@ -66,16 +66,16 @@ bounded design.
   [`docs/design/lookup.md`][design-doc].
 - Adds synthetic `.test` integration tests and a changeset fragment.
 
-[exa-spec]: ../../../crates/exa-api/openapi/exa.yaml
-[perplexity-spec]: ../../../crates/perplexity-api/openapi/perplexity.json
-[parallel-spec]: ../../../crates/parallel-api/openapi/parallel.json
-[exa-api]: ../../../crates/exa-api/Cargo.toml
-[perplexity-api]: ../../../crates/perplexity-api/Cargo.toml
-[parallel-api]: ../../../crates/parallel-api/Cargo.toml
-[client]: ../../../crates/core/src/client.rs
-[providers-toml]: ../../../.config/openapi-providers.toml
-[core-lib]: ../../../crates/core/src/lib.rs
-[cli]: ../../../crates/lookup/src/cli.rs
-[mcp-lib]: ../../../crates/mcp/src/lib.rs
-[skill]: ../../../crates/lookup/src/cli/skill.rs
-[design-doc]: ../../../docs/design/lookup.md
+[exa-spec]: ../../../../crates/exa-api/openapi/exa.yaml
+[perplexity-spec]: ../../../../crates/perplexity-api/openapi/perplexity.json
+[parallel-spec]: ../../../../crates/parallel-api/openapi/parallel.json
+[exa-api]: ../../../../crates/exa-api/Cargo.toml
+[perplexity-api]: ../../../../crates/perplexity-api/Cargo.toml
+[parallel-api]: ../../../../crates/parallel-api/Cargo.toml
+[client]: ../../../../crates/core/src/client.rs
+[providers-toml]: ../../../../.config/openapi-providers.toml
+[core-lib]: ../../../../crates/core/src/lib.rs
+[cli]: ../../../../crates/lookup/src/cli.rs
+[mcp-lib]: ../../../../crates/mcp/src/lib.rs
+[skill]: ../../../../crates/lookup/src/cli/skill.rs
+[design-doc]: ../../../../docs/design/lookup.md

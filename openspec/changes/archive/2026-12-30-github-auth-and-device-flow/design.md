@@ -58,12 +58,12 @@ When a request receives `403` with `remaining == 0` or `429`, `GitHubAuthError::
 - **Slow or broken `gh` binary on PATH:** Bounded `gh_cli_timeout` (default `2s`), `GH_PROMPT_DISABLED=1`, `kill_on_drop(true)`, and negative caching ensure `gh` never stalls fetches.
 - **Unregistered public App ID before browser confirmation:** `oauth_client_id` starts empty in defaults until the public GitHub App is registered, while `--client-id`, `LOOKUP_GITHUB_CLIENT_ID`, `[github].oauth_client_id`, and `oauth_client_id_url` work end-to-end immediately and are tested offline against `wiremock`.
 
-[credentials]: ../../../crates/core/src/credentials.rs
-[site-github]: ../../../crates/core/src/fetch/sites/github.rs
-[config-github]: ../../../crates/core/src/config/github.rs
-[defaults-toml]: ../../../crates/core/src/assets/defaults.toml
-[github-app-manifest]: ../../../config/github-app.json
-[cli-auth]: ../../../crates/lookup/src/cli/auth.rs
-[cli-rs]: ../../../crates/lookup/src/cli.rs
+[credentials]: ../../../../crates/core/src/credentials.rs
+[site-github]: ../../../../crates/core/src/fetch/sites/github.rs
+[config-github]: ../../../../crates/core/src/config/github.rs
+[defaults-toml]: ../../../../crates/core/src/assets/defaults.toml
+[github-app-manifest]: ../../../../config/github-app.json
+[cli-auth]: ../../../../crates/lookup/src/cli/auth.rs
+[cli-rs]: ../../../../crates/lookup/src/cli.rs
 [rfc-8628]: https://datatracker.ietf.org/doc/html/rfc8628
 [gh-device-flow]: https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app#using-the-device-flow-to-generate-a-user-access-token

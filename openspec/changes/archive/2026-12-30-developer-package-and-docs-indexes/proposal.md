@@ -45,8 +45,8 @@ machine-readable `docs.rs` rustdoc JSON, and up-to-date library docsets.
 - Expands `[mcp].tools` defaults with `"pkg"` and `"docs"` and adds `pkg` and
   `docs` CLI subcommands and `SkillDoc` guidance.
 
-[sites]: ../../../crates/core/src/fetch/sites.rs
-[packages]: ../../../crates/core/src/fetch/sites/packages.rs
-[design-doc]: ../../../docs/design/lookup.md
-[root-toml]: ../../../Cargo.toml
-[core-toml]: ../../../crates/core/Cargo.toml
+[sites]: ../../../../crates/core/src/fetch/sites.rs
+[packages]: ../../../../crates/core/src/fetch/sites/packages.rs
+[design-doc]: ../../../../docs/design/lookup.md
+[root-toml]: ../../../../Cargo.toml
+[core-toml]: ../../../../crates/core/Cargo.toml

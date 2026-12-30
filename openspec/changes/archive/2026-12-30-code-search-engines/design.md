@@ -32,6 +32,6 @@ Empty result sets from an earlier engine in walk mode record a note and continue
 - **File size and module structure limits:** Engine implementations live in separate submodules under `crates/core/src/providers/code/` (each < 250 lines) and CLI code lives in `crates/lookup/src/cli/code.rs`.
 
 [grep-app-mcp]: https://mcp.grep.app
-[github-auth]: ../../../crates/core/src/credentials/github.rs
-[firecrawl-api]: ../../../crates/firecrawl-api/src/lib.rs
-[providers-code]: ../../../crates/core/src/providers/code.rs
+[github-auth]: ../../../../crates/core/src/credentials/github.rs
+[firecrawl-api]: ../../../../crates/firecrawl-api/src/lib.rs
+[providers-code]: ../../../../crates/core/src/providers/code.rs

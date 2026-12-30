@@ -57,12 +57,12 @@ for `docs`). CLI subcommands live in [`cli/pkg.rs`][cli-pkg] and
 [`mcp/src/docs.rs`][mcp-docs], and [`skill.rs`][skill] updates `SkillDoc` and
 `CommandMeta` together.
 
-[http]: ../../../crates/core/src/http.rs
-[pkg-mod]: ../../../crates/core/src/providers/pkg.rs
-[docs-mod]: ../../../crates/core/src/providers/docs.rs
-[client-dev]: ../../../crates/core/src/client/dev_indexes.rs
-[cli-pkg]: ../../../crates/lookup/src/cli/pkg.rs
-[cli-docs]: ../../../crates/lookup/src/cli/docs.rs
-[mcp-pkg]: ../../../crates/mcp/src/pkg.rs
-[mcp-docs]: ../../../crates/mcp/src/docs.rs
-[skill]: ../../../crates/lookup/src/cli/skill.rs
+[http]: ../../../../crates/core/src/http.rs
+[pkg-mod]: ../../../../crates/core/src/providers/pkg.rs
+[docs-mod]: ../../../../crates/core/src/providers/docs.rs
+[client-dev]: ../../../../crates/core/src/client/dev_indexes.rs
+[cli-pkg]: ../../../../crates/lookup/src/cli/pkg.rs
+[cli-docs]: ../../../../crates/lookup/src/cli/docs.rs
+[mcp-pkg]: ../../../../crates/mcp/src/pkg.rs
+[mcp-docs]: ../../../../crates/mcp/src/docs.rs
+[skill]: ../../../../crates/lookup/src/cli/skill.rs

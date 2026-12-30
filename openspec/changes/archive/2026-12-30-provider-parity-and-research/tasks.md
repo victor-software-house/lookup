@@ -40,13 +40,13 @@
   Linux.
   *Evidence (2026-12-28 UTC):* Updated CLI, MCP, [`SkillDoc`][skill], [`docs/design/lookup.md`][design-doc], and `.changeset/provider-parity-research.md`; reviewed all 9 updated snapshots; `mise run -c verify` and `openspec validate --all --strict` passed on Linux (x86_64).
 
-[providers-toml]: ../../../.config/openapi-providers.toml
-[decide-parallel]: ../../../crates/core/src/providers/decisions/parallel.rs
-[research-mod]: ../../../crates/core/src/providers/research.rs
-[client-research]: ../../../crates/core/src/client/research.rs
-[core-tests]: ../../../crates/core/tests/it/provider_parity.rs
-[mcp-tests]: ../../../crates/mcp/tests/it/provider_parity.rs
-[cli]: ../../../crates/lookup/src/cli.rs
-[mcp-lib]: ../../../crates/mcp/src/lib.rs
-[skill]: ../../../crates/lookup/src/cli/skill.rs
-[design-doc]: ../../../docs/design/lookup.md
+[providers-toml]: ../../../../.config/openapi-providers.toml
+[decide-parallel]: ../../../../crates/core/src/providers/decisions/parallel.rs
+[research-mod]: ../../../../crates/core/src/providers/research.rs
+[client-research]: ../../../../crates/core/src/client/research.rs
+[core-tests]: ../../../../crates/core/tests/it/provider_parity.rs
+[mcp-tests]: ../../../../crates/mcp/tests/it/provider_parity.rs
+[cli]: ../../../../crates/lookup/src/cli.rs
+[mcp-lib]: ../../../../crates/mcp/src/lib.rs
+[skill]: ../../../../crates/lookup/src/cli/skill.rs
+[design-doc]: ../../../../docs/design/lookup.md

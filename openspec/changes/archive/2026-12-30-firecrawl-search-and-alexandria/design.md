@@ -36,9 +36,9 @@ Implement [crates/core/src/paid_fetch/firecrawl_batch.rs][firecrawl-batch] with 
 
 Update `lookup search` CLI args, `SearchOutput`, `SkillDoc`, MCP `search` tool schema and renderer, [docs/design/lookup.md][design-doc], rustdoc, and `.changeset/firecrawl-search-alexandria.md` together. Every integration test uses synthetic `.test` `wiremock` servers with zero real captures or third-party domains.
 
-[firecrawl-spec]: ../../../crates/firecrawl-api/openapi/firecrawl.json
-[codegen-main]: ../../../codegen/src/main.rs
-[client-template]: ../../../codegen/templates/client_mod.rs.j2
-[providers-rs]: ../../../crates/core/src/providers.rs
-[firecrawl-batch]: ../../../crates/core/src/paid_fetch/firecrawl_batch.rs
-[design-doc]: ../../../docs/design/lookup.md
+[firecrawl-spec]: ../../../../crates/firecrawl-api/openapi/firecrawl.json
+[codegen-main]: ../../../../codegen/src/main.rs
+[client-template]: ../../../../codegen/templates/client_mod.rs.j2
+[providers-rs]: ../../../../crates/core/src/providers.rs
+[firecrawl-batch]: ../../../../crates/core/src/paid_fetch/firecrawl_batch.rs
+[design-doc]: ../../../../docs/design/lookup.md

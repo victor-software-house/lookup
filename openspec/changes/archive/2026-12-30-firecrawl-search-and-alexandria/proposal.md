@@ -28,14 +28,14 @@
 - Core SDK: `lookup-core` adds `[firecrawl]`, `SearchProvider::Firecrawl`, `AlexandriaToolContract`, vertical query options, and batch scrape / extract APIs.
 - CLI & MCP: `lookup search` and MCP `search` accept Firecrawl sources, categories, lane, `--domain-tools`, and gov/paper vertical filters and render returned Alexandria tool contracts.
 
-[openapi-providers]: ../../../.config/openapi-providers.toml
-[firecrawl-api]: ../../../crates/firecrawl-api/src/lib.rs
-[config-firecrawl]: ../../../crates/core/src/config/firecrawl.rs
-[defaults-toml]: ../../../crates/core/src/assets/defaults.toml
-[firecrawl-search]: ../../../crates/core/src/providers/firecrawl_search.rs
-[firecrawl-batch]: ../../../crates/core/src/paid_fetch/firecrawl_batch.rs
-[client-rs]: ../../../crates/core/src/client.rs
-[cli-rs]: ../../../crates/lookup/src/cli.rs
-[mcp-lib]: ../../../crates/mcp/src/lib.rs
-[cli-skill]: ../../../crates/lookup/src/cli/skill.rs
-[design-doc]: ../../../docs/design/lookup.md
+[openapi-providers]: ../../../../.config/openapi-providers.toml
+[firecrawl-api]: ../../../../crates/firecrawl-api/src/lib.rs
+[config-firecrawl]: ../../../../crates/core/src/config/firecrawl.rs
+[defaults-toml]: ../../../../crates/core/src/assets/defaults.toml
+[firecrawl-search]: ../../../../crates/core/src/providers/firecrawl_search.rs
+[firecrawl-batch]: ../../../../crates/core/src/paid_fetch/firecrawl_batch.rs
+[client-rs]: ../../../../crates/core/src/client.rs
+[cli-rs]: ../../../../crates/lookup/src/cli.rs
+[mcp-lib]: ../../../../crates/mcp/src/lib.rs
+[cli-skill]: ../../../../crates/lookup/src/cli/skill.rs
+[design-doc]: ../../../../docs/design/lookup.md
